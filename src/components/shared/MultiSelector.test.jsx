@@ -50,4 +50,36 @@ describe('MultiSelector dismiss', () => {
     act(() => { root.unmount(); });
     el.remove();
   });
+
+  it('renders a string, null, or missing value without calling filter on it', () => {
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    act(() => {
+      root.render(
+        <MultiSelector
+          values="early_exit, moved_sl"
+          onChange={() => {}}
+          options={['early_exit']}
+          labels={{ early_exit: 'יציאה מוקדמת', moved_sl: 'הזזת סטופ לוס' }}
+          placeholder="טעויות"
+        />,
+      );
+    });
+    expect(el.textContent).toContain('יציאה מוקדמת');
+    expect(el.textContent).toContain('הזזת סטופ לוס');
+
+    act(() => {
+      root.render(<MultiSelector values={null} onChange={() => {}} options={[]} placeholder="טעויות" />);
+    });
+    expect(el.textContent).toContain('טעויות');
+
+    act(() => {
+      root.render(<MultiSelector onChange={() => {}} options={[]} placeholder="טעויות" />);
+    });
+    expect(el.textContent).toContain('טעויות');
+
+    act(() => { root.unmount(); });
+    el.remove();
+  });
 });

@@ -1,23 +1,14 @@
 import { isClosedTrade, safePnl, winRateOf } from './calculations';
 import { MISTAKE_LABELS, TAG_LABELS } from './constants';
+import { asStringList } from './tradeLists';
 
 // Tag and mistake breakdowns for the journal. Pure: no Firestore, no UI.
-// Both fields already live on the trade (a list of short ids). A missing
-// field, or anything that is not a list, counts as none — a string would
-// otherwise be walked character by character.
+// Both fields are lists of short ids. A string (one label, or several
+// separated by commas) is read as that list. Null and any other value
+// count as none.
 
 function cleanIds(raw) {
-  if (!Array.isArray(raw)) return [];
-  const out = [];
-  const seen = new Set();
-  for (const item of raw) {
-    if (typeof item !== 'string') continue;
-    const id = item.trim();
-    if (!id || seen.has(id)) continue;
-    seen.add(id);
-    out.push(id);
-  }
-  return out;
+  return asStringList(raw);
 }
 
 export function tagLabel(id) {
@@ -65,12 +56,12 @@ export function computeTagStats(trades) {
   return bucketStats(trades, (t) => cleanIds(t?.tags), tagLabel);
 }
 
-/** Per-mistake stats over closed trades. A non-array `mistakes` is ignored. */
+/** Per-mistake stats over closed trades. A string `mistakes` is one or more labels. */
 export function computeMistakeStats(trades) {
   return bucketStats(trades, (t) => cleanIds(t?.mistakes), mistakeLabel);
 }
 
-/** True when the trade's mistake list contains this id. A non-array is never a match. */
+/** True when the trade's mistake list contains this id. A string is read as a list. */
 export function tradeHasMistake(trade, id) {
   const wanted = typeof id === 'string' ? id.trim() : '';
   if (!wanted) return false;

@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape';
+import { asStringList } from '../../utils/tradeLists';
 import { X, Plus, Check, Settings2 } from 'lucide-react';
 
 const inputClass = 'w-full bg-bg-tertiary border border-border-primary rounded-lg px-3 py-2 text-sm text-text-primary outline-none focus:border-accent-primary transition-colors text-right';
@@ -36,6 +37,9 @@ export default function MultiSelector({
   placeholder = 'בחר...',
   chipClass = 'bg-accent-primary text-black',
 }) {
+  // Callers sometimes hand a stored string (or null). Array methods on that
+  // value throw and take down the trade form.
+  const selected = asStringList(values);
   const [open, setOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const [managing, setManaging] = useState(false);
@@ -48,7 +52,7 @@ export default function MultiSelector({
   // All options = built-in options + any custom selected values not in built-in
   const allOptions = [
     ...options,
-    ...values.filter((v) => !options.includes(v)),
+    ...selected.filter((v) => !options.includes(v)),
   ];
 
   useEffect(() => {
@@ -89,22 +93,22 @@ export default function MultiSelector({
   }, [adding]);
 
   const toggleValue = (v) => {
-    if (values.includes(v)) {
-      onChange(values.filter((x) => x !== v));
+    if (selected.includes(v)) {
+      onChange(selected.filter((x) => x !== v));
     } else {
-      onChange([...values, v]);
+      onChange([...selected, v]);
     }
   };
 
   const removeFromSelection = (v) => {
-    onChange(values.filter((x) => x !== v));
+    onChange(selected.filter((x) => x !== v));
   };
 
   const handleAddCustom = () => {
     const t = custom.trim();
     if (!t) return;
-    if (!values.includes(t)) {
-      onChange([...values, t]);
+    if (!selected.includes(t)) {
+      onChange([...selected, t]);
     }
     onAdd?.(t);
     setCustom('');
@@ -112,7 +116,7 @@ export default function MultiSelector({
   };
 
   const labelOf = (v) => labels[v] || v;
-  const hasSelection = values.length > 0;
+  const hasSelection = selected.length > 0;
 
   return (
     <div className="relative" ref={ref}>
@@ -127,7 +131,7 @@ export default function MultiSelector({
       >
         {hasSelection ? (
           <div className="flex flex-wrap gap-1 flex-1 min-w-0">
-            {values.map((v) => (
+            {selected.map((v) => (
               <span
                 key={v}
                 className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium ${chipClass}`}
@@ -194,7 +198,7 @@ export default function MultiSelector({
                   <p className="text-xs text-text-muted text-center py-3">{emptyText}</p>
                 )}
                 {allOptions.map((opt) => {
-                  const isSelected = values.includes(opt);
+                  const isSelected = selected.includes(opt);
                   return (
                     <button
                       key={opt}

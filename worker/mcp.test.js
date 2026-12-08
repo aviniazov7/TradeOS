@@ -92,6 +92,8 @@ describe('MCP streamable HTTP', () => {
     }
     expect(tools.result.tools.find((tool) => tool.name === 'add_trade').inputSchema.properties.custom.type).toBe('object');
     expect(tools.result.tools.find((tool) => tool.name === 'update_trade').inputSchema.properties.custom.type).toBe('object');
+    expect(tools.result.tools.find((tool) => tool.name === 'add_trade').inputSchema.properties.mistakes.type).toEqual(['string', 'array', 'null']);
+    expect(tools.result.tools.find((tool) => tool.name === 'update_trade').inputSchema.properties.mistakes.type).toEqual(['string', 'array', 'null']);
     expect(tools.result.tools.find((tool) => tool.name === 'list_journals').inputSchema.properties.type.enum).toEqual(['live', 'backtest']);
     expect(tools.result.tools.find((tool) => tool.name === 'list_trades').inputSchema.properties.type.enum).toEqual(['live', 'backtest']);
     expect(opened.result.instructions).toContain('backtest');
@@ -150,6 +152,25 @@ describe('MCP streamable HTTP', () => {
     }));
     expect(badCustom.result.isError).toBe(true);
     expect(badCustom.result.content[0].text).toMatch(/custom\.f9/);
+
+    const withMistakes = await rpc(await mcp(db, {
+      method: 'tools/call',
+      params: { name: 'add_trade', arguments: { ...tradeArgs, mistakes: 'early_exit, moved_sl' } },
+    }));
+    expect(withMistakes.result.isError).toBe(false);
+    expect(withMistakes.result.structuredContent.trade.mistakes).toEqual(['early_exit', 'moved_sl']);
+    const mistakeId = withMistakes.result.structuredContent.id;
+    const replaced = await rpc(await mcp(db, {
+      method: 'tools/call',
+      params: { name: 'update_trade', arguments: { id: mistakeId, mistakes: ['fomo_entry'] } },
+    }));
+    expect(replaced.result.isError).toBe(false);
+    expect(replaced.result.structuredContent.trade.mistakes).toEqual(['fomo_entry']);
+    const clearedMistakes = await rpc(await mcp(db, {
+      method: 'tools/call',
+      params: { name: 'update_trade', arguments: { id: mistakeId, mistakes: null } },
+    }));
+    expect(clearedMistakes.result.structuredContent.trade.mistakes).toEqual([]);
 
     const invalid = await mcp(db, { method: 'tools/call', params: { name: 'add_trade', arguments: { journalId: 'j1' } } });
     expect(invalid.status).toBe(200);

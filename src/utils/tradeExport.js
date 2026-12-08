@@ -7,6 +7,7 @@
 import { isClosedTrade, signedTradeR, tradeNetPercent } from './calculations';
 import { customCsvHeader, readCustomValue } from './customTradeFields';
 import { effectiveSetups } from './setupStats';
+import { asStringList } from './tradeLists';
 import { formatDateTime } from './formatters';
 
 export const ASSET_CLASS_LABELS = { crypto: 'קריפטו', futures_cme: 'חוזים עתידיים', stocks: 'מניות' };
@@ -99,7 +100,7 @@ export function journalCsvRow(t, defs = []) {
   const netR = signedTradeR(t);
   const { qty, unit } = tradeUnits(t);
   const cls = tradeAssetClass(t);
-  const list = (v) => (Array.isArray(v) ? v.join(' ') : (v || ''));
+  const list = (v) => asStringList(v).join(' ');
   return [
     entry ? formatDateTime(entry) : '', exit ? formatDateTime(exit) : '', t.pair || '',
     ASSET_CLASS_LABELS[cls], t.direction || '', entryPrice ?? '', num(t.exitPrice) ?? '',

@@ -12,6 +12,7 @@ import {
 } from '../../utils/formatters';
 import { MISTAKE_LABELS, getContractSpec, isCfdSpec } from '../../utils/constants';
 import { setupLabel, tradeSetups } from '../../utils/setupStats';
+import { asStringList } from '../../utils/tradeLists';
 import { readCustomValue } from '../../utils/customTradeFields';
 import { initialRiskUsd, isClosedTrade, signedTradeR, tradeShownPercent, tradeDurationMs } from '../../utils/calculations';
 import TradeExcursion from './TradeExcursion';
@@ -129,15 +130,10 @@ export default function TradeDetailModal({
   // ── Details ───────────────────────────────────────────────────────
   const partialExits =
     Array.isArray(trade.exits) && trade.exits.length > 1 ? trade.exits : null;
-  const mistakes =
-    Array.isArray(trade.mistakes) && trade.mistakes.length
-      ? trade.mistakes
-      : null;
-  const tags = Array.isArray(trade.tags)
-    ? trade.tags
-    : typeof trade.tags === 'string' && trade.tags.trim()
-      ? trade.tags.split(',').map((t) => t.trim()).filter(Boolean)
-      : null;
+  const mistakeList = asStringList(trade.mistakes);
+  const mistakes = mistakeList.length ? mistakeList : null;
+  const tagList = asStringList(trade.tags);
+  const tags = tagList.length ? tagList : null;
   // Boolean() — a bare `tags && tags.length` evaluates to the NUMBER 0 for an
   // empty array, and React renders that 0 as literal text at the bottom.
   const hasTags = Boolean(tags && tags.length);

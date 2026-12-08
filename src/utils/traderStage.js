@@ -2,6 +2,7 @@ import {
   isClosedTrade, localDayKey, winRateOf, safePnl, initialRiskUsd, tradeRMultiple, calculateProfitFactor,
 } from './calculations';
 import { auditPlan } from './planAudit';
+import { asStringList } from './tradeLists';
 import { pickActivePlan } from './pickActivePlan';
 
 // "Where am I as a trader" — a deterministic development assessment.
@@ -401,7 +402,7 @@ function scorePsychology(m) {
     [...m.morning, ...m.evening].map((e) => e?.date).filter((d) => d && d >= from30),
   );
   const reflections = m.evening.filter((e) => String(e?.lessonsLearned || '').trim().length > 0).length;
-  const tagged = m.closed.filter((t) => t.emotionBefore || t.emotionAfter || (Array.isArray(t.mistakes) && t.mistakes.length)).length;
+  const tagged = m.closed.filter((t) => t.emotionBefore || t.emotionAfter || asStringList(t.mistakes).length).length;
 
   // Days with a morning journal AND a closed trade: the raw material for
   // linking mood to results.
