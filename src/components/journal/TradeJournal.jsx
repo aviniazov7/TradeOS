@@ -42,7 +42,8 @@ import JournalSkeleton from './JournalSkeleton';
 import JournalFormModal from './JournalFormModal';
 import { downloadCsv } from '../../utils/csv';
 import { journalCsvHeaders, journalCsvRow } from '../../utils/tradeExport';
-import { TAG_LABELS } from '../../utils/constants';
+import { MISTAKE_LABELS, TAG_LABELS } from '../../utils/constants';
+import { asStringList } from '../../utils/tradeLists';
 import { tradeHasMistake } from '../../utils/tagMistakeStats';
 import { tradeMatchesCustom } from '../../utils/customTradeFields';
 import { useCustomTradeFields } from '../../hooks/useCustomTradeFields';
@@ -424,7 +425,8 @@ export default function TradeJournal() {
     // entry reason, tags) — "breakout" finds every trade tagged or noted so.
     const matchesSearch = (t) => [
       t.pair, t.strategy, t.notes, t.entryReason,
-      ...(Array.isArray(t.tags) ? t.tags.map((tag) => `${tag} ${TAG_LABELS[tag] || ''}`) : []),
+      ...asStringList(t.tags).map((tag) => `${tag} ${TAG_LABELS[tag] || ''}`),
+      ...asStringList(t.mistakes).map((id) => `${id} ${MISTAKE_LABELS[id] || ''}`),
       t.trigger,
       ...effectiveSetups(t).map((name) => `${name} ${setupLabel(name)}`),
     ].some((v) => typeof v === 'string' && v.toLowerCase().includes(q));
@@ -443,7 +445,7 @@ export default function TradeJournal() {
       if (filters.strategy && t.strategy !== filters.strategy) return false;
       if (filters.setup && !effectiveSetups(t).includes(filters.setup)) return false;
       if (filters.timeframe && (filters.timeframe === 'N/A' ? !!t.timeframe : t.timeframe !== filters.timeframe)) return false;
-      if (filters.tag && !(Array.isArray(t.tags) ? t.tags : []).some((tag) => typeof tag === 'string' && tag.trim() === String(filters.tag).trim())) return false;
+      if (filters.tag && !asStringList(t.tags).some((tag) => tag === String(filters.tag).trim())) return false;
       if (filters.mistake && !tradeHasMistake(t, filters.mistake)) return false;
       if (filters.customField && !tradeMatchesCustom(t, filters.customField, filters.customValue)) return false;
       if (filters.month && monthKey(t) !== filters.month) return false;

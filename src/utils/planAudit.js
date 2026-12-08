@@ -1,5 +1,6 @@
 import { MISTAKE_LABELS } from './constants';
 import { isClosedTrade, localDayKey, winRateOf } from './calculations';
+import { asStringList } from './tradeLists';
 
 // A rule needs at least this many trades on the offending side before we let it
 // become a finding. Below it the rule still ships, marked thin.
@@ -197,7 +198,7 @@ export function auditPlan(plan, allTrades, { accountBalance = 0 } = {}) {
   // to match is reported as unmatched rather than quietly dropped.
   const mistakeAgg = new Map();
   for (const t of trades) {
-    for (const key of t.mistakes || []) {
+    for (const key of asStringList(t.mistakes)) {
       const cur = mistakeAgg.get(key) || { trades: 0, pnl: 0 };
       cur.trades += 1;
       cur.pnl += pnlOf(t);

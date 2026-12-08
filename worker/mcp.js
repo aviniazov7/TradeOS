@@ -28,7 +28,7 @@ const TOOLS = [
   },
   {
     name: 'add_trade',
-    description: 'Add one trade to a live journal owned by the API key. Backtest journals are read-only: a backtest journal id or name is not found and nothing is written. Validation and stored fields match POST /api/v1/trades: pnl, netPnl, pnlPercent, result, position size, margin, and a derived risk amount when entry, stop, and size can price it. P&L is computed from prices and fees. pnlFromExchange is not accepted. Only the properties listed in this schema are accepted. Pass journalId or journal (the journal name, or its id). One of them is required — omitting both is rejected and does not guess a journal. Also required: pair, direction (long or short), entryPrice, quantity. status may be omitted — an exit price closes the trade, partial exits become partial, otherwise the trade stays open. fees default to 0 and leverage to 1 (crypto and stocks). Futures (assetClass futures_cme) need contract.contracts, contract.pointValue, and contract.tickSize. Optional custom is an object of field id to string or number, checked against the user\'s settings/customTradeFields definitions. Unknown ids and values that do not match a field are rejected. Omit custom for a trade with no answers. Pass idempotencyKey (8–128 printable characters) to make a retry return the original trade instead of writing another one. A shared journal does not include custom.',
+    description: 'Add one trade to a live journal owned by the API key. Backtest journals are read-only: a backtest journal id or name is not found and nothing is written. Validation and stored fields match POST /api/v1/trades: pnl, netPnl, pnlPercent, result, position size, margin, and a derived risk amount when entry, stop, and size can price it. P&L is computed from prices and fees. pnlFromExchange is not accepted. Only the properties listed in this schema are accepted. Pass journalId or journal (the journal name, or its id). One of them is required — omitting both is rejected and does not guess a journal. Also required: pair, direction (long or short), entryPrice, quantity. status may be omitted — an exit price closes the trade, partial exits become partial, otherwise the trade stays open. fees default to 0 and leverage to 1 (crypto and stocks). Futures (assetClass futures_cme) need contract.contracts, contract.pointValue, and contract.tickSize. mistakes accepts a string, a comma-separated string, or an array of strings and is stored as an array. Optional custom is an object of field id to string or number, checked against the user\'s settings/customTradeFields definitions. Unknown ids and values that do not match a field are rejected. Omit custom for a trade with no answers. Pass idempotencyKey (8–128 printable characters) to make a retry return the original trade instead of writing another one. A shared journal does not include custom.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -53,6 +53,11 @@ const TOOLS = [
         notes: { type: 'string' },
         entryReason: { type: 'string' },
         tags: { type: 'array', items: { type: 'string' } },
+        mistakes: {
+          description: 'Mistake labels. A string, a comma-separated string, or an array of strings. Stored as an array of trimmed strings. null or an empty string stores an empty list.',
+          type: ['string', 'array', 'null'],
+          items: { type: 'string' },
+        },
         contract: {
           type: 'object',
           description: 'Required when assetClass is futures_cme.',
@@ -75,7 +80,7 @@ const TOOLS = [
   },
   {
     name: 'update_trade',
-    description: 'Update one live trade owned by the API key. Same checks as PATCH /api/v1/trades/{id}. Backtest trades are read-only: a backtest trade id is not found and is not modified. id is required. Every other argument is optional and partial: omitted fields stay as stored. Only the properties listed here are accepted. id and createdAt cannot be changed. Sending no field besides id is rejected. Validation matches add_trade (types, ranges, futures contract). The Worker recomputes pnl, netPnl, pnlPercent, result, position size, margin, and R from the merged trade, and sets updatedAt. Another user\'s id is not found. Pass journalId or journal only when moving the trade to another live journal you own. A backtest journal is not a valid destination. custom replaces the whole answer map and is checked against the user\'s defined fields. Omit custom to keep the stored answers. {} clears them. A shared journal does not include custom.',
+    description: 'Update one live trade owned by the API key. Same checks as PATCH /api/v1/trades/{id}. Backtest trades are read-only: a backtest trade id is not found and is not modified. id is required. Every other argument is optional and partial: omitted fields stay as stored. Only the properties listed here are accepted. id and createdAt cannot be changed. Sending no field besides id is rejected. Validation matches add_trade (types, ranges, futures contract). mistakes, when sent, replaces the stored list: a string, a comma-separated string, or an array of strings is stored as an array. Omit mistakes to keep the stored labels. A legacy string is rewritten as an array the next time the trade is saved. The Worker recomputes pnl, netPnl, pnlPercent, result, position size, margin, and R from the merged trade, and sets updatedAt. Another user\'s id is not found. Pass journalId or journal only when moving the trade to another live journal you own. A backtest journal is not a valid destination. custom replaces the whole answer map and is checked against the user\'s defined fields. Omit custom to keep the stored answers. {} clears them. A shared journal does not include custom.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -101,6 +106,11 @@ const TOOLS = [
         notes: { type: 'string' },
         entryReason: { type: 'string' },
         tags: { type: 'array', items: { type: 'string' } },
+        mistakes: {
+          description: 'Replaces the mistake list. A string, a comma-separated string, or an array of strings. Stored as an array. null or "" clears it. Omit to leave the stored labels unchanged, except a legacy string is rewritten as an array on this write.',
+          type: ['string', 'array', 'null'],
+          items: { type: 'string' },
+        },
         contract: {
           type: 'object',
           description: 'Required when assetClass is futures_cme.',

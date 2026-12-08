@@ -4,6 +4,7 @@ import { useUserStrategies } from '../../hooks/useUserStrategies';
 import { TAG_LABELS } from '../../utils/constants';
 import { mistakeLabel } from '../../utils/tagMistakeStats';
 import { effectiveSetups, setupLabel } from '../../utils/setupStats';
+import { asStringList } from '../../utils/tradeLists';
 import SelectDropdown from '../shared/SelectDropdown';
 import DateField from '../shared/DateField';
 
@@ -54,8 +55,7 @@ export default function TradeFilters({ filters, onChange, trades = [] }) {
   const allTags = useMemo(() => {
     const tagSet = new Set();
     trades.forEach((t) => {
-      const tags = Array.isArray(t.tags) ? t.tags : [];
-      tags.forEach((tag) => tagSet.add(tag));
+      asStringList(t.tags).forEach((tag) => tagSet.add(tag));
     });
     return [...tagSet].sort();
   }, [trades]);

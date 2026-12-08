@@ -16,6 +16,7 @@ import StrategySelector from '../shared/StrategySelector';
 import MultiSelector from '../shared/MultiSelector';
 import { MISTAKE_LABELS, TAG_LABELS, SESSIONS, getContractSpec, instrumentMenuOptions, DEFAULT_LEVERAGE, TRIGGER_LABELS } from '../../utils/constants';
 import { tradeSetups } from '../../utils/setupStats';
+import { asList, asStringList } from '../../utils/tradeLists';
 import { MAX_TRADE_CHART_LINKS, chartLinksForEditor, chartLinksToSave } from '../../utils/tradingViewLink';
 import { useUserStrategies } from '../../hooks/useUserStrategies';
 import { useUserTimeframes } from '../../hooks/useUserTimeframes';
@@ -388,7 +389,7 @@ function TradeForm({
       // carry a contract count so the editor shows contracts, not percent.
       const isFuturesTrade = trade.assetClass === 'futures_cme';
       const totalQty = parseFloat(trade.quantity) > 0 ? parseFloat(trade.quantity) : storedQty;
-      const fromExits = (trade.exits || []).map(e => {
+      const fromExits = asList(trade.exits).map(e => {
         const date = parseDate(e.date);
         return {
           price: String(e.price),
@@ -405,7 +406,7 @@ function TradeForm({
           kind: e.kind === 'stop' || e.kind === 'price' ? e.kind : '',
         };
       });
-      const fromTps = (trade.tps || []).map(p => ({ price: String(p), percent: '', contracts: '', quantity: '', date: null, dateEdited: false, kind: '' }));
+      const fromTps = asList(trade.tps).map(p => ({ price: String(p), percent: '', contracts: '', quantity: '', date: null, dateEdited: false, kind: '' }));
       let loadedAdditionalExits = fromExits.length || fromTps.length
         ? [...fromExits, ...fromTps]
         : parseFloat(trade.exitPrice) > 0
@@ -486,9 +487,9 @@ function TradeForm({
         // Trim float noise (e.g. an exchange-summed 5.07900000003) so the
         // input shows a clean 5.079 instead of a 12-digit number.
         fees: Number.isFinite(+trade.fees) && trade.fees !== '' ? +(+trade.fees).toPrecision(10) : '',
-        tags: trade.tags ?? [],
+        tags: asStringList(trade.tags),
         setups: tradeSetups(trade),
-        mistakes: trade.mistakes ?? [],
+        mistakes: asStringList(trade.mistakes),
         custom: customFormState(trade.custom, customFieldsRef.current),
         chartLinks: chartLinksForEditor(trade),
         entryDate: parseDate(trade.entryDate),
@@ -777,7 +778,7 @@ function TradeForm({
   // Scale-in aggregate: size-weighted average entry + total size. With no
   // scale-ins it is exactly the first fill, so single-entry trades are
   // computed and stored precisely as before.
-  const validScaleIns = useMemo(() => form.scaleIns
+  const validScaleIns = useMemo(() => asList(form.scaleIns)
     .map((a) => ({
       price: parseFloat(a.price),
       quantity: isFutures ? parseInstrumentSize(a.size, contractSpec) : (parseFloat(a.size) || 0),
@@ -870,7 +871,7 @@ function TradeForm({
   // untouched used to flip it to 'open' and recompute its P&L to 0. While the
   // user hasn't recorded any exit, it stays closed with its stored P&L.
   const keepsImportedClose = !!trade && isClosedTrade(trade)
-    && !(trade.exits?.length) && !(parseFloat(trade.exitPrice) > 0)
+    && !asList(trade.exits).length && !(parseFloat(trade.exitPrice) > 0)
     && additionalExitsPercent === 0;
 
   const currentStatus = useMemo(() => {
@@ -1052,7 +1053,7 @@ function TradeForm({
   const riskHasContent = (parseFloat(form.stopLoss) > 0) || feesNum > 0 || form.scaleIns.length > 0;
   const riskOpen = riskOpenState ?? (!!trade && riskHasContent);
   const exitsOpen = exitsOpenState ?? (form.additionalExits.length > 0 || closeKind === 'stop');
-  const filledChartLinks = (form.chartLinks || []).map((link) => String(link || '').trim()).filter(Boolean).length;
+  const filledChartLinks = asList(form.chartLinks).map((link) => String(link || '').trim()).filter(Boolean).length;
   const customFilled = customFields.some((field) => String(form.custom?.[field.id] || '').trim());
   const journalHasContent = !!(form.entryReason?.trim() || form.notes?.trim() || form.tags?.length || form.mistakes?.length
     || filledChartLinks || customFilled || MENTAL_RATINGS.some((r) => form[r.key] !== 3));
@@ -1362,7 +1363,7 @@ function TradeForm({
           checklist: form.planId ? checklistRows : null,
           checklistAdherence: form.planId ? adherencePct : null,
         } : {}),
-        tags: form.tags || [],
+        tags: asStringList(form.tags),
         // The form no longer edits setups. An older trade keeps the list it
         // already stored. A new trade stores an empty list; readers use
         // `trigger` when that list is empty.
@@ -1376,7 +1377,7 @@ function TradeForm({
         notes: form.notes,
         emotionBefore: form.emotionBefore,
         emotionAfter: form.emotionAfter,
-        mistakes: form.mistakes,
+        mistakes: asStringList(form.mistakes),
         session: form.session || '',
         ...savedLinks.fields,
         // Preserve original source — don't overwrite exchange trades with 'manual'
