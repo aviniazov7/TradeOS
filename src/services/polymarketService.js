@@ -1,7 +1,11 @@
 // Polymarket public-data client (read-only, no auth, no private keys).
 // The Data API sends `access-control-allow-origin: *`, so the browser calls it
-// directly. The API returns camelCase; we normalize to a stable internal shape
-// here so the rest of the app never depends on their field names — and we
+// directly. Data API v1 was retired (every v1 path answers 410). v2 lives under
+// /v2, returns snake_case rows wrapped in { data, pagination }, and pages with
+// an opaque `cursor` (no `offset`). Gamma is unchanged and still camelCase.
+// We normalize to a stable internal shape here so the rest of the app never
+// depends on their field names (each reader also accepts the old camelCase
+// name, which the live socket still uses) — and we
 // sanitize every external URL (image/link) through the app's safeHttpUrl guard
 // at this boundary, so nothing downstream ever renders a raw untrusted url.
 import { POLYMARKET as C } from '../config/polymarket';
@@ -16,93 +20,118 @@ async function getJson(url, { signal } = {}) {
   return res.json();
 }
 
+const DATA_V2 = () => `${C.DATA_API}/v2`;
+
+// v2 wraps rows in { data: [...] }. A bare array is accepted too.
+export function dataRows(body) {
+  if (Array.isArray(body)) return body;
+  return Array.isArray(body?.data) ? body.data : [];
+}
+
+function nextCursorOf(body) {
+  const c = body?.pagination?.next_cursor;
+  return typeof c === 'string' && c ? c : null;
+}
+
+// First present value among snake_case / camelCase spellings.
+function pick(o, ...keys) {
+  for (const k of keys) {
+    if (o?.[k] !== undefined && o[k] !== null) return o[k];
+  }
+  return undefined;
+}
+const pickStr = (o, ...keys) => {
+  const v = pick(o, ...keys);
+  return typeof v === 'string' && v ? v : null;
+};
+
+const walletOf = (r) => pick(r, 'user_id', 'proxy_wallet', 'proxyWallet');
+
 function normalizeLeaderboardRow(r) {
-  // userName is often just the wallet address with a suffix — treat that as "no name".
-  const uname = typeof r.userName === 'string' ? r.userName : '';
+  // The user name is often just the wallet address with a suffix — treat that as "no name".
+  const uname = pickStr(r, 'user_name', 'userName') || '';
   const hasRealName = uname && !uname.toLowerCase().startsWith('0x');
   return {
     rank: Number(r.rank) || null,
-    wallet: r.proxyWallet,
+    wallet: walletOf(r),
     name: hasRealName ? uname : null,
-    xUsername: r.xUsername || null,
-    verified: !!r.verifiedBadge,
-    volume: Number(r.vol) || 0,
+    xUsername: pickStr(r, 'x_username', 'xUsername'),
+    verified: !!pick(r, 'verified', 'verifiedBadge'),
+    volume: Number(pick(r, 'volume', 'vol')) || 0,
     pnl: Number(r.pnl) || 0,
-    profileImage: safeHttpUrl(r.profileImage) || null,
+    profileImage: safeHttpUrl(pick(r, 'profile_image', 'profileImage')) || null,
   };
 }
 
-// Leaderboard is hard-capped at 50 rows/call — paginate via offset up to `top`.
-// Drops malformed wallets and de-dupes by wallet (defensive: keeps React keys
-// unique even if a wallet surfaces on two pages).
-export async function fetchLeaderboard({ top = C.LEADERBOARD_TOP, from = 0, category = 'overall', signal } = {}) {
-  const pages = Math.ceil((top - from) / C.LEADERBOARD_PAGE);
-  const seen = new Set();
-  const out = [];
-  for (let p = 0; p < pages; p++) {
-    const offset = from + p * C.LEADERBOARD_PAGE;
-    const limit = Math.min(C.LEADERBOARD_PAGE, top - offset);
-    if (limit <= 0) break;
-    const url = `${C.DATA_API}/v1/leaderboard`
-      + `?timePeriod=${C.TIME_PERIOD}&orderBy=PNL&limit=${limit}&offset=${offset}`
+// One leaderboard page. Pass the previous page's `nextCursor` to continue;
+// v2 has no offset. Drops malformed wallets and de-dupes by wallet (keeps
+// React keys unique). `nextCursor` is null at the end of the board.
+export async function fetchLeaderboard({ category = 'overall', limit = C.LEADERBOARD_PAGE, cursor = null, signal } = {}) {
+  const url = cursor
+    ? `${DATA_V2()}/leaderboard?cursor=${encodeURIComponent(cursor)}`
+    : `${DATA_V2()}/leaderboard?timePeriod=${C.TIME_PERIOD}&orderBy=PNL&limit=${limit}`
       + `&category=${encodeURIComponent(category)}`;
-    const rows = await getJson(url, { signal }); // sequential: offset pagination
-    if (!Array.isArray(rows) || rows.length === 0) break;
-    for (const r of rows) {
-      if (!isAddress(r.proxyWallet) || seen.has(r.proxyWallet)) continue;
-      seen.add(r.proxyWallet);
-      out.push(normalizeLeaderboardRow(r));
-    }
-    if (rows.length < limit) break; // reached the end
+  const body = await getJson(url, { signal });
+  const seen = new Set();
+  const rows = [];
+  for (const r of dataRows(body)) {
+    const wallet = walletOf(r);
+    if (!isAddress(wallet) || seen.has(wallet)) continue;
+    seen.add(wallet);
+    rows.push(normalizeLeaderboardRow(r));
   }
-  return out;
+  return { rows, nextCursor: nextCursorOf(body) };
 }
 
-function normalizePosition(p) {
+// v2 renames: current_size, current_price, entry_cost_usdc (cost of the
+// size still held, v1 initialValue) and unrealized_pnl (v1 cashPnl).
+export function normalizePosition(p) {
   return {
-    wallet: p.proxyWallet,
-    conditionId: p.conditionId,
-    title: p.title || p.slug || '—',
-    slug: p.slug || null,
-    eventSlug: p.eventSlug || null,
+    wallet: pick(p, 'proxy_wallet', 'proxyWallet'),
+    conditionId: pick(p, 'condition_id', 'conditionId'),
+    title: pickStr(p, 'title') || pickStr(p, 'slug') || '—',
+    slug: pickStr(p, 'slug'),
+    eventSlug: pickStr(p, 'event_slug', 'eventSlug'),
     icon: safeHttpUrl(p.icon) || null,
-    outcome: p.outcome,
-    size: Number(p.size) || 0,
-    avgPrice: Number(p.avgPrice) || 0,
-    curPrice: Number(p.curPrice) || 0,
-    initialValue: Number(p.initialValue) || 0,
-    currentValue: Number(p.currentValue) || 0,
-    cashPnl: Number(p.cashPnl) || 0,
-    percentPnl: Number(p.percentPnl) || 0,
-    realizedPnl: Number(p.realizedPnl) || 0,
+    outcome: pickStr(p, 'outcome'),
+    size: Number(pick(p, 'current_size', 'size')) || 0,
+    avgPrice: Number(pick(p, 'avg_price', 'avgPrice')) || 0,
+    curPrice: Number(pick(p, 'current_price', 'curPrice')) || 0,
+    initialValue: Number(pick(p, 'entry_cost_usdc', 'initialValue')) || 0,
+    currentValue: Number(pick(p, 'current_value', 'currentValue')) || 0,
+    cashPnl: Number(pick(p, 'unrealized_pnl', 'cashPnl')) || 0,
+    percentPnl: Number(pick(p, 'percent_pnl', 'percentPnl')) || 0,
+    realizedPnl: Number(pick(p, 'realized_pnl', 'realizedPnl')) || 0,
     redeemable: !!p.redeemable,
-    endDate: p.endDate || null,
+    endDate: pickStr(p, 'end_date', 'endDate'),
   };
 }
 
 // Current open/closed positions for a wallet — the rich per-market detail.
 export async function fetchPositions(wallet, { limit = 100, signal } = {}) {
   if (!isAddress(wallet)) return [];
-  const url = `${C.DATA_API}/positions?user=${encodeURIComponent(wallet)}&limit=${limit}`;
-  const rows = await getJson(url, { signal });
-  return (Array.isArray(rows) ? rows : []).map(normalizePosition);
+  const url = `${DATA_V2()}/positions?user=${encodeURIComponent(wallet)}&limit=${limit}`;
+  return dataRows(await getJson(url, { signal })).map(normalizePosition);
 }
 
-function normalizeActivity(a) {
+export function normalizeActivity(a) {
+  const tx = pickStr(a, 'transaction_hash', 'transactionHash');
+  const conditionId = pick(a, 'condition_id', 'conditionId');
+  const outcomeIndex = pick(a, 'outcome_index', 'outcomeIndex') ?? null;
   return {
-    id: a.transactionHash ? `${a.transactionHash}-${a.conditionId}-${a.outcomeIndex ?? ''}` : `${a.conditionId}-${a.timestamp}`,
-    type: a.type || 'TRADE',        // TRADE / REDEEM / SPLIT / MERGE …
-    side: a.side || null,           // BUY / SELL
+    id: tx ? `${tx}-${conditionId}-${outcomeIndex ?? ''}` : `${conditionId}-${a.timestamp}`,
+    type: pickStr(a, 'type') || 'TRADE', // TRADE / REDEEM / SPLIT / MERGE …
+    side: pickStr(a, 'side'),            // BUY / SELL (v2 sends '' for a redeem)
     size: Number(a.size) || 0,
     price: Number(a.price) || 0,
-    usdcSize: Number(a.usdcSize) || 0,
-    title: a.title || a.slug || '—',
-    slug: a.slug || null,
-    eventSlug: a.eventSlug || null,
+    usdcSize: Number(pick(a, 'usdc_size', 'usdcSize')) || 0,
+    title: pickStr(a, 'title') || pickStr(a, 'slug') || '—',
+    slug: pickStr(a, 'slug'),
+    eventSlug: pickStr(a, 'event_slug', 'eventSlug'),
     icon: safeHttpUrl(a.icon) || null,
-    outcome: a.outcome || null,
-    outcomeIndex: a.outcomeIndex ?? null,
-    conditionId: a.conditionId,
+    outcome: pickStr(a, 'outcome'),
+    outcomeIndex,
+    conditionId,
     timestamp: Number(a.timestamp) || 0, // unix seconds
   };
 }
@@ -111,9 +140,8 @@ function normalizeActivity(a) {
 // actually trades, not just what it holds now.
 export async function fetchActivity(wallet, { limit = 100, signal } = {}) {
   if (!isAddress(wallet)) return [];
-  const url = `${C.DATA_API}/activity?user=${encodeURIComponent(wallet)}&limit=${limit}`;
-  const rows = await getJson(url, { signal });
-  return (Array.isArray(rows) ? rows : []).map(normalizeActivity);
+  const url = `${DATA_V2()}/activity?user=${encodeURIComponent(wallet)}&limit=${limit}`;
+  return dataRows(await getJson(url, { signal })).map(normalizeActivity);
 }
 
 function parseJsonArray(v) {
@@ -177,19 +205,24 @@ export async function fetchMarketByCondition(conditionId, { signal } = {}) {
 // The raw holder rows carry profile fields; keep only what we render.
 export async function fetchHolders(conditionId, { signal } = {}) {
   if (!isConditionId(conditionId)) return [];
-  const url = `${C.DATA_API}/holders?market=${conditionId}&limit=20`;
-  const rows = await getJson(url, { signal });
-  return (Array.isArray(rows) ? rows : []).map((t) => ({
-    token: t.token,
+  // v2 filters by `condition` (v1 used `market`).
+  const url = `${DATA_V2()}/holders?condition=${conditionId}&limit=20`;
+  return dataRows(await getJson(url, { signal })).map((t) => ({
+    token: pick(t, 'token_id', 'token'),
     holders: (Array.isArray(t.holders) ? t.holders : [])
-      .filter((h) => isAddress(h.proxyWallet))
-      .map((h) => ({
-        wallet: h.proxyWallet,
-        name: h.name || h.pseudonym || null,
-        profileImage: safeHttpUrl(h.profileImageOptimized || h.profileImage) || null,
-        amount: Number(h.amount) || 0,
-        outcomeIndex: Number.isInteger(h.outcomeIndex) ? h.outcomeIndex : null,
-      })),
+      .filter((h) => isAddress(pick(h, 'proxy_wallet', 'proxyWallet')))
+      .map((h) => {
+        const outcomeIndex = pick(h, 'outcome_index', 'outcomeIndex');
+        return {
+          wallet: pick(h, 'proxy_wallet', 'proxyWallet'),
+          name: pickStr(h, 'name') || pickStr(h, 'pseudonym'),
+          profileImage: safeHttpUrl(
+            pickStr(h, 'profile_image_optimized', 'profileImageOptimized') || pickStr(h, 'profile_image', 'profileImage'),
+          ) || null,
+          amount: Number(h.amount) || 0,
+          outcomeIndex: Number.isInteger(outcomeIndex) ? outcomeIndex : null,
+        };
+      }),
   }));
 }
 
@@ -199,25 +232,30 @@ export function marketUrl(eventSlug, slug) {
   return s ? `https://polymarket.com/event/${encodeURIComponent(s)}` : null;
 }
 
-function normalizeTrade(t) {
+export function normalizeTrade(t) {
   const size = Number(t.size) || 0;
   const price = Number(t.price) || 0;
+  const wallet = pick(t, 'proxy_wallet', 'proxyWallet');
+  const conditionId = pick(t, 'condition_id', 'conditionId');
+  const side = pickStr(t, 'side');
+  const name = pickStr(t, 'name');
   return {
     // txHash makes fills unique — a whale sweep split across fills in the same
     // second/side would otherwise collapse into one row in the radar's dedup.
-    id: `${t.transactionHash || 'n'}-${t.proxyWallet}-${t.conditionId}-${t.timestamp}-${t.side}-${t.size}`,
-    wallet: t.proxyWallet,
-    name: (typeof t.name === 'string' && t.name && !t.name.toLowerCase().startsWith('0x')) ? t.name : null,
-    side: t.side || null,               // BUY / SELL
+    // Same format as the live socket's id (polymarketLive.js), so they dedup.
+    id: `${pickStr(t, 'transaction_hash', 'transactionHash') || 'n'}-${wallet}-${conditionId}-${t.timestamp}-${side}-${size}`,
+    wallet,
+    name: name && !name.toLowerCase().startsWith('0x') ? name : null,
+    side,                               // BUY / SELL
     size,
     price,
-    usd: size * price,                  // /trades has no usdcSize — derive it
-    title: t.title || t.slug || '—',
-    slug: t.slug || null,
-    eventSlug: t.eventSlug || null,
+    usd: size * price,                  // /trades has no usdc size — derive it
+    title: pickStr(t, 'title') || pickStr(t, 'slug') || '—',
+    slug: pickStr(t, 'slug'),
+    eventSlug: pickStr(t, 'event_slug', 'eventSlug'),
     icon: safeHttpUrl(t.icon) || null,
-    outcome: t.outcome || null,
-    conditionId: t.conditionId,
+    outcome: pickStr(t, 'outcome'),
+    conditionId,
     timestamp: Number(t.timestamp) || 0,
   };
 }
@@ -225,9 +263,8 @@ function normalizeTrade(t) {
 // The live tape — recent trades across all of Polymarket (the whale radar
 // polls this and filters by $ size client-side).
 export async function fetchTrades({ limit = 100, signal } = {}) {
-  const url = `${C.DATA_API}/trades?limit=${limit}`;
-  const rows = await getJson(url, { signal });
-  return (Array.isArray(rows) ? rows : [])
+  const url = `${DATA_V2()}/trades?limit=${limit}`;
+  return dataRows(await getJson(url, { signal }))
     .map(normalizeTrade)
     .filter((t) => isAddress(t.wallet));
 }

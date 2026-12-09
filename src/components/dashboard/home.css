@@ -1,12 +1,15 @@
 /* Home screen. Scoped so the rest of the app keeps its current surfaces
    and only picks up the shared colour tokens. */
 
+/* Full width of the content area on desktop, like the journal and the
+   other pages. It used to stop at 1320px and centre, which left a narrow
+   column with wide empty margins on large screens. */
 .home-dash {
   display: flex;
   flex-direction: column;
   gap: 20px;
-  max-width: 1320px;
-  margin-inline: auto;
+  width: 100%;
+  min-width: 0;
   overflow-x: clip;
   color: var(--text-primary);
 }
@@ -745,6 +748,11 @@
   animation: home-pulse 1.4s ease-in-out infinite;
 }
 @keyframes home-pulse { 50% { opacity: 0.55; } }
+
+/* Very wide screens: one more journal column so cards keep a sane width. */
+@media (min-width: 1680px) {
+  .home-dash .journal-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 
 @media (max-width: 1080px) {
   .home-dash .quick-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }

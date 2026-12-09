@@ -13,7 +13,7 @@ import {
 import { decodeHtmlEntities } from '../src/utils/htmlEntities.js';
 import { httpsUrl } from '../src/utils/urls.js';
 import {
-  bybitWalletEquity, classifyExchangeAuthError, mexcStopsByPosition, mexcEntryTypeByPosition, mexcOrderKind, mexcExitsByPosition,
+  bybitWalletSummary, classifyExchangeAuthError, mexcStopsByPosition, mexcEntryTypeByPosition, mexcOrderKind, mexcExitsByPosition,
   enrichWithOrders, okxOrderRow, okxStopRow, bitgetOrderRow, bitgetStopRow, mexcCronOpen, mexcCronClosed,
   normalizeMexcClosed, normalizeOkxClosed, normalizeOkxOpen, normalizeBitgetClosed,
   normalizeBybitOpen, normalizeMexcOpen, normalizeBitgetOpen,
@@ -55,7 +55,7 @@ import { handleOpenOrdersRoute } from './openOrders.js';
 import { handleCoinGecko } from './coingeckoProxy.js';
 import { verifyExchangeKeyReadOnly, KeyPermissionError, STORABLE_EXCHANGES } from './exchangeKeyPermissions.js';
 import { exchangeConnectBody } from '../src/utils/exchangeConnectErrors.js';
-import { NEWS_FEEDS, parseRssItems, handleNewsFeed, collectNewsFeed } from './newsFeed.js';
+import { NEWS_FEEDS, NEWS_MARKETS, DIGEST_MARKETS, normalizeNewsMarket, parseRssItems, handleNewsFeed, collectNewsFeed, pickDigestHeadlines, storyAssets } from './newsFeed.js';
 import { digestFromArticles } from './newsDigestFallback.js';
 import { resolveCryptoQuotes } from './cryptoQuotes.js';
 import { safeNotificationPath } from './pushNavigate.js';
@@ -63,6 +63,8 @@ import { parseAltcoinSeasonIndex } from './altcoinSeason.js';
 import { handlePublicApi } from './publicApi.js';
 import { handleJournalShare, bindPendingJournalShares, purgeUserJournalShares } from './journalShare.js';
 import { handleMcp } from './mcp.js';
+import { handleInsiderLatest } from './insiderTrades.js';
+import { parseStockSymbols, stockQuoteFromChart } from './stockQuotes.js';
 import {
   GUIDANCE_COACH_IDENTITY, GUIDANCE_COUPON_DESCRIPTION, GUIDANCE_WYCKOFF_IDENTITY,
 } from '../src/utils/guidanceName.js';
@@ -3384,7 +3386,6 @@ async function handleAIProjectDescription(request, env, cors) {
 // the browser calling rss2json.
 
 const NEWS_DIGEST_REFRESH_MIN = 30;
-const NEWS_MAX_HEADLINES = 60;   // cap what we send to the model
 const NEWS_MAX_AGE_HOURS = 24;   // ignore older items
 
 const NEWS_EDITOR_BASE = `אתה עורך חדשות בכיר בדסק שוקי הון. תקבל רשימת כותרות (JSON) שנאספו ממספר אתרי חדשות ב-24 השעות האחרונות.
@@ -3412,7 +3413,20 @@ const NEWS_EDITOR_PROMPTS = {
 ספציפית לשוק המניות:
 - impact: "high" רק לאירוע שבאמת מזיז שוק (החלטת ריבית/פד, דוח של ענקית טק, מיזוג גדול, נתון מאקרו מפתיע, קריסה). אחרת "medium".
 - category: אחת מ: "מאקרו", "דוחות", "שוק", "טכנולוגיה", "רגולציה", "סחורות".`,
+  all: `${NEWS_EDITOR_BASE}
+
+ספציפית לשוק ההון כולו (מניות, קריפטו, זהב וסחורות, אג"ח וריבית, מט"ח):
+- לכל כותרת יש שדה assets עם סוגי הנכסים שהיא נוגעת בהם.
+- בחר 8-10 סיפורים. אם יש סיפור חשוב בסוג נכס שלא מיוצג, העדף אותו על פני סיפור חמישי מאותו סוג.
+- impact: "high" רק לאירוע שבאמת מזיז שוק (החלטת ריבית, נתון מאקרו מפתיע, דוח של ענקית, רגולציה, ETF, פריצה גדולה, זינוק חד בנפט או בזהב). אחרת "medium".
+- category: אחת מ: "מאקרו", "ריבית", "מניות", "דוחות", "קריפטו", "סחורות", "מט"ח", "רגולציה", "טכנולוגיה".`,
 };
+
+// The whole-market digest asks for more stories so each asset filter on the
+// page still has something to show.
+const NEWS_DIGEST_STORY_CAP = { all: 10 };
+const NEWS_DIGEST_MAX_TOKENS = { all: 1800 };
+
 
 async function buildNewsDigest(env, market) {
   const feeds = NEWS_FEEDS[market] || [];
@@ -3440,21 +3454,17 @@ async function buildNewsDigest(env, market) {
     }));
 
     const cutoff = Date.now() - NEWS_MAX_AGE_HOURS * 3600_000;
-    const headlines = results
-      .filter((r) => r.status === 'fulfilled')
-      .flatMap((r) => r.value)
-      .filter((it) => {
-        const t = Date.parse(it.pubDate);
-        return !Number.isFinite(t) || t >= cutoff; // keep items with unparseable dates
-      })
-      .sort((a, b) => (Date.parse(b.pubDate) || 0) - (Date.parse(a.pubDate) || 0))
-      .slice(0, NEWS_MAX_HEADLINES);
+    const headlines = pickDigestHeadlines(
+      results.filter((r) => r.status === 'fulfilled').map((r) => r.value),
+      { cutoff },
+    );
     if (headlines.length < 5) return null; // most feeds down — keep the old digest
 
     const modelInput = headlines.map((h, i) => ({
       id: i,
       title: h.title.slice(0, 200),
       source: h.sourceLabel,
+      ...(market === 'all' ? { assets: h.assets || [] } : {}),
     }));
 
     const groqRes = await fetch(GROQ_URL, {
@@ -3468,7 +3478,7 @@ async function buildNewsDigest(env, market) {
           { role: 'user', content: JSON.stringify(modelInput) },
         ],
         temperature: 0.3,
-        max_tokens: 1200,
+        max_tokens: NEWS_DIGEST_MAX_TOKENS[market] || 1200,
         response_format: { type: 'json_object' },
       }),
     });
@@ -3483,7 +3493,7 @@ async function buildNewsDigest(env, market) {
 
     // Map the model's headline ids back to real links ourselves — the model
     // never sees URLs, so it can't hallucinate them.
-    const stories = rawStories.slice(0, 8).map((s) => {
+    const stories = rawStories.slice(0, NEWS_DIGEST_STORY_CAP[market] || 8).map((s) => {
       const ids = (Array.isArray(s.ids) ? s.ids : [])
         .map(Number) // LLMs in JSON mode drift to "3" — coerce before validating
         .filter((i) => Number.isInteger(i) && i >= 0 && i < headlines.length);
@@ -3493,6 +3503,7 @@ async function buildNewsDigest(env, market) {
         why: String(s.why || '').slice(0, 240),
         impact: s.impact === 'high' ? 'high' : 'medium',
         category: String(s.category || 'שוק').slice(0, 20),
+        assets: storyAssets(headlines, ids),
         sources: ids.slice(0, 4).map((i) => ({
           label: headlines[i].sourceLabel,
           link: headlines[i].link,
@@ -3595,7 +3606,7 @@ async function loadTrustedTranslationSources(env) {
   if (TRUSTED_TR.sources && Date.now() - TRUSTED_TR.at < 120_000) return TRUSTED_TR.sources;
   const feedItems = [];
   if (typeof caches !== 'undefined') {
-    for (const market of ['crypto', 'stocks']) {
+    for (const market of NEWS_MARKETS) {
       for (const key of [
         `https://cache.tradeos.internal/news/feed?market=${market}&v=1`,
         `https://cache.tradeos.internal/news/feed-stale?market=${market}&v=1`,
@@ -3751,8 +3762,8 @@ async function handleNewsTranslate(request, env, cors) {
 // Cron hook: rebuild each market's digest when it's older than
 // NEWS_DIGEST_REFRESH_MIN. Reads only the tiny :ts keys per tick.
 async function refreshNewsDigest(env) {
-  for (const market of Object.keys(NEWS_FEEDS)) {
-    if (!NEWS_FEEDS[market].length) continue;
+  for (const market of DIGEST_MARKETS) {
+    if (!NEWS_FEEDS[market]?.length) continue;
     try {
       const ts = parseInt((await env.ALERTS_KV.get(`news:digest:${market}:ts`)) || '0', 10);
       if (ts && Date.now() - ts < NEWS_DIGEST_REFRESH_MIN * 60_000) continue;
@@ -4409,7 +4420,7 @@ async function handleRequest(request, env) {
   // AI news digest — public read of the cron-prepared KV blob. A cold key
   // does not call the model: an unauthenticated loop used to burn Groq here.
   if (request.method === 'GET' && path === '/news/digest') {
-    const market = url.searchParams.get('market') === 'stocks' ? 'stocks' : 'crypto';
+    const market = normalizeNewsMarket(url.searchParams.get('market'));
 
     // Edge cache — the digest is public non-credentialed data, so serve repeat
     // hits from Cloudflare's cache with ZERO KV reads (a scripted loop would
@@ -4671,9 +4682,7 @@ async function handleRequest(request, env) {
   // prevClose, currency, name, exchange, marketState }, ... }. Symbols are
   // shape-validated and capped so the route can't be used as an open proxy.
   if (request.method === 'GET' && path === '/stk/quotes') {
-    const wanted = [...new Set((url.searchParams.get('symbols') || '')
-      .split(',').map((s) => s.trim().toUpperCase())
-      .filter((s) => /^[A-Z0-9][A-Z0-9.\-^=]{0,14}$/.test(s)))].slice(0, 40);
+    const wanted = parseStockSymbols(url.searchParams.get('symbols'));
     if (!wanted.length) return new Response(JSON.stringify({ error: 'no valid symbols' }), { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } });
     const cache = caches.default;
     const ckey = wanted.slice().sort().join(',');
@@ -4686,35 +4695,12 @@ async function handleRequest(request, env) {
       await Promise.all(wanted.map(async (sym) => {
         try {
           const r = await fetch(
-            `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=1d&range=2d`,
+            `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=1d&range=5d`,
             { headers: { 'Accept': 'application/json', 'User-Agent': 'Mozilla/5.0' } },
           );
           if (!r.ok) return;
-          const j = await r.json();
-          const meta = j?.chart?.result?.[0]?.meta;
-          // Tel Aviv quotes come in agorot (ILA): convert to shekels.
-          const div = meta?.currency === 'ILA' ? 100 : 1;
-          const rawPrice = meta?.regularMarketPrice;
-          if (typeof rawPrice !== 'number') return;
-          const price = rawPrice / div;
-          const rawPrev = meta?.chartPreviousClose ?? meta?.previousClose;
-          const prev = typeof rawPrev === 'number' ? rawPrev / div : rawPrev;
-          // Market state from the trading-period windows Yahoo returns.
-          const now = Math.floor(Date.now() / 1000);
-          const tp = meta?.currentTradingPeriod || {};
-          let marketState = 'CLOSED';
-          if (tp.regular && now >= tp.regular.start && now < tp.regular.end) marketState = 'REGULAR';
-          else if (tp.pre && now >= tp.pre.start && now < tp.pre.end) marketState = 'PRE';
-          else if (tp.post && now >= tp.post.start && now < tp.post.end) marketState = 'POST';
-          out[sym] = {
-            price,
-            prevClose: typeof prev === 'number' ? prev : null,
-            change24h: (typeof prev === 'number' && prev > 0) ? ((price - prev) / prev) * 100 : 0,
-            currency: div === 100 ? 'ILS' : (meta?.currency || 'USD'),
-            name: meta?.shortName || meta?.longName || sym,
-            exchange: meta?.fullExchangeName || meta?.exchangeName || '',
-            marketState,
-          };
+          const quote = stockQuoteFromChart(await r.json(), sym);
+          if (quote) out[sym] = quote;
         } catch { /* skip symbol on upstream failure */ }
       }));
       if (!Object.keys(out).length) {
@@ -4731,6 +4717,9 @@ async function handleRequest(request, env) {
       return new Response(JSON.stringify({ error: err.message }), { status: 502, headers: { ...cors, 'Content-Type': 'application/json' } });
     }
   }
+
+  // Open-market insider buys and sells (SEC Form 4) for the "כסף גדול" tab.
+  if (request.method === 'GET' && path === '/insider/latest') return handleInsiderLatest(env, cors);
 
   // USD/ILS representative rates (Bank of Israel) for the tax report.
   if (request.method === 'GET' && path === '/fx/usdils') return handleFxUsdIls(url, cors);
@@ -6255,6 +6244,8 @@ async function handleRequest(request, env) {
       };
 
       let balance = 0;
+      // Only Bybit reports equity separately for now.
+      let equity = null;
 
       if (exchange === 'bybit') {
         const recvWindow = '5000';
@@ -6271,19 +6262,21 @@ async function handleRequest(request, env) {
         // CONTRACT, and UNIFIED returns nothing (or 0) for it — the card then
         // showed $0.00 for a funded account. So fall back to CONTRACT unless
         // the key itself is the problem.
+        // `balance` is the wallet balance (no unrealized P&L), the number
+        // Bybit shows as Wallet Balance. `equity` adds the open positions.
         const uni = await wallet('UNIFIED');
         const uniAuth = uni.retCode !== 0 && classifyExchangeAuthError('bybit', uni.retCode, uni.retMsg);
         if (uniAuth) throw new Error(`Bybit ${uni.retCode}: ${uni.retMsg || 'error'}`);
-        const uniEquity = uni.retCode === 0 ? bybitWalletEquity(uni.result?.list) : null;
-        if (uniEquity) {
-          balance = uniEquity;
-        } else {
+        const uniWallet = uni.retCode === 0 ? bybitWalletSummary(uni.result?.list) : null;
+        let picked = uniWallet && (uniWallet.balance || uniWallet.equity) ? uniWallet : null;
+        if (!picked) {
           const classic = await wallet('CONTRACT').catch(() => null);
-          const classicEquity = classic?.retCode === 0 ? bybitWalletEquity(classic.result?.list) : null;
-          if (classicEquity !== null) balance = classicEquity;
-          else if (uniEquity !== null) balance = uniEquity;
-          else throw new Error(`Bybit ${uni.retCode}: ${uni.retMsg || 'no wallet data'}`);
+          const classicWallet = classic?.retCode === 0 ? bybitWalletSummary(classic.result?.list) : null;
+          picked = classicWallet || uniWallet;
+          if (!picked) throw new Error(`Bybit ${uni.retCode}: ${uni.retMsg || 'no wallet data'}`);
         }
+        balance = picked.balance;
+        equity = picked.equity;
       }
 
       else if (exchange === 'mexc') {
@@ -6335,7 +6328,7 @@ async function handleRequest(request, env) {
         return new Response(JSON.stringify({ ok: false, error: 'Exchange not supported' }), { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } });
       }
 
-      return new Response(JSON.stringify({ ok: true, balance, currency: 'USD' }), { headers: { ...cors, 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify({ ok: true, balance, ...(equity != null ? { equity } : {}), currency: 'USD' }), { headers: { ...cors, 'Content-Type': 'application/json' } });
     } catch (err) {
       // `reason` (key_expired / key_invalid / ip_blocked / no_permission) lets
       // the app say "your key expired — update it" instead of a dead balance.

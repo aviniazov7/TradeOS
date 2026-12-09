@@ -1,17 +1,19 @@
 import { useCallback, useMemo } from 'react';
-import { Link } from 'react-router-dom';
 import { Sunrise, Lightbulb } from 'lucide-react';
 import JournalPage from './journal/JournalPage';
 import {
   OptionGroup, RatingScale, Field, JournalSection, Disclosure, ContextNote,
 } from './journal/JournalControls';
-import { FactGrid, Answer, SummaryStack, RulesChecklist } from './journal/JournalSummary';
-import { EMOTION_OPTIONS, emotionLabel, inputCls, focusCls } from './journal/journalUi';
+import { FactGrid, Answer, SummaryStack } from './journal/JournalSummary';
+import { EMOTION_OPTIONS, emotionLabel, inputCls } from './journal/journalUi';
 import { useMentalityJournals } from '../../hooks/useMentalityJournals';
 import { useTradingPlans } from '../../hooks/useTradingPlans';
 import { pickActivePlan } from '../../utils/pickActivePlan';
 import { useMorningRoutine } from '../../hooks/useMorningRoutine';
 import RoutineChecklist from './journal/RoutineChecklist';
+import { useMorningRules } from '../../hooks/useMorningRules';
+import PlanRulesChecklist from './journal/PlanRulesChecklist';
+import { effectiveRules } from '../../utils/morningRules';
 import {
   emptyMorningForm, morningFormFromEntry, morningPayload, MORNING_REQUIRED, rulesFromPlan, findYesterdayEntry,
   SLEEP_OPTIONS, BIAS_OPTIONS, labelOf,
@@ -21,7 +23,8 @@ import { resolveRoutineLabel, routineProgress } from '../../utils/morningRoutine
 // Morning journal — four short steps on one page:
 //   1 מצב          how I feel, readiness 1–10, sleep
 //   2 שוק ותוכנית   bias, key levels, what I'll trade, goals
-//   3 שגרה וכללים   pre-market routine + the active plan's rules
+//   3 שגרה וכללים   pre-market routine + the rules (the trader's own list,
+//                  else the active plan's)
 //   4 כוונה ליום    one intention (+ optional reminder / gratitude)
 // Saved → a completed summary with "ערוך" (see JournalPage).
 
@@ -84,7 +87,12 @@ export default function MorningJournal() {
     todayMorning, morningEntries, eveningEntries, loading, saveMorningEntry, deleteMorningEntry,
   } = useMentalityJournals();
   const { plans } = useTradingPlans();
-  const { rules, source, planName } = useMemo(() => rulesFromPlan(pickActivePlan(plans)), [plans]);
+  const planRules = useMemo(() => rulesFromPlan(pickActivePlan(plans)), [plans]);
+  const morningRules = useMorningRules();
+  const { rules, source, planName } = useMemo(
+    () => effectiveRules(morningRules.doc, planRules),
+    [morningRules.doc, planRules],
+  );
   const routine = useMorningRoutine();
   const yesterdayLesson = findYesterdayEntry(eveningEntries)?.lessonsLearned?.trim() || '';
   const routineItems = routine.ready ? routine.items : undefined;
@@ -156,20 +164,15 @@ export default function MorningJournal() {
               ))}
             </div>
           )}
-          <Field
-            label={source === 'plan' ? `כללי התוכנית${planName ? `: ${planName}` : ''}` : 'כללי מסחר'}
-            hint={source === 'plan' ? null : (
-              <>
-                כללי ברירת מחדל.{' '}
-                <Link to="/plans" className={`text-accent-primary hover:text-accent-hover rounded ${focusCls}`}>הגדר תוכנית מסחר</Link>
-                {' '}כדי לראות כאן את הכללים שלך.
-              </>
-            )}
-          >
-            {({ labelId }) => (
-              <RulesChecklist rules={rules} checked={form.rulesChecked} onChange={(v) => update('rulesChecked', v)} labelledBy={labelId} />
-            )}
-          </Field>
+          <PlanRulesChecklist
+            rules={rules}
+            source={source}
+            planName={planName}
+            checked={form.rulesChecked}
+            onCheckedChange={(v) => update('rulesChecked', v)}
+            onSave={morningRules.save}
+            disabled={!morningRules.ready || morningRules.saving}
+          />
         </JournalSection>
 
         <JournalSection id="m-intent" n={4} title="כוונה ליום" subtitle="משפט אחד שילווה אותי עד הסגירה" done={!!form.mainGoal.trim()}>

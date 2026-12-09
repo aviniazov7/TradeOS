@@ -18,6 +18,21 @@ describe('headline digest fallback', () => {
     expect(digest.stories[0].sources[0].link).toBe('https://example.com/a');
   });
 
+  it('keeps the whole-market key and each item\'s asset tags', () => {
+    const items = Array.from({ length: 12 }, (_, i) => ({
+      title: `Headline ${i}`,
+      link: `https://example.com/${i}`,
+      sourceLabel: 'Investing.com',
+      assets: i === 0 ? ['forex', 'junk', 'bonds'] : ['stocks'],
+    }));
+    const digest = digestFromArticles('all', { items });
+    expect(digest.market).toBe('all');
+    expect(digest.stories).toHaveLength(10);
+    expect(digest.stories[0].assets).toEqual(['bonds', 'forex']);
+    expect(digestFromArticles('crypto', { items }).stories).toHaveLength(6);
+    expect(digestFromArticles('other', { items }).market).toBe('crypto');
+  });
+
   it('returns null when there is nothing to show', () => {
     expect(digestFromArticles('stocks', { items: [] })).toBeNull();
     expect(digestFromArticles('stocks', null)).toBeNull();
