@@ -30,7 +30,7 @@ function render(filters, onChange = vi.fn()) {
     onChange,
     rerender: draw,
     desktop: () => el.querySelector('[data-testid="desktop-filters"]'),
-    popover: () => el.querySelector('#trade-filters-popover'),
+    row: () => el.querySelector('#trade-filters-row'),
     toggle: () => [...el.querySelector('[data-testid="desktop-filters"]').querySelectorAll('button')]
       .find((b) => b.textContent.includes('מסנן')),
     async unmount() {
@@ -45,14 +45,6 @@ function click(node) {
   act(() => { node.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); });
 }
 
-function mouseDown(node) {
-  act(() => { node.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })); });
-}
-
-function escape() {
-  act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
-}
-
 describe('desktop trade filters', () => {
   beforeAll(() => { globalThis.IS_REACT_ACT_ENVIRONMENT = true; });
   afterEach(async () => {
@@ -61,68 +53,60 @@ describe('desktop trade filters', () => {
     document.querySelectorAll('[data-popover]').forEach((n) => n.remove());
   });
 
-  it('shows only a compact "מסנן" button, no always-visible bar', () => {
+  it('shows only a compact "מסנן" button until it is opened', () => {
     render(EMPTY);
     const desktop = view.desktop();
     expect(view.toggle()).toBeTruthy();
     expect(view.toggle().getAttribute('aria-expanded')).toBe('false');
     expect(desktop.querySelector('input')).toBeNull();
     expect(desktop.textContent).not.toContain('Long');
-    expect(view.popover()).toBeNull();
+    expect(view.row()).toBeNull();
   });
 
-  it('opens the popover with search and the filters, and filters from it', () => {
+  it('opens the filters as a row beside the button, in the page flow, not floating over the table', () => {
     render(EMPTY);
     click(view.toggle());
     expect(view.toggle().getAttribute('aria-expanded')).toBe('true');
-    const pop = view.popover();
-    expect(pop).toBeTruthy();
-    expect(pop.getAttribute('role')).toBe('dialog');
-    expect(pop.querySelector('input[aria-label="חיפוש עסקאות"]')).toBeTruthy();
-    for (const label of ['Long', 'Short', 'רווח', 'הפסד', 'פתוחות', 'סגורות']) {
-      expect(pop.textContent).toContain(label);
+    const row = view.row();
+    expect(row).toBeTruthy();
+    expect(row.getAttribute('role')).toBe('group');
+    // Same line as the toggle: inside the flex row, no overlay positioning.
+    expect(row.parentElement).toBe(view.desktop());
+    expect(view.desktop().className).toContain('md:flex');
+    for (const node of [row, ...row.querySelectorAll('*')]) {
+      const cls = String(node.className || '');
+      expect(cls).not.toMatch(/\babsolute\b/);
+      expect(cls).not.toMatch(/\bz-50\b/);
     }
-    const long = [...pop.querySelectorAll('button')].find((b) => b.textContent === 'Long');
+    expect(row.querySelector('input[aria-label="חיפוש עסקאות"]')).toBeTruthy();
+    expect([...row.querySelectorAll('[role="group"]')].map((g) => g.getAttribute('aria-label')))
+      .toEqual(['כיוון', 'תוצאה', 'סטטוס']);
+    for (const label of ['Long', 'Short', 'רווח', 'הפסד', 'פתוחות', 'סגורות']) {
+      expect(row.textContent).toContain(label);
+    }
+  });
+
+  it('filters from the row and toggles a segment off on a second click', () => {
+    render(EMPTY);
+    click(view.toggle());
+    const long = [...view.row().querySelectorAll('button')].find((b) => b.textContent === 'Long');
     click(long);
-    expect(view.onChange).toHaveBeenCalledWith({ ...EMPTY, direction: 'long' });
+    expect(view.onChange).toHaveBeenLastCalledWith({ ...EMPTY, direction: 'long' });
+    view.rerender({ ...EMPTY, direction: 'long' });
+    const pressed = [...view.row().querySelectorAll('button')].find((b) => b.textContent === 'Long');
+    expect(pressed.getAttribute('aria-pressed')).toBe('true');
+    click(pressed);
+    expect(view.onChange).toHaveBeenLastCalledWith(EMPTY);
   });
 
-  it('floats on the opaque overlay surface above the table, not the see-through card surface', () => {
+  it('stays open while the user works in it and closes from the button', () => {
     render(EMPTY);
     click(view.toggle());
-    const cls = view.popover().className.split(/\s+/);
-    expect(cls).toContain('bg-bg-overlay');
-    expect(cls).not.toContain('bg-bg-secondary');
-    expect(cls).toContain('z-50');
-    expect(cls).toContain('absolute');
-  });
-
-  it('closes on a click outside and on Escape, and stays open on a click inside', () => {
-    render(EMPTY);
+    act(() => { document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    expect(view.row()).toBeTruthy();
     click(view.toggle());
-    mouseDown(view.popover());
-    expect(view.popover()).toBeTruthy();
-    mouseDown(document.body);
-    expect(view.popover()).toBeNull();
-
-    click(view.toggle());
-    expect(view.popover()).toBeTruthy();
-    escape();
-    expect(view.popover()).toBeNull();
-  });
-
-  it('stays open while a dropdown opened from it is still open', () => {
-    render(EMPTY);
-    click(view.toggle());
-    const menu = document.createElement('div');
-    menu.setAttribute('data-popover', '');
-    document.body.appendChild(menu);
-    mouseDown(menu);
-    escape();
-    expect(view.popover()).toBeTruthy();
-    menu.remove();
-    escape();
-    expect(view.popover()).toBeNull();
+    expect(view.row()).toBeNull();
   });
 
   it('counts active filters, search included, and clears them all', () => {
@@ -135,11 +119,11 @@ describe('desktop trade filters', () => {
     expect(view.onChange).toHaveBeenCalledWith(EMPTY);
   });
 
-  it('shows the timeframe, mistake and custom chips inside the popover', () => {
+  it('shows the timeframe, mistake and custom chips in the row', () => {
     const filters = { ...EMPTY, timeframe: '4H', mistake: 'fomo', customField: 'f1', customValue: 'A', customLabel: 'Grade A' };
     render(filters);
     click(view.toggle());
-    const pop = view.popover();
+    const pop = view.row();
     expect(pop.textContent).toContain('4H');
     expect(pop.textContent).toContain('Grade A');
     const chip = [...pop.querySelectorAll('button')].find((b) => b.textContent.includes('4H'));

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Search, X, SlidersHorizontal } from 'lucide-react';
 import { useUserStrategies } from '../../hooks/useUserStrategies';
 import { TAG_LABELS } from '../../utils/constants';
@@ -35,29 +35,119 @@ function DateRange({ from, to, onChange, className = '' }) {
   );
 }
 
-// A dropdown menu or date picker inside the panel renders in a portal. While
-// one is open, a click or Escape belongs to it, not to the popover.
-function nestedOverlayOpen() {
-  if (typeof document === 'undefined') return false;
-  return !!document.querySelector('[data-popover], [role="dialog"][aria-modal="false"]');
+function SearchBox({ value, onChange, autoFocus = false, className = '' }) {
+  return (
+    <div className={`flex items-center gap-1.5 bg-bg-tertiary border border-border-primary rounded-lg px-2.5 py-1.5 focus-within:border-accent-primary/50 transition-colors ${className}`}>
+      <Search className="w-3.5 h-3.5 text-text-muted shrink-0" />
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="חיפוש: זוג, טריגר, אסטרטגיה, הערה…"
+        aria-label="חיפוש עסקאות"
+        autoFocus={autoFocus}
+        className="bg-transparent text-xs text-text-primary placeholder-text-muted outline-none w-full"
+      />
+    </div>
+  );
 }
 
-// The fields, shared by the mobile panel and the desktop popover.
+// Two mutually exclusive chips (Long/Short, רווח/הפסד, פתוחות/סגורות) as one
+// segmented control, so the inline row stays a single line of equal-height
+// controls instead of six loose buttons.
+function Segmented({ label, options, value, onToggle }) {
+  return (
+    <div role="group" aria-label={label} className="flex items-center shrink-0 bg-bg-tertiary border border-border-primary rounded-lg p-0.5">
+      {options.map((option) => {
+        const active = value === option.value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onToggle(option.value)}
+            className={`px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+              active ? 'bg-accent-primary/20 text-accent-primary' : 'text-text-muted hover:text-text-primary'
+            }`}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+const DIRECTION_OPTIONS = [{ value: 'long', label: 'Long' }, { value: 'short', label: 'Short' }];
+const RESULT_OPTIONS = [{ value: 'win', label: 'רווח' }, { value: 'loss', label: 'הפסד' }];
+const STATUS_OPTIONS = [{ value: 'open', label: 'פתוחות' }, { value: 'closed', label: 'סגורות' }];
+
+// Filters that arrive from elsewhere (a stats chart, a custom field) and have
+// no control of their own: a removable chip each.
+function ExtraChips({ filters, set, clearCustom }) {
+  if (!filters.timeframe && !filters.mistake && !filters.customField) return null;
+  return (
+    <>
+      {filters.timeframe && (
+        <button type="button" onClick={() => set('timeframe', '')} className={`${btnClass(true)} inline-flex items-center gap-1`}>
+          {filters.timeframe} <X className="w-3 h-3" />
+        </button>
+      )}
+      {filters.mistake && (
+        <button type="button" onClick={() => set('mistake', '')} className={`${btnClass(true)} inline-flex items-center gap-1`}>
+          {mistakeLabel(filters.mistake)} <X className="w-3 h-3" />
+        </button>
+      )}
+      {filters.customField && (
+        <button type="button" onClick={clearCustom} className={`${btnClass(true)} inline-flex items-center gap-1`}>
+          {filters.customLabel || filters.customValue} <X className="w-3 h-3" />
+        </button>
+      )}
+    </>
+  );
+}
+
+// Desktop: the filters open as a row beside the "מסנן" button, in the page
+// flow. The table moves down instead of being covered by a floating panel,
+// so the trades being filtered stay visible while the user picks.
+function FilterRow({ filters, set, toggle, clearCustom, strategyOptions, setupOptions, tagOptions, monthOptions }) {
+  const select = (key, options, placeholder) => options.length > 0 && (
+    <SelectDropdown
+      className="flex-1 min-w-0"
+      value={filters[key]}
+      onChange={(val) => set(key, val)}
+      options={options}
+      placeholder={placeholder}
+      ariaLabel={placeholder}
+      allowClear
+      compact
+    />
+  );
+  return (
+    <>
+      <SearchBox value={filters.search} onChange={(v) => set('search', v)} autoFocus className="w-56 shrink-0" />
+      <Segmented label="כיוון" options={DIRECTION_OPTIONS} value={filters.direction} onToggle={(v) => toggle('direction', v)} />
+      <Segmented label="תוצאה" options={RESULT_OPTIONS} value={filters.result} onToggle={(v) => toggle('result', v)} />
+      <Segmented label="סטטוס" options={STATUS_OPTIONS} value={filters.status} onToggle={(v) => toggle('status', v)} />
+      <DateRange from={filters.from} to={filters.to} onChange={set} className="w-[16rem] shrink-0" />
+      {/* The dropdowns move as one block: they share the rest of the line
+          when there is room, or take a full line of equal widths when not. */}
+      <div className="flex flex-1 gap-2 min-w-[34rem]">
+        {select('strategy', strategyOptions, 'כל האסטרטגיות')}
+        {select('setup', setupOptions, 'כל הטריגרים')}
+        {select('tag', tagOptions, 'כל התגיות')}
+        {select('month', monthOptions, 'כל החודשים')}
+      </div>
+      <ExtraChips filters={filters} set={set} clearCustom={clearCustom} />
+    </>
+  );
+}
+
+// The fields for the mobile panel: one labelled line per filter.
 function FilterFields({ filters, set, toggle, clearCustom, strategyOptions, setupOptions, tagOptions, monthOptions, autoFocus = false }) {
   return (
     <div className="space-y-2.5">
-      <div className="flex items-center gap-1.5 bg-bg-tertiary border border-border-primary rounded-lg px-2.5 py-2">
-        <Search className="w-3.5 h-3.5 text-text-muted" />
-        <input
-          type="text"
-          value={filters.search}
-          onChange={(e) => set('search', e.target.value)}
-          placeholder="חיפוש: זוג, טריגר, אסטרטגיה, הערה…"
-          aria-label="חיפוש עסקאות"
-          autoFocus={autoFocus}
-          className="bg-transparent text-xs text-text-primary placeholder-text-muted outline-none w-full"
-        />
-      </div>
+      <SearchBox value={filters.search} onChange={(v) => set('search', v)} autoFocus={autoFocus} className="py-2" />
 
       <div className="flex items-center gap-1.5">
         <span className="text-[11px] text-text-muted w-12 flex-shrink-0">כיוון</span>
@@ -122,21 +212,7 @@ function FilterFields({ filters, set, toggle, clearCustom, strategyOptions, setu
 
       {(filters.timeframe || filters.mistake || filters.customField) && (
         <div className="flex flex-wrap gap-1.5">
-          {filters.timeframe && (
-            <button type="button" onClick={() => set('timeframe', '')} className={`${btnClass(true)} inline-flex items-center gap-1`}>
-              {filters.timeframe} <X className="w-3 h-3" />
-            </button>
-          )}
-          {filters.mistake && (
-            <button type="button" onClick={() => set('mistake', '')} className={`${btnClass(true)} inline-flex items-center gap-1`}>
-              {mistakeLabel(filters.mistake)} <X className="w-3 h-3" />
-            </button>
-          )}
-          {filters.customField && (
-            <button type="button" onClick={clearCustom} className={`${btnClass(true)} inline-flex items-center gap-1`}>
-              {filters.customLabel || filters.customValue} <X className="w-3 h-3" />
-            </button>
-          )}
+          <ExtraChips filters={filters} set={set} clearCustom={clearCustom} />
         </div>
       )}
     </div>
@@ -184,7 +260,6 @@ export default function TradeFilters({ filters, onChange, trades = [] }) {
   const { allStrategies } = useUserStrategies('journal');
   const [open, setOpen] = useState(false);
   const [desktopOpen, setDesktopOpen] = useState(false);
-  const desktopRef = useRef(null);
   const set = (key, value) => onChange({ ...filters, [key]: value });
   const toggle = (key, value) => set(key, filters[key] === value ? '' : value);
   const hasFilters = Object.values(filters).some(Boolean);
@@ -231,26 +306,6 @@ export default function TradeFilters({ filters, onChange, trades = [] }) {
   const setupOptions = allSetups.map((name) => ({ value: name, label: setupLabel(name) }));
   const tagOptions = allTags.map((tag) => ({ value: tag, label: TAG_LABELS[tag] || tag }));
 
-  // Desktop popover: closes on a click outside it and on Escape, unless a
-  // dropdown or date picker opened from inside it is still open.
-  useEffect(() => {
-    if (!desktopOpen) return undefined;
-    const onDown = (e) => {
-      if (desktopRef.current?.contains(e.target) || nestedOverlayOpen()) return;
-      setDesktopOpen(false);
-    };
-    const onKey = (e) => {
-      if (e.key !== 'Escape' || nestedOverlayOpen()) return;
-      setDesktopOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [desktopOpen]);
-
   const clearAll = () => onChange(EMPTY_FILTERS);
   const fieldProps = { filters, set, toggle, clearCustom, strategyOptions, setupOptions, tagOptions, monthOptions };
 
@@ -267,21 +322,13 @@ export default function TradeFilters({ filters, onChange, trades = [] }) {
         )}
       </div>
 
-      {/* Desktop: one compact button, the same fields in a popover. The
-          popover floats over the trade table, so it uses the overlay surface
-          (opaque + frost) like every other dropdown, not the near-transparent
-          card surface bg-bg-secondary. */}
-      <div ref={desktopRef} data-testid="desktop-filters" className="hidden md:block relative w-fit">
+      {/* Desktop: the "מסנן" button, and the filters as a row beside it. */}
+      <div data-testid="desktop-filters" className="hidden md:flex items-start gap-2">
         <FilterToggle label="מסנן" open={desktopOpen} onToggle={() => setDesktopOpen((v) => !v)} activeCount={activeCount}
-          hasFilters={hasFilters} onClear={clearAll} controls="trade-filters-popover" />
+          hasFilters={hasFilters} onClear={clearAll} controls="trade-filters-row" className="shrink-0" />
         {desktopOpen && (
-          <div
-            id="trade-filters-popover"
-            role="dialog"
-            aria-label="סינון עסקאות"
-            className="absolute top-full mt-2 right-0 z-50 w-[26rem] max-w-[calc(100vw-2rem)] bg-bg-overlay border border-border-primary rounded-xl p-3 shadow-xl"
-          >
-            <FilterFields {...fieldProps} autoFocus />
+          <div id="trade-filters-row" role="group" aria-label="סינון עסקאות" className="flex-1 min-w-0 flex flex-wrap items-center gap-2 pt-0.5">
+            <FilterRow {...fieldProps} />
           </div>
         )}
       </div>
