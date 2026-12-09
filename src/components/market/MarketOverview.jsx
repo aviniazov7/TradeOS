@@ -18,7 +18,7 @@ import { MarketClassFilter, CapitalMarketsStrip, CapitalMarketsView } from './Ca
 import { isMarketClass } from '../../utils/marketAssets';
 import ErrorBoundary from '../shared/ErrorBoundary';
 import LoadingSpinner from '../shared/LoadingSpinner';
-import { getCachedImage, hasKnownIcon } from '../../services/coinImageCache';
+import { getCachedImage, hasKnownIcon, loadCoinLogoSnapshot } from '../../services/coinImageCache';
 import { fetchSpotTickersAsBinance, fetchLinearTickers, fetchAccountRatio } from '../../services/bybitDirect';
 import CoinIcon from '../shared/CoinIcon';
 import Reveal from '../shared/Reveal';
@@ -819,6 +819,8 @@ export default function MarketOverview() {
         }
       } catch { /* fall through to direct Bybit */ }
       if (!allTickers) allTickers = await fetchSpotTickersAsBinance();
+      // The top-coins logo map loads lazily; the lists below filter on it.
+      await loadCoinLogoSnapshot();
       if (allTickers) {
         // Keep only real USDT spot pairs (filter leveraged tokens, stablecoins, micro-caps)
         const usdtPairs = allTickers.filter((t) => {

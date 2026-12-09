@@ -45,6 +45,9 @@ vi.mock('../../services/coinImageCache', () => ({
   getCachedImage: () => null,
   prefetchCoinImages: () => Promise.resolve({}),
   cacheImage: () => {},
+  subscribeCoinImages: () => () => {},
+  resolveCoinImage: () => Promise.resolve(null),
+  markImageBroken: () => null,
 }));
 
 function shell(node) {

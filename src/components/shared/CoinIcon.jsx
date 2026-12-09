@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { getCachedImage, prefetchCoinImages } from '../../services/coinImageCache';
+import { getCachedImage } from '../../services/coinImageCache';
+import useCoinImage from '../../hooks/useCoinImage';
 import { inlineFlagSrc } from '../../utils/inlineFlags';
 import { tickerCoinKey } from '../../utils/tickerMarks';
 import StockLogo from '../stocks/StockLogo';
@@ -30,47 +30,7 @@ export default function CoinIcon({ pair, className = 'w-4 h-4', assetClass }) {
 function CryptoIcon({ pair, className = 'w-4 h-4' }) {
   const symbol = tickerCoinKey(pair);
   const flagSrc = inlineFlagSrc(symbol);
-  const [imageUrl, setImageUrl] = useState(() => getCachedImage(symbol));
-  const [failed, setFailed] = useState(false);
-
-  // Re-resolve image whenever the symbol changes
-  useEffect(() => {
-    if (!symbol) {
-      setImageUrl(null);
-      setFailed(false);
-      return;
-    }
-    // Always check cache first; if symbol changed we must re-read
-    const cached = getCachedImage(symbol);
-    if (cached) {
-      setImageUrl(cached);
-      setFailed(false);
-      return;
-    }
-    // Not in cache yet — fetch the full map
-    setImageUrl(null);
-    setFailed(false);
-    let cancelled = false;
-    prefetchCoinImages().then((map) => {
-      if (!cancelled) {
-        setImageUrl(map[symbol] || null);
-        setFailed(false);
-      }
-    });
-    return () => { cancelled = true; };
-  }, [symbol]);
-
-  // When image load fails, try re-fetching from API
-  const handleError = () => {
-    setFailed(true);
-    prefetchCoinImages().then((map) => {
-      const fresh = map[symbol];
-      if (fresh && fresh !== imageUrl) {
-        setImageUrl(fresh);
-        setFailed(false);
-      }
-    });
-  };
+  const { url: imageUrl, onError } = useCoinImage(flagSrc ? null : symbol);
 
   if (!symbol) return null;
 
@@ -87,13 +47,14 @@ function CryptoIcon({ pair, className = 'w-4 h-4' }) {
     );
   }
 
-  if (imageUrl && !failed) {
+  if (imageUrl) {
     return (
       <img
+        key={imageUrl}
         src={imageUrl}
         alt=""
         className={`${className} flex-shrink-0 rounded-full`}
-        onError={handleError}
+        onError={onError}
       />
     );
   }
