@@ -1,9 +1,7 @@
 import { useMemo, Suspense } from 'react';
 import { lazyWithChunkReload as lazy } from '../../utils/chunkReload';
 import { m } from 'framer-motion';
-import {
-  Wallet, Target, Zap, BarChart3, DollarSign,
-} from 'lucide-react';
+import { BarChart3 } from 'lucide-react';
 import { isClosedTrade, saneBalance } from '../../utils/calculations';
 import { accountPeriodReturn } from '../../utils/accountReturn';
 import { filterTradesByPeriod, computeJournalAnalytics } from '../../utils/journalAnalytics';
@@ -95,17 +93,17 @@ export default function JournalAnalyticsTab({
             <StatCard label={balanceIsLive ? `יתרה נוכחית · ${activeJournal.exchange}` : 'יתרה נוכחית'}
               value={formatCurrency(displayedCurrentBalance).replace('+', '')}
               subtitle={balanceIsLive ? 'מסונכרן עם הבורסה' : (saneBalance(activeJournal?.initialBalance) != null ? (accountReturnPct == null ? '—' : `${formatPercent(accountReturnPct)} מההתחלה`) : `${stats.totalTrades} עסקאות`)}
-              subtitleColor={balanceIsLive ? 'text-accent-primary' : (accountReturnPct == null ? 'text-text-muted' : (accountReturnPct >= 0 ? 'text-profit' : 'text-loss'))} icon={Wallet} color="text-accent-primary"
+              subtitleColor={balanceIsLive ? 'text-accent-primary' : (accountReturnPct == null ? 'text-text-muted' : (accountReturnPct >= 0 ? 'text-profit' : 'text-loss'))} color="text-accent-primary"
               gradient={stats.totalPnL >= 0 ? 'profit' : 'loss'} />
             {/* Realized legs of still-open partial positions are shown beside
                 the closed-trade total, not inside it (see partialRealizedPnl). */}
             <StatCard label="רווח נקי" value={formatCurrency(stats.totalPnL)}
               subtitle={stats.partialRealizedPnL ? `${stats.totalTrades} עסקאות · ${formatCurrency(stats.partialRealizedPnL)} ממומש בפוזיציות חלקיות` : `${stats.totalTrades} עסקאות`}
-              icon={DollarSign} color={stats.totalPnL >= 0 ? 'text-profit' : 'text-loss'} />
+              color={stats.totalPnL >= 0 ? 'text-profit' : 'text-loss'} />
             <StatCard label="אחוז הצלחה" value={`${stats.winRate.toFixed(1)}%`} subtitle={`${stats.winCount}W ${stats.lossCount}L`}
-              icon={Target} color="text-accent-primary" />
+              color="text-accent-primary" />
             <StatCard label="תוחלת" value={formatCurrency(stats.expectancy)} subtitle={`R נטו ממוצע לרווחים ${stats.avgRR.toFixed(2)}`}
-              icon={Zap} color={stats.expectancy >= 0 ? 'text-profit' : 'text-loss'} />
+              color={stats.expectancy >= 0 ? 'text-profit' : 'text-loss'} />
           </m.div>
 
           {/* Combined Metrics Grid */}

@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect, useRef, useCallback, Suspense } from 'rea
 import { lazyWithChunkReload as lazy } from '../../utils/chunkReload';
 import { useSearchParams } from 'react-router-dom';
 import { m } from 'framer-motion';
-import { Plus, BookOpen, Settings, Undo2, BrainCircuit, ListChecks, Trash2, AlertTriangle, Sparkles, Briefcase, Loader2, Link2, FlaskConical } from 'lucide-react';
+import { Plus, BookOpen, Settings, Undo2, ListChecks, Trash2, AlertTriangle, Sparkles, Briefcase, Loader2, Link2, FlaskConical } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useTrades } from '../../hooks/useTrades';
 import { useDemoMode } from '../../hooks/useDemoMode';
@@ -927,10 +927,7 @@ export default function TradeJournal() {
         onClose={() => setAiModalOpen(false)}
         maxWidth="max-w-2xl"
         title={(
-          <span className="inline-flex items-center gap-2">
-            <BrainCircuit className="w-4 h-4" style={{ stroke: 'url(#ai-grad)' }} />
-            <span className="text-gradient font-bold">{GUIDANCE_FEATURE_NAME}</span>
-          </span>
+          <span className="text-gradient font-bold">{GUIDANCE_FEATURE_NAME}</span>
         )}
       >
         <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-bg-tertiary" />}>

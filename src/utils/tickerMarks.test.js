@@ -86,3 +86,24 @@ describe('ticker marks', () => {
     expect(readFileSync('public/logos/symbols/silver-coin.svg', 'utf8')).toContain('silverFace');
   });
 });
+
+describe('forex cross and index flags', () => {
+  it('gives every listed CFD a flag or mark, so none falls back to letters', async () => {
+    const { CFD_INSTRUMENTS } = await import('./constants');
+    for (const { symbol } of CFD_INSTRUMENTS) {
+      const [url] = tickerMarkUrls(symbol);
+      expect(url, symbol).toBeTruthy();
+      expect(() => readFileSync(new URL(`../../public${url}`, import.meta.url))).not.toThrow();
+    }
+  });
+
+  it('puts the base currency in front and the quote behind, like the majors', async () => {
+    const { flagArt } = await import('../../scripts/build-flag-pairs.mjs');
+    const read = (name) => readFileSync(new URL(`../../public/logos/symbols/${name}.svg`, import.meta.url), 'utf8');
+    const cross = read('gbpjpy');
+    expect(flagArt(cross, 'base')).toBe(flagArt(read('gbpusd'), 'base'));
+    expect(flagArt(cross, 'quote')).toBe(flagArt(read('usdjpy'), 'quote'));
+    expect(tickerMarkUrls('GER40')).toEqual(['/logos/symbols/de-flag.svg']);
+    expect(tickerMarkUrls('UK100')).toEqual(['/logos/symbols/uk-flag.svg']);
+  });
+});

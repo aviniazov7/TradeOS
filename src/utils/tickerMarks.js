@@ -46,6 +46,17 @@ const MARKS = {
   USDCAD: '/logos/symbols/usdcad.svg',
   USDCHF: '/logos/symbols/usdchf.svg',
   NZDUSD: '/logos/symbols/nzdusd.svg',
+  // Crosses: built by scripts/build-flag-pairs.mjs from the majors' flag art.
+  ...Object.fromEntries([
+    'EURGBP', 'EURJPY', 'EURCHF', 'EURAUD', 'EURCAD', 'EURNZD',
+    'GBPJPY', 'GBPCHF', 'GBPAUD', 'GBPCAD', 'GBPNZD',
+    'AUDJPY', 'AUDCHF', 'AUDCAD', 'AUDNZD',
+    'NZDJPY', 'NZDCHF', 'NZDCAD',
+    'CADJPY', 'CADCHF', 'CHFJPY',
+  ].map((pair) => [pair, `/logos/symbols/${pair.toLowerCase()}.svg`])),
+  GER40: '/logos/symbols/de-flag.svg',
+  DE40: '/logos/symbols/de-flag.svg',
+  UK100: '/logos/symbols/uk-flag.svg',
 };
 
 /** Local logo URLs for a futures/commodity symbol, or [] when it has no mark. */
