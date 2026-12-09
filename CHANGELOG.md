@@ -6,17 +6,26 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 None.
 
-## 2.4.2 - 2026-12-09
+## 2.5.0 - 2026-12-09
 
-PATCH. `APP_VERSION` moves to `2.4.2`.
+MINOR. `APP_VERSION` moves to `2.5.0`. The market page now covers the whole capital market, not only crypto.
 
 ### Added
 
+- #729 The market overview covers stocks, bonds, commodities and forex next to crypto. An asset-class filter (`?asset=`) opens an index view with an S&P 500 sector map and large-cap movers, a commodities view, a US Treasury yield curve with the 10Y-2Y and 10Y-3M spreads, and a forex view. "הכל" adds a capital-market strip above the crypto overview. The Worker `/stk/quotes` accepts index symbols that start with `^`.
+- #731 The whales tab becomes "כסף גדול" (`?tab=money`). Its stocks view lists open-market insider buys and sells from SEC Form 4 filings over the last 7 days, with totals, stocks bought by several insiders, and side and size filters. The crypto view is the existing whales view. New Worker route `GET /insider/latest`, which needs the `SEC_CONTACT_EMAIL` Worker secret. Old `?tab=whales` and `/whales` links still open the tab.
+- #728 One news feed for the whole market, with an asset-class filter. Every article carries asset tags from a shared classifier. The cron builds one AI digest instead of two.
 - #715 The morning journal routine list can be renamed, reordered, extended, and deleted per account. A new account starts from the existing six items. Daily checks keep their ids, and a removed item still has a label on older entries.
+- #725 The morning journal plan rules can be edited per account (rename, add, reorder, delete), or reset to follow the trading plan again. The trading plan itself is never written.
+- #727 MCP `add_trade` and `update_trade` accept `trigger` (the entry trigger), through the same validation as the REST API.
 
 ### Changed
 
-- #716 The new-trade form keeps Entry trigger and no longer asks for Setup. The trigger list includes the names that used to be only on Setup (LPS, breakout, UTAD, UTAD/LPSY short), and a custom trigger is still added from the same menu. Stored setup tags on older trades are left as they are and still show on the trade, in filters, in stats, and in the CSV. A trade with no stored setups is grouped and exported by its entry trigger. `POST` and `PATCH /api/v1/trades` still accept `setups` and `trigger`. MCP `add_trade` and `update_trade` are unchanged and still do not accept those fields.
+- #730 The "ניתוח מטבע" tab is removed from the market page, with the client helpers only it used. Old `?tab=analysis` links open the overview.
+- #716 The new-trade form keeps Entry trigger and no longer asks for Setup. The trigger list includes the names that used to be only on Setup (LPS, breakout, UTAD, UTAD/LPSY short), and a custom trigger is still added from the same menu. Stored setup tags on older trades are left as they are and still show on the trade, in filters, in stats, and in the CSV. A trade with no stored setups is grouped and exported by its entry trigger. `POST` and `PATCH /api/v1/trades` still accept `setups` and `trigger`.
+- #724 The backtest trade details open wide on desktop, with the charts beside the details.
+- #722 The desktop journal filters open from one compact button as a popover with the same fields as mobile.
+- #723 The home page uses the full desktop width, with four journal columns from 1680px.
 - #713 The prop-firm challenge card shows the balance, P&L, profit target, and remaining amount in two compact rows.
 - #714 The income and expenses page uses a compact monthly summary (income, expenses, net per currency) and a dense entry list. Calculations are unchanged.
 
@@ -24,6 +33,10 @@ PATCH. `APP_VERSION` moves to `2.4.2`.
 
 - #717 A trade whose mistakes field was stored as text (from the public API) no longer crashes the journal or the trade form. Readers treat a string, null, or other non-list as a list, and API and MCP adds and updates store a list.
 - #718 Vantage and CFD journals can save an open trade. Exit price and close date are optional, clearing a typed exit price also clears the close date it filled in, and an open trade with no exits stores no result, so it is never counted as a closed 0 P&L trade.
+- #720 Bybit shows the wallet balance (without unrealized P&L) instead of equity, and the journal exchange status shows the synced balance.
+- #721 The iOS home-screen app keeps users signed in. Users already on the home screen sign in once more after this release.
+- #726 The Polymarket tab uses Data API v2, with cursor paging for the leaderboard.
+- #732 When the insider feed cannot load, the "כסף גדול" stocks view shows only the reason instead of $0 totals.
 
 ## 2.4.1 - 2026-11-19
 
