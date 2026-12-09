@@ -65,6 +65,7 @@ import { handleJournalShare, bindPendingJournalShares, purgeUserJournalShares } 
 import { handleMcp } from './mcp.js';
 import { handleInsiderLatest } from './insiderTrades.js';
 import { parseStockSymbols, stockQuoteFromChart } from './stockQuotes.js';
+import { cronMinute, cronRound, exchangeKeysForTick, isMainTick } from './cronShards.js';
 import {
   GUIDANCE_COACH_IDENTITY, GUIDANCE_COUPON_DESCRIPTION, GUIDANCE_WYCKOFF_IDENTITY,
 } from '../src/utils/guidanceName.js';
@@ -798,16 +799,12 @@ const ALERT_EXCHANGE_NAMES = { bybit: 'Bybit', mexc: 'MEXC' };
 
 // pushexch:{uid}:{exchange}) for newly closed trades → push a result
 // notification, plus a once-a-day summary. Runs from the 10-minute cron.
-async function checkExchangeClosedTrades(env) {
+// `keyNames` is this minute's shard of the pushexch index (see cronShards.js).
+async function checkExchangeClosedTrades(env, keyNames) {
   if (!env.VAPID_JWK) return; // can't sign pushes without the private key
+  if (!keyNames?.length) return;
 
   const hhmm = getIsraelHHMM();
-  // Read the rolled-up index instead of a KV list per tick; rebuild it from a
-  // real list once a day (04:00 window) to heal any index drift.
-  const keyNames = (hhmm >= '04:00' && hhmm < '04:10')
-    ? await rebuildPushexchIndex(env)
-    : await getPushexchKeys(env);
-  if (!keyNames.length) return;
 
   const israelDate = getIsraelDateStr();
   // Daily summary fires once, in the 22:00 cron tick (cron runs every 10 min).
@@ -2126,7 +2123,17 @@ async function checkEconomicCalendar(env, settingsMap) {
   }
 }
 
-async function handleCron(env) {
+async function handleCron(env, event) {
+  // The cron fires every minute (worker/wrangler.toml). Minutes 1-9 of each
+  // 10-minute block only check their shard of the connected exchanges; the
+  // other jobs keep their 10-minute cadence on the main tick.
+  const scheduledTime = event?.scheduledTime;
+  const minute = cronMinute(scheduledTime);
+  if (!isMainTick(minute)) {
+    const keyNames = exchangeKeysForTick(await getPushexchKeys(env), minute, { round: cronRound(scheduledTime) });
+    await checkExchangeClosedTrades(env, keyNames);
+    return;
+  }
   // Heartbeat: record the last cron tick so the admin health panel can confirm
   // the scheduler is alive. Writes are the scarce KV resource (1,000/day on
   // the free tier), so refresh at most hourly — a read per tick is ~free, and
@@ -2147,11 +2154,16 @@ async function handleCron(env) {
     settingsMap[uid] = { ...DEFAULT_SETTINGS, ...settings };
   }
 
+  // Rebuild the connected-exchange index from a real KV list once a day
+  // (04:00) to heal any drift. The other ticks read the index.
+  const hhmm = getIsraelHHMM();
+  if (hhmm >= '04:00' && hhmm < '04:10') {
+    await rebuildPushexchIndex(env).catch((e) => console.error('pushexch rebuild', e?.message || e));
+  }
   await Promise.allSettled([
     checkJournalReminders(env, settingsMap),
     checkDailySummaries(env, settingsMap),
     checkEconomicCalendar(env, settingsMap),
-    checkExchangeClosedTrades(env),
     checkPlanExpiryReminders(env),
     checkChurnedPremium(env),
     migrateMarketingEmailConsent(env).catch((e) => console.error('marketing backfill', e?.message || e)),
@@ -7163,5 +7175,5 @@ export { AiQuotaDO } from './aiQuotaDo.js';
 
 export default {
   fetch: safeHandleRequest,
-  scheduled: (event, env) => handleCron(env),
+  scheduled: (event, env) => handleCron(env, event),
 };
