@@ -82,6 +82,13 @@ describe('design tokens', () => {
     expect(nav).toContain("background: 'var(--lg-fill)'");
   });
 
+  it('keeps dark cards black glass, not solid gray', () => {
+    const dark = tokens.slice(tokens.indexOf(':root,\n[data-theme="dark"]'), tokens.indexOf('[data-theme="light"],'));
+    expect(dark).toMatch(/--bg-surface-1:\s*rgba\(255, 255, 255, 0\.03\)/);
+    expect(dark).toContain('--card-sheen: linear-gradient(');
+    expect(index).toMatch(/background-image: var\(--card-sheen\)/);
+  });
+
   it('does not mount the design-system launcher as an app route', () => {
     expect(app).not.toMatch(/design-system/);
     expect(app).not.toMatch(/prototypes\/home/);

@@ -152,6 +152,7 @@
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-card);
   background: var(--bg-surface-1);
+  background-image: var(--card-sheen);
   box-shadow: var(--elev-1);
   min-width: 0;
 }

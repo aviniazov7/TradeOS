@@ -154,9 +154,13 @@ body {
    Real frost stays only where there's content behind it — modals, dropdowns,
    the header — via their own backdrop-filter. */
 :where([class~="bg-bg-secondary"], [class^="bg-bg-secondary/"], [class*=" bg-bg-secondary/"]) {
-  box-shadow:
-    0 8px 32px rgba(0, 0, 0, 0.25),
-    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  /* Black glass card: top sheen + bright top edge (no blur, see above). */
+  background-image: var(--card-sheen);
+  box-shadow: var(--elev-1);
+}
+/* Tiles inside cards get a faint top edge, like glass on glass. */
+:where([class~="bg-bg-tertiary"]) {
+  box-shadow: var(--tile-edge);
 }
 
 /* Dropdowns/overlays float over page content → keep the frost (transient, so
@@ -548,13 +552,14 @@ input[type="number"] {
   /* Neutral theme surface (was a blue-tinted rgba(16,16,24)) so it reads black
      like the rest of the app and adapts to light mode automatically. */
   background: var(--color-bg-secondary);
+  background-image: var(--card-sheen);
   border: 1px solid var(--color-border-primary);
   border-radius: var(--radius-card);
   /* No backdrop-filter: over the near-black body the blur is invisible, but as a
      raised blur layer it re-rasterized on hover and painted a 1px "seam" onto the
      neighbouring card. Dropping it removes that artifact (same fix as the top
      toolbars) with no visual change. */
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--elev-1);
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 /* 21st.dev border beam — a light travels around the border of a highlighted
@@ -640,8 +645,7 @@ input[type="number"] {
      which read as a faint vertical "פס" (band) on the column next door. Hover
      feedback now comes only from the brighter border + a self-contained inset
      highlight, so nothing is painted outside the card's own box. */
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+  box-shadow: var(--elev-1), inset 0 0 0 1px rgba(255, 255, 255, 0.04);
 }
 /* Kill backdrop-filter on every inner surface of a bento card.
    The global [class*="bg-bg-tertiary/secondary/overlay"] rules apply a 20–32px

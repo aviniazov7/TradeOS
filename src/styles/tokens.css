@@ -65,11 +65,12 @@
 
   /* surfaces */
   --bg-canvas: var(--p-black);
-  --bg-surface-1: var(--p-apple-gray-1);
-  --bg-surface-2: var(--p-apple-gray-2);
-  --bg-surface-3: var(--p-apple-gray-3);
-  --bg-elevated: var(--p-apple-gray-1);
-  --bg-overlay: rgba(30, 30, 32, 0.74);
+  /* Black glass: near-black tints over the black canvas, not solid gray. */
+  --bg-surface-1: rgba(255, 255, 255, 0.03);
+  --bg-surface-2: rgba(255, 255, 255, 0.055);
+  --bg-surface-3: rgba(255, 255, 255, 0.085);
+  --bg-elevated: #0b0b0c;
+  --bg-overlay: rgba(16, 16, 18, 0.58);
   --bg-inverse: var(--p-apple-parchment);
   --scrim: rgba(0, 0, 0, 0.62);
   --canvas-glow: none;
@@ -130,12 +131,15 @@
   /* Liquid Glass — the floating layer only (bars, menus, sheets, popovers):
      a translucent tint, a strong blur with extra saturation, a bright edge
      and a top specular highlight. Content cards stay solid. */
-  --lg-fill: rgba(30, 30, 32, 0.50);
-  --lg-fill-strong: rgba(30, 30, 32, 0.72);
-  --lg-edge: rgba(255, 255, 255, 0.16);
-  --lg-blur: blur(28px) saturate(180%);
-  --lg-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.20), inset 0 -1px 0 rgba(0, 0, 0, 0.30);
-  --lg-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  --lg-fill: rgba(18, 18, 20, 0.40);
+  --lg-fill-strong: rgba(14, 14, 16, 0.60);
+  --lg-edge: rgba(255, 255, 255, 0.20);
+  --lg-blur: blur(40px) saturate(200%);
+  --lg-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 0.5px rgba(255, 255, 255, 0.08), inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+  --lg-shadow: 0 16px 48px rgba(0, 0, 0, 0.55);
+  /* Glass cards: a top sheen and a bright top edge on the black tint. */
+  --card-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0) 42%);
+  --tile-edge: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 /* ==========================================================================
@@ -206,9 +210,11 @@
   --lg-fill: rgba(255, 255, 255, 0.55);
   --lg-fill-strong: rgba(255, 255, 255, 0.78);
   --lg-edge: rgba(255, 255, 255, 0.80);
-  --lg-blur: blur(28px) saturate(180%);
+  --lg-blur: blur(40px) saturate(200%);
   --lg-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(0, 0, 0, 0.05);
   --lg-shadow: 0 12px 40px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.08);
+  --card-sheen: none;
+  --tile-edge: none;
 }
 
 /* ==========================================================================
@@ -273,8 +279,8 @@
 
   /* elevation — one inset specular line + one soft drop, never grows on hover */
   --elev-0: none;
-  --elev-1: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 24px -14px rgba(0, 0, 0, 0.72);
-  --elev-2: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 16px 40px -18px rgba(0, 0, 0, 0.76);
+  --elev-1: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.025), 0 8px 24px -14px rgba(0, 0, 0, 0.8);
+  --elev-2: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 0 0 1px rgba(255, 255, 255, 0.03), 0 16px 40px -18px rgba(0, 0, 0, 0.82);
   --elev-3: inset 0 0 0 1px rgba(255, 255, 255, 0.07), 0 32px 80px -26px rgba(0, 0, 0, 0.85);
   --glow-accent: 0 8px 24px -10px rgba(56, 189, 248, 0.55);
 
