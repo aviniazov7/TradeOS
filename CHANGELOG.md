@@ -18,6 +18,7 @@ MINOR. `APP_VERSION` moves to `2.5.0`. The market page now covers the whole capi
 - #715 The morning journal routine list can be renamed, reordered, extended, and deleted per account. A new account starts from the existing six items. Daily checks keep their ids, and a removed item still has a label on older entries.
 - #725 The morning journal plan rules can be edited per account (rename, add, reorder, delete), or reset to follow the trading plan again. The trading plan itself is never written.
 - #727 MCP `add_trade` and `update_trade` accept `trigger` (the entry trigger), through the same validation as the REST API.
+- #737 The journal import reads MetaTrader 4 and 5 HTML statements. Closed trades are saved as CFD/forex trades with the statement's profit, commission, taxes and swap, broker symbol suffixes and aliases are recognized, unsupported symbols are skipped and listed, and re-importing the same statement adds nothing. The CFD list adds the 21 forex crosses, GER40 and UK100.
 
 ### Changed
 
