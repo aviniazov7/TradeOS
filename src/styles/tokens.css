@@ -76,9 +76,10 @@
   --canvas-glow: none;
 
   /* borders */
-  --border-hairline: rgba(255, 255, 255, 0.10);
-  --border-strong: rgba(255, 255, 255, 0.22);
-  --divider: rgba(255, 255, 255, 0.08);
+  /* Soft edges: glass reads from the highlight, not from a strong line. */
+  --border-hairline: rgba(255, 255, 255, 0.06);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --divider: rgba(255, 255, 255, 0.05);
 
   /* text */
   --text-primary: var(--p-apple-parchment);
@@ -133,13 +134,15 @@
      and a top specular highlight. Content cards stay solid. */
   --lg-fill: rgba(18, 18, 20, 0.40);
   --lg-fill-strong: rgba(14, 14, 16, 0.60);
-  --lg-edge: rgba(255, 255, 255, 0.20);
+  --lg-edge: rgba(255, 255, 255, 0.13);
   --lg-blur: blur(40px) saturate(200%);
   --lg-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 0.5px rgba(255, 255, 255, 0.08), inset 0 -1px 0 rgba(0, 0, 0, 0.35);
   --lg-shadow: 0 16px 48px rgba(0, 0, 0, 0.55);
   /* Glass cards: a top sheen and a bright top edge on the black tint. */
   --card-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0) 42%);
-  --tile-edge: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --tile-edge: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  /* iOS switch track when off (and other round fills that used the border color). */
+  --switch-off: rgba(120, 120, 128, 0.36);
 }
 
 /* ==========================================================================
@@ -215,6 +218,7 @@
   --lg-shadow: 0 12px 40px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.08);
   --card-sheen: none;
   --tile-edge: none;
+  --switch-off: rgba(120, 120, 128, 0.20);
 }
 
 /* ==========================================================================
@@ -279,8 +283,8 @@
 
   /* elevation — one inset specular line + one soft drop, never grows on hover */
   --elev-0: none;
-  --elev-1: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.025), 0 8px 24px -14px rgba(0, 0, 0, 0.8);
-  --elev-2: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 0 0 1px rgba(255, 255, 255, 0.03), 0 16px 40px -18px rgba(0, 0, 0, 0.82);
+  --elev-1: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 8px 24px -14px rgba(0, 0, 0, 0.8);
+  --elev-2: inset 0 1px 0 rgba(255, 255, 255, 0.11), 0 16px 40px -18px rgba(0, 0, 0, 0.82);
   --elev-3: inset 0 0 0 1px rgba(255, 255, 255, 0.07), 0 32px 80px -26px rgba(0, 0, 0, 0.85);
   --glow-accent: 0 8px 24px -10px rgba(56, 189, 248, 0.55);
 

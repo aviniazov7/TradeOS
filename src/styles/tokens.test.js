@@ -89,6 +89,15 @@ describe('design tokens', () => {
     expect(index).toMatch(/background-image: var\(--card-sheen\)/);
   });
 
+  it('keeps dark borders soft', () => {
+    const dark = tokens.slice(tokens.indexOf(':root,\n[data-theme="dark"]'), tokens.indexOf('[data-theme="light"],'));
+    expect(dark).toMatch(/--border-hairline:\s*rgba\(255, 255, 255, 0\.06\)/);
+    expect(dark).not.toMatch(/--elev-1:[^;]*inset 0 0 0 1px/);
+    // Off switches use their own gray, not the faint hairline.
+    expect(dark).toMatch(/--switch-off:\s*rgba\(120, 120, 128, 0\.36\)/);
+    expect(index).toMatch(/\.rounded-full\.bg-border-primary \{\s*background-color: var\(--switch-off\)/);
+  });
+
   it('does not mount the design-system launcher as an app route', () => {
     expect(app).not.toMatch(/design-system/);
     expect(app).not.toMatch(/prototypes\/home/);

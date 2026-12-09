@@ -158,6 +158,11 @@ body {
   background-image: var(--card-sheen);
   box-shadow: var(--elev-1);
 }
+/* Switch tracks (rounded-full + bg-border-primary when off) stay visible now
+   that the hairline is very soft. */
+.rounded-full.bg-border-primary {
+  background-color: var(--switch-off);
+}
 /* Tiles inside cards get a faint top edge, like glass on glass. */
 :where([class~="bg-bg-tertiary"]) {
   box-shadow: var(--tile-edge);
@@ -645,7 +650,7 @@ input[type="number"] {
      which read as a faint vertical "פס" (band) on the column next door. Hover
      feedback now comes only from the brighter border + a self-contained inset
      highlight, so nothing is painted outside the card's own box. */
-  box-shadow: var(--elev-1), inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+  box-shadow: var(--elev-1);
 }
 /* Kill backdrop-filter on every inner surface of a bento card.
    The global [class*="bg-bg-tertiary/secondary/overlay"] rules apply a 20–32px

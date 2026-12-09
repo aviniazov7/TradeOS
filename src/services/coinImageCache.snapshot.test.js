@@ -184,9 +184,9 @@ describe('search fallback for coins outside the map', () => {
     const fetchMock = vi.fn(async () => jsonResponse({ coins: [] }));
     vi.stubGlobal('fetch', fetchMock);
     const { resolveCoinImage } = await freshCache();
-    // Majors and some indices have a bundled mark; the rest keep the letter badge.
-    for (const symbol of ['EURUSD', 'GBPJPY', 'AUDNZD', 'GER40', 'UK100', 'NAS100']) await resolveCoinImage(symbol);
-    await expect(resolveCoinImage('GBPJPY')).resolves.toBeNull();
+    // Majors, crosses and the index CFDs all have a bundled flag mark.
+    for (const symbol of ['EURUSD', 'AUDNZD', 'GER40', 'UK100', 'NAS100']) await resolveCoinImage(symbol);
+    await expect(resolveCoinImage('GBPJPY')).resolves.toBe('/logos/symbols/gbpjpy.svg');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
