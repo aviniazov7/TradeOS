@@ -28,6 +28,16 @@
   --p-sky-400: #38bdf8;
   --p-cyan-400: #22d3ee;
 
+  /* Apple-style palette (system colors, Action Blue, parchment) */
+  --p-apple-ink: #1d1d1f;
+  --p-apple-parchment: #f5f5f7;
+  --p-apple-blue: #0066cc;
+  --p-apple-blue-focus: #0071e3;
+  --p-apple-blue-dark: #2997ff;
+  --p-apple-gray-1: #1c1c1e;
+  --p-apple-gray-2: #2c2c2e;
+  --p-apple-gray-3: #3a3a3c;
+
   /* status */
   --p-green-500: #22c55e;
   --p-green-800: #166534;
@@ -55,47 +65,47 @@
 
   /* surfaces */
   --bg-canvas: var(--p-black);
-  --bg-surface-1: rgba(255, 255, 255, 0.045);
-  --bg-surface-2: rgba(255, 255, 255, 0.07);
-  --bg-surface-3: rgba(255, 255, 255, 0.10);
-  --bg-elevated: #101013;
-  --bg-overlay: rgba(12, 12, 14, 0.86);
-  --bg-inverse: var(--p-ink-100);
+  --bg-surface-1: var(--p-apple-gray-1);
+  --bg-surface-2: var(--p-apple-gray-2);
+  --bg-surface-3: var(--p-apple-gray-3);
+  --bg-elevated: var(--p-apple-gray-1);
+  --bg-overlay: rgba(28, 28, 30, 0.88);
+  --bg-inverse: var(--p-apple-parchment);
   --scrim: rgba(0, 0, 0, 0.62);
-  --canvas-glow: radial-gradient(1100px 640px at 50% -10%, rgba(255, 255, 255, 0.03), transparent 62%);
+  --canvas-glow: none;
 
   /* borders */
-  --border-hairline: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(255, 255, 255, 0.20);
-  --divider: rgba(255, 255, 255, 0.06);
+  --border-hairline: rgba(255, 255, 255, 0.10);
+  --border-strong: rgba(255, 255, 255, 0.22);
+  --divider: rgba(255, 255, 255, 0.08);
 
   /* text */
-  --text-primary: var(--p-ink-100);
-  --text-secondary: var(--p-ink-300);
-  --text-tertiary: var(--p-ink-400);
+  --text-primary: var(--p-apple-parchment);
+  --text-secondary: #a1a1a6;
+  --text-tertiary: #8e8e93;
   --text-inverse: var(--p-ink-950);
   --text-on-accent: #04121f;
 
   /* accent — one blue, used for action, selection and focus */
-  --accent: var(--p-blue-500);
-  --accent-hover: var(--p-blue-400);
-  --accent-strong: var(--p-blue-600);
-  --accent-tint: rgba(59, 130, 246, 0.14);
-  --accent-tint-strong: rgba(59, 130, 246, 0.22);
+  --accent: var(--p-apple-blue-dark);
+  --accent-hover: #47a6ff;
+  --accent-strong: var(--p-apple-blue-focus);
+  --accent-tint: rgba(41, 151, 255, 0.14);
+  --accent-tint-strong: rgba(41, 151, 255, 0.22);
   --accent-ink: #04121f;
 
   /* status */
-  --status-profit: var(--p-green-500);
-  --status-loss: var(--p-red-500);
-  --status-warning: var(--p-amber-500);
-  --status-info: var(--p-sky-400);
-  --status-long: var(--p-green-500);
-  --status-short: var(--p-red-500);
+  --status-profit: #30d158;
+  --status-loss: #ff453a;
+  --status-warning: #ff9f0a;
+  --status-info: #64d2ff;
+  --status-long: #30d158;
+  --status-short: #ff453a;
 
-  --status-profit-tint: rgba(34, 197, 94, 0.12);
-  --status-loss-tint: rgba(239, 68, 68, 0.12);
-  --status-warning-tint: rgba(245, 158, 11, 0.14);
-  --status-info-tint: rgba(56, 189, 248, 0.13);
+  --status-profit-tint: rgba(48, 209, 88, 0.14);
+  --status-loss-tint: rgba(255, 69, 58, 0.14);
+  --status-warning-tint: rgba(255, 159, 10, 0.14);
+  --status-info-tint: rgba(100, 210, 255, 0.13);
   --status-neutral-tint: rgba(255, 255, 255, 0.07);
 
   /* charts */
@@ -107,15 +117,15 @@
   --chart-6: var(--p-slate-400);
   --chart-grid: rgba(255, 255, 255, 0.08);
   --chart-tick: #c8cdd6;
-  --chart-area-from: rgba(59, 130, 246, 0.28);
-  --chart-area-to: rgba(59, 130, 246, 0);
+  --chart-area-from: rgba(41, 151, 255, 0.26);
+  --chart-area-to: rgba(41, 151, 255, 0);
 
   /* signature gradient — label sits on a dark ink at every stop */
-  --gradient-accent: linear-gradient(135deg, var(--p-sky-400) 0%, var(--p-blue-500) 100%);
-  --gradient-text: linear-gradient(120deg, var(--p-blue-500) 0%, var(--p-sky-400) 55%, var(--p-blue-400) 100%);
+  --gradient-accent: linear-gradient(var(--p-apple-blue-focus), var(--p-apple-blue-focus));
+  --gradient-text: linear-gradient(var(--p-apple-blue-dark), var(--p-apple-blue-dark));
 
   /* focus */
-  --focus-ring: var(--p-blue-400);
+  --focus-ring: var(--p-apple-blue-dark);
 }
 
 /* ==========================================================================
@@ -127,45 +137,45 @@
 .light {
   color-scheme: light;
 
-  --bg-canvas: #f3f5f9;
-  --bg-surface-1: rgba(255, 255, 255, 0.72);
-  --bg-surface-2: rgba(255, 255, 255, 0.90);
-  --bg-surface-3: #ffffff;
+  --bg-canvas: var(--p-apple-parchment);
+  --bg-surface-1: var(--p-white);
+  --bg-surface-2: var(--p-apple-parchment);
+  --bg-surface-3: #e8e8ed;
   --bg-elevated: #ffffff;
-  --bg-overlay: rgba(255, 255, 255, 0.96);
-  --bg-inverse: var(--p-ink-950);
-  --scrim: rgba(15, 23, 42, 0.34);
-  --canvas-glow: radial-gradient(900px 520px at 80% -10%, rgba(29, 78, 216, 0.06), transparent 62%);
+  --bg-overlay: rgba(255, 255, 255, 0.92);
+  --bg-inverse: var(--p-apple-ink);
+  --scrim: rgba(0, 0, 0, 0.32);
+  --canvas-glow: none;
 
-  --border-hairline: rgba(15, 23, 42, 0.12);
-  --border-strong: rgba(15, 23, 42, 0.26);
-  --divider: rgba(15, 23, 42, 0.08);
+  --border-hairline: rgba(0, 0, 0, 0.10);
+  --border-strong: rgba(0, 0, 0, 0.22);
+  --divider: rgba(0, 0, 0, 0.07);
 
-  --text-primary: #0e1116;
-  --text-secondary: #414a58;
-  --text-tertiary: #5c6675;
+  --text-primary: var(--p-apple-ink);
+  --text-secondary: #424245;
+  --text-tertiary: #6e6e73;
   --text-inverse: #ffffff;
-  --text-on-accent: #04121f;
+  --text-on-accent: #ffffff;
 
-  --accent: var(--p-blue-700);
-  --accent-hover: var(--p-blue-800);
-  --accent-strong: var(--p-blue-800);
-  --accent-tint: rgba(29, 78, 216, 0.09);
-  --accent-tint-strong: rgba(29, 78, 216, 0.16);
-  --accent-ink: #04121f;
+  --accent: var(--p-apple-blue);
+  --accent-hover: #0058b0;
+  --accent-strong: #004f9e;
+  --accent-tint: rgba(0, 102, 204, 0.08);
+  --accent-tint-strong: rgba(0, 102, 204, 0.14);
+  --accent-ink: #ffffff;
 
-  --status-profit: var(--p-green-800);
-  --status-loss: var(--p-red-700);
-  --status-warning: var(--p-amber-800);
-  --status-info: var(--p-sky-600);
-  --status-long: var(--p-green-800);
-  --status-short: var(--p-red-700);
+  --status-profit: #248a3d;
+  --status-loss: #d70015;
+  --status-warning: #c93400;
+  --status-info: var(--p-apple-blue);
+  --status-long: #248a3d;
+  --status-short: #d70015;
 
-  --status-profit-tint: rgba(22, 101, 52, 0.10);
-  --status-loss-tint: rgba(185, 28, 28, 0.09);
-  --status-warning-tint: rgba(146, 64, 14, 0.10);
-  --status-info-tint: rgba(3, 105, 161, 0.10);
-  --status-neutral-tint: rgba(15, 23, 42, 0.06);
+  --status-profit-tint: rgba(36, 138, 61, 0.10);
+  --status-loss-tint: rgba(215, 0, 21, 0.08);
+  --status-warning-tint: rgba(201, 52, 0, 0.09);
+  --status-info-tint: rgba(0, 102, 204, 0.08);
+  --status-neutral-tint: rgba(0, 0, 0, 0.05);
 
   --chart-1: var(--p-sky-600);
   --chart-2: #15803d;
@@ -173,23 +183,25 @@
   --chart-4: #b45309;
   --chart-5: var(--p-pink-600);
   --chart-6: var(--p-slate-600);
-  --chart-grid: rgba(15, 23, 42, 0.10);
+  --chart-grid: rgba(0, 0, 0, 0.08);
   --chart-tick: #3f4854;
-  --chart-area-from: rgba(29, 78, 216, 0.20);
-  --chart-area-to: rgba(29, 78, 216, 0);
+  --chart-area-from: rgba(0, 102, 204, 0.18);
+  --chart-area-to: rgba(0, 102, 204, 0);
 
-  --gradient-accent: linear-gradient(135deg, var(--p-sky-400) 0%, var(--p-blue-500) 100%);
-  --gradient-text: linear-gradient(120deg, var(--p-blue-700) 0%, var(--p-sky-600) 60%, var(--p-blue-700) 100%);
+  --gradient-accent: linear-gradient(var(--p-apple-blue), var(--p-apple-blue));
+  --gradient-text: linear-gradient(var(--p-apple-blue), var(--p-apple-blue));
 
-  --focus-ring: var(--p-blue-700);
+  --focus-ring: var(--p-apple-blue-focus);
 }
 
 /* ==========================================================================
    3 · TYPE, SPACE, SHAPE, MOTION
    ========================================================================== */
 :root {
-  --font-sans: "Heebo", "Assistant", "Rubik", -apple-system, "Segoe UI",
-    "Arial Hebrew", Arial, sans-serif;
+  /* Apple's system font (SF Pro / SF Hebrew) on Apple devices; Heebo
+     everywhere else, so Windows and Android look as before. */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+    "Heebo", "Inter", "Assistant", "Rubik", "Segoe UI", "Arial Hebrew", Arial, sans-serif;
   --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
     "Liberation Mono", monospace;
 

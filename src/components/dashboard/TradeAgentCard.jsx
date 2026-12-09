@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Sparkles, ArrowLeft, ArrowUpRight, ArrowDownRight, CalendarDays, Target } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, ArrowDownRight, CalendarDays, Target } from 'lucide-react';
 import { buildCoachStats } from '../../utils/coachStats';
 import { conclusionsReady, NOT_ENOUGH_DATA_NOTE } from '../../utils/coachCopy';
 import CoinIcon from '../shared/CoinIcon';
@@ -88,7 +88,6 @@ export default function TradeAgentCard({ trades }) {
     return (
       <section className="panel agent" aria-labelledby="agentTitle">
         <div className="agent__head">
-          <span className="agent__mark" aria-hidden><Sparkles className="w-5 h-5" /></span>
           <div>
             <div className="agent__title-row">
               <h2 className="agent__title" id="agentTitle">הסוכן שלך</h2>
@@ -110,7 +109,6 @@ export default function TradeAgentCard({ trades }) {
   return (
     <section className="panel agent" aria-labelledby="agentTitle">
       <div className="agent__head">
-        <span className="agent__mark" aria-hidden><Sparkles className="w-5 h-5" /></span>
         <div>
           <div className="agent__title-row">
             <h2 className="agent__title" id="agentTitle">הסוכן שלך</h2>

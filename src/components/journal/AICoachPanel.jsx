@@ -696,8 +696,8 @@ export default function AICoachPanel({ trades }) {
 
       {/* Focused questions for the model */}
       <div className="rounded-2xl border border-border-primary bg-bg-secondary p-4">
-        <h3 className="flex items-center gap-2 text-sm font-bold text-text-primary mb-3">
-          <Sparkles className="w-4 h-4 text-accent-hover" /> שאל את ה-AI על המסחר שלך
+        <h3 className="text-sm font-bold text-text-primary mb-3">
+          שאל את ה-AI על המסחר שלך
         </h3>
         <div className="flex flex-wrap gap-2">
           {(isPremium ? [...FREE_PROMPTS, ...PREMIUM_PROMPTS] : FREE_PROMPTS).map((p) => (

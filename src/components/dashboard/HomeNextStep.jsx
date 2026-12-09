@@ -1,6 +1,5 @@
-import { createElement } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Link2, PenLine, FlaskConical, LineChart, Target, Activity, ShieldCheck } from 'lucide-react';
+import { Link2, PenLine, FlaskConical, ShieldCheck } from 'lucide-react';
 import Card from '../shared/Card';
 import ExchangeLogo from '../shared/ExchangeLogo';
 import { TERMINAL_EXCHANGES, EXCHANGE_LABELS } from '../../utils/terminal';
@@ -8,9 +7,9 @@ import { TERMINAL_EXCHANGES, EXCHANGE_LABELS } from '../../utils/terminal';
 // What a new account is here for. Shown in place of an empty chart and a row
 // of dashes, so the next action is the page — not a footnote under it.
 const OUTCOMES = [
-  { Icon: LineChart, title: 'רווח והפסד', text: 'נקי, לפי שבוע, חודש או הכל' },
-  { Icon: Target, title: 'אחוז הצלחה', text: 'יחד עם פקטור רווח ורצף' },
-  { Icon: Activity, title: 'פוזיציות פתוחות', text: 'רווח לא ממומש, בלי לפתוח את הבורסה' },
+  { title: 'רווח והפסד', text: 'נקי, לפי שבוע, חודש או הכל' },
+  { title: 'אחוז הצלחה', text: 'יחד עם פקטור רווח ורצף' },
+  { title: 'פוזיציות פתוחות', text: 'רווח לא ממומש, בלי לפתוח את הבורסה' },
 ];
 
 const PREVIEW = [
@@ -142,11 +141,8 @@ export default function HomeNextStep({ stage = 'fresh', showDemo = false, onDemo
 
         <div className="lg:col-span-2 min-w-0 flex flex-col gap-3">
           <ul className="flex flex-col gap-2">
-            {OUTCOMES.map(({ Icon, title, text }) => (
+            {OUTCOMES.map(({ title, text }) => (
               <li key={title} className="flex items-center gap-3 rounded-xl border border-border-primary bg-bg-tertiary/50 px-3 py-2.5">
-                <span className="w-9 h-9 rounded-lg bg-accent-primary/12 text-accent-primary grid place-items-center shrink-0">
-                  {createElement(Icon, { className: 'w-4 h-4' })}
-                </span>
                 <span className="min-w-0">
                   <span className="block text-sm font-bold text-text-primary">{title}</span>
                   <span className="block text-xs text-text-secondary">{text}</span>

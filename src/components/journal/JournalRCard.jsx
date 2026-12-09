@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Target, ShieldAlert } from 'lucide-react';
+import { ShieldAlert } from 'lucide-react';
 import { computeRStats } from '../../utils/journalAnalytics';
 import { formatCurrency } from '../../utils/formatters';
 import { formatRText } from '../../utils/signedNumbers';
@@ -24,8 +24,8 @@ export default function JournalRCard({ trades }) {
 
       <div className="relative flex flex-wrap items-start justify-between gap-2 mb-4">
         <div>
-          <h3 className="text-sm font-semibold text-text-primary inline-flex items-center gap-1.5">
-            <Target className="w-4 h-4 text-accent-primary" />ניתוח לפי R
+          <h3 className="text-sm font-semibold text-text-primary">
+            ניתוח לפי R
           </h3>
           <p className="text-[11px] text-text-muted mt-0.5">כמה פעמים הסיכון הרווחת או הפסדת בכל עסקה</p>
         </div>
