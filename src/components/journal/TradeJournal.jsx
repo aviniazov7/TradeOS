@@ -319,7 +319,7 @@ export default function TradeJournal() {
   // so stats.currentBalance = effectiveInitial + totalPnL = liveBalance.
   // Return % is not this number. It uses the saved opening balance, and the
   // live wallet only when that opening was never set.
-  const { balance: liveExchangeBalance, keyProblem } = useLinkedExchange(activeJournal?.exchange);
+  const { balance: liveExchangeBalance, equity: liveExchangeEquity, keyProblem } = useLinkedExchange(activeJournal?.exchange);
   const balanceIsLive = liveExchangeBalance != null;
   // Must use the SAME closed-trade predicate as useDashboardStats (which counts
   // 'partial' rows too), otherwise effectiveInitial is calibrated against a
@@ -893,7 +893,9 @@ export default function TradeJournal() {
 
       {tab === 'exchange' && (
         <Suspense fallback={<TabFallback />}>
-          <OpenPositionsTab />
+          <OpenPositionsTab
+            syncedBalance={balanceIsLive ? { exchange: activeJournal?.exchange, balance: liveExchangeBalance, equity: liveExchangeEquity } : null}
+          />
         </Suspense>
       )}
 

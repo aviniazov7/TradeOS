@@ -13,7 +13,7 @@ import {
 import { decodeHtmlEntities } from '../src/utils/htmlEntities.js';
 import { httpsUrl } from '../src/utils/urls.js';
 import {
-  bybitWalletEquity, classifyExchangeAuthError, mexcStopsByPosition, mexcEntryTypeByPosition, mexcOrderKind, mexcExitsByPosition,
+  bybitWalletSummary, classifyExchangeAuthError, mexcStopsByPosition, mexcEntryTypeByPosition, mexcOrderKind, mexcExitsByPosition,
   enrichWithOrders, okxOrderRow, okxStopRow, bitgetOrderRow, bitgetStopRow, mexcCronOpen, mexcCronClosed,
   normalizeMexcClosed, normalizeOkxClosed, normalizeOkxOpen, normalizeBitgetClosed,
   normalizeBybitOpen, normalizeMexcOpen, normalizeBitgetOpen,
@@ -6255,6 +6255,8 @@ async function handleRequest(request, env) {
       };
 
       let balance = 0;
+      // Only Bybit reports equity separately for now.
+      let equity = null;
 
       if (exchange === 'bybit') {
         const recvWindow = '5000';
@@ -6271,19 +6273,21 @@ async function handleRequest(request, env) {
         // CONTRACT, and UNIFIED returns nothing (or 0) for it — the card then
         // showed $0.00 for a funded account. So fall back to CONTRACT unless
         // the key itself is the problem.
+        // `balance` is the wallet balance (no unrealized P&L), the number
+        // Bybit shows as Wallet Balance. `equity` adds the open positions.
         const uni = await wallet('UNIFIED');
         const uniAuth = uni.retCode !== 0 && classifyExchangeAuthError('bybit', uni.retCode, uni.retMsg);
         if (uniAuth) throw new Error(`Bybit ${uni.retCode}: ${uni.retMsg || 'error'}`);
-        const uniEquity = uni.retCode === 0 ? bybitWalletEquity(uni.result?.list) : null;
-        if (uniEquity) {
-          balance = uniEquity;
-        } else {
+        const uniWallet = uni.retCode === 0 ? bybitWalletSummary(uni.result?.list) : null;
+        let picked = uniWallet && (uniWallet.balance || uniWallet.equity) ? uniWallet : null;
+        if (!picked) {
           const classic = await wallet('CONTRACT').catch(() => null);
-          const classicEquity = classic?.retCode === 0 ? bybitWalletEquity(classic.result?.list) : null;
-          if (classicEquity !== null) balance = classicEquity;
-          else if (uniEquity !== null) balance = uniEquity;
-          else throw new Error(`Bybit ${uni.retCode}: ${uni.retMsg || 'no wallet data'}`);
+          const classicWallet = classic?.retCode === 0 ? bybitWalletSummary(classic.result?.list) : null;
+          picked = classicWallet || uniWallet;
+          if (!picked) throw new Error(`Bybit ${uni.retCode}: ${uni.retMsg || 'no wallet data'}`);
         }
+        balance = picked.balance;
+        equity = picked.equity;
       }
 
       else if (exchange === 'mexc') {
@@ -6335,7 +6339,7 @@ async function handleRequest(request, env) {
         return new Response(JSON.stringify({ ok: false, error: 'Exchange not supported' }), { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } });
       }
 
-      return new Response(JSON.stringify({ ok: true, balance, currency: 'USD' }), { headers: { ...cors, 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify({ ok: true, balance, ...(equity != null ? { equity } : {}), currency: 'USD' }), { headers: { ...cors, 'Content-Type': 'application/json' } });
     } catch (err) {
       // `reason` (key_expired / key_invalid / ip_blocked / no_permission) lets
       // the app say "your key expired — update it" instead of a dead balance.

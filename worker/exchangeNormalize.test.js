@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  withRisk, bybitWalletEquity, classifyExchangeAuthError, mexcCronOpen, mexcCronClosed, buildExits, enrichWithOrders, okxOrderRow, okxStopRow, bitgetOrderRow, bitgetStopRow, mexcExitsByPosition, mexcTradeFee, mexcStopsByPosition, mexcOrderKind, mexcEntryTypeByPosition, normalizeMexcClosed, normalizeOkxClosed, normalizeOkxOpen, normalizeBitgetClosed,
+  withRisk, bybitWalletEquity, bybitWalletSummary, classifyExchangeAuthError, mexcCronOpen, mexcCronClosed, buildExits, enrichWithOrders, okxOrderRow, okxStopRow, bitgetOrderRow, bitgetStopRow, mexcExitsByPosition, mexcTradeFee, mexcStopsByPosition, mexcOrderKind, mexcEntryTypeByPosition, normalizeMexcClosed, normalizeOkxClosed, normalizeOkxOpen, normalizeBitgetClosed,
   normalizeBybitOpen, normalizeMexcOpen, normalizeBitgetOpen,
 } from './exchangeNormalize';
 
@@ -353,6 +353,38 @@ describe('MEXC rows for the background alerts', () => {
   it('maps an open position', () => {
     expect(mexcCronOpen({ positionId: 77, symbol: 'BTC_USDT', positionType: 2, holdAvgPrice: '60000', leverage: '20' }))
       .toEqual({ id: '77', pair: 'BTCUSDT', direction: 'short', entryPrice: 60000, leverage: 20 });
+  });
+});
+
+describe('bybitWalletSummary', () => {
+  it('Unified: balance is the wallet balance, equity adds unrealized P&L', () => {
+    // Synthetic UTA with a long in profit: wallet 1,000, open P&L +250.
+    expect(bybitWalletSummary([{
+      accountType: 'UNIFIED', totalWalletBalance: '1000.12', totalEquity: '1250.12', coin: [],
+    }])).toEqual({ balance: 1000.12, equity: 1250.12 });
+  });
+  it('Unified with an open loss: balance stays above equity', () => {
+    const s = bybitWalletSummary([{ accountType: 'UNIFIED', totalWalletBalance: '500', totalEquity: '420.5', coin: [] }]);
+    expect(s.balance).toBe(500);
+    expect(s.equity).toBe(420.5);
+  });
+  it('Classic CONTRACT: sums coin wallet balances (stablecoins at par, others at the usdValue price)', () => {
+    const s = bybitWalletSummary([{ accountType: 'CONTRACT', totalEquity: '', totalWalletBalance: '', coin: [
+      { coin: 'USDT', walletBalance: '400', equity: '410.5', usdValue: '' },
+      { coin: 'BTC', walletBalance: '0.001', equity: '0.001', usdValue: '60' },
+    ] }]);
+    expect(s.balance).toBeCloseTo(460, 6);
+    expect(s.equity).toBeCloseTo(470.5, 6);
+  });
+  it('falls back to equity when no wallet balance is reported', () => {
+    expect(bybitWalletSummary([{ accountType: 'UNIFIED', totalEquity: '321', coin: [] }]))
+      .toEqual({ balance: 321, equity: 321 });
+  });
+  it('null for an empty list, zeros for an empty wallet', () => {
+    expect(bybitWalletSummary([])).toBeNull();
+    expect(bybitWalletSummary(undefined)).toBeNull();
+    expect(bybitWalletSummary([{ accountType: 'UNIFIED', totalWalletBalance: '0', totalEquity: '0', coin: [] }]))
+      .toEqual({ balance: 0, equity: 0 });
   });
 });
 

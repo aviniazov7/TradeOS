@@ -6,7 +6,8 @@ import { isUnsetExchange } from '../utils/constants';
 
 const REFRESH_MS = 60_000; // refetch every minute
 
-// Live futures wallet balance for the exchange a journal is linked to, plus
+// Live wallet balance for the exchange a journal is linked to (for Bybit the
+// wallet balance without unrealized P&L, plus `equity` with it), plus
 // the API-key problem when the balance call failed because of the key
 // (`keyProblem`: key_expired / key_invalid / ip_blocked / no_permission).
 // balance is null while loading or when the journal has no exchange / the
@@ -14,13 +15,13 @@ const REFRESH_MS = 60_000; // refetch every minute
 export function useLinkedExchange(exchangeId) {
   const { user } = useAuth();
   const wanted = !isUnsetExchange(exchangeId) ? exchangeId : null;
-  const [state, setState] = useState({ exchangeId: null, balance: null, keyProblem: null });
+  const [state, setState] = useState({ exchangeId: null, balance: null, equity: null, keyProblem: null });
 
   // Drop the previous venue's wallet in the same render that the journal
   // switches. Otherwise one frame (and any effect that reads it) still shows
   // MEXC's balance after the user picked Bybit.
   if (state.exchangeId !== wanted) {
-    setState({ exchangeId: wanted, balance: null, keyProblem: null });
+    setState({ exchangeId: wanted, balance: null, equity: null, keyProblem: null });
   }
 
   useEffect(() => {
@@ -28,7 +29,7 @@ export function useLinkedExchange(exchangeId) {
       setState((s) => (
         s.exchangeId === wanted && s.balance == null && s.keyProblem == null
           ? s
-          : { exchangeId: wanted, balance: null, keyProblem: null }
+          : { exchangeId: wanted, balance: null, equity: null, keyProblem: null }
       ));
       return undefined;
     }
@@ -42,13 +43,13 @@ export function useLinkedExchange(exchangeId) {
         // `connected` is the new non-secret marker; the apiKey check keeps
         // legacy (pre-migration) entries working until they migrate.
         if (!conf?.connected && !(conf?.apiKey && conf?.apiSecret)) {
-          if (!cancelled) setState({ exchangeId: wanted, balance: null, keyProblem: null });
+          if (!cancelled) setState({ exchangeId: wanted, balance: null, equity: null, keyProblem: null });
           return;
         }
         const res = await fetchExchangeBalance(wanted);
-        if (!cancelled) setState({ exchangeId: wanted, balance: res.balance, keyProblem: null });
+        if (!cancelled) setState({ exchangeId: wanted, balance: res.balance, equity: res.equity ?? null, keyProblem: null });
       } catch (err) {
-        if (!cancelled) setState({ exchangeId: wanted, balance: null, keyProblem: err?.reason || null });
+        if (!cancelled) setState({ exchangeId: wanted, balance: null, equity: null, keyProblem: err?.reason || null });
       }
     };
 
@@ -57,8 +58,8 @@ export function useLinkedExchange(exchangeId) {
     return () => { cancelled = true; if (timer) clearInterval(timer); };
   }, [user, wanted]);
 
-  if (state.exchangeId !== wanted) return { balance: null, keyProblem: null };
-  return { balance: state.balance, keyProblem: state.keyProblem };
+  if (state.exchangeId !== wanted) return { balance: null, equity: null, keyProblem: null };
+  return { balance: state.balance, equity: state.equity, keyProblem: state.keyProblem };
 }
 
 // Balance only — the shape most callers want.
