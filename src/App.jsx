@@ -172,7 +172,7 @@ function MainApp() {
                 <Route path="market" element={<MarketOverview />} />
                 {/* Whales live in their own tab of Market Overview; keep the old
                     path so links/bookmarks land on that tab. */}
-                <Route path="whales" element={<Navigate to="/market?tab=whales" replace />} />
+                <Route path="whales" element={<Navigate to="/market?tab=money" replace />} />
                 {/* Polymarket is a tab of the Market page (locked teaser for
                     non-premium there); its detail pages keep their own routes
                     with their own boundary, since they stream live third-party data. */}

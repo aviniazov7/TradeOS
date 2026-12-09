@@ -10,3 +10,11 @@ describe('global page search', () => {
     }
   });
 });
+
+describe('global page search, big money', () => {
+  it('finds the "כסף גדול" tab by its new and old names', () => {
+    for (const query of ['כסף גדול', 'לווייתנים', 'insider']) {
+      expect(globalSearchPagePaths(query)).toContain('/market?tab=money');
+    }
+  });
+});

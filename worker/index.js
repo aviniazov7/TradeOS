@@ -63,6 +63,7 @@ import { parseAltcoinSeasonIndex } from './altcoinSeason.js';
 import { handlePublicApi } from './publicApi.js';
 import { handleJournalShare, bindPendingJournalShares, purgeUserJournalShares } from './journalShare.js';
 import { handleMcp } from './mcp.js';
+import { handleInsiderLatest } from './insiderTrades.js';
 import {
   GUIDANCE_COACH_IDENTITY, GUIDANCE_COUPON_DESCRIPTION, GUIDANCE_WYCKOFF_IDENTITY,
 } from '../src/utils/guidanceName.js';
@@ -4731,6 +4732,9 @@ async function handleRequest(request, env) {
       return new Response(JSON.stringify({ error: err.message }), { status: 502, headers: { ...cors, 'Content-Type': 'application/json' } });
     }
   }
+
+  // Open-market insider buys and sells (SEC Form 4) for the "כסף גדול" tab.
+  if (request.method === 'GET' && path === '/insider/latest') return handleInsiderLatest(env, cors);
 
   // USD/ILS representative rates (Bank of Israel) for the tax report.
   if (request.method === 'GET' && path === '/fx/usdils') return handleFxUsdIls(url, cors);
