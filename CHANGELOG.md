@@ -4,15 +4,26 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ## Unreleased
 
+None.
+
+## 2.4.2 - 2026-12-09
+
+PATCH. `APP_VERSION` moves to `2.4.2`.
+
 ### Added
 
-- The morning journal routine list can be renamed, reordered, extended, and deleted per account. A new account starts from the existing six items. Daily checks keep their ids, and a removed item still has a label on older entries.
+- #715 The morning journal routine list can be renamed, reordered, extended, and deleted per account. A new account starts from the existing six items. Daily checks keep their ids, and a removed item still has a label on older entries.
 
 ### Changed
 
-- The new-trade form keeps Entry trigger and no longer asks for Setup. The trigger list includes the names that used to be only on Setup (LPS, breakout, UTAD, UTAD/LPSY short), and a custom trigger is still added from the same menu. Stored setup tags on older trades are left as they are and still show on the trade, in filters, in stats, and in the CSV. A trade with no stored setups is grouped and exported by its entry trigger. `POST` and `PATCH /api/v1/trades` still accept `setups` and `trigger`. MCP `add_trade` and `update_trade` are unchanged and still do not accept those fields.
-- The prop-firm challenge card shows the balance, P&L, profit target, and remaining amount in two compact rows.
-- The income and expenses page uses a compact monthly summary (income, expenses, net per currency) and a dense entry list. Calculations are unchanged.
+- #716 The new-trade form keeps Entry trigger and no longer asks for Setup. The trigger list includes the names that used to be only on Setup (LPS, breakout, UTAD, UTAD/LPSY short), and a custom trigger is still added from the same menu. Stored setup tags on older trades are left as they are and still show on the trade, in filters, in stats, and in the CSV. A trade with no stored setups is grouped and exported by its entry trigger. `POST` and `PATCH /api/v1/trades` still accept `setups` and `trigger`. MCP `add_trade` and `update_trade` are unchanged and still do not accept those fields.
+- #713 The prop-firm challenge card shows the balance, P&L, profit target, and remaining amount in two compact rows.
+- #714 The income and expenses page uses a compact monthly summary (income, expenses, net per currency) and a dense entry list. Calculations are unchanged.
+
+### Fixed
+
+- #717 A trade whose mistakes field was stored as text (from the public API) no longer crashes the journal or the trade form. Readers treat a string, null, or other non-list as a list, and API and MCP adds and updates store a list.
+- #718 Vantage and CFD journals can save an open trade. Exit price and close date are optional, clearing a typed exit price also clears the close date it filled in, and an open trade with no exits stores no result, so it is never counted as a closed 0 P&L trade.
 
 ## 2.4.1 - 2026-11-19
 
