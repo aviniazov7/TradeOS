@@ -267,7 +267,10 @@ export default function TradeFilters({ filters, onChange, trades = [] }) {
         )}
       </div>
 
-      {/* Desktop: one compact button, the same fields in a popover */}
+      {/* Desktop: one compact button, the same fields in a popover. The
+          popover floats over the trade table, so it uses the overlay surface
+          (opaque + frost) like every other dropdown, not the near-transparent
+          card surface bg-bg-secondary. */}
       <div ref={desktopRef} data-testid="desktop-filters" className="hidden md:block relative w-fit">
         <FilterToggle label="מסנן" open={desktopOpen} onToggle={() => setDesktopOpen((v) => !v)} activeCount={activeCount}
           hasFilters={hasFilters} onClear={clearAll} controls="trade-filters-popover" />
@@ -276,7 +279,7 @@ export default function TradeFilters({ filters, onChange, trades = [] }) {
             id="trade-filters-popover"
             role="dialog"
             aria-label="סינון עסקאות"
-            className="absolute top-full mt-2 right-0 z-50 w-[26rem] max-w-[calc(100vw-2rem)] bg-bg-secondary border border-border-primary rounded-xl p-3 shadow-xl"
+            className="absolute top-full mt-2 right-0 z-50 w-[26rem] max-w-[calc(100vw-2rem)] bg-bg-overlay border border-border-primary rounded-xl p-3 shadow-xl"
           >
             <FilterFields {...fieldProps} autoFocus />
           </div>

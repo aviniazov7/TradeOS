@@ -87,6 +87,16 @@ describe('desktop trade filters', () => {
     expect(view.onChange).toHaveBeenCalledWith({ ...EMPTY, direction: 'long' });
   });
 
+  it('floats on the opaque overlay surface above the table, not the see-through card surface', () => {
+    render(EMPTY);
+    click(view.toggle());
+    const cls = view.popover().className.split(/\s+/);
+    expect(cls).toContain('bg-bg-overlay');
+    expect(cls).not.toContain('bg-bg-secondary');
+    expect(cls).toContain('z-50');
+    expect(cls).toContain('absolute');
+  });
+
   it('closes on a click outside and on Escape, and stays open on a click inside', () => {
     render(EMPTY);
     click(view.toggle());
