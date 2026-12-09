@@ -7,8 +7,11 @@ export async function fetchInsiderTrades({ signal } = {}) {
     const res = await fetch(`${WORKER_URL}/insider/latest`, { signal });
     const data = await res.json().catch(() => null);
     if (!res.ok) return { trades: [], updatedAt: null, error: data?.error || `http_${res.status}` };
+    // A Worker without this route answers 200 with plain text: that is a
+    // failure, not "no insider trades".
+    if (!Array.isArray(data?.trades)) return { trades: [], updatedAt: null, error: 'bad_response' };
     return {
-      trades: Array.isArray(data?.trades) ? data.trades : [],
+      trades: data.trades,
       updatedAt: data?.updatedAt || null,
       error: null,
     };
