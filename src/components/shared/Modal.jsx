@@ -120,8 +120,8 @@ export default function Modal({ isOpen, onClose, title, ariaLabel, children, max
                 // Subtle top specular sheen over the dark glass — the 21st.dev
                 // "black glass" highlight — layered on top of the translucent fill.
                 background: 'linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0) 160px), var(--glass-bg)',
-                backdropFilter: 'blur(28px)',
-                WebkitBackdropFilter: 'blur(28px)',
+                backdropFilter: 'var(--lg-blur)',
+                WebkitBackdropFilter: 'var(--lg-blur)',
                 border: '1px solid var(--glass-border)',
                 boxShadow: 'var(--glass-shadow)',
                 // dvh, not vh: on mobile Safari 100vh includes the area behind

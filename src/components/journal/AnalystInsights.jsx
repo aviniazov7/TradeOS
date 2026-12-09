@@ -52,16 +52,13 @@ function FindingRows({ rows }) {
   );
 }
 
-// icon comes in lowercase and is aliased in the body: eslint's jsx-uses-vars
-// does not see a capitalised destructured PROP as used, and this file must not
-// add a new lint error.
+// Titles carry no icon (Apple style). `icon` is still accepted from callers.
+// eslint-disable-next-line no-unused-vars
 function Section({ icon, title, sub, children }) {
-  const Icon = icon;
   return (
     <div>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mb-2.5">
-        <h3 className="flex items-center gap-2 text-sm font-bold text-text-primary">
-          {Icon && <Icon className="w-4 h-4 text-accent-hover shrink-0" />}
+        <h3 className="text-sm font-bold text-text-primary">
           {title}
         </h3>
         {sub && <span className="text-xs text-text-muted">{sub}</span>}

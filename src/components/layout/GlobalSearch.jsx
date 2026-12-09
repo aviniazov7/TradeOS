@@ -188,8 +188,8 @@ export default function GlobalSearch() {
                   className="pointer-events-auto w-full max-w-xl rounded-2xl overflow-hidden"
                   style={{
                     background: 'var(--glass-bg)',
-                    backdropFilter: 'blur(28px)',
-                    WebkitBackdropFilter: 'blur(28px)',
+                    backdropFilter: 'var(--lg-blur)',
+                    WebkitBackdropFilter: 'var(--lg-blur)',
                     border: '1px solid var(--glass-border)',
                     boxShadow: 'var(--glass-shadow-sm)',
                   }}

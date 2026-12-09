@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { scoreReady, streakDaysLabel, MIN_SCORE_TRADES, profitFactorText, winRateText } from '../../utils/homeStats';
-import { FlaskConical, ClipboardList, Coins, Sunrise, Moon, ChevronLeft, RefreshCw } from 'lucide-react';
+import { ChevronLeft, RefreshCw } from 'lucide-react';
 import CoinIcon from '../shared/CoinIcon';
 import FitText from '../shared/FitText';
 import { formatCurrency, formatCurrencyShort, formatCompactUsd, formatRelativeTime, LRM } from '../../utils/formatters';
@@ -233,23 +233,23 @@ export function QuickLinks({ backtests, backtestStats, plans, activePlans, dcaPl
   const navigate = useNavigate();
   const items = [
     {
-      to: '/backtest', name: 'בקטסטים', Icon: FlaskConical,
+      to: '/backtest', name: 'בקטסטים',
       sub: backtests.length ? `${backtests.length}${backtestStats ? ` · ${backtestStats.winRate.toFixed(0)}% הצלחה` : ''}` : 'עוד לא התחלת',
     },
     {
-      to: '/plans', name: 'תוכניות מסחר', Icon: ClipboardList,
+      to: '/plans', name: 'תוכניות מסחר',
       sub: plans.length ? `${activePlans.length} פעילות מתוך ${plans.length}` : 'עוד לא התחלת',
     },
     {
-      to: '/dca', name: 'מעקב DCA', Icon: Coins,
+      to: '/dca', name: 'מעקב DCA',
       sub: dcaPlans.length ? `${dcaPlans.length} תוכניות` : 'עוד לא התחלת',
     },
     {
-      to: '/mentality/morning', name: 'יומן בוקר', Icon: Sunrise,
+      to: '/mentality/morning', name: 'יומן בוקר',
       sub: todayMorning ? 'מולא היום' : 'טרם מולא היום', warn: !todayMorning,
     },
     {
-      to: '/mentality/evening', name: 'יומן ערב', Icon: Moon,
+      to: '/mentality/evening', name: 'יומן ערב',
       sub: todayEvening ? 'מולא היום' : 'טרם מולא היום', warn: !todayEvening,
     },
   ];
@@ -261,9 +261,8 @@ export function QuickLinks({ backtests, backtestStats, plans, activePlans, dcaPl
         <p>הכלים שמשלימים את התמונה.</p>
       </div>
       <div className="quick-grid">
-        {items.map(({ to, name, Icon, sub, warn }) => (
+        {items.map(({ to, name, sub, warn }) => (
           <button key={to} type="button" onClick={() => navigate(to)} className="quick-card">
-            <span className="quick-card__icon" aria-hidden>{Icon && <Icon className="w-[18px] h-[18px]" />}</span>
             <span className="quick-card__text">
               <span className="quick-card__title">{name}</span>
               {loading ? (

@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { m } from 'framer-motion';
-import { Gauge } from 'lucide-react';
 
 const CLASSIFICATIONS = {
   'Extreme Fear': { label: 'פחד קיצוני', color: '#ef4444' },
@@ -62,7 +61,6 @@ export default function FearGreedGauge({ expanded = false }) {
   if (error) {
     return (
       <div className="bento-card p-3 flex flex-col items-center justify-center text-center min-h-[88px]">
-        <Gauge className="w-4 h-4 text-text-muted mb-1" />
         <span className="text-[11px] text-text-muted">לא ניתן לטעון מד פחד</span>
       </div>
     );
@@ -87,8 +85,7 @@ export default function FearGreedGauge({ expanded = false }) {
         animate={{ opacity: 1, y: 0 }}
         className="bento-card p-3 flex flex-col items-center"
       >
-        <div className="flex items-center gap-1.5 mb-1.5">
-          <Gauge className="w-3.5 h-3.5 text-text-muted" />
+        <div className="mb-1.5">
           <span className="text-[11px] text-text-muted">פחד וחמדנות</span>
         </div>
         <div className="w-28 h-[56px]">
@@ -127,8 +124,7 @@ export default function FearGreedGauge({ expanded = false }) {
       transition={{ duration: 0.5 }}
       className="bento-card p-5"
     >
-      <h2 className="text-sm font-semibold text-text-primary mb-4 flex items-center gap-2 justify-center">
-        <Gauge className="w-4 h-4 text-text-muted" />
+      <h2 className="text-sm font-semibold text-text-primary mb-4 text-center">
         מד פחד וחמדנות
       </h2>
 

@@ -10,7 +10,7 @@ export default function Header({ onToggleSidebar, sidebarOpen }) {
   return (
     <header
       className="border-b border-border-primary fixed top-0 left-0 right-0 z-[60]"
-      style={{ background: 'var(--color-bg-solid)', backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)' }}
+      style={{ background: 'var(--lg-fill-strong)', backdropFilter: 'var(--lg-blur)', WebkitBackdropFilter: 'var(--lg-blur)', boxShadow: 'var(--lg-highlight)' }}
     >
       <div className="relative h-14 md:h-16 flex items-center px-4 md:px-6 gap-3">
       {/* Burger - rightmost in RTL. z-20 keeps it above the centered wordmark. */}
