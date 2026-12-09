@@ -180,6 +180,16 @@ describe('search fallback for coins outside the map', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('does not search for forex pairs or index CFDs', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ coins: [] }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { resolveCoinImage } = await freshCache();
+    // Majors and some indices have a bundled mark; the rest keep the letter badge.
+    for (const symbol of ['EURUSD', 'GBPJPY', 'AUDNZD', 'GER40', 'UK100', 'NAS100']) await resolveCoinImage(symbol);
+    await expect(resolveCoinImage('GBPJPY')).resolves.toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('backs off after a rate limit and does not record a miss', async () => {
     const fetchMock = vi.fn(async () => jsonResponse({ error: 429 }, 429));
     vi.stubGlobal('fetch', fetchMock);
