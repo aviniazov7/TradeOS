@@ -1,4 +1,7 @@
-// @vitest-environment happy-dom
+// @vitest-environment jsdom
+// jsdom, not happy-dom: from DOMPurify 3.5, sanitize() under happy-dom drops
+// the first node of the input ("<strong>Short</strong>" comes back as
+// "Short"). Real browsers and jsdom return the markup unchanged.
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { formatAIText } from './aiChatHelpers';

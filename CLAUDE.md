@@ -94,8 +94,9 @@ changes. Firebase Storage is not used.
     Its KV binding is the staging namespace `ac57c9487d5044eda008e06100a05758`
     (not the production id). `CREDS_ENCRYPTION_KEY` on this Worker is
     staging-only; reconnect exchanges on the dev channel.
-  - `tradeos-alerts` — the CRON runner (`worker/wrangler.toml`, `*/10` cron,
-    same ALERTS_KV). Deployed by the CI step "Deploy Worker (alerts cron)",
+  - `tradeos-alerts` — the CRON runner (`worker/wrangler.toml`, cron every minute:
+    main jobs on minute 0 of each 10-minute block, exchange-alert shards on
+    minutes 1-9, see `worker/cronShards.js`; same ALERTS_KV). Deployed by the CI step "Deploy Worker (alerts cron)",
     which first removes `.wrangler/deploy/config.json` to escape the redirect.
     Cron-path changes are DEAD until this worker is deployed too.
   Only a push to `main` deploys `trade-os` and `tradeos-alerts`. A push to `dev`
@@ -108,7 +109,8 @@ changes. Firebase Storage is not used.
   This is fine for solo dev / low data volume, but be aware: test writes from
   staging modify real production data. Don't run destructive bulk operations.
 - **Cron triggers:** the alerts worker's `[env.staging]` has an empty cron
-  list. That env is not deployed. Production cron is `*/10` on `tradeos-alerts`.
+  list. That env is not deployed. Production cron is `* * * * *` on `tradeos-alerts`
+  (the main jobs still run every 10 minutes).
 
 ## Secrets
 

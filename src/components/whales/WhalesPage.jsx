@@ -5,7 +5,8 @@ import {
   Radio, Scale, CircleDollarSign,
 } from 'lucide-react';
 import { openWhaleStream, fetchRecentBigTrades } from '../../services/whaleStream';
-import { getCachedImage, prefetchCoinImages } from '../../services/coinImageCache';
+import { prefetchCoinImages } from '../../services/coinImageCache';
+import useCoinImage from '../../hooks/useCoinImage';
 import { pageVariants, pageTransition } from '../../utils/animations';
 
 // Perps we track. Liquidations are rare events; trades are heavy on BTC/ETH
@@ -72,9 +73,8 @@ function saveStoredLiqs(list) {
 // Coin logo (CoinGecko CDN via the shared cache) with a gradient-letter
 // fallback so unknown symbols still look intentional.
 function CoinIcon({ sym, className = 'w-5 h-5' }) {
-  const [err, setErr] = useState(false);
-  const url = getCachedImage(sym);
-  if (!url || err) {
+  const { url, onError } = useCoinImage(sym);
+  if (!url) {
     return (
       <span
         className={`${className} rounded-full grid place-items-center text-[8px] font-black text-white shrink-0`}
@@ -84,7 +84,7 @@ function CoinIcon({ sym, className = 'w-5 h-5' }) {
       </span>
     );
   }
-  return <img src={url} alt={sym} loading="lazy" onError={() => setErr(true)} className={`${className} rounded-full shrink-0 object-cover`} />;
+  return <img key={url} src={url} alt={sym} loading="lazy" onError={onError} className={`${className} rounded-full shrink-0 object-cover`} />;
 }
 
 function LiveDot({ status }) {

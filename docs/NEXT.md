@@ -21,7 +21,6 @@
 | נושא | מה צריך | מי |
 |---|---|---|
 | **כתובת Hosting** | אחרי מיזוג ל-`main`: לוודא ש-`https://tradeoslive.web.app` חי ושההתחברות עם Google עובדת, ואז לכבות את אתר ברירת המחדל: `firebase hosting:disable --project tradeos-91a58 --site tradeos-91a58`. לא למחוק את `tradeos-91a58.firebaseapp.com` מהדומיינים המורשים. | בעלים |
-| **CSP — מעבר מדיווח לחסימה** | אחרי שבוע של שימוש אמיתי: Observability של ה-Worker, חיפוש `CSP report`. אין הפרות → להחליף ב-`firebase.json` את `Content-Security-Policy-Report-Only` ל-`Content-Security-Policy` | בעלים |
 | **תנאי שימוש ומדיניות פרטיות** | טקסט משפטי. אחר כך: `/terms`, `/privacy` וקישור בהרשמה. הקלט המוכן: [`docs/legal/DATA_INVENTORY.md`](legal/DATA_INVENTORY.md) | בעלים |
 | **מיילים למשתמשים** | סוד שליחת הדואר מוגדר בדשבורד של חשבון Cloudflare של האפליקציה, או כ-secret של GitHub Actions. לא שומרים את הערך ואת שם התיבה בריפו. | בעלים |
 | **תשלומים אונליין** | ספק סליקה; נקודת החיבור היחידה: `src/services/paymentService.js` (`PAYMENTS_ENABLED = false`) | בעלים |

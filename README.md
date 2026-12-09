@@ -101,7 +101,7 @@ flowchart TD
     svc --> fb["Firebase<br/>Auth · Firestore · Hosting"]
     svc --> w["Cloudflare Worker — trade-os<br/>all HTTP routes"]
 
-    cron{{"Cloudflare Worker — tradeos-alerts<br/>same code, cron every 10 min"}} --> kv
+    cron{{"Cloudflare Worker — tradeos-alerts<br/>same code, cron every minute<br/>(main jobs every 10 min)"}} --> kv
     w --> kv[("Workers KV<br/>encrypted exchange keys · push subscriptions<br/>schedules · AI quotas · coupons · audit")]
     w --> fb
     cron --> push
@@ -132,7 +132,7 @@ flowchart TD
 - **Exchange API keys** are never stored in Firestore or the browser. They are sent once to the Worker and kept in KV encrypted with AES-GCM (`CREDS_ENCRYPTION_KEY`); Firestore holds only a "connected" marker. The Worker only calls **read** endpoints — it never places orders or withdraws. `.github/workflows/scan-exchange-keys.yml` re-runs a read-only check and prints counts only.
 - **Admins** can read most user data (trades, trading journals, plans, backtests) but **not** the mental journals, trade screenshots or settings.
 - **Account deletion is complete**: all data, the Auth account, encrypted keys, push subscriptions, the admin's private note, coupon markers, and the local browser cache; payment records are kept but anonymised and the audit entry keeps only an opaque id.
-- **Content-Security-Policy** is in report-only mode (see `firebase.json`); violations from real browsers are logged by the Worker route `POST /csp-report` (search "CSP report" in Cloudflare → trade-os → Observability). It will be enforced once a week of reports is clean.
+- **Content-Security-Policy** is enforced (see `firebase.json`). Blocked requests from real browsers are still logged by the Worker route `POST /csp-report` (search "CSP report" in Cloudflare → trade-os → Observability). The service worker leaves cross-origin images, fonts, styles and media to the browser, because its own fetches are checked against `connect-src`.
 - Passwords: 8+ characters with an uppercase letter and a digit (also set in the Firebase console), email-enumeration protection on.
 - Reference documents: [`docs/legal/DATA_INVENTORY.md`](docs/legal/DATA_INVENTORY.md) (what data is collected and where — input for the privacy policy and terms, which still need legal text) and [`docs/qa/TRADEOS_QA_REPORT.md`](docs/qa/TRADEOS_QA_REPORT.md) (the audit and what fixed each finding).
 
