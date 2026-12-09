@@ -12,7 +12,6 @@ import {
 import { pageVariants, pageTransition, staggerContainer } from '../../utils/animations';
 import PageHeader from '../shared/PageHeader';
 import FearGreedGauge from '../dashboard/FearGreedGauge';
-import CoinAnalysis from './CoinAnalysis';
 import MarketSessionsCard from './MarketSessionsCard';
 import { MarketClassFilter, CapitalMarketsStrip, CapitalMarketsView } from './CapitalMarkets';
 import { isMarketClass } from '../../utils/marketAssets';
@@ -706,12 +705,11 @@ const PolymarketPage = lazy(() => import('../polymarket/PolymarketPage'));
 // to everyone; the board itself shows a locked teaser to non-premium users.
 const MARKET_TABS = [
   { id: 'overview', label: 'סקירה' },
-  { id: 'analysis', label: 'ניתוח מטבע' },
   { id: 'whales', label: 'מעקב לווייתנים', mobileLabel: 'לווייתנים' },
   { id: 'polymarket', label: 'Polymarket' },
 ];
 export default function MarketOverview() {
-  // The tab lives in the URL (?tab=analysis / ?tab=whales / ?tab=polymarket)
+  // The tab lives in the URL (?tab=whales / ?tab=polymarket)
   // so links and the back button land on the right view.
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = MARKET_TABS.some((t) => t.id === searchParams.get('tab')) ? searchParams.get('tab') : 'overview';
@@ -1354,10 +1352,6 @@ export default function MarketOverview() {
       )}
 
       </m.div>
-      ) : activeTab === 'analysis' ? (
-      <m.div key="analysis" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.25 }}>
-        <CoinAnalysis />
-      </m.div>
       ) : activeTab === 'polymarket' ? (
       // Own boundary: this tab streams live third-party data, so a throw here
       // should degrade the tab, not blank the whole page.
@@ -1369,8 +1363,7 @@ export default function MarketOverview() {
         </ErrorBoundary>
       </m.div>
       ) : (
-      // Whale tracking — live big trades & liquidations, its own tab next to
-      // the coin analysis.
+      // Whale tracking — live big trades & liquidations, its own tab.
       <m.div key="whales" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.25 }}>
         <WhalesPage embedded />
       </m.div>

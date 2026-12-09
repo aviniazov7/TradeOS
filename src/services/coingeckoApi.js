@@ -236,68 +236,6 @@ export async function searchCoins(query) {
   } catch { return []; }
 }
 
-// ── Coin details: Binance-first, CoinGecko fallback ───────────────────────────
-async function fetchCoinDetailsFromBinance(symbol) {
-  const [tickerRes, klinesRes] = await Promise.all([
-    fetch(`${BINANCE_BASE}/ticker/24hr?symbol=${symbol}USDT`),
-    fetch(`${BINANCE_BASE}/klines?symbol=${symbol}USDT&interval=1d&limit=31`),
-  ]);
-  if (!tickerRes.ok) throw new Error(`Binance ticker: ${tickerRes.status}`);
-
-  const ticker = await tickerRes.json();
-  const klines = klinesRes.ok ? await klinesRes.json() : [];
-  const closes = klines.map(k => parseFloat(k[4]));
-  const current = parseFloat(ticker.lastPrice);
-  const p7 = closes.length >= 8 ? closes[closes.length - 8] : null;
-  const p30 = closes.length >= 31 ? closes[0] : null;
-
-  return {
-    symbol: symbol.toLowerCase(),
-    name: symbol,
-    image: { small: null, large: null, thumb: null },
-    description: { en: '' },
-    _fromBinance: true,
-    market_data: {
-      current_price: { usd: current },
-      price_change_percentage_24h: parseFloat(ticker.priceChangePercent),
-      price_change_percentage_7d: p7 ? ((current - p7) / p7) * 100 : null,
-      price_change_percentage_30d: p30 ? ((current - p30) / p30) * 100 : null,
-      market_cap: { usd: null },
-      total_volume: { usd: parseFloat(ticker.quoteVolume) },
-      ath: { usd: parseFloat(ticker.highPrice) }, // 24h high as proxy
-      ath_change_percentage: { usd: null },
-      circulating_supply: null,
-      max_supply: null,
-    },
-  };
-}
-
-export async function fetchCoinDetails(coinId, symbol = null) {
-  const key = `details:${coinId}`;
-  const cached = getCached(key);
-  if (cached) return cached;
-
-  // Try CoinGecko proxy first (has market cap, ATH, description)
-  try {
-    const url = `${BASE_URL}/coins/${coinId}?localization=false&tickers=false&community_data=false&developer_data=false`;
-    const response = await fetch(url);
-    if (response.ok) {
-      const data = await response.json();
-      setCache(key, data);
-      return data;
-    }
-  } catch { /* fall through */ }
-
-  // Fallback: build data from Binance (always available)
-  if (symbol && symbol !== 'XAU') {
-    const data = await fetchCoinDetailsFromBinance(symbol);
-    // Cache for shorter time (missing market cap etc.)
-    cache.set(key, { data, ts: Date.now() - (CACHE_TTL - 60_000) });
-    return data;
-  }
-  throw new Error('שגיאה בטעינת נתוני המטבע');
-}
-
 // ── Coin chart: Binance klines first, CoinGecko fallback ─────────────────────
 async function fetchBinanceKlines(symbol, days) {
   const limit = Math.min(days + 2, 1000);
@@ -309,17 +247,6 @@ async function fetchBinanceKlines(symbol, days) {
     total_volumes: klines.map(k => [k[0], parseFloat(k[5])]),
     market_caps: [],
   };
-}
-
-// Raw klines through the worker /bnb proxy (which falls back to Bybit when
-// Binance blocks its egress) — Binance 12-column array shape.
-export async function fetchKlines(pair, interval = '1h', limit = 720) {
-  const url = `${BINANCE_BASE}/klines?symbol=${encodeURIComponent(pair)}&interval=${interval}&limit=${limit}`;
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`klines error: ${response.status}`);
-  const data = await response.json();
-  if (!Array.isArray(data)) throw new Error('klines: unexpected response');
-  return data;
 }
 
 // Klines for an explicit time window [startMs, endMs]. Binance natively

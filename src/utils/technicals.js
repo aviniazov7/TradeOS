@@ -1,38 +1,9 @@
 // ─── Technical Analysis Utilities ─────────────────────────────────
 
-export function computeRSI(prices, period = 14) {
-  if (prices.length < period + 1) return null;
-  let gains = 0, losses = 0;
-  for (let i = prices.length - period; i < prices.length; i++) {
-    const change = prices[i] - prices[i - 1];
-    if (change > 0) gains += change;
-    else losses += Math.abs(change);
-  }
-  const avgGain = gains / period;
-  const avgLoss = losses / period;
-  if (avgLoss === 0) return 100;
-  const rs = avgGain / avgLoss;
-  return 100 - (100 / (1 + rs));
-}
-
 export function computeMA(prices, period) {
   if (prices.length < period) return null;
   const slice = prices.slice(-period);
   return slice.reduce((a, b) => a + b, 0) / period;
-}
-
-export function computeVolatility(prices) {
-  if (prices.length < 2) return null;
-  const returns = [];
-  for (let i = 1; i < prices.length; i++) {
-    const prev = prices[i - 1];
-    if (!prev) continue; // skip zero/invalid price so we don't produce Infinity/NaN
-    returns.push((prices[i] - prev) / prev);
-  }
-  if (!returns.length) return null;
-  const mean = returns.reduce((a, b) => a + b, 0) / returns.length;
-  const variance = returns.reduce((a, b) => a + (b - mean) ** 2, 0) / returns.length;
-  return Math.sqrt(variance) * 100;
 }
 
 export function computeFibonacci(prices) {
