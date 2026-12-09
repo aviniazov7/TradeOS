@@ -63,6 +63,7 @@ import { parseAltcoinSeasonIndex } from './altcoinSeason.js';
 import { handlePublicApi } from './publicApi.js';
 import { handleJournalShare, bindPendingJournalShares, purgeUserJournalShares } from './journalShare.js';
 import { handleMcp } from './mcp.js';
+import { parseStockSymbols, stockQuoteFromChart } from './stockQuotes.js';
 import {
   GUIDANCE_COACH_IDENTITY, GUIDANCE_COUPON_DESCRIPTION, GUIDANCE_WYCKOFF_IDENTITY,
 } from '../src/utils/guidanceName.js';
@@ -4671,9 +4672,7 @@ async function handleRequest(request, env) {
   // prevClose, currency, name, exchange, marketState }, ... }. Symbols are
   // shape-validated and capped so the route can't be used as an open proxy.
   if (request.method === 'GET' && path === '/stk/quotes') {
-    const wanted = [...new Set((url.searchParams.get('symbols') || '')
-      .split(',').map((s) => s.trim().toUpperCase())
-      .filter((s) => /^[A-Z0-9][A-Z0-9.\-^=]{0,14}$/.test(s)))].slice(0, 40);
+    const wanted = parseStockSymbols(url.searchParams.get('symbols'));
     if (!wanted.length) return new Response(JSON.stringify({ error: 'no valid symbols' }), { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } });
     const cache = caches.default;
     const ckey = wanted.slice().sort().join(',');
@@ -4686,35 +4685,12 @@ async function handleRequest(request, env) {
       await Promise.all(wanted.map(async (sym) => {
         try {
           const r = await fetch(
-            `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=1d&range=2d`,
+            `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=1d&range=5d`,
             { headers: { 'Accept': 'application/json', 'User-Agent': 'Mozilla/5.0' } },
           );
           if (!r.ok) return;
-          const j = await r.json();
-          const meta = j?.chart?.result?.[0]?.meta;
-          // Tel Aviv quotes come in agorot (ILA): convert to shekels.
-          const div = meta?.currency === 'ILA' ? 100 : 1;
-          const rawPrice = meta?.regularMarketPrice;
-          if (typeof rawPrice !== 'number') return;
-          const price = rawPrice / div;
-          const rawPrev = meta?.chartPreviousClose ?? meta?.previousClose;
-          const prev = typeof rawPrev === 'number' ? rawPrev / div : rawPrev;
-          // Market state from the trading-period windows Yahoo returns.
-          const now = Math.floor(Date.now() / 1000);
-          const tp = meta?.currentTradingPeriod || {};
-          let marketState = 'CLOSED';
-          if (tp.regular && now >= tp.regular.start && now < tp.regular.end) marketState = 'REGULAR';
-          else if (tp.pre && now >= tp.pre.start && now < tp.pre.end) marketState = 'PRE';
-          else if (tp.post && now >= tp.post.start && now < tp.post.end) marketState = 'POST';
-          out[sym] = {
-            price,
-            prevClose: typeof prev === 'number' ? prev : null,
-            change24h: (typeof prev === 'number' && prev > 0) ? ((price - prev) / prev) * 100 : 0,
-            currency: div === 100 ? 'ILS' : (meta?.currency || 'USD'),
-            name: meta?.shortName || meta?.longName || sym,
-            exchange: meta?.fullExchangeName || meta?.exchangeName || '',
-            marketState,
-          };
+          const quote = stockQuoteFromChart(await r.json(), sym);
+          if (quote) out[sym] = quote;
         } catch { /* skip symbol on upstream failure */ }
       }));
       if (!Object.keys(out).length) {
