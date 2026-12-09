@@ -10,3 +10,12 @@ describe('global page search', () => {
     }
   });
 });
+
+describe('global page search, market tabs', () => {
+  it('has no entry for the removed coin-analysis tab', () => {
+    for (const query of ['ניתוח מטבע', 'analysis']) {
+      expect(globalSearchPagePaths(query)).not.toContain('/market?tab=analysis');
+    }
+    expect(globalSearchPagePaths('לווייתנים')).toContain('/market?tab=whales');
+  });
+});
