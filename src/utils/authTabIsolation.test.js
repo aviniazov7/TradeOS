@@ -7,7 +7,7 @@ import {
   browserLocalPersistence,
   browserSessionPersistence,
 } from '../../node_modules/@firebase/auth/dist/esm/index.js';
-import { clearSharedAuthUsers, SHARED_AUTH_USER_PREFIX } from './authTabIsolation';
+import { authPersistenceMode, clearSharedAuthUsers, isIosHomeScreenApp, SHARED_AUTH_USER_PREFIX } from './authTabIsolation';
 
 const AUTH_USER_KEY = `${SHARED_AUTH_USER_PREFIX}test-key:[DEFAULT]`;
 const JOURNAL_KEY = 'tradeos_activeBacktestJournal:user-a';
@@ -117,11 +117,39 @@ describe('tab auth persistence', () => {
     expect(sessionStorage.getItem(AUTH_USER_KEY)).toContain('account-a');
   });
 
-  it('initializes Auth with session persistence only', () => {
+  it('initializes Auth with one persistence, picked by authPersistenceMode', () => {
     const src = readFileSync('src/services/firebase.js', 'utf8');
-    expect(src).toMatch(/persistence:\s*browserSessionPersistence/);
-    expect(src).not.toMatch(/persistence:\s*browserLocalPersistence/);
+    expect(src).toMatch(/persistence:\s*keepSignedIn \? browserLocalPersistence : browserSessionPersistence/);
+    // Never a hierarchy: Firebase would migrate the shared user between them.
     expect(src).not.toMatch(/persistence:\s*\[/);
-    expect(src).toMatch(/clearSharedAuthUsers\(/);
+    expect(src).not.toMatch(/indexedDBLocalPersistence/);
+    expect(src).toMatch(/if \(!keepSignedIn\) clearSharedAuthUsers\(/);
+  });
+
+  it('a home-screen relaunch keeps a local user and loses a session user', async () => {
+    const local = new browserLocalPersistence();
+    const session = new browserSessionPersistence();
+    await local._set(AUTH_USER_KEY, userBlob('pwa-user'));
+    await session._set(`${AUTH_USER_KEY}:s`, userBlob('tab-user'));
+
+    // iOS closes the home-screen app: sessionStorage is gone, localStorage stays.
+    sessionStorage.clear();
+
+    expect(await new browserLocalPersistence()._get(AUTH_USER_KEY)).toEqual({ uid: 'pwa-user' });
+    expect(await new browserSessionPersistence()._get(`${AUTH_USER_KEY}:s`)).toBeNull();
+  });
+});
+
+describe('authPersistenceMode', () => {
+  it('keeps the sign-in only in an iOS home-screen app', () => {
+    expect(isIosHomeScreenApp({ standalone: true })).toBe(true);
+    expect(authPersistenceMode({ standalone: true })).toBe('local');
+  });
+  it('stays per-tab in Safari, other browsers, and desktop or Android installs', () => {
+    expect(authPersistenceMode({ standalone: false })).toBe('session');
+    expect(authPersistenceMode({})).toBe('session');
+    expect(authPersistenceMode({ standalone: 'true' })).toBe('session');
+    expect(authPersistenceMode(null)).toBe('session');
+    expect(authPersistenceMode(undefined)).toBe('session');
   });
 });
