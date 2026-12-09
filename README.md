@@ -101,7 +101,7 @@ flowchart TD
     svc --> fb["Firebase<br/>Auth · Firestore · Hosting"]
     svc --> w["Cloudflare Worker — trade-os<br/>all HTTP routes"]
 
-    cron{{"Cloudflare Worker — tradeos-alerts<br/>same code, cron every 10 min"}} --> kv
+    cron{{"Cloudflare Worker — tradeos-alerts<br/>same code, cron every minute<br/>(main jobs every 10 min)"}} --> kv
     w --> kv[("Workers KV<br/>encrypted exchange keys · push subscriptions<br/>schedules · AI quotas · coupons · audit")]
     w --> fb
     cron --> push

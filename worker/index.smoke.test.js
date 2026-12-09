@@ -1,5 +1,6 @@
-import { it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import worker from './index.js';
+import { exchangeKeysForTick } from './cronShards.js';
 
 it('rejects an unauthenticated call to the public API', async () => {
   const res = await worker.fetch(new Request('https://x/api/v1/trades'), {});
@@ -87,4 +88,52 @@ it('allows the dev channel origin and the staging worker origin', async () => {
     const res = await worker.fetch(new Request('https://x/health', { headers: { Origin: origin } }), {});
     expect(res.headers.get('Access-Control-Allow-Origin'), origin).toBe(origin);
   }
+});
+
+describe('cron ticks', () => {
+  // Synthetic keys and credentials only. The fake KV records every read.
+  const fakeKv = (index) => {
+    const store = new Map([['pushexch:INDEX', JSON.stringify(index)]]);
+    for (const name of index) store.set(name, JSON.stringify({ apiKey: 'k', apiSecret: 's' }));
+    const reads = [];
+    return {
+      reads,
+      get: async (key, type) => {
+        reads.push(key);
+        const v = store.has(key) ? store.get(key) : null;
+        return type === 'json' && v != null ? JSON.parse(v) : v;
+      },
+      put: async (key, value) => { store.set(key, value); },
+      delete: async (key) => { store.delete(key); },
+      list: async () => ({ keys: [], list_complete: true }),
+    };
+  };
+  const index = Array.from({ length: 27 }, (_, i) => `pushexch:user${i}:bybit`);
+  const at = (minute) => Date.UTC(2026, 11, 9, 12, minute, 0);
+
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('checks only this minute\'s shard of exchanges, and runs no other job', async () => {
+    const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ retCode: 0, result: { list: [] } })));
+    vi.stubGlobal('fetch', fetchSpy);
+    const kv = fakeKv(index);
+    await worker.scheduled({ scheduledTime: at(3) }, { ALERTS_KV: kv, VAPID_JWK: 'x' });
+    const checked = kv.reads.filter((k) => /^pushexch:user\d+:bybit$/.test(k));
+    expect(checked.sort()).toEqual(exchangeKeysForTick(index, 3));
+    expect(checked.length).toBeGreaterThan(0);
+    expect(checked.length).toBeLessThan(index.length);
+    expect(kv.reads).not.toContain('cron:last');
+    // Two Bybit calls (open positions, closed P&L) per checked exchange.
+    expect(fetchSpy).toHaveBeenCalledTimes(checked.length * 2);
+  });
+
+  it('runs the main jobs on minute 0 without checking any exchange', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 503 })));
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const kv = fakeKv(index);
+    await worker.scheduled({ scheduledTime: at(10) }, { ALERTS_KV: kv, VAPID_JWK: 'x' });
+    expect(kv.reads).toContain('cron:last');
+    expect(kv.reads.some((k) => /^pushexch:user\d+:bybit$/.test(k))).toBe(false);
+    spy.mockRestore();
+  });
 });
