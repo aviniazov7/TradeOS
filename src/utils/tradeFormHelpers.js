@@ -154,6 +154,19 @@ export function closeDateWithoutExitPrice({ exitDate, pricedExit, keepsImportedC
   return 'כדי לשמור תאריך סגירה צריך מחיר יציאה';
 }
 
+/**
+ * Form updater for a cleared exit price. Typing the exit fills the close date
+ * on its own; clearing it again means the trade is still open, so that date
+ * goes too. A close date the user picked, or one that a priced partial exit
+ * still needs, is kept.
+ */
+export function dropAutoCloseDate(form) {
+  if (!form?.exitDate || form.exitDateEdited) return form;
+  const rows = Array.isArray(form.additionalExits) ? form.additionalExits : [];
+  if (rows.some((row) => parseFloat(row?.price) > 0)) return form;
+  return { ...form, exitDate: null };
+}
+
 /** sessionStorage key for the calculator → new-trade handoff. */
 export const TRADE_PREFILL_KEY = 'tradeos-trade-prefill';
 

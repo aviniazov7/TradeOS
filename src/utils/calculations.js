@@ -748,6 +748,10 @@ export function computeTradeFields(tradeData) {
     pnlPercent = calculatePnLPercent(pnl, tradeData.entryPrice, tradeData.quantity, tradeData.leverage);
   }
   const netPnl = calculateNetPnL(pnl, tradeData.fees);
-  const result = getTradeResult(netPnl);
+  // A running trade has no result yet. Calling it a breakeven (or a loss of
+  // its fees) let any count over `result` treat it as a closed 0 P&L trade.
+  // Exchange-synced open positions already store result: null.
+  const stillOpen = tradeData.status === 'open' && !exits.length && !(Number(tradeData.exitPrice) > 0);
+  const result = stillOpen ? null : getTradeResult(netPnl);
   return { pnl, pnlPercent, rrRatio, netPnl, result };
 }

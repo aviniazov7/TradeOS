@@ -33,7 +33,7 @@ import {
   buildChecklistRows, checklistAdherence, loadLastTradeChoices, saveLastTradeChoices,
   triggerFitsStrategy, triggersForStrategy, freshTradeChoices,
   parseInstrumentSize, defaultInstrumentChoice,
-  canMoveStopToBreakeven, breakevenStopValue, closeDateWithoutExitPrice,
+  canMoveStopToBreakeven, breakevenStopValue, closeDateWithoutExitPrice, dropAutoCloseDate,
   riskBudgetCheck, riskToStop, riskSizedNotional, stopDistancePct, rMultiple, plannedRewardRisk,
 } from '../../utils/tradeFormHelpers';
 import { calculatePnLPercent, calculateRR, calculateNetPnL, calculatePartialPnL, calculateWeightedExitPrice, calculateFuturesContractsPnL, calculateFuturesNotional, initialStopLoss, isStopOnRiskSide, isClosedTrade, safePnl, tradeShownPercent } from '../../utils/calculations';
@@ -798,10 +798,8 @@ function TradeForm({
     : (hasScaleIns ? fillsAgg.notional : effectivePositionSize);
   const sizeUnitLabel = isCfd ? 'לוטים' : isFutures ? 'חוזים' : isStocks ? 'מניות' : 'יח׳';
   const sizeDigits = isCfd ? 4 : isFutures ? 0 : 6;
-  const journalBroker = String(activeJournal?.exchange || '').trim().toLowerCase();
-  // A Vantage (or any CFD) ticket is a closed gold/index trade: exit is part
-  // of the short form. CME futures can still be saved open.
-  const exitRequired = isFutures && (isCfd || journalBroker === 'vantage');
+  // Exit price and close date are optional for every instrument, Vantage and
+  // other CFDs included: an empty exit saves the trade as open.
 
   // Calculated margin
   const calculatedMargin = useMemo(() => {
@@ -1105,8 +1103,12 @@ function TradeForm({
       });
     } else if (closeKind === 'price') {
       setCloseKind('');
+      // Typing the exit filled the close date. Clearing it again means the
+      // trade is still running, so drop that date too or save would refuse
+      // a close date without an exit price.
+      setForm(dropAutoCloseDate);
     }
-    setFieldErrors((prev) => (prev.exitPrice ? { ...prev, exitPrice: undefined } : prev));
+    setFieldErrors((prev) => (prev.exitPrice || prev.exitDate ? { ...prev, exitPrice: undefined, exitDate: undefined } : prev));
   };
 
   const selectInstrument = (sym) => {
@@ -1214,7 +1216,6 @@ function TradeForm({
       if (sumContracts > totalContracts + 1e-8) {
         problem('exits', isCfd ? 'סך הלוטים ביציאות חורג מגודל העסקה' : 'סך החוזים ביציאות חורג ממספר החוזים בעסקה');
       }
-      if (exitRequired && !(sumContracts > 0)) problem('exitPrice', 'נא להזין מחיר יציאה');
     } else {
       validAdditional = liveExits
         .map((e) => storedExit(e))
@@ -1785,7 +1786,7 @@ function TradeForm({
               </Field>
               {isFutures && (
                 <Field label="מחיר יציאה" htmlFor="tt-exit" anchor="tt-field-exitPrice" error={fieldErrors.exitPrice}
-                  hint={closeKind === 'stop' ? 'נסגר בסטופ' : exitRequired ? 'סוגר את כל הגודל' : 'ריק = עסקה פתוחה'}>
+                  hint={closeKind === 'stop' ? 'נסגר בסטופ' : 'ריק = עסקה פתוחה'}>
                   <input id="tt-exit" type="number" step="any" value={closeKind === 'stop' ? '' : closePrice}
                     onChange={(e) => setQuickExit(e.target.value)}
                     aria-invalid={fieldErrors.exitPrice ? true : undefined}
