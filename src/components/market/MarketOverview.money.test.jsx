@@ -12,7 +12,6 @@ vi.mock('../../services/bybitDirect', () => ({
   fetchAccountRatio: vi.fn(async () => []),
 }));
 vi.mock('./MarketSessionsCard', () => ({ default: () => null }));
-vi.mock('./CoinAnalysis', () => ({ default: () => null }));
 vi.mock('../money/BigMoney', () => ({ default: () => <div data-testid="big-money" /> }));
 
 const { default: MarketOverview } = await import('./MarketOverview');
