@@ -22,7 +22,8 @@ const compactUsd = (v) => {
   return a >= 1000 ? `$${(v / 1000).toFixed(1)}K` : `$${Math.round(v)}`;
 };
 
-export default function EquityCurveChart({ data }) {
+// yDomain: optional Y range (recharts domain). Default starts at 0.
+export default function EquityCurveChart({ data, yDomain }) {
   if (!data || data.length < 2) {
     return (
       <div className="bg-bg-secondary border border-border-primary rounded-xl p-5 h-full min-h-[220px] flex items-center justify-center">
@@ -46,7 +47,7 @@ export default function EquityCurveChart({ data }) {
             {/* minTickGap keeps the date labels from crowding; the YAxis width
                 reserves the right strip so the axes don't collide in the corner. */}
             <XAxis dataKey="date" tick={chartTick} axisLine={false} tickLine={false} minTickGap={28} />
-            <YAxis tick={chartTick} axisLine={false} tickLine={false} orientation="right" width={56} tickFormatter={compactUsd} />
+            <YAxis tick={chartTick} axisLine={false} tickLine={false} orientation="right" width={56} tickFormatter={compactUsd} domain={yDomain} />
             <Tooltip
               contentStyle={tooltipStyle}
               labelStyle={{ color: 'var(--color-text-secondary)', fontSize: '12px' }}

@@ -46,6 +46,9 @@ export default function ProtectedRoute({ children }) {
   // Remember where the user was headed — LoginPage honours ?redirect= (same-app
   // relative paths only) and sends them back there after signing in.
   if (!loading && !user) {
+    // A logged-out visit to the home page shows the public landing page.
+    // Deep links still go to /login and come back after signing in.
+    if (location.pathname === '/' && !location.search) return <Navigate to="/welcome" replace />;
     const redirect = encodeURIComponent(location.pathname + location.search);
     return <Navigate to={`/login?redirect=${redirect}`} replace />;
   }
