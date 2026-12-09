@@ -13,9 +13,9 @@ import { pageVariants, pageTransition, staggerContainer } from '../../utils/anim
 import PageHeader from '../shared/PageHeader';
 import FearGreedGauge from '../dashboard/FearGreedGauge';
 import MarketSessionsCard from './MarketSessionsCard';
+import BigMoney from '../money/BigMoney';
 import { MarketClassFilter, CapitalMarketsStrip, CapitalMarketsView } from './CapitalMarkets';
 import { isMarketClass } from '../../utils/marketAssets';
-import WhalesPage from '../whales/WhalesPage';
 import ErrorBoundary from '../shared/ErrorBoundary';
 import LoadingSpinner from '../shared/LoadingSpinner';
 import { getCachedImage, hasKnownIcon } from '../../services/coinImageCache';
@@ -705,19 +705,23 @@ const PolymarketPage = lazy(() => import('../polymarket/PolymarketPage'));
 // to everyone; the board itself shows a locked teaser to non-premium users.
 const MARKET_TABS = [
   { id: 'overview', label: 'סקירה' },
-  { id: 'whales', label: 'מעקב לווייתנים', mobileLabel: 'לווייתנים' },
+  { id: 'money', label: 'כסף גדול' },
   { id: 'polymarket', label: 'Polymarket' },
 ];
 export default function MarketOverview() {
-  // The tab lives in the URL (?tab=whales / ?tab=polymarket)
+  // The tab lives in the URL (?tab=money / ?tab=polymarket)
   // so links and the back button land on the right view.
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = MARKET_TABS.some((t) => t.id === searchParams.get('tab')) ? searchParams.get('tab') : 'overview';
+  // `whales` is the old id of the "כסף גדול" tab; old links still land on it.
+  const requestedTab = searchParams.get('tab') === 'whales' ? 'money' : searchParams.get('tab');
+  const activeTab = MARKET_TABS.some((t) => t.id === requestedTab) ? requestedTab : 'overview';
   const setActiveTab = (id) => setSearchParams((prev) => {
     const next = new URLSearchParams(prev);
     if (id === 'overview') next.delete('tab'); else next.set('tab', id);
     // `pm` is the Polymarket board's own sub-tab — drop it when leaving.
     if (id !== 'polymarket') next.delete('pm');
+    // `flow` is the "כסף גדול" tab's own market filter.
+    if (id !== 'money') next.delete('flow');
     // `asset` is the overview's own asset-class filter.
     if (id !== 'overview') next.delete('asset');
     return next;
@@ -1363,9 +1367,9 @@ export default function MarketOverview() {
         </ErrorBoundary>
       </m.div>
       ) : (
-      // Whale tracking — live big trades & liquidations, its own tab.
-      <m.div key="whales" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.25 }}>
-        <WhalesPage embedded />
+      // "כסף גדול": stock insiders (SEC Form 4) and crypto whales.
+      <m.div key="money" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.25 }}>
+        <BigMoney />
       </m.div>
       )}
       </AnimatePresence>

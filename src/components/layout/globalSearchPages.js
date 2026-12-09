@@ -19,7 +19,7 @@ const PAGES = [
   { label: 'תוכניות מסחר', path: '/plans', icon: ClipboardList, kw: 'plans תוכנית' },
   { label: 'הכנסות והוצאות', path: '/business', icon: Landmark, kw: 'הכנסות הוצאות ניהול עסק פרופ אתגר דמי איפוס מנוי תשלום משיכה ledger business' },
   { label: 'סקירת שוק', path: '/market', icon: Activity, kw: 'market שוק' },
-  { label: 'מעקב לווייתנים', path: '/market?tab=whales', icon: Fish, kw: 'whales לווייתנים שוק' },
+  { label: 'כסף גדול', path: '/market?tab=money', icon: Fish, kw: 'whales לווייתנים כסף גדול אינסיידרים בעלי עניין insider sec שוק' },
   { label: 'Polymarket', path: '/market?tab=polymarket', icon: Trophy, kw: 'polymarket פולימרקט הימורים שוק' },
   { label: 'TradeAI', path: '/trade-ai', icon: Bot, kw: 'ai בינה מלאכותית' },
   { label: 'חדשות', path: '/news', icon: Newspaper, kw: 'news' },

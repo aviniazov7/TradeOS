@@ -16,6 +16,13 @@ describe('global page search, market tabs', () => {
     for (const query of ['ניתוח מטבע', 'analysis']) {
       expect(globalSearchPagePaths(query)).not.toContain('/market?tab=analysis');
     }
-    expect(globalSearchPagePaths('לווייתנים')).toContain('/market?tab=whales');
+  });
+});
+
+describe('global page search, big money', () => {
+  it('finds the "כסף גדול" tab by its new and old names', () => {
+    for (const query of ['כסף גדול', 'לווייתנים', 'insider']) {
+      expect(globalSearchPagePaths(query)).toContain('/market?tab=money');
+    }
   });
 });
