@@ -114,13 +114,21 @@ function InsiderPanel({ compact = false }) {
   // same price, a few thousand dollars each) are not a signal.
   const clusters = useMemo(() => clusterBuys(filterTrades(trades, { min: Math.max(min, CLUSTER_MIN_VALUE) })), [trades, min]);
   const rows = compact ? filtered.slice(0, 8) : filtered.slice(0, 80);
+  // With no trades and a failed load, the totals would read "$0, 0 filings",
+  // which looks like a quiet week. Show only the reason instead. While the
+  // first load runs, the totals show a dash rather than zero.
+  const unavailable = Boolean(error) && !trades.length;
+  const waiting = loading && !trades.length;
+  const money = (v) => (waiting ? '—' : formatUsdShort(v));
+  const filings = (n) => (waiting ? '—' : `${n} דיווחים`);
 
   return (
     <section data-testid="insider-panel" className="space-y-3">
       <SectionTitle icon={Briefcase} aside="דיווחי Form 4 ל-SEC, 7 ימים אחרונים">מניות: קניות ומכירות של בעלי עניין</SectionTitle>
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-        <SummaryCard label="קניות בעלי עניין" value={formatUsdShort(totals.buyValue)} sub={`${totals.buyCount} דיווחים`} tone="text-profit" />
-        <SummaryCard label="מכירות בעלי עניין" value={formatUsdShort(totals.sellValue)} sub={`${totals.sellCount} דיווחים`} tone="text-loss" />
+      {!unavailable && (
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3" data-testid="insider-summary">
+        <SummaryCard label="קניות בעלי עניין" value={money(totals.buyValue)} sub={filings(totals.buyCount)} tone="text-profit" />
+        <SummaryCard label="מכירות בעלי עניין" value={money(totals.sellValue)} sub={filings(totals.sellCount)} tone="text-loss" />
         <div className={`${card} p-3.5 min-w-0 col-span-2 lg:col-span-1`} data-testid="insider-clusters">
           <p className="text-xs text-text-muted flex items-center gap-1.5"><Users className="w-3.5 h-3.5" /> כמה בעלי עניין קנו את אותה מניה</p>
           {clusters.length ? (
@@ -128,20 +136,23 @@ function InsiderPanel({ compact = false }) {
               {clusters.slice(0, 4).map((c) => `${c.ticker} (${c.insiders})`).join(' · ')}
             </p>
           ) : (
-            <p className="mt-2 text-xs text-text-muted">אין כרגע</p>
+            <p className="mt-2 text-xs text-text-muted">{waiting ? '—' : 'אין כרגע'}</p>
           )}
         </div>
       </div>
+      )}
 
       <div className={`${card} p-4`}>
-        <div className="flex flex-wrap items-center gap-2 mb-2">
-          <Chips name="side" label="כיוון" options={SIDE_OPTIONS} value={side} onChange={setSide} />
-          <span className="w-px h-5 bg-border-primary mx-1 hidden sm:block" />
-          <Chips name="min" label="סכום מינימלי" options={MIN_VALUE_OPTIONS} value={min} onChange={setMin} />
-        </div>
-        {loading && !trades.length ? (
+        {!unavailable && (
+          <div className="flex flex-wrap items-center gap-2 mb-2">
+            <Chips name="side" label="כיוון" options={SIDE_OPTIONS} value={side} onChange={setSide} />
+            <span className="w-px h-5 bg-border-primary mx-1 hidden sm:block" />
+            <Chips name="min" label="סכום מינימלי" options={MIN_VALUE_OPTIONS} value={min} onChange={setMin} />
+          </div>
+        )}
+        {waiting ? (
           <div className="space-y-2 py-2">{[0, 1, 2].map((n) => <div key={n} className="h-10 rounded-lg bg-bg-tertiary animate-pulse" />)}</div>
-        ) : error && !trades.length ? (
+        ) : unavailable ? (
           <p data-testid="insider-error" className="py-6 text-center text-xs text-text-muted">{errorText(error)}</p>
         ) : rows.length ? (
           <ul>{rows.map((t) => <TradeRow key={t.id} trade={t} />)}</ul>

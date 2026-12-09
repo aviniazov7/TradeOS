@@ -101,6 +101,32 @@ describe('BigMoney', () => {
     expect(q('[data-testid="insider-error"]').textContent).toContain('עוד לא הוגדר');
   });
 
+  it('hides the totals and filters when the feed failed, instead of showing $0', async () => {
+    fetchInsiderTrades.mockResolvedValue({ trades: [], updatedAt: null, error: 'sec_contact_missing' });
+    await mount('/market?tab=money&flow=stocks');
+    expect(q('[data-testid="insider-summary"]')).toBeNull();
+    expect(q('[data-testid="chips-side"]')).toBeNull();
+    expect(q('[data-testid="chips-min"]')).toBeNull();
+    expect(q('[data-testid="insider-panel"]').textContent).not.toContain('$0');
+  });
+
+  it('shows a dash in the totals while the first load runs', async () => {
+    fetchInsiderTrades.mockReturnValue(new Promise(() => {}));
+    await mount('/market?tab=money&flow=stocks');
+    const summary = q('[data-testid="insider-summary"]');
+    expect(summary).not.toBeNull();
+    expect(summary.textContent).toContain('—');
+    expect(summary.textContent).not.toContain('$0');
+  });
+
+  it('keeps the totals and filters when a quiet week really has no trades', async () => {
+    fetchInsiderTrades.mockResolvedValue({ trades: [], updatedAt: '2026-12-09T12:00:00Z', error: null });
+    await mount('/market?tab=money&flow=stocks');
+    expect(q('[data-testid="insider-summary"]').textContent).toContain('0 דיווחים');
+    expect(q('[data-testid="chips-side"]')).not.toBeNull();
+    expect(q('[data-testid="insider-error"]')).toBeNull();
+  });
+
   it('ignores an unknown market in the URL', async () => {
     await mount('/market?tab=money&flow=bonds');
     expect(q('[data-testid="chips-flow"] [aria-checked="true"]').dataset.value).toBe('all');
