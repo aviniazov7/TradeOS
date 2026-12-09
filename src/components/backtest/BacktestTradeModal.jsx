@@ -15,7 +15,7 @@ function tvSnapshotImg(url) {
   return `https://s3.tradingview.com/snapshots/${slug[0].toLowerCase()}/${slug}.png`;
 }
 
-function ChartPreview({ url, label, accent }) {
+function ChartPreview({ url, label, accent, maxImgHeight }) {
   const [failed, setFailed] = useState(false);
   const safe = safeHttpUrl(url);
   if (!safe) return null;
@@ -29,8 +29,12 @@ function ChartPreview({ url, label, accent }) {
         </a>
       </div>
       {img && !failed ? (
-        <a href={safe} target="_blank" rel="noopener noreferrer" className="block rounded-xl overflow-hidden border border-border-primary hover:border-accent-primary/40 transition-colors">
-          <img src={img} alt={label} loading="lazy" className="w-full block" onError={() => setFailed(true)} />
+        // The frame hugs the picture: when the height cap makes it narrower
+        // than the column, it is centred instead of letterboxed.
+        <a href={safe} target="_blank" rel="noopener noreferrer" className="block w-fit max-w-full mx-auto rounded-xl overflow-hidden border border-border-primary hover:border-accent-primary/40 transition-colors">
+          <img src={img} alt={label} loading="lazy" onError={() => setFailed(true)}
+            className="block max-w-full h-auto"
+            style={maxImgHeight ? { maxHeight: maxImgHeight } : undefined} />
         </a>
       ) : (
         <a href={safe} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1.5 h-24 rounded-xl border border-dashed border-border-primary text-sm text-text-muted hover:text-accent-primary hover:border-accent-primary/40 transition-colors">
@@ -61,55 +65,74 @@ export default function BacktestTradeModal({ trade, isOpen, onClose, onEdit, onD
   const resultLabel = bt.result === 'win' ? 'Win' : bt.result === 'breakeven' ? 'BE' : 'Loss';
   const rr = bt.rResult;
 
-  return (
-    <Modal isOpen={isOpen} onClose={onClose} title={`${bt.pair} · בקטסט`} maxWidth="max-w-lg">
-      <div className="space-y-4">
-        {/* Header */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <CoinIcon pair={bt.pair} className="w-7 h-7 shrink-0" />
-          <span className="text-base font-bold text-text-primary">{bt.pair}</span>
-          <span className={`inline-flex items-center gap-0.5 text-xs font-semibold px-2 py-0.5 rounded ${isLong ? 'bg-long/10 text-long' : 'bg-short/10 text-short'}`}>
-            {isLong ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}{isLong ? 'Long' : 'Short'}
-          </span>
-          <span className={`text-xs font-bold px-2 py-0.5 rounded ${resultCls}`}>{resultLabel}</span>
-          <span dir="ltr" className={`num-ltr ms-auto text-lg font-extrabold num-mono ${(rr || 0) >= 0 ? 'text-profit' : 'text-loss'}`}>
-            {rr != null ? formatRText(rr) : '–'}
-          </span>
-        </div>
+  const charts = [
+    { url: bt.entryChartUrl, label: 'צ׳ארט כניסה', accent: 'text-accent-primary' },
+    { url: bt.managementChartUrl, label: 'צ׳ארט ניהול', accent: 'text-purple-400' },
+  ].filter((c) => safeHttpUrl(c.url));
+  const hasCharts = charts.length > 0;
+  // On desktop the charts share the window height so nothing scrolls:
+  // the space left after the modal header, padding and each chart's label.
+  const maxImgHeight = charts.length > 1 ? 'calc((100dvh - 15rem) / 2)' : 'calc(100dvh - 12rem)';
 
-        {/* Metrics */}
-        <div className="grid grid-cols-3 gap-2">
-          <Cell label="אסטרטגיה" value={bt.strategy} />
-          <Cell label="טריגר" value={bt.trigger} />
-          <Cell label="סשן" value={bt.session} />
-          <Cell label="TF" value={bt.timeframe} />
-          <Cell label="Max R" value={bt.maxR != null ? bt.maxR.toFixed(1) : null} />
-          <Cell label="Stop %" value={bt.stopDistancePct != null ? `${bt.stopDistancePct.toFixed(2)}%` : null} />
-        </div>
-
-        {/* Notes */}
-        {bt.notes && (
-          <div className="bg-bg-tertiary/40 rounded-lg p-3 text-sm text-text-secondary leading-relaxed whitespace-pre-wrap">{bt.notes}</div>
-        )}
-
-        {/* Chart previews */}
-        {(safeHttpUrl(bt.entryChartUrl) || safeHttpUrl(bt.managementChartUrl)) && (
-          <div className="space-y-3">
-            <ChartPreview url={bt.entryChartUrl} label="צ׳ארט כניסה" accent="text-accent-primary" />
-            <ChartPreview url={bt.managementChartUrl} label="צ׳ארט ניהול" accent="text-purple-400" />
-          </div>
-        )}
-
-        {/* Actions */}
-        <div className="flex items-center gap-2 pt-1 border-t border-border-primary">
-          <button onClick={() => { onEdit(bt); onClose(); }} className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg bg-accent-primary/10 text-accent-primary text-sm font-semibold hover:bg-accent-primary/20 transition-colors cursor-pointer">
-            <Pencil className="w-4 h-4" /> עריכה
-          </button>
-          <button onClick={() => { onDelete(bt); onClose(); }} className="p-2 rounded-lg text-text-muted hover:text-loss hover:bg-bg-tertiary transition-colors cursor-pointer" title="מחיקה">
-            <Trash2 className="w-4 h-4" />
-          </button>
-        </div>
+  const details = (
+    <div className="space-y-4 min-w-0">
+      {/* Header */}
+      <div className="flex items-center gap-2 flex-wrap">
+        <CoinIcon pair={bt.pair} className="w-7 h-7 shrink-0" />
+        <span className="text-base font-bold text-text-primary">{bt.pair}</span>
+        <span className={`inline-flex items-center gap-0.5 text-xs font-semibold px-2 py-0.5 rounded ${isLong ? 'bg-long/10 text-long' : 'bg-short/10 text-short'}`}>
+          {isLong ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}{isLong ? 'Long' : 'Short'}
+        </span>
+        <span className={`text-xs font-bold px-2 py-0.5 rounded ${resultCls}`}>{resultLabel}</span>
+        <span dir="ltr" className={`num-ltr ms-auto text-lg font-extrabold num-mono ${(rr || 0) >= 0 ? 'text-profit' : 'text-loss'}`}>
+          {rr != null ? formatRText(rr) : '–'}
+        </span>
       </div>
+
+      {/* Metrics */}
+      <div className="grid grid-cols-3 gap-2">
+        <Cell label="אסטרטגיה" value={bt.strategy} />
+        <Cell label="טריגר" value={bt.trigger} />
+        <Cell label="סשן" value={bt.session} />
+        <Cell label="TF" value={bt.timeframe} />
+        <Cell label="Max R" value={bt.maxR != null ? bt.maxR.toFixed(1) : null} />
+        <Cell label="Stop %" value={bt.stopDistancePct != null ? `${bt.stopDistancePct.toFixed(2)}%` : null} />
+      </div>
+
+      {/* Notes. Long notes scroll inside their box on desktop, not the window. */}
+      {bt.notes && (
+        <div data-testid="backtest-notes"
+          className={`bg-bg-tertiary/40 rounded-lg p-3 text-sm text-text-secondary leading-relaxed whitespace-pre-wrap ${hasCharts ? 'lg:max-h-[calc(100dvh-24rem)] lg:overflow-y-auto' : ''}`}>
+          {bt.notes}
+        </div>
+      )}
+
+      {/* Actions */}
+      <div className="flex items-center gap-2 pt-1 border-t border-border-primary">
+        <button onClick={() => { onEdit(bt); onClose(); }} className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg bg-accent-primary/10 text-accent-primary text-sm font-semibold hover:bg-accent-primary/20 transition-colors cursor-pointer">
+          <Pencil className="w-4 h-4" /> עריכה
+        </button>
+        <button onClick={() => { onDelete(bt); onClose(); }} className="p-2 rounded-lg text-text-muted hover:text-loss hover:bg-bg-tertiary transition-colors cursor-pointer" title="מחיקה">
+          <Trash2 className="w-4 h-4" />
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <Modal isOpen={isOpen} onClose={onClose} title={`${bt.pair} · בקטסט`} maxWidth={hasCharts ? 'max-w-lg lg:max-w-6xl' : 'max-w-lg'}>
+      {hasCharts ? (
+        // Mobile: details, then charts, stacked. Desktop: details beside charts.
+        <div data-testid="backtest-detail-layout"
+          className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-5 lg:items-start">
+          {details}
+          <div data-testid="backtest-charts" className="space-y-3 min-w-0">
+            {charts.map((c) => (
+              <ChartPreview key={c.label} url={c.url} label={c.label} accent={c.accent} maxImgHeight={maxImgHeight} />
+            ))}
+          </div>
+        </div>
+      ) : details}
     </Modal>
   );
 }
