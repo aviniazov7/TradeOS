@@ -18,11 +18,12 @@ Legend: `[x]` fixed · `[~]` partly fixed, or fixed in code with a manual step l
 
 ## High
 
-- [~] **[Security] Content-Security-Policy is incomplete**
+- [x] **[Security] Content-Security-Policy is incomplete**
   - **Fix:** The full policy had been in `public/_headers`, which Firebase Hosting never reads. `firebase.json` now also sends a full `Content-Security-Policy-Report-Only`: no inline or eval script, plus connect/frame/img/font allowlists.
   - **Verified:** Zero violations on the production build with the local Hosting emulator, including Firebase login.
   - **Shipped:** PR #510.
   - **Decision:** Stays report-only for now. Report-only has no reporting endpoint, so violations only show in each browser's console; switching to enforcing blind could break a page. Before enforcing, open `dev` with DevTools → Console, visit every page, and look for "Content Security Policy" messages. Zero messages means the policy can be enforced (rename `Content-Security-Policy-Report-Only` to `Content-Security-Policy` in `firebase.json`).
+  - **Enforced (2026-12):** The report-only policy is now the single enforced `Content-Security-Policy`, still reporting to `/csp-report`. The service worker no longer refetches cross-origin images, fonts, styles or media, since its fetches were checked against `connect-src`.
 - [x] **[Bugs] Market overview / ticker stuck on loading; 403/429 from exchange APIs; XAU twice, no BTC**
   - **Ticker (PR #508):** Each request times out after 8s. The ticker shows an error with retry when every feed fails, or a refresh button when some fail. A short list no longer loops, which is why XAU used to appear twice.
   - **Market page (PR #509):** Futures data comes from Bybit only, because `fapi.binance.com` is geo-blocked. Every empty panel shows "לא זמין כרגע" with "נסה שוב".
