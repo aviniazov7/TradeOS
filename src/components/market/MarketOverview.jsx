@@ -1033,7 +1033,7 @@ export default function MarketOverview() {
       <PageHeader
         icon={Activity}
         title="סקירת שוק"
-        subtitle="מצב השוק, מטבעות חמים, לווייתנים ו-Polymarket — במקום אחד"
+        subtitle={'מניות, אג"ח, סחורות, מט"ח וקריפטו - מצב שוק ההון במקום אחד'}
         tabs={{ tabs: MARKET_TABS, value: activeTab, onChange: setActiveTab, layoutKey: 'market-tab' }}
       />
 
