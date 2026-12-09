@@ -83,7 +83,7 @@ revert של merge commit <sha> על main, ו-rollback של Hosting ל-release ה
 
 | תאריך (ישראל) | מיזוג | מה נכנס, לפי היסטוריית git | תג | APP_VERSION |
 |--|--|--|--|--|
-| 2026-12-09 | ממתין למיזוג `dev` → `main` | #713 `f3c639a`, #714 `8cded31`, #715 `74ac87d`, #716 `bd3a12d`, #717 `65a4974`, #718 `a361bb5`, #720 `663d4ef`, #721 `c08540c`, #722 `1cc3c25`, #723 `0da8394`, #724 `285e30c`, #725 `24ef928`, #726 `239a9c3`, #727 `f6bbc42`, #728 `7ccf669`, #729 `43bbeaa`, #730 `22de571`, #731 `fde81ea`, #732 `417f75d`, #733 `1155bf5`, #734 `268d2df`, #735 `013da77`, #736 `0010e99`, #737 `17aef90`, #738 `69fbc77`, #739 `fbc2d86` | v2.5.0 אחרי המיזוג ל-`main` | 2.5.0 |
+| 2026-12-09 | ממתין למיזוג `dev` → `main` | #713 `f3c639a`, #714 `8cded31`, #715 `74ac87d`, #716 `bd3a12d`, #717 `65a4974`, #718 `a361bb5`, #720 `663d4ef`, #721 `c08540c`, #722 `1cc3c25`, #723 `0da8394`, #724 `285e30c`, #725 `24ef928`, #726 `239a9c3`, #727 `f6bbc42`, #728 `7ccf669`, #729 `43bbeaa`, #730 `22de571`, #731 `fde81ea`, #732 `417f75d`, #733 `1155bf5`, #734 `268d2df`, #735 `013da77`, #736 `0010e99`, #737 `17aef90`, #738 `69fbc77`, #739 `fbc2d86`, #740 `53c8fae`, #741 `f110669` | v2.5.0 אחרי המיזוג ל-`main` | 2.5.0 |
 | 2026-11-19 | [#712](https://github.com/aviniazov7/TradeOS/pull/712) `535697c` | #710 `2725443` | [v2.4.1](https://github.com/aviniazov7/TradeOS/releases/tag/v2.4.1) | 2.4.1 |
 | 2026-11-11 | [#709](https://github.com/aviniazov7/TradeOS/pull/709) `298570f` | #704 `9174dcd`, #705 `0360ec9`, #707 `4561f48` | [v2.4.0](https://github.com/aviniazov7/TradeOS/releases/tag/v2.4.0) | 2.4.0 |
 | 2026-11-10 | [#703](https://github.com/aviniazov7/TradeOS/pull/703) `74f0a2e` | #701 `571e4e4` | [v2.3.1](https://github.com/aviniazov7/TradeOS/releases/tag/v2.3.1) | 2.3.1 |
