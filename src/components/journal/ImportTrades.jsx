@@ -6,10 +6,15 @@ import SelectDropdown from '../shared/SelectDropdown';
 import {
   parseCSV, autoMapColumns, buildImportTrades, describeSkipped, mappingHasSize, SKIP_REASON_LABELS,
 } from '../../utils/csvImport';
+import {
+  buildMtImportTrades, decodeStatementBytes, describeMtSkipped, looksLikeHtml, parseMtStatement, MT_SKIP_REASON_LABELS,
+} from '../../utils/mtStatement';
 
 const ASSET_LABELS = { crypto: 'קריפטו', futures_cme: 'חוזים עתידיים', stocks: 'מניות' };
 const UNITS_LABEL = { crypto: 'כמות (מטבעות)', futures_cme: 'כמות חוזים', stocks: 'מספר מניות' };
 const NO_TRADES = [];
+const EMPTY_PLAN = { trades: [], skipped: [], counts: {}, estimatedSize: 0, unknownSymbols: [] };
+const PLATFORM_LABEL = { mt4: 'MetaTrader 4', mt5: 'MetaTrader 5' };
 
 // assetClass: the ACTIVE journal's class — every imported row inherits it
 // (crypto / CME futures with a contract spec / stocks at 1x), the same rule as
@@ -18,6 +23,9 @@ const NO_TRADES = [];
 export default function ImportTrades({ isOpen, onClose, onImport, onImportBulk, assetClass = 'crypto', existingTrades = NO_TRADES, customFields = [] }) {
   const [file, setFile] = useState(null);
   const [parsed, setParsed] = useState(null);
+  // A MetaTrader HTML report: { platform, rows }. Its columns are fixed, so it
+  // skips the column mapping and goes straight to the preview.
+  const [mt, setMt] = useState(null);
   const [columnMapping, setColumnMapping] = useState({});
   const [importing, setImporting] = useState(false);
   const [importProgress, setImportProgress] = useState({ current: 0, total: 0 });
@@ -29,14 +37,28 @@ export default function ImportTrades({ isOpen, onClose, onImport, onImportBulk, 
     if (!f) return;
     setFile(f);
 
+    // Bytes, not text: MT5 writes its report as UTF-16 and MT4 in the
+    // terminal's code page, which readAsText would turn into noise.
     const reader = new FileReader();
     reader.onload = (ev) => {
-      const text = ev.target.result;
+      const bytes = new Uint8Array(ev.target.result);
+      const isHtmlName = /\.html?$/i.test(f.name || '');
+      const text = decodeStatementBytes(bytes, isHtmlName ? { fallback: 'windows-1252' } : {});
+      if (isHtmlName || looksLikeHtml(text)) {
+        const report = parseMtStatement(text);
+        if (!report.rows.length) {
+          toast.error('לא נמצאו עסקאות סגורות בקובץ. יש לשמור דוח היסטוריה מ-MetaTrader בפורמט HTML.', { duration: 7000 });
+          handleReset();
+          return;
+        }
+        setMt(report);
+        return;
+      }
       const { headers, rows } = parseCSV(text);
       setParsed({ headers, rows });
       setColumnMapping(autoMapColumns(headers));
     };
-    reader.readAsText(f);
+    reader.readAsArrayBuffer(f);
   };
 
   const updateMapping = (field, header) => {
@@ -47,13 +69,15 @@ export default function ImportTrades({ isOpen, onClose, onImport, onImportBulk, 
   // are exactly what will be written — and nothing the Firestore rules would
   // reject (quantity ≤ 0, negative fees…) ever reaches the batch.
   const hasSizeMapping = mappingHasSize(columnMapping);
-  const plan = useMemo(() => (parsed
-    ? buildImportTrades(parsed.rows, columnMapping, { assetClass: journalClass, existingTrades, customFields })
-    : { trades: [], skipped: [], counts: {}, estimatedSize: 0 }), [parsed, columnMapping, journalClass, existingTrades, customFields]);
-  const validTrades = hasSizeMapping ? plan.trades.length : 0;
+  const plan = useMemo(() => {
+    if (mt) return { ...EMPTY_PLAN, ...buildMtImportTrades(mt.rows, { existingTrades }) };
+    if (parsed) return buildImportTrades(parsed.rows, columnMapping, { assetClass: journalClass, existingTrades, customFields });
+    return EMPTY_PLAN;
+  }, [mt, parsed, columnMapping, journalClass, existingTrades, customFields]);
+  const validTrades = mt || hasSizeMapping ? plan.trades.length : 0;
 
   const handleImport = async () => {
-    if (!parsed?.rows.length || !hasSizeMapping) return;
+    if (!mt && (!parsed?.rows.length || !hasSizeMapping)) return;
     const { trades, counts } = plan;
     if (!trades.length) return;
     setImporting(true);
@@ -78,7 +102,7 @@ export default function ImportTrades({ isOpen, onClose, onImport, onImportBulk, 
           setImportProgress({ current: imported, total: trades.length });
         }
       }
-      const skippedText = describeSkipped(counts);
+      const skippedText = mt ? describeMtSkipped(counts) : describeSkipped(counts);
       toast.success(skippedText
         ? `${imported} עסקאות יובאו · דולגו: ${skippedText}`
         : `${imported} עסקאות יובאו בהצלחה`, { duration: skippedText ? 6000 : 4000 });
@@ -104,6 +128,7 @@ export default function ImportTrades({ isOpen, onClose, onImport, onImportBulk, 
   const handleReset = () => {
     setFile(null);
     setParsed(null);
+    setMt(null);
     setColumnMapping({});
     if (fileRef.current) fileRef.current.value = '';
   };
@@ -127,18 +152,71 @@ export default function ImportTrades({ isOpen, onClose, onImport, onImportBulk, 
   const skippedEntries = Object.entries(plan.counts).filter(([, n]) => n > 0);
 
   return (
-    <Modal isOpen={isOpen} onClose={() => { handleReset(); onClose(); }} title="ייבוא עסקאות מ-CSV" maxWidth="max-w-2xl">
-      {!parsed ? (
+    <Modal isOpen={isOpen} onClose={() => { handleReset(); onClose(); }} title="ייבוא עסקאות" maxWidth="max-w-2xl">
+      {mt ? (
+        <div className="space-y-4">
+          <div className="flex items-center gap-3 bg-bg-tertiary rounded-lg px-4 py-3">
+            <FileText className="w-5 h-5 text-accent-primary" />
+            <div className="flex-1 min-w-0">
+              <p className="text-sm text-text-primary truncate">{file?.name}</p>
+              <p className="text-xs text-text-muted">{PLATFORM_LABEL[mt.platform]} · {mt.rows.length} עסקאות סגורות נמצאו</p>
+            </div>
+            <button onClick={handleReset} className="text-xs text-text-muted hover:text-text-primary cursor-pointer">שנה קובץ</button>
+          </div>
+
+          <div className="bg-bg-tertiary rounded-lg p-3 flex items-start gap-3">
+            <AlertCircle className="w-4 h-4 text-accent-primary shrink-0 mt-0.5" />
+            <div className="flex flex-col gap-1 text-xs min-w-0">
+              <span className="text-profit font-semibold">{validTrades} תקינות</span>
+              {skippedEntries.length > 0 && (
+                <div className="flex flex-wrap gap-x-3 gap-y-1">
+                  {skippedEntries.map(([reason, n]) => (
+                    <span key={reason} className={reason === 'duplicate' ? 'text-text-muted font-semibold' : 'text-loss font-semibold'}>
+                      {n} ידולגו ({MT_SKIP_REASON_LABELS[reason] || reason})
+                    </span>
+                  ))}
+                </div>
+              )}
+              {plan.unknownSymbols.length > 0 && (
+                <span className="text-text-muted" dir="ltr">{plan.unknownSymbols.join(', ')}</span>
+              )}
+              <span className="text-text-muted">
+                העסקאות נשמרות כ-CFD / פורקס עם הרווח, העמלה והסוואפ מהדוח{journalClass !== 'futures_cme' ? ', גם ביומן מסוג אחר' : ''}.
+              </span>
+              <span className="text-text-muted">השעות לפי שעון השרת של הברוקר, כפי שהן מופיעות בדוח.</span>
+            </div>
+          </div>
+
+          <div className="flex gap-3 pt-2 border-t border-border-primary">
+            <button onClick={() => { handleReset(); onClose(); }}
+              className="flex-1 py-2.5 rounded-lg bg-bg-tertiary text-text-primary hover:bg-border-hover transition-colors cursor-pointer">
+              ביטול
+            </button>
+            <button onClick={handleImport} disabled={importing || validTrades === 0}
+              className="flex-1 py-2.5 rounded-lg bg-accent-primary text-bg-primary font-semibold hover:bg-accent-hover transition-colors cursor-pointer disabled:opacity-50">
+              {importing ? `מייבא... ${importProgress.current}/${importProgress.total}` : `ייבא ${validTrades} עסקאות`}
+            </button>
+          </div>
+        </div>
+      ) : !parsed ? (
         <div className="space-y-4">
           <div
             onClick={() => fileRef.current?.click()}
             className="border-2 border-dashed border-border-primary rounded-xl p-10 text-center cursor-pointer hover:border-accent-primary/50 transition-colors"
           >
             <Upload className="w-10 h-10 text-text-muted mx-auto mb-3" />
-            <p className="text-sm text-text-primary font-medium">גרור קובץ CSV או לחץ לבחירה</p>
-            <p className="text-xs text-text-muted mt-1">תומך בייצוא מ-Bybit, MEXC ופורמטים נפוצים</p>
+            <p className="text-sm text-text-primary font-medium">לחץ לבחירת קובץ CSV או דוח MetaTrader</p>
+            <p className="text-xs text-text-muted mt-1">CSV מ-Bybit, MEXC ופורמטים נפוצים · דוח HTML מ-MT4 / MT5</p>
           </div>
-          <input ref={fileRef} type="file" accept=".csv" onChange={handleFile} className="hidden" />
+          <details className="text-xs text-text-muted bg-bg-tertiary rounded-lg px-4 py-3">
+            <summary className="cursor-pointer text-text-primary">איך מייצאים מ-MetaTrader?</summary>
+            <ul className="mt-2 space-y-1 list-disc pr-4">
+              <li><b>MT4:</b> בחלון Terminal, לשונית Account History, קליק ימני ← All History, ואז קליק ימני ← Save as Detailed Report.</li>
+              <li><b>MT5:</b> בחלון Toolbox, לשונית History, קליק ימני ← Positions, ואז קליק ימני ← Report ← HTML.</li>
+              <li>מיובאות רק עסקאות סגורות. סימבולים שלא נתמכים ידולגו ויוצגו ברשימה.</li>
+            </ul>
+          </details>
+          <input ref={fileRef} type="file" accept=".csv,.htm,.html,text/csv,text/html" onChange={handleFile} className="hidden" />
         </div>
       ) : (
         <div className="space-y-4">

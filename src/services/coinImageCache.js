@@ -274,6 +274,9 @@ async function searchCoinImage(key) {
  * search through the Worker for coins outside it. Listeners are notified
  * when a new image is found. Resolves to the URL or null.
  */
+const FIAT_PAIR = /^(?:USD|EUR|GBP|JPY|CHF|AUD|CAD|NZD){2}$/;
+const INDEX_CFDS = new Set(['US30', 'NAS100', 'US500', 'GER40', 'UK100']);
+
 export async function resolveCoinImage(symbol) {
   const keys = coinKeys(symbol);
   const [key] = keys;
@@ -284,6 +287,9 @@ export async function resolveCoinImage(symbol) {
   // Only plain coin tickers. "EURUSD.R" or a typed note is not a coin.
   const query = keys[keys.length - 1];
   if (!/^[A-Z0-9]{2,15}$/.test(query)) return null;
+  // Forex pairs and index CFDs are not coins: a search would only cost a
+  // Worker call and cache a miss.
+  if (FIAT_PAIR.test(query) || INDEX_CFDS.has(query)) return null;
   ensureLoaded();
   if (misses[query]) return null;
   if (!searching.has(query)) {

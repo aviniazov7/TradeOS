@@ -7,7 +7,7 @@
 // Dollar P&L of (exit − entry) × coin quantity is only valid for a
 // USDT/USDC/BUSD pair. JPY, gold, and index CFDs are not that.
 
-import { COINS } from './constants';
+import { COINS, FOREX_CROSSES } from './constants';
 import { formatPrice } from './formatters';
 
 export const SYMBOL_MAX_LENGTH = 15;
@@ -26,9 +26,15 @@ export const CFD_FOREX_PAIRS = [
   { symbol: 'USDCAD', name: 'Canada', decimals: 5, category: 'Forex' },
   { symbol: 'USDCHF', name: 'Swiss', decimals: 5, category: 'Forex' },
   { symbol: 'NZDUSD', name: 'Kiwi', decimals: 5, category: 'Forex' },
+  // Crosses: "EUR GBP" keeps the name inside the menu's one-line limit.
+  ...FOREX_CROSSES.map(([symbol]) => ({
+    symbol, name: `${symbol.slice(0, 3)} ${symbol.slice(3)}`, decimals: symbol.endsWith('JPY') ? 3 : 5, category: 'Forex',
+  })),
   { symbol: 'US30', name: 'Dow', decimals: 1, category: 'Indices' },
   { symbol: 'NAS100', name: 'Nasdaq', decimals: 1, category: 'Indices' },
   { symbol: 'US500', name: 'S&P', decimals: 1, category: 'Indices' },
+  { symbol: 'GER40', name: 'DAX', decimals: 1, category: 'Indices' },
+  { symbol: 'UK100', name: 'FTSE', decimals: 1, category: 'Indices' },
 ];
 
 const CFD_BY_SYMBOL = new Map(CFD_FOREX_PAIRS.map((p) => [p.symbol, p]));
