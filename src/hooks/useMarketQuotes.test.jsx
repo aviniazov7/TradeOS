@@ -88,4 +88,18 @@ describe('useMarketQuotes', () => {
     expect(fetchStockQuotes).toHaveBeenCalledTimes(2);
     spy.mockRestore();
   });
+
+  it('stops loading after 15s when the Worker does not answer, then retries', async () => {
+    // Like fetchStockQuotes: an aborted request resolves to {}.
+    fetchStockQuotes.mockImplementationOnce((_, { signal }) => new Promise((resolve) => {
+      signal.addEventListener('abort', () => resolve({}));
+    })).mockResolvedValue({ GC: { price: 2000 } });
+    await render(<Probe symbols={['GC']} />);
+    expect(el.textContent).toBe('loading');
+    await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+    expect(el.textContent).toBe('{}');
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    expect(fetchStockQuotes).toHaveBeenCalledTimes(2);
+    expect(el.textContent).toBe('{"GC":{"price":2000}}');
+  });
 });
