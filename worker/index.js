@@ -55,7 +55,7 @@ import { handleOpenOrdersRoute } from './openOrders.js';
 import { handleCoinGecko } from './coingeckoProxy.js';
 import { verifyExchangeKeyReadOnly, KeyPermissionError, STORABLE_EXCHANGES } from './exchangeKeyPermissions.js';
 import { exchangeConnectBody } from '../src/utils/exchangeConnectErrors.js';
-import { NEWS_FEEDS, parseRssItems, handleNewsFeed, collectNewsFeed } from './newsFeed.js';
+import { NEWS_FEEDS, NEWS_MARKETS, DIGEST_MARKETS, normalizeNewsMarket, parseRssItems, handleNewsFeed, collectNewsFeed, pickDigestHeadlines, storyAssets } from './newsFeed.js';
 import { digestFromArticles } from './newsDigestFallback.js';
 import { resolveCryptoQuotes } from './cryptoQuotes.js';
 import { safeNotificationPath } from './pushNavigate.js';
@@ -3386,7 +3386,6 @@ async function handleAIProjectDescription(request, env, cors) {
 // the browser calling rss2json.
 
 const NEWS_DIGEST_REFRESH_MIN = 30;
-const NEWS_MAX_HEADLINES = 60;   // cap what we send to the model
 const NEWS_MAX_AGE_HOURS = 24;   // ignore older items
 
 const NEWS_EDITOR_BASE = `אתה עורך חדשות בכיר בדסק שוקי הון. תקבל רשימת כותרות (JSON) שנאספו ממספר אתרי חדשות ב-24 השעות האחרונות.
@@ -3414,7 +3413,20 @@ const NEWS_EDITOR_PROMPTS = {
 ספציפית לשוק המניות:
 - impact: "high" רק לאירוע שבאמת מזיז שוק (החלטת ריבית/פד, דוח של ענקית טק, מיזוג גדול, נתון מאקרו מפתיע, קריסה). אחרת "medium".
 - category: אחת מ: "מאקרו", "דוחות", "שוק", "טכנולוגיה", "רגולציה", "סחורות".`,
+  all: `${NEWS_EDITOR_BASE}
+
+ספציפית לשוק ההון כולו (מניות, קריפטו, זהב וסחורות, אג"ח וריבית, מט"ח):
+- לכל כותרת יש שדה assets עם סוגי הנכסים שהיא נוגעת בהם.
+- בחר 8-10 סיפורים. אם יש סיפור חשוב בסוג נכס שלא מיוצג, העדף אותו על פני סיפור חמישי מאותו סוג.
+- impact: "high" רק לאירוע שבאמת מזיז שוק (החלטת ריבית, נתון מאקרו מפתיע, דוח של ענקית, רגולציה, ETF, פריצה גדולה, זינוק חד בנפט או בזהב). אחרת "medium".
+- category: אחת מ: "מאקרו", "ריבית", "מניות", "דוחות", "קריפטו", "סחורות", "מט"ח", "רגולציה", "טכנולוגיה".`,
 };
+
+// The whole-market digest asks for more stories so each asset filter on the
+// page still has something to show.
+const NEWS_DIGEST_STORY_CAP = { all: 10 };
+const NEWS_DIGEST_MAX_TOKENS = { all: 1800 };
+
 
 async function buildNewsDigest(env, market) {
   const feeds = NEWS_FEEDS[market] || [];
@@ -3442,21 +3454,17 @@ async function buildNewsDigest(env, market) {
     }));
 
     const cutoff = Date.now() - NEWS_MAX_AGE_HOURS * 3600_000;
-    const headlines = results
-      .filter((r) => r.status === 'fulfilled')
-      .flatMap((r) => r.value)
-      .filter((it) => {
-        const t = Date.parse(it.pubDate);
-        return !Number.isFinite(t) || t >= cutoff; // keep items with unparseable dates
-      })
-      .sort((a, b) => (Date.parse(b.pubDate) || 0) - (Date.parse(a.pubDate) || 0))
-      .slice(0, NEWS_MAX_HEADLINES);
+    const headlines = pickDigestHeadlines(
+      results.filter((r) => r.status === 'fulfilled').map((r) => r.value),
+      { cutoff },
+    );
     if (headlines.length < 5) return null; // most feeds down — keep the old digest
 
     const modelInput = headlines.map((h, i) => ({
       id: i,
       title: h.title.slice(0, 200),
       source: h.sourceLabel,
+      ...(market === 'all' ? { assets: h.assets || [] } : {}),
     }));
 
     const groqRes = await fetch(GROQ_URL, {
@@ -3470,7 +3478,7 @@ async function buildNewsDigest(env, market) {
           { role: 'user', content: JSON.stringify(modelInput) },
         ],
         temperature: 0.3,
-        max_tokens: 1200,
+        max_tokens: NEWS_DIGEST_MAX_TOKENS[market] || 1200,
         response_format: { type: 'json_object' },
       }),
     });
@@ -3485,7 +3493,7 @@ async function buildNewsDigest(env, market) {
 
     // Map the model's headline ids back to real links ourselves — the model
     // never sees URLs, so it can't hallucinate them.
-    const stories = rawStories.slice(0, 8).map((s) => {
+    const stories = rawStories.slice(0, NEWS_DIGEST_STORY_CAP[market] || 8).map((s) => {
       const ids = (Array.isArray(s.ids) ? s.ids : [])
         .map(Number) // LLMs in JSON mode drift to "3" — coerce before validating
         .filter((i) => Number.isInteger(i) && i >= 0 && i < headlines.length);
@@ -3495,6 +3503,7 @@ async function buildNewsDigest(env, market) {
         why: String(s.why || '').slice(0, 240),
         impact: s.impact === 'high' ? 'high' : 'medium',
         category: String(s.category || 'שוק').slice(0, 20),
+        assets: storyAssets(headlines, ids),
         sources: ids.slice(0, 4).map((i) => ({
           label: headlines[i].sourceLabel,
           link: headlines[i].link,
@@ -3597,7 +3606,7 @@ async function loadTrustedTranslationSources(env) {
   if (TRUSTED_TR.sources && Date.now() - TRUSTED_TR.at < 120_000) return TRUSTED_TR.sources;
   const feedItems = [];
   if (typeof caches !== 'undefined') {
-    for (const market of ['crypto', 'stocks']) {
+    for (const market of NEWS_MARKETS) {
       for (const key of [
         `https://cache.tradeos.internal/news/feed?market=${market}&v=1`,
         `https://cache.tradeos.internal/news/feed-stale?market=${market}&v=1`,
@@ -3753,8 +3762,8 @@ async function handleNewsTranslate(request, env, cors) {
 // Cron hook: rebuild each market's digest when it's older than
 // NEWS_DIGEST_REFRESH_MIN. Reads only the tiny :ts keys per tick.
 async function refreshNewsDigest(env) {
-  for (const market of Object.keys(NEWS_FEEDS)) {
-    if (!NEWS_FEEDS[market].length) continue;
+  for (const market of DIGEST_MARKETS) {
+    if (!NEWS_FEEDS[market]?.length) continue;
     try {
       const ts = parseInt((await env.ALERTS_KV.get(`news:digest:${market}:ts`)) || '0', 10);
       if (ts && Date.now() - ts < NEWS_DIGEST_REFRESH_MIN * 60_000) continue;
@@ -4411,7 +4420,7 @@ async function handleRequest(request, env) {
   // AI news digest — public read of the cron-prepared KV blob. A cold key
   // does not call the model: an unauthenticated loop used to burn Groq here.
   if (request.method === 'GET' && path === '/news/digest') {
-    const market = url.searchParams.get('market') === 'stocks' ? 'stocks' : 'crypto';
+    const market = normalizeNewsMarket(url.searchParams.get('market'));
 
     // Edge cache — the digest is public non-credentialed data, so serve repeat
     // hits from Cloudflare's cache with ZERO KV reads (a scripted loop would
