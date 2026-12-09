@@ -28,6 +28,8 @@ MINOR. `APP_VERSION` moves to `2.5.0`. The market page now covers the whole capi
 - #723 The home page uses the full desktop width, with four journal columns from 1680px.
 - #713 The prop-firm challenge card shows the balance, P&L, profit target, and remaining amount in two compact rows.
 - #714 The income and expenses page uses a compact monthly summary (income, expenses, net per currency) and a dense entry list. Calculations are unchanged.
+- #734 The alerts cron (`tradeos-alerts`) runs every minute. The main jobs still run once per 10-minute block, and exchange-alert checks are spread over the other nine minutes in shards, so more connected exchanges fit in the Workers Free subrequest limit.
+- #735 The Content-Security-Policy is enforced (it was report-only), still reporting to `/csp-report`. The service worker leaves cross-origin images, fonts, styles and media to the browser.
 
 ### Fixed
 
@@ -37,6 +39,8 @@ MINOR. `APP_VERSION` moves to `2.5.0`. The market page now covers the whole capi
 - #721 The iOS home-screen app keeps users signed in. Users already on the home screen sign in once more after this release.
 - #726 The Polymarket tab uses Data API v2, with cursor paging for the leaderboard.
 - #732 When the insider feed cannot load, the "כסף גדול" stocks view shows only the reason instead of $0 totals.
+- #733 Updated production dependencies with known vulnerabilities (DOMPurify, React Router, protobufjs and others).
+- #736 Coin logos come from a bundled map of the top ~960 coins instead of the rate-limited CoinGecko markets API, with corrected image ids, exchange ticker aliases (LUNA2, 1000PEPE, TON, ONE), and a one-time search for coins outside the map. Many coins that showed a letter badge now show their logo.
 
 ## 2.4.1 - 2026-11-19
 
