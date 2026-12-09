@@ -4,16 +4,32 @@ import BrandMark from '../shared/BrandMark';
 // Shared pieces of the public pages (/welcome and /demo). No auth, no
 // Firestore: these render for logged-out visitors.
 
-export function PublicNav({ active }) {
+const glass = {
+  background: 'var(--lg-fill)',
+  backdropFilter: 'var(--lg-blur)',
+  WebkitBackdropFilter: 'var(--lg-blur)',
+  boxShadow: 'var(--lg-shadow), var(--lg-highlight)',
+};
+
+// Floating glass bar. Section links only on the landing page.
+export function PublicNav({ active, sections = false }) {
   return (
-    <header
-      className="sticky top-0 z-30 border-b border-border-primary"
-      style={{ background: 'var(--lg-fill)', backdropFilter: 'var(--lg-blur)', WebkitBackdropFilter: 'var(--lg-blur)' }}
-    >
-      <nav className="max-w-6xl mx-auto h-14 px-4 sm:px-6 flex items-center justify-between gap-3" aria-label="ניווט ראשי">
+    <header className="sticky top-0 z-30 px-3 sm:px-6 pt-3">
+      <nav
+        className="max-w-6xl mx-auto h-14 px-3 sm:px-4 flex items-center justify-between gap-3 rounded-2xl border border-border-primary"
+        style={glass}
+        aria-label="ניווט ראשי"
+      >
         <Link to="/welcome" aria-label="TradeOS - דף הבית" className="shrink-0">
           <BrandMark size="sm" />
         </Link>
+        {sections && (
+          <div className="hidden md:flex items-center gap-6 text-sm text-text-secondary">
+            <a href="#inside" className="hover:text-text-primary transition-colors">בתוך היומן</a>
+            <a href="#connect" className="hover:text-text-primary transition-colors">חיבורים</a>
+            <a href="#faq" className="hover:text-text-primary transition-colors">שאלות</a>
+          </div>
+        )}
         <div className="flex items-center gap-1 sm:gap-2 text-sm">
           <Link
             to="/demo"
@@ -22,7 +38,7 @@ export function PublicNav({ active }) {
           >
             דמו
           </Link>
-          <Link to="/login" className="px-3 py-1.5 rounded-full text-text-secondary hover:text-text-primary transition-colors">
+          <Link to="/login" className="hidden sm:inline px-3 py-1.5 rounded-full text-text-secondary hover:text-text-primary transition-colors">
             התחברות
           </Link>
           <Link
@@ -38,53 +54,94 @@ export function PublicNav({ active }) {
 }
 
 export function PublicFooter() {
+  const col = 'flex flex-col gap-2.5 text-sm';
+  const head = 'text-xs font-semibold text-text-primary mb-1';
+  const link = 'text-text-secondary hover:text-text-primary transition-colors';
   return (
-    <footer className="border-t border-border-primary mt-24">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-text-muted">
-        <span dir="ltr">© {new Date().getFullYear()} TradeOS</span>
-        <div className="flex items-center gap-4">
-          <Link to="/demo" className="hover:text-text-secondary">דמו</Link>
-          <Link to="/accessibility" className="hover:text-text-secondary">הצהרת נגישות</Link>
-          <Link to="/login" className="hover:text-text-secondary">התחברות</Link>
+    <footer className="border-t border-border-primary mt-28">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 grid grid-cols-2 md:grid-cols-4 gap-8">
+        <div className="col-span-2 md:col-span-1">
+          <BrandMark size="sm" />
+          <p className="mt-3 text-sm text-text-muted">יומן מסחר בעברית. ברור, מדויק, שלך.</p>
         </div>
+        <div className={col}>
+          <div className={head}>המוצר</div>
+          <a href="/welcome#inside" className={link}>בתוך היומן</a>
+          <a href="/welcome#connect" className={link}>חיבורים</a>
+          <Link to="/demo" className={link}>דמו</Link>
+        </div>
+        <div className={col}>
+          <div className={head}>חשבון</div>
+          <Link to="/login?mode=register" className={link}>הרשמה</Link>
+          <Link to="/login" className={link}>התחברות</Link>
+        </div>
+        <div className={col}>
+          <div className={head}>מידע</div>
+          <a href="/welcome#faq" className={link}>שאלות נפוצות</a>
+          <Link to="/accessibility" className={link}>הצהרת נגישות</Link>
+        </div>
+      </div>
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 border-t border-border-primary flex flex-col sm:flex-row justify-between gap-2 text-xs text-text-muted">
+        <span dir="ltr">© {new Date().getFullYear()} TradeOS</span>
+        <span>TradeOS הוא כלי תיעוד וניתוח, לא ייעוץ השקעות.</span>
       </div>
     </footer>
   );
 }
 
-/**
- * Small equity line drawn as plain SVG, so the landing page needs no chart
- * library. `points` is [{ balance }] in time order.
- */
-export function EquitySpark({ points, height = 120, className = '' }) {
-  const values = points.map((p) => p.balance);
-  if (values.length < 2) return null;
-  const w = 600;
-  const h = height;
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const span = max - min || 1;
-  const pad = 6;
-  const xy = values.map((v, i) => [
-    (i / (values.length - 1)) * w,
-    pad + (1 - (v - min) / span) * (h - pad * 2),
-  ]);
-  const line = xy.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
-  const area = `${line} L${w} ${h} L0 ${h} Z`;
-  const up = values[values.length - 1] >= values[0];
-  const color = up ? 'var(--status-profit)' : 'var(--status-loss)';
+// A laptop drawn in CSS around a screenshot: dark bezel with a camera notch,
+// then a thin aluminium base.
+export function LaptopFrame({ src, alt, className = '' }) {
   return (
-    <svg
-      viewBox={`0 0 ${w} ${h}`}
-      preserveAspectRatio="none"
-      className={`w-full block ${className}`}
-      style={{ height }}
-      role="img"
-      aria-label="עקומת הון של תיק לדוגמה"
-      data-testid="equity-spark"
+    <div className={`relative ${className}`} data-testid="laptop-frame">
+      <div className="relative mx-auto rounded-t-[18px] sm:rounded-t-[22px] bg-[#0b0b0d] p-[1.6%] pb-[2.2%] border border-white/10 shadow-[0_40px_80px_-30px_rgba(0,0,0,0.9)]">
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 h-[2.2%] w-[11%] rounded-b-lg bg-[#0b0b0d] z-10" aria-hidden="true" />
+        <div className="overflow-hidden rounded-[6px] bg-black aspect-[16/10]">
+          <img src={src} alt={alt} className="w-full h-full object-cover object-top" loading="eager" decoding="async" />
+        </div>
+      </div>
+      <div
+        className="relative h-3 sm:h-4 rounded-b-[14px] border-t border-white/20"
+        style={{ marginInline: '-6%', background: 'linear-gradient(180deg, #3a3a3e 0%, #1c1c1f 60%, #101012 100%)' }}
+        aria-hidden="true"
+      >
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 h-1.5 w-[14%] rounded-b-md bg-black/40" />
+      </div>
+    </div>
+  );
+}
+
+// A phone with rounded glass, a dynamic-island pill and a screenshot.
+export function PhoneFrame({ src, alt, className = '' }) {
+  return (
+    <div
+      className={`relative rounded-[42px] bg-[#0b0b0d] p-[3.5%] border border-white/15 shadow-[0_30px_60px_-20px_rgba(0,0,0,0.9)] ${className}`}
+      data-testid="phone-frame"
     >
-      <path d={area} fill={color} opacity="0.10" />
-      <path d={line} fill="none" stroke={color} strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
-    </svg>
+      <div className="absolute top-[2.6%] left-1/2 -translate-x-1/2 h-[3.2%] w-[30%] rounded-full bg-black z-10" aria-hidden="true" />
+      <div className="overflow-hidden rounded-[34px] bg-black aspect-[390/844]">
+        <img src={src} alt={alt} className="w-full h-full object-cover object-top" loading="lazy" decoding="async" />
+      </div>
+    </div>
+  );
+}
+
+// A browser window: traffic lights and an address pill above the screenshot.
+export function BrowserFrame({ src, alt, url = 'tradeoslive.web.app', className = '' }) {
+  return (
+    <div className={`rounded-2xl overflow-hidden border border-border-hover bg-[#0b0b0d] shadow-[0_40px_80px_-30px_rgba(0,0,0,0.9)] ${className}`} data-testid="browser-frame">
+      <div className="h-10 px-4 flex items-center gap-3 border-b border-white/10" dir="ltr">
+        <span className="flex gap-1.5" aria-hidden="true">
+          <span className="w-3 h-3 rounded-full bg-[#ff5f57]" />
+          <span className="w-3 h-3 rounded-full bg-[#febc2e]" />
+          <span className="w-3 h-3 rounded-full bg-[#28c840]" />
+        </span>
+        <span className="mx-auto px-4 py-1 rounded-md bg-white/5 text-[12px] text-white/60">{url}</span>
+        <span className="w-[54px]" aria-hidden="true" />
+      </div>
+      <div className="aspect-[16/10] bg-black">
+        <img src={src} alt={alt} className="w-full h-full object-cover object-top" loading="lazy" decoding="async" />
+      </div>
+    </div>
   );
 }
