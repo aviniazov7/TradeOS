@@ -30,7 +30,7 @@ A trading journal and analytics platform for crypto, stocks and futures traders:
 - Three asset classes — crypto, stocks and CME futures — with their own forms, fees and risk maths. Several journals per user (free plan: 2).
 - Single-screen **trade ticket**: entry, stop, targets, scale-in fills, exits with per-target percentages, trade plan checklist and adherence, up to four TradingView chart links (snapshot preview when the link is a `tradingview.com/x/` share), notes, tags, strategy and timeframe memory. Older chart screenshots saved as Firestore data URLs still display, read-only.
 - Automatic P&L, ROI, **R-multiple** (against the *original* stop), fees from per-journal **commission presets**, **MAE / MFE** excursion, partial exits and break-even moves.
-- Filters (pair, strategy, result, tag, dates) that persist across reloads; monthly calendar with daily P&L; CSV import/export; duplicate detection; 5-second undo for deletes.
+- Filters (pair, strategy, result, tag, dates) that persist across reloads; monthly calendar with daily P&L; CSV import/export; MetaTrader 4/5 HTML statement import (closed trades, saved as CFD/forex with the statement's P&L, commission and swap); duplicate detection; 5-second undo for deletes.
 - **Prop-firm tracker** (profit target, daily/overall drawdown rules) per journal.
 - **Stocks journal** with company logos and live quotes (via the Worker); an **exchange** tab only for crypto journals.
 - Entry and exit times can't be set in the future, nor an exit before the entry.
@@ -253,6 +253,7 @@ npm run build        # must pass on every PR
 | Bitget | ✅ | ✅ | needs passphrase |
 | Hyperliquid | ✅ | — | public wallet address, no keys |
 | Binance | ❌ | ✅ | API requires a static IP |
+| MetaTrader 4 / 5 | ❌ | HTML report | closed trades only; times in broker server time; unsupported symbols are skipped and listed |
 
 ---
 

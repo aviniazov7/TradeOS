@@ -114,6 +114,17 @@ export const FUTURES_CONTRACTS = [
 // is a tenth of that. XAGUSD standard lot = 5,000 oz. NAS100 and US100 are
 // the same Nasdaq-100 CFD under the two symbols brokers use; 1 lot pays
 // $1 per index point.
+// [symbol, short name] for the forex crosses listed as CFDs below.
+export const FOREX_CROSSES = [
+  ['EURGBP', 'Euro / Pound'], ['EURJPY', 'Euro / Yen'], ['EURCHF', 'Euro / Swiss'],
+  ['EURAUD', 'Euro / Aussie'], ['EURCAD', 'Euro / Canada'], ['EURNZD', 'Euro / Kiwi'],
+  ['GBPJPY', 'Pound / Yen'], ['GBPCHF', 'Pound / Swiss'], ['GBPAUD', 'Pound / Aussie'],
+  ['GBPCAD', 'Pound / Canada'], ['GBPNZD', 'Pound / Kiwi'],
+  ['AUDJPY', 'Aussie / Yen'], ['AUDCHF', 'Aussie / Swiss'], ['AUDCAD', 'Aussie / Canada'], ['AUDNZD', 'Aussie / Kiwi'],
+  ['NZDJPY', 'Kiwi / Yen'], ['NZDCHF', 'Kiwi / Swiss'], ['NZDCAD', 'Kiwi / Canada'],
+  ['CADJPY', 'Canada / Yen'], ['CADCHF', 'Canada / Swiss'], ['CHFJPY', 'Swiss / Yen'],
+];
+
 export const CFD_INSTRUMENTS = [
   { symbol: 'XAUUSD', name: 'Gold spot CFD',     exchange: 'CFD', pointValue: 100,  tickSize: 0.01,  currency: 'USD', kind: 'cfd', note: '100 oz/lot' },
   { symbol: 'XAGUSD', name: 'Silver spot CFD',   exchange: 'CFD', pointValue: 5000, tickSize: 0.001, currency: 'USD', kind: 'cfd', note: '5000 oz/lot' },
@@ -130,6 +141,17 @@ export const CFD_INSTRUMENTS = [
   { symbol: 'USDJPY', name: 'US dollar / Yen',   exchange: 'CFD', pointValue: 100000, tickSize: 0.001,   currency: 'JPY', kind: 'cfd', note: '100k' },
   { symbol: 'USDCAD', name: 'US dollar / Canada', exchange: 'CFD', pointValue: 100000, tickSize: 0.00001, currency: 'CAD', kind: 'cfd', note: '100k' },
   { symbol: 'USDCHF', name: 'US dollar / Swiss', exchange: 'CFD', pointValue: 100000, tickSize: 0.00001, currency: 'CHF', kind: 'cfd', note: '100k' },
+  // Crosses, so a MetaTrader statement imports the pairs forex traders use.
+  // P&L is in the quote currency; MT imports keep the statement's profit.
+  ...FOREX_CROSSES.map(([symbol, name]) => {
+    const quote = symbol.slice(3);
+    return {
+      symbol, name, exchange: 'CFD', pointValue: 100000,
+      tickSize: quote === 'JPY' ? 0.001 : 0.00001, currency: quote, kind: 'cfd', note: '100k',
+    };
+  }),
+  { symbol: 'GER40', name: 'DAX 40 CFD', exchange: 'CFD', pointValue: 1, tickSize: 0.1, currency: 'EUR', kind: 'cfd', note: '1/pt' },
+  { symbol: 'UK100', name: 'FTSE 100 CFD', exchange: 'CFD', pointValue: 1, tickSize: 0.1, currency: 'GBP', kind: 'cfd', note: '1/pt' },
 ];
 
 const INSTRUMENTS = [...FUTURES_CONTRACTS, ...CFD_INSTRUMENTS];
@@ -181,6 +203,9 @@ const CFD_MENU_LABEL = {
   USDJPY: 'USDJPY · Yen',
   USDCAD: 'USDCAD · Canada',
   USDCHF: 'USDCHF · Swiss',
+  ...Object.fromEntries(FOREX_CROSSES.map(([symbol, name]) => [symbol, `${symbol} · ${name}`])),
+  GER40: 'GER40 · DAX · 1/pt',
+  UK100: 'UK100 · FTSE · 1/pt',
 };
 
 function instrumentMenuLabel(c) {
