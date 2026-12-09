@@ -22,6 +22,7 @@ MINOR. `APP_VERSION` moves to `2.5.0`. The market page now covers the whole capi
 
 ### Changed
 
+- #738 Apple-style look. Light theme: parchment canvas, white cards, #1d1d1f text and Action Blue. Dark theme: black canvas with near-black glass cards, soft borders and Apple's system green and red. Accent buttons and gradient text are one solid blue. The font is the Apple system font on Apple devices (Heebo elsewhere). Corners use three sizes. Liquid Glass (blur, bright edge, top highlight) on the header, side menu, mobile tab bar, modals, search and menus. The decorative background symbols and the icons next to titles on Home and in the Journal are removed. Forex crosses get two-flag marks, and GER40 and UK100 get flags.
 - #730 The "ניתוח מטבע" tab is removed from the market page, with the client helpers only it used. Old `?tab=analysis` links open the overview.
 - #716 The new-trade form keeps Entry trigger and no longer asks for Setup. The trigger list includes the names that used to be only on Setup (LPS, breakout, UTAD, UTAD/LPSY short), and a custom trigger is still added from the same menu. Stored setup tags on older trades are left as they are and still show on the trade, in filters, in stats, and in the CSV. A trade with no stored setups is grouped and exported by its entry trigger. `POST` and `PATCH /api/v1/trades` still accept `setups` and `trigger`.
 - #724 The backtest trade details open wide on desktop, with the charts beside the details.
