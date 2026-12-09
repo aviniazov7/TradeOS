@@ -9,6 +9,9 @@ import {
 import {
   buildMtImportTrades, decodeStatementBytes, describeMtSkipped, looksLikeHtml, parseMtStatement, MT_SKIP_REASON_LABELS,
 } from '../../utils/mtStatement';
+import {
+  buildIbkrImportTrades, describeIbkrSkipped, looksLikeIbkrFlex, parseIbkrFlex, IBKR_SKIP_REASON_LABELS,
+} from '../../utils/ibkrFlex';
 
 const ASSET_LABELS = { crypto: 'קריפטו', futures_cme: 'חוזים עתידיים', stocks: 'מניות' };
 const UNITS_LABEL = { crypto: 'כמות (מטבעות)', futures_cme: 'כמות חוזים', stocks: 'מספר מניות' };
@@ -26,6 +29,9 @@ export default function ImportTrades({ isOpen, onClose, onImport, onImportBulk, 
   // A MetaTrader HTML report: { platform, rows }. Its columns are fixed, so it
   // skips the column mapping and goes straight to the preview.
   const [mt, setMt] = useState(null);
+  // An Interactive Brokers Flex report: { format, accounts, executions }.
+  const [ibkr, setIbkr] = useState(null);
+  const statement = mt || ibkr;
   const [columnMapping, setColumnMapping] = useState({});
   const [importing, setImporting] = useState(false);
   const [importProgress, setImportProgress] = useState({ current: 0, total: 0 });
@@ -44,6 +50,16 @@ export default function ImportTrades({ isOpen, onClose, onImport, onImportBulk, 
       const bytes = new Uint8Array(ev.target.result);
       const isHtmlName = /\.html?$/i.test(f.name || '');
       const text = decodeStatementBytes(bytes, isHtmlName ? { fallback: 'windows-1252' } : {});
+      if (!isHtmlName && looksLikeIbkrFlex(text)) {
+        const report = parseIbkrFlex(text);
+        if (!report.executions.length) {
+          toast.error('לא נמצאו עסקאות בדוח. ב-Flex Query יש לסמן את קטע Trades ברמת Execution.', { duration: 7000 });
+          handleReset();
+          return;
+        }
+        setIbkr(report);
+        return;
+      }
       if (isHtmlName || looksLikeHtml(text)) {
         const report = parseMtStatement(text);
         if (!report.rows.length) {
@@ -71,13 +87,14 @@ export default function ImportTrades({ isOpen, onClose, onImport, onImportBulk, 
   const hasSizeMapping = mappingHasSize(columnMapping);
   const plan = useMemo(() => {
     if (mt) return { ...EMPTY_PLAN, ...buildMtImportTrades(mt.rows, { existingTrades }) };
+    if (ibkr) return { ...EMPTY_PLAN, ...buildIbkrImportTrades(ibkr.executions, { existingTrades }) };
     if (parsed) return buildImportTrades(parsed.rows, columnMapping, { assetClass: journalClass, existingTrades, customFields });
     return EMPTY_PLAN;
-  }, [mt, parsed, columnMapping, journalClass, existingTrades, customFields]);
-  const validTrades = mt || hasSizeMapping ? plan.trades.length : 0;
+  }, [mt, ibkr, parsed, columnMapping, journalClass, existingTrades, customFields]);
+  const validTrades = statement || hasSizeMapping ? plan.trades.length : 0;
 
   const handleImport = async () => {
-    if (!mt && (!parsed?.rows.length || !hasSizeMapping)) return;
+    if (!statement && (!parsed?.rows.length || !hasSizeMapping)) return;
     const { trades, counts } = plan;
     if (!trades.length) return;
     setImporting(true);
@@ -102,7 +119,7 @@ export default function ImportTrades({ isOpen, onClose, onImport, onImportBulk, 
           setImportProgress({ current: imported, total: trades.length });
         }
       }
-      const skippedText = mt ? describeMtSkipped(counts) : describeSkipped(counts);
+      const skippedText = mt ? describeMtSkipped(counts) : ibkr ? describeIbkrSkipped(counts) : describeSkipped(counts);
       toast.success(skippedText
         ? `${imported} עסקאות יובאו · דולגו: ${skippedText}`
         : `${imported} עסקאות יובאו בהצלחה`, { duration: skippedText ? 6000 : 4000 });
@@ -129,6 +146,7 @@ export default function ImportTrades({ isOpen, onClose, onImport, onImportBulk, 
     setFile(null);
     setParsed(null);
     setMt(null);
+    setIbkr(null);
     setColumnMapping({});
     if (fileRef.current) fileRef.current.value = '';
   };
@@ -153,13 +171,17 @@ export default function ImportTrades({ isOpen, onClose, onImport, onImportBulk, 
 
   return (
     <Modal isOpen={isOpen} onClose={() => { handleReset(); onClose(); }} title="ייבוא עסקאות" maxWidth="max-w-2xl">
-      {mt ? (
+      {statement ? (
         <div className="space-y-4">
           <div className="flex items-center gap-3 bg-bg-tertiary rounded-lg px-4 py-3">
             <FileText className="w-5 h-5 text-accent-primary" />
             <div className="flex-1 min-w-0">
               <p className="text-sm text-text-primary truncate">{file?.name}</p>
-              <p className="text-xs text-text-muted">{PLATFORM_LABEL[mt.platform]} · {mt.rows.length} עסקאות סגורות נמצאו</p>
+              <p className="text-xs text-text-muted">
+                {mt
+                  ? `${PLATFORM_LABEL[mt.platform]} · ${mt.rows.length} עסקאות סגורות נמצאו`
+                  : `Interactive Brokers · ${ibkr.executions.length} ביצועים נמצאו`}
+              </p>
             </div>
             <button onClick={handleReset} className="text-xs text-text-muted hover:text-text-primary cursor-pointer">שנה קובץ</button>
           </div>
@@ -172,7 +194,7 @@ export default function ImportTrades({ isOpen, onClose, onImport, onImportBulk, 
                 <div className="flex flex-wrap gap-x-3 gap-y-1">
                   {skippedEntries.map(([reason, n]) => (
                     <span key={reason} className={reason === 'duplicate' ? 'text-text-muted font-semibold' : 'text-loss font-semibold'}>
-                      {n} ידולגו ({MT_SKIP_REASON_LABELS[reason] || reason})
+                      {n} ידולגו ({(mt ? MT_SKIP_REASON_LABELS : IBKR_SKIP_REASON_LABELS)[reason] || reason})
                     </span>
                   ))}
                 </div>
@@ -180,10 +202,18 @@ export default function ImportTrades({ isOpen, onClose, onImport, onImportBulk, 
               {plan.unknownSymbols.length > 0 && (
                 <span className="text-text-muted" dir="ltr">{plan.unknownSymbols.join(', ')}</span>
               )}
-              <span className="text-text-muted">
-                העסקאות נשמרות כ-CFD / פורקס עם הרווח, העמלה והסוואפ מהדוח{journalClass !== 'futures_cme' ? ', גם ביומן מסוג אחר' : ''}.
-              </span>
-              <span className="text-text-muted">השעות לפי שעון השרת של הברוקר, כפי שהן מופיעות בדוח.</span>
+              {mt ? (
+                <>
+                  <span className="text-text-muted">
+                    העסקאות נשמרות כ-CFD / פורקס עם הרווח, העמלה והסוואפ מהדוח{journalClass !== 'futures_cme' ? ', גם ביומן מסוג אחר' : ''}.
+                  </span>
+                  <span className="text-text-muted">השעות לפי שעון השרת של הברוקר, כפי שהן מופיעות בדוח.</span>
+                </>
+              ) : (
+                <span className="text-text-muted" data-testid="ibkr-note">
+                  הביצועים מקובצים לעסקאות מפתיחה ועד סגירה מלאה. מניות נשמרות כמניות וחוזים עתידיים כחוזים, והעמלות נשמרות כעמלות.
+                </span>
+              )}
             </div>
           </div>
 
@@ -205,8 +235,8 @@ export default function ImportTrades({ isOpen, onClose, onImport, onImportBulk, 
             className="border-2 border-dashed border-border-primary rounded-xl p-10 text-center cursor-pointer hover:border-accent-primary/50 transition-colors"
           >
             <Upload className="w-10 h-10 text-text-muted mx-auto mb-3" />
-            <p className="text-sm text-text-primary font-medium">לחץ לבחירת קובץ CSV או דוח MetaTrader</p>
-            <p className="text-xs text-text-muted mt-1">CSV מ-Bybit, MEXC ופורמטים נפוצים · דוח HTML מ-MT4 / MT5</p>
+            <p className="text-sm text-text-primary font-medium">לחץ לבחירת קובץ CSV או דוח מהברוקר</p>
+            <p className="text-xs text-text-muted mt-1">CSV מ-Bybit, MEXC ופורמטים נפוצים · דוח HTML מ-MT4 / MT5 · דוח Flex מ-Interactive Brokers</p>
           </div>
           <details className="text-xs text-text-muted bg-bg-tertiary rounded-lg px-4 py-3">
             <summary className="cursor-pointer text-text-primary">איך מייצאים מ-MetaTrader?</summary>
@@ -216,7 +246,16 @@ export default function ImportTrades({ isOpen, onClose, onImport, onImportBulk, 
               <li>מיובאות רק עסקאות סגורות. סימבולים שלא נתמכים ידולגו ויוצגו ברשימה.</li>
             </ul>
           </details>
-          <input ref={fileRef} type="file" accept=".csv,.htm,.html,text/csv,text/html" onChange={handleFile} className="hidden" />
+          <details className="text-xs text-text-muted bg-bg-tertiary rounded-lg px-4 py-3" data-testid="ibkr-help">
+            <summary className="cursor-pointer text-text-primary">איך מייצאים מ-Interactive Brokers?</summary>
+            <ol className="mt-2 space-y-1 list-decimal pr-4">
+              <li>ב-Client Portal: Performance &amp; Reports ← Flex Queries ← Activity Flex Query ← יצירה חדשה.</li>
+              <li>בקטע Trades בוחרים Executions ומסמנים את כל השדות.</li>
+              <li>פורמט XML או CSV. תקופה: עד 365 ימים, ומריצים את הדוח ומורידים אותו.</li>
+              <li>מיובאות מניות וחוזים עתידיים בדולר. פוזיציות שנפתחו לפני תחילת הדוח או שעדיין פתוחות ידולגו.</li>
+            </ol>
+          </details>
+          <input ref={fileRef} type="file" accept=".csv,.htm,.html,.xml,text/csv,text/html,text/xml,application/xml" onChange={handleFile} className="hidden" />
         </div>
       ) : (
         <div className="space-y-4">
