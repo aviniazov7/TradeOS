@@ -3,7 +3,6 @@ import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Header from './Header';
 import MobileNav from './MobileNav';
-import BackgroundIcons from '../shared/BackgroundIcons';
 import PullToRefresh from '../shared/PullToRefresh';
 import OnboardingWizard from '../onboarding/OnboardingWizard';
 import UiTour from '../onboarding/UiTour';
@@ -61,7 +60,6 @@ export default function Layout() {
 
   return (
     <div className="fixed inset-0 overflow-hidden">
-      <BackgroundIcons />
       <Sidebar mobileOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
       {!isOnline && (
