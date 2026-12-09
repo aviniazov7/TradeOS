@@ -11,7 +11,7 @@ const pnlColor = (v) => (v > 0 ? 'text-profit' : v < 0 ? 'text-loss' : 'text-tex
 // — the hint is how a trader finds the feature. R columns use net R.
 export default function SetupStatsTable({ stats, onSetupClick }) {
   return (
-    <div className="bg-bg-secondary border border-border-primary rounded-xl p-4 sm:p-5 mb-6">
+    <div className="bg-bg-secondary border border-border-primary rounded-2xl p-4 sm:p-5 mb-4">
       <h3 className="text-sm font-semibold text-text-primary mb-1">ביצועים לפי טריגר</h3>
       <p className="text-[11px] text-text-muted mb-3">לפי טריגר הכניסה. עסקה ישנה עם סטאפ שמור נספרת לפי הסטאפ. R ממוצע ותוחלת מחושבים מ-R נטו, כמו בכותרת היומן.</p>
       {!stats?.length ? (

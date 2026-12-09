@@ -24,7 +24,7 @@ export default function TagMistakeStatsPanel({ trades, onFilterJump, customField
   return (
     <section
       data-testid="tag-mistake-stats"
-      className="bg-bg-secondary border border-border-primary rounded-xl p-4 sm:p-5 mb-6"
+      className="bg-bg-secondary border border-border-primary rounded-2xl p-4 sm:p-5 mb-4"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-3">
         <h3 className="text-sm font-semibold text-text-primary">לפי תגיות וטעויות</h3>

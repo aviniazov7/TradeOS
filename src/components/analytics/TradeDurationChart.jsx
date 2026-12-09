@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import { Clock } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, LabelList } from 'recharts';
 import { isClosedTrade, tradeDurationMs } from '../../utils/calculations';
 import { formatDuration } from '../../utils/formatters';
@@ -35,8 +34,8 @@ const CustomTooltip = ({ active, payload, label }) => {
   return (
     <div style={tooltipStyle}>
       <p className="font-semibold text-text-primary mb-1">{label}</p>
-      <p style={{ color: '#22c55e' }}>רווחים: {wins}</p>
-      <p style={{ color: '#ef4444' }}>הפסדים: {losses}</p>
+      <p style={{ color: 'var(--status-profit)' }}>רווחים: {wins}</p>
+      <p style={{ color: 'var(--status-loss)' }}>הפסדים: {losses}</p>
       <p className="text-text-muted mt-1">% הצלחה: <span className="font-bold text-text-primary">{wr}%</span></p>
     </div>
   );
@@ -72,9 +71,8 @@ export default function TradeDurationChart({ trades }) {
 
   if (data.count === 0) {
     return (
-      <div className="bg-bg-secondary border border-border-primary rounded-xl p-5 h-full min-h-[260px] flex flex-col">
+      <div className="bg-bg-secondary border border-border-primary rounded-2xl p-5 h-full min-h-[260px] flex flex-col">
         <div className="flex items-center gap-2 mb-2">
-          <Clock className="w-4 h-4 text-accent-primary shrink-0" />
           <h3 className="text-sm font-semibold text-text-primary">משך עסקה ממוצע</h3>
         </div>
         <p className="text-sm text-text-muted m-auto text-center">אין עסקאות עם משך לחישוב</p>
@@ -82,8 +80,8 @@ export default function TradeDurationChart({ trades }) {
     );
   }
 
-  const insightColor = data.avgLoss > data.avgWin * 1.5 ? '#ef4444'
-    : data.avgWin > data.avgLoss * 1.5 ? '#22c55e'
+  const insightColor = data.avgLoss > data.avgWin * 1.5 ? 'var(--status-loss)'
+    : data.avgWin > data.avgLoss * 1.5 ? 'var(--status-profit)'
     : 'var(--color-text-secondary)';
   const insightText = data.avgLoss > data.avgWin * 1.5
     ? '⚠ הפסדים נמשכים זמן ארוך יותר'
@@ -92,12 +90,11 @@ export default function TradeDurationChart({ trades }) {
     : 'משך רווחים והפסדים דומה';
 
   return (
-    <div className="bg-bg-secondary border border-border-primary rounded-xl p-5 h-full min-h-[260px] flex flex-col gap-3">
+    <div className="bg-bg-secondary border border-border-primary rounded-2xl p-5 h-full min-h-[260px] flex flex-col gap-3">
 
       {/* Header */}
       <div>
         <div className="flex items-center gap-2 mb-2">
-          <Clock className="w-4 h-4 text-accent-primary shrink-0" />
           <h3 className="text-sm font-semibold text-text-primary">משך עסקה ממוצע</h3>
         </div>
 
@@ -119,11 +116,11 @@ export default function TradeDurationChart({ trades }) {
           </div>
           <div className="mr-auto flex items-center gap-2 text-xs text-text-secondary">
             <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-sm inline-block" style={{ background: '#22c55e' }} />
+              <span className="w-2 h-2 rounded-sm inline-block" style={{ background: 'var(--status-profit)' }} />
               רווח
             </span>
             <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-sm inline-block" style={{ background: '#ef4444' }} />
+              <span className="w-2 h-2 rounded-sm inline-block" style={{ background: 'var(--status-loss)' }} />
               הפסד
             </span>
           </div>
@@ -142,8 +139,8 @@ export default function TradeDurationChart({ trades }) {
           />
           <YAxis hide />
           <Tooltip content={<CustomTooltip />} cursor={{ fill: 'var(--color-bg-tertiary)' }} />
-          <Bar dataKey="wins" radius={[4, 4, 0, 0]} animationDuration={700} fill="#22c55e" fillOpacity={0.8} />
-          <Bar dataKey="losses" radius={[4, 4, 0, 0]} animationDuration={700} fill="#ef4444" fillOpacity={0.8} />
+          <Bar dataKey="wins" radius={[4, 4, 0, 0]} animationDuration={700} fill="var(--status-profit)" fillOpacity={0.8} />
+          <Bar dataKey="losses" radius={[4, 4, 0, 0]} animationDuration={700} fill="var(--status-loss)" fillOpacity={0.8} />
         </BarChart>
       </ResponsiveContainer>
       </div>

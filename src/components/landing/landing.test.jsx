@@ -10,7 +10,12 @@ vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => auth.value }));
 vi.mock('../shared/CoinIcon', () => ({ default: ({ pair }) => <span data-testid="coin">{pair}</span> }));
 
 import LandingPage from './LandingPage';
-import { LANDING_FEATURES, LANDING_STEPS } from './landingContent';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { cwd } from 'node:process';
+import {
+  LANDING_CONNECTIONS, LANDING_FAQ, LANDING_FEATURES, LANDING_SHOWCASE, LANDING_STEPS,
+} from './landingContent';
 import DemoPage from './DemoPage';
 import ProtectedRoute from '../auth/ProtectedRoute';
 
@@ -56,15 +61,93 @@ describe('landing page', () => {
     expect(hrefs()).toContain('/login?mode=register');
     expect(hrefs()).toContain('/demo');
     expect(hrefs()).toContain('/accessibility');
-    expect(el.querySelector('[data-testid="equity-spark"]')).toBeTruthy();
   });
 
-  it('has no decorative icons, only the brand mark', async () => {
+  it('is always dark, whatever the app theme is', async () => {
     await render(null, '/welcome');
-    // BrandMark is the one svg in the nav, plus the preview's equity line.
-    const svgs = [...el.querySelectorAll('svg')];
-    expect(svgs.length).toBe(2);
-    expect(svgs.filter((s) => s.dataset.testid === 'equity-spark')).toHaveLength(1);
+    expect(el.querySelector('[dir="rtl"]').getAttribute('data-theme')).toBe('dark');
+  });
+
+  it('shows the app on a laptop with the login screen on a phone', async () => {
+    await render(null, '/welcome');
+    const laptop = el.querySelector('[data-testid="laptop-frame"]');
+    expect(laptop.querySelector('img').getAttribute('src')).toBe('/landing/stats-desktop.webp');
+    const heroPhone = el.querySelector('[data-testid="hero-phone"]');
+    // The wrapper, not the frame, is absolute: the frame is position:relative.
+    expect(heroPhone.className).toContain('absolute');
+    expect(heroPhone.querySelector('[data-testid="phone-frame"] img').getAttribute('src')).toBe('/landing/login-phone.webp');
+    for (const img of el.querySelectorAll('img')) expect(img.getAttribute('alt')).not.toBeNull();
+  });
+
+  it('shows two same-size phones with different screens', async () => {
+    await render(null, '/welcome');
+    const phones = [...el.querySelectorAll('[data-testid="phone-pair"] [data-testid="phone-frame"]')];
+    expect(phones.map((p) => p.querySelector('img').getAttribute('src'))).toEqual([
+      '/landing/stats-phone.webp',
+      '/landing/journal-phone.webp',
+    ]);
+    const size = (p) => p.className.split(' ').filter((c) => /^(w-|max-w-)/.test(c)).join(' ');
+    expect(size(phones[0])).toBe(size(phones[1]));
+  });
+
+  it('switches the browser-window screenshot from the tabs', async () => {
+    await render(null, '/welcome');
+    const tabs = [...el.querySelectorAll('#inside [role="tab"]')];
+    expect(tabs.map((t) => t.textContent)).toEqual(LANDING_SHOWCASE.map((s) => s.tab));
+    const shot = () => el.querySelector('[data-testid="browser-frame"] img').getAttribute('src');
+    expect(shot()).toBe(LANDING_SHOWCASE[0].src);
+    await act(async () => { tabs[2].click(); });
+    expect(tabs[2].getAttribute('aria-selected')).toBe('true');
+    expect(shot()).toBe(LANDING_SHOWCASE[2].src);
+    expect(text()).toContain(LANDING_SHOWCASE[2].title);
+  });
+
+  it('lists every way to bring trades in, plus any broker by CSV', async () => {
+    await render(null, '/welcome');
+    const chips = [...el.querySelectorAll('[data-testid="connection-chip"]')];
+    expect(chips).toHaveLength(LANDING_CONNECTIONS.length + 1);
+    for (const c of LANDING_CONNECTIONS) expect(text()).toContain(c.name);
+    expect(chips.at(-1).textContent).toContain('CSV');
+  });
+
+  it('has an FAQ with the first answer open', async () => {
+    await render(null, '/welcome');
+    const items = [...el.querySelectorAll('#faq details')];
+    expect(items).toHaveLength(LANDING_FAQ.length);
+    expect(items[0].open).toBe(true);
+    expect(items.slice(1).every((d) => !d.open)).toBe(true);
+    for (const f of LANDING_FAQ) expect(text()).toContain(f.q);
+  });
+
+  it('keeps only one FAQ answer open at a time', async () => {
+    await render(null, '/welcome');
+    const items = () => [...el.querySelectorAll('#faq details')];
+    const openIdx = () => items().map((d, i) => (d.open ? i : -1)).filter((i) => i >= 0);
+    await act(async () => { items()[2].querySelector('summary').click(); });
+    expect(openIdx()).toEqual([2]);
+    await act(async () => { items()[4].querySelector('summary').click(); });
+    expect(openIdx()).toEqual([4]);
+    // Clicking the open one closes it.
+    await act(async () => { items()[4].querySelector('summary').click(); });
+    expect(openIdx()).toEqual([]);
+  });
+
+  it('links the nav to the page sections', async () => {
+    await render(null, '/welcome');
+    for (const id of ['inside', 'connect', 'faq']) {
+      expect(hrefs()).toContain(`#${id}`);
+      expect(el.querySelector(`#${id}`)).toBeTruthy();
+    }
+  });
+
+  it('ships every screenshot it shows', () => {
+    const srcs = new Set([
+      ...LANDING_SHOWCASE.map((s) => s.src),
+      '/landing/login-phone.webp',
+      '/landing/stats-phone.webp',
+      '/landing/journal-phone.webp',
+    ]);
+    for (const src of srcs) expect(existsSync(resolve(cwd(), 'public', src.slice(1)))).toBe(true);
   });
 
   it('sends a signed-in user to the app', async () => {
