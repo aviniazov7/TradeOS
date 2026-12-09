@@ -64,7 +64,8 @@ export default function LoginPage() {
     toast.success('החשבון והנתונים נמחקו לצמיתות', { duration: 6000 });
     window.history.replaceState(null, '', '/login');
   }, [deletedFlag]);
-  const [mode, setMode] = useState('login');
+  // The landing page's "start free" button links to ?mode=register.
+  const [mode, setMode] = useState(() => (params.get('mode') === 'register' ? 'register' : 'login'));
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
