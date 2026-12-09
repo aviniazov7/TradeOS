@@ -123,4 +123,30 @@ describe('signup value line', () => {
     expect(sessionStorage.getItem('tradeos.signupMarketingEmails')).toBeNull();
     await view.cleanup();
   });
+
+  it('opens straight on sign-up when the landing page links with ?mode=register', async () => {
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    await act(async () => {
+      root.render(<MemoryRouter initialEntries={['/login?mode=register']}><LoginPage /></MemoryRouter>);
+    });
+    expect(document.querySelector('[data-testid="signup-value"]')).toBeTruthy();
+    expect(document.getElementById('lp-name')).toBeTruthy();
+    await act(async () => { root.unmount(); });
+    el.remove();
+  });
+
+  it('keeps the login form for any other mode value', async () => {
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    await act(async () => {
+      root.render(<MemoryRouter initialEntries={['/login?mode=admin']}><LoginPage /></MemoryRouter>);
+    });
+    expect(document.querySelector('[data-testid="signup-value"]')).toBeNull();
+    expect(document.getElementById('lp-name')).toBeNull();
+    await act(async () => { root.unmount(); });
+    el.remove();
+  });
 });
