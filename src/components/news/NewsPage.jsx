@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { m, AnimatePresence } from 'framer-motion';
 import { Newspaper, ExternalLink, Clock, Filter, CalendarDays, Volume2, Globe, BrainCircuit, RefreshCw, Search } from 'lucide-react';
-import { fetchNewsDigest, fetchNewsFeed, translateNews, unpackNewsTranslations } from '../../services/newsService';
+import { fetchMarketDigest, fetchMarketNews, translateNews, unpackNewsTranslations } from '../../services/newsService';
+import { LEGACY_NEWS_TABS, NEWS_ASSETS, newsAssetLabel, newsViewFromParams } from '../../utils/newsAssets';
 import WhyItMoved from './WhyItMoved';
 import { useAuth } from '../../contexts/AuthContext';
 import { hebrewEventTitle } from '../../utils/econCalendarTerms';
@@ -32,25 +33,60 @@ import CalendarAlertToggle from './CalendarAlertToggle';
 // right-aligned in the RTL page.
 const bidiText = { unicodeBidi: 'plaintext', textAlign: 'right' };
 
-// Topic chips — deterministic keyword classification on title+description.
-// The feeds are English; the chips are Hebrew.
+// Topic dropdown — deterministic keyword classification on title+description,
+// one list per asset filter. The feeds are English; the labels are Hebrew.
+const MACRO_RE = /\bfed\b|inflation|interest rate|rate cut|rate hike|treasur|\bcpi\b|powell|tariff|recession|jobs report|payrolls|gdp|macro/i;
+const REGULATION_RE = /\bsec\b|regulat|lawsuit|court|congress|senate|\bban\b|legislat|\betf\b|license/i;
+const EARNINGS_RE = /earnings|revenue|profit|guidance|quarter|beats|misses|forecast/i;
+const TECH_RE = /apple|nvidia|microsoft|google|alphabet|amazon|\bmeta\b|tesla|\bai\b|chip|semiconductor|intel|\bamd\b|palantir/i;
+const ALL_TOPIC = { key: 'all', label: 'הכל', re: null };
+
 const TOPICS = {
+  all: [
+    ALL_TOPIC,
+    { key: 'macro', label: 'מאקרו', re: MACRO_RE },
+    { key: 'regulation', label: 'רגולציה', re: REGULATION_RE },
+    { key: 'earnings', label: 'דוחות', re: EARNINGS_RE },
+    { key: 'tech', label: 'טק', re: TECH_RE },
+  ],
   crypto: [
-    { key: 'all', label: 'הכל', re: null },
+    ALL_TOPIC,
     { key: 'btc', label: 'ביטקוין', re: /bitcoin|\bbtc\b/i },
     { key: 'eth', label: 'אתריום', re: /ethereum|\beth\b|\bether\b/i },
     { key: 'alts', label: 'אלטים', re: /solana|\bsol\b|\bxrp\b|ripple|dogecoin|\bdoge\b|cardano|\bada\b|\bbnb\b|altcoin|avalanche|polygon|chainlink|\blink\b|memecoin/i },
-    { key: 'macro', label: 'מאקרו', re: /\bfed\b|inflation|interest rate|rate cut|treasur|\bcpi\b|powell|tariff|recession|jobs report|macro/i },
-    { key: 'regulation', label: 'רגולציה', re: /\bsec\b|regulat|lawsuit|court|congress|senate|\bban\b|legislat|\betf\b|license/i },
+    { key: 'macro', label: 'מאקרו', re: MACRO_RE },
+    { key: 'regulation', label: 'רגולציה', re: REGULATION_RE },
     { key: 'security', label: 'אבטחה', re: /hack|exploit|breach|scam|stolen|phishing|drainer|rug pull/i },
   ],
   stocks: [
-    { key: 'all', label: 'הכל', re: null },
+    ALL_TOPIC,
     { key: 'indices', label: 'מדדים', re: /s&p|nasdaq|dow\b|futures|wall street|stock market|index|indices/i },
-    { key: 'tech', label: 'טק', re: /apple|nvidia|microsoft|google|alphabet|amazon|\bmeta\b|tesla|\bai\b|chip|semiconductor|intel|\bamd\b|palantir/i },
-    { key: 'earnings', label: 'דוחות', re: /earnings|revenue|profit|guidance|quarter|beats|misses|forecast/i },
-    { key: 'macro', label: 'מאקרו', re: /\bfed\b|inflation|interest rate|rate cut|treasur|\bcpi\b|powell|tariff|recession|jobs report|gdp/i },
-    { key: 'commodities', label: 'סחורות', re: /\boil\b|\bgold\b|crude|natural gas|silver|commodit|copper/i },
+    { key: 'tech', label: 'טק', re: TECH_RE },
+    { key: 'earnings', label: 'דוחות', re: EARNINGS_RE },
+    { key: 'macro', label: 'מאקרו', re: MACRO_RE },
+  ],
+  commodities: [
+    ALL_TOPIC,
+    { key: 'gold', label: 'זהב', re: /\bgold\b|bullion|precious metal/i },
+    { key: 'oil', label: 'נפט', re: /\boil\b|crude|\bbrent\b|\bwti\b|\bopec\b/i },
+    { key: 'gas', label: 'גז', re: /natural gas|\blng\b|\bgas prices?\b|european gas/i },
+    { key: 'metals', label: 'מתכות', re: /\bsilver\b|\bcopper\b|platinum|palladium|alumin|nickel|lithium/i },
+    { key: 'agri', label: 'חקלאות', re: /\bwheat\b|\bcorn\b|soybean|coffee|\bsugar\b|cocoa|grain/i },
+  ],
+  bonds: [
+    ALL_TOPIC,
+    { key: 'fed', label: 'הפד', re: /\bfed\b|federal reserve|\bfomc\b|powell|dot plot/i },
+    { key: 'central-banks', label: 'בנקים מרכזיים', re: /\becb\b|bank of (england|japan|canada|israel)|\bboe\b|\bboj\b|\brba\b|\brbnz\b|\bsnb\b|central bank/i },
+    { key: 'inflation', label: 'אינפלציה', re: /inflation|\bcpi\b|\bpce\b|price index/i },
+    { key: 'yields', label: 'תשואות', re: /\byields?\b|treasur|\bbonds?\b|auction|\bgilts?\b|\bbunds?\b/i },
+  ],
+  forex: [
+    ALL_TOPIC,
+    { key: 'dollar', label: 'דולר', re: /\bdollar\b|\bdxy\b|greenback|\busd\b/i },
+    { key: 'euro', label: 'אירו', re: /\beuro\b|\beur\b/i },
+    { key: 'yen', label: 'ין', re: /\byen\b|\bjpy\b/i },
+    { key: 'pound', label: 'פאונד', re: /sterling|\bpound\b|\bgbp\b/i },
+    { key: 'emerging', label: 'שווקים מתעוררים', re: /\byuan\b|\brupee\b|\bpeso\b|\blira\b|\breal\b|\bshekel\b|\brand\b|emerging/i },
   ],
 };
 
@@ -741,22 +777,22 @@ const BRIEF_IMPACT = {
   medium: { label: 'בינוני', cls: 'bg-yellow-500/15 text-yellow-400 border-yellow-500/30' },
 };
 
-function AiBrief({ market }) {
+// One digest for the whole market, read once. The asset filter only narrows
+// which of its stories are shown, so switching filters costs no request.
+function AiBrief({ asset }) {
   const [digest, setDigest] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showAll, setShowAll] = useState(false);
   const [heHeadlines, setHeHeadlines] = useState({});
 
-  // No reset-on-market-change needed: the page remounts this component when
-  // the market tab changes (keyed motion.div), so initial state covers it.
   useEffect(() => {
     let cancelled = false;
-    fetchNewsDigest(market)
+    fetchMarketDigest()
       .then((d) => { if (!cancelled) setDigest(d); })
       .catch(() => {})
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [market]);
+  }, []);
 
   // The digest prompt asks for Hebrew, but a model slip leaves the headline
   // in English. The feed already translates through /news/translate — run the
@@ -795,8 +831,11 @@ function AiBrief({ market }) {
       </div>
     );
   }
-  const stories = digest?.stories || [];
-  if (!stories.length) return null;
+  const allStories = digest?.stories || [];
+  const stories = asset === 'all'
+    ? allStories
+    : allStories.filter((story) => story.assets?.includes(asset));
+  if (!allStories.length) return null;
   const shown = showAll ? stories : stories.slice(0, 3);
 
   // The ranked stories as a list — every headline readable at a glance,
@@ -812,6 +851,11 @@ function AiBrief({ market }) {
           </span>
         )}
       </div>
+      {!stories.length && (
+        <p className="px-4 py-3 text-xs text-text-muted">
+          אין כרגע סיפור מרכזי ב{newsAssetLabel(asset)}. הכתבות למטה עדיין מסוננות לפי הבחירה.
+        </p>
+      )}
       <ol className="divide-y divide-border-primary">
         {shown.map((story, i) => {
           const impact = BRIEF_IMPACT[story.impact] || BRIEF_IMPACT.medium;
@@ -870,8 +914,58 @@ function dayLabel(dateStr) {
   return `${d.getDate()} ב${MONTH_NAMES[d.getMonth()]}`;
 }
 
+// The fixed 24h window of one list; quiet-time fallback: the newest N when
+// nothing landed in the last 24h, so a filter is never awkwardly blank.
+function feedWindow(list) {
+  const recent = list.filter((a) => isRecent(a.pubDate));
+  return recent.length > 0 ? recent : list.slice(0, FEED_FALLBACK_COUNT);
+}
+
+function articlesForAsset(articles, asset) {
+  return asset === 'all' ? articles : articles.filter((a) => a.assets?.includes(asset));
+}
+
+// Asset filter — the whole market in one feed, narrowed by asset class. Each
+// chip shows how many articles it would list; a class with none is disabled.
+function AssetFilter({ asset, onChange, counts }) {
+  const options = [{ key: 'all', label: 'הכל' }, ...NEWS_ASSETS];
+  return (
+    <div
+      role="radiogroup"
+      aria-label="סוג נכס"
+      data-testid="news-asset-filter"
+      className="flex gap-2 overflow-x-auto pb-1 mb-4 -mx-1 px-1 scrollbar-none"
+    >
+      {options.map((option) => {
+        const active = option.key === asset;
+        const count = counts?.[option.key];
+        const empty = counts && !count && option.key !== 'all';
+        return (
+          <button
+            key={option.key}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            disabled={empty && !active}
+            data-asset={option.key}
+            onClick={() => onChange(option.key)}
+            className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
+              active
+                ? 'bg-accent-primary/15 border-accent-primary/40 text-accent-hover'
+                : 'bg-bg-secondary border-border-primary text-text-secondary hover:border-border-hover hover:text-text-primary'
+            }`}
+          >
+            <span>{option.label}</span>
+            {count != null && <span className="num-mono text-[10px] opacity-70">{count}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 // ─── News Feed Component ───
-function NewsFeed({ market }) {
+function NewsFeed({ asset, onAssetChange }) {
   const [articles, setArticles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [topic, setTopic] = useState('all');
@@ -883,7 +977,7 @@ function NewsFeed({ market }) {
     setError(null);
 
     try {
-      const items = await fetchNewsFeed(market);
+      const items = await fetchMarketNews();
       // Sort newest-first; items with an unparseable date sort to the end
       // (as -Infinity) so they stay contiguous and don't split day-groups.
       const ts = (d) => { const t = new Date(d).getTime(); return Number.isFinite(t) ? t : -Infinity; };
@@ -901,6 +995,7 @@ function NewsFeed({ market }) {
           author: item.author || item.sourceLabel || '',
           sourceKey: item.sourceKey,
           sourceLabel: item.sourceLabel,
+          assets: item.assets || [],
         }))
         .filter((a) => {
           if (a.link === '#') return true;
@@ -920,7 +1015,7 @@ function NewsFeed({ market }) {
     } finally {
       setLoading(false);
     }
-  }, [market]);
+  }, []);
 
   useEffect(() => {
     fetchNews();
@@ -934,11 +1029,54 @@ function NewsFeed({ market }) {
   // instead of aborting — whatever was cached still lands, and the 5-minute
   // feed refresh naturally retries the rest. A spent TradeAI quota stops the
   // loop: the remaining headlines stay in English and nothing is shown as an error.
+  const topics = TOPICS[asset] || TOPICS.all;
+
+  // Base feed = the fixed 24h window of the chosen asset class, newest-first
+  // (articles arrive pre-sorted).
+  const baseFeed = useMemo(() => feedWindow(articlesForAsset(articles, asset)), [articles, asset]);
+
+  // How many articles each asset chip would list.
+  const assetCounts = useMemo(() => {
+    if (loading || error) return null;
+    const counts = { all: feedWindow(articles).length };
+    for (const { key } of NEWS_ASSETS) counts[key] = feedWindow(articlesForAsset(articles, key)).length;
+    return counts;
+  }, [articles, loading, error]);
+
+  // Category chips are derived from the feed itself: only categories with ≥1
+  // matching article in the current feed are shown (each with a live count),
+  // "הכל" always first. Hiding empty categories keeps the list professional.
+  const visibleTopics = useMemo(() => (
+    topics
+      .map((t) => ({
+        ...t,
+        count: t.re
+          ? baseFeed.filter((a) => t.re.test(`${a.title} ${a.description}`)).length
+          : baseFeed.length,
+      }))
+      .filter((t) => !t.re || t.count > 0)
+  ), [topics, baseFeed]);
+
+  // Resolve the active topic against the *visible* set, so a topic that just
+  // dropped out of the feed (or does not exist for this asset class) falls
+  // back to "הכל" instead of leaving the feed empty with no active topic.
+  const activeTopic = visibleTopics.find((t) => t.key === topic) || visibleTopics[0];
+  const filtered = useMemo(() => (
+    activeTopic.re
+      ? baseFeed.filter((a) => activeTopic.re.test(`${a.title} ${a.description}`))
+      : baseFeed
+  ), [activeTopic, baseFeed]);
+
+  // Translate the top of the list the user is looking at. Switching to an
+  // asset whose articles sit below the overall top 48 still gets Hebrew.
+  const translateQueue = useMemo(() => filtered.slice(0, 48), [filtered]);
+  const translateKey = translateQueue.map((a) => a.link).join('\n');
+
   useEffect(() => {
-    if (!articles.length) return undefined;
+    if (!translateQueue.length) return undefined;
     let cancelled = false;
     (async () => {
-      const top = articles.slice(0, 48);
+      const top = translateQueue;
       for (let i = 0; i < top.length && !cancelled; i += 12) {
         const chunk = top.slice(i, i + 12).filter((a) => !heMap[a.link]);
         if (!chunk.length) continue;
@@ -962,45 +1100,14 @@ function NewsFeed({ market }) {
       }
     })();
     return () => { cancelled = true; };
+    // Keyed on the visible links: a re-render with the same list must not
+    // start another round of batches.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [articles]);
+  }, [translateKey]);
 
   // Persist translations so a remount hydrates from localStorage instead of
   // re-calling the worker (KV read/write saver).
   useEffect(() => { saveHeCache(heMap); }, [heMap]);
-
-  const topics = TOPICS[market];
-
-  // Base feed = the fixed 24h window of freshest news, newest-first (articles
-  // arrive pre-sorted). Quiet-time fallback: if the 24h window is empty, show
-  // the newest N so the feed is never awkwardly blank. "Today" is a subset of
-  // the 24h window, so no separate "today" pass is needed.
-  const baseFeed = useMemo(() => {
-    const recent = articles.filter((a) => isRecent(a.pubDate));
-    return recent.length > 0 ? recent : articles.slice(0, FEED_FALLBACK_COUNT);
-  }, [articles]);
-
-  // Category chips are derived from the feed itself: only categories with ≥1
-  // matching article in the current feed are shown (each with a live count),
-  // "הכל" always first. Hiding empty categories keeps the chip row professional.
-  const visibleTopics = useMemo(() => (
-    topics
-      .map((t) => ({
-        ...t,
-        count: t.re
-          ? baseFeed.filter((a) => t.re.test(`${a.title} ${a.description}`)).length
-          : baseFeed.length,
-      }))
-      .filter((t) => !t.re || t.count > 0)
-  ), [topics, baseFeed]);
-
-  // Resolve the active chip against the *visible* set, so a category that just
-  // dropped out of the feed gracefully falls back to "הכל" (always present,
-  // always first) instead of leaving the feed empty with no active chip.
-  const activeTopic = visibleTopics.find((t) => t.key === topic) || visibleTopics[0];
-  const filtered = activeTopic.re
-    ? baseFeed.filter((a) => activeTopic.re.test(`${a.title} ${a.description}`))
-    : baseFeed;
 
   // Group by calendar day, newest first (articles arrive pre-sorted).
   const groups = [];
@@ -1013,8 +1120,15 @@ function NewsFeed({ market }) {
 
   return (
     <>
+      <AssetFilter asset={asset} onChange={onAssetChange} counts={assetCounts} />
+
+      {/* Deterministic, cron-prepared: costs no AI call and states no
+          direction. Keyed on crypto tickers, so it shows for crypto and for
+          the whole-market view only. */}
+      {(asset === 'all' || asset === 'crypto') && <WhyItMoved />}
+
       {/* AI brief — what actually matters right now */}
-      <AiBrief market={market} />
+      <AiBrief asset={asset} />
 
       {/* Category chips — dynamic: only categories actually present in the
           current feed, "הכל" first, each with a live count. The whole row is
@@ -1129,6 +1243,12 @@ function NewsFeed({ market }) {
                             <span className="px-1.5 py-px bg-bg-tertiary border border-border-primary rounded-md font-semibold text-text-secondary">
                               {article.sourceLabel}
                             </span>
+                            {/* Up to two classes: a forex-desk story about yields is both. */}
+                            {asset === 'all' && (article.assets || []).slice(0, 2).map((key) => (
+                              <span key={key} data-testid="article-asset" className="px-1.5 py-px rounded-md bg-accent-primary/10 text-accent-hover font-medium">
+                                {newsAssetLabel(key)}
+                              </span>
+                            ))}
                             <span className="flex items-center gap-1">
                               <Clock className="w-3 h-3" />
                               {timeAgo(article.pubDate)}
@@ -1154,23 +1274,29 @@ function NewsFeed({ market }) {
 }
 
 // ─── Main Page ───
-// Three views in the header's tab strip — crypto news, stock news and the
-// economic calendar — kept in the URL (?tab=) like every other page.
+// Two views in the header's tab strip: the whole-market news feed and the
+// economic calendar, kept in the URL (?tab=) like every other page. The asset
+// filter lives in ?asset=. Old links (?tab=crypto, ?tab=stocks) open the feed
+// filtered to that asset.
 const NEWS_TABS = [
-  { id: 'crypto', label: 'קריפטו' },
-  { id: 'stocks', label: 'מניות' },
+  { id: 'news', label: 'חדשות שוק' },
   { id: 'calendar', label: 'יומן כלכלי' },
 ];
-
 export default function NewsPage() {
   const [params, setParams] = useSearchParams();
-  const tabParam = params.get('tab');
-  const tab = NEWS_TABS.some((t) => t.id === tabParam) ? tabParam : 'crypto';
-  const setTab = (next) => setParams((prev) => {
+  const { tab, asset } = newsViewFromParams(params);
+  const update = (mutate) => setParams((prev) => {
     const p = new URLSearchParams(prev);
-    if (next === 'crypto') p.delete('tab'); else p.set('tab', next);
+    mutate(p);
     return p;
   }, { replace: true });
+  const setTab = (next) => update((p) => {
+    if (next === 'calendar') p.set('tab', 'calendar'); else p.delete('tab');
+  });
+  const setAsset = (next) => update((p) => {
+    if (LEGACY_NEWS_TABS.has(p.get('tab'))) p.delete('tab');
+    if (next === 'all') p.delete('asset'); else p.set('asset', next);
+  });
   const isCalendar = tab === 'calendar';
 
   return (
@@ -1178,7 +1304,7 @@ export default function NewsPage() {
       <PageHeader
         icon={Newspaper}
         title="חדשות"
-        subtitle={isCalendar ? 'אירועים כלכליים שמזיזים את השוק' : 'מה זז בשוק ולמה — מתעדכן כל הזמן'}
+        subtitle={isCalendar ? 'אירועים כלכליים שמזיזים את השוק' : 'מניות, קריפטו, זהב, אג"ח ומט"ח: מה זז ולמה'}
         tabs={{ tabs: NEWS_TABS, value: tab, onChange: setTab, layoutKey: 'news-tab' }}
       />
 
@@ -1190,15 +1316,7 @@ export default function NewsPage() {
           exit={{ opacity: 0, y: -6 }}
           transition={{ duration: 0.2 }}
         >
-          {isCalendar ? <EconomicCalendar /> : (
-            <>
-              {/* Deterministic, cron-prepared: costs no AI call and states no
-                  direction. Crypto only — the attribution engine is keyed on
-                  crypto tickers. */}
-              {tab === 'crypto' && <WhyItMoved />}
-              <NewsFeed market={tab} />
-            </>
-          )}
+          {isCalendar ? <EconomicCalendar /> : <NewsFeed asset={asset} onAssetChange={setAsset} />}
         </m.div>
       </AnimatePresence>
     </div>

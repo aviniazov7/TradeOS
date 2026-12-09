@@ -4,54 +4,88 @@
 // The digest and the "why it moved" panel already pull these RSS feeds from
 // the Worker, where they succeed. This module does the same for the full list.
 import { decodeHtmlEntities } from '../src/utils/htmlEntities.js';
+import { SOURCE_ASSET, classifyNewsAssets, cleanNewsAssets } from '../src/utils/newsAssets.js';
 
 // Feeds the AI digest and the price-attribution fallback already trust.
 // Kept as its own list so a richer article-list source set cannot change
-// which headlines the digest sends to the model.
+// which headlines the digest sends to the model. `asset` says what a source
+// covers (src/utils/newsAssets.js): crypto outlets stay crypto, general market
+// outlets are classified per headline.
+const CRYPTO_FEEDS = [
+  { key: 'cointelegraph', label: 'CoinTelegraph', rss: 'https://cointelegraph.com/rss', asset: SOURCE_ASSET.CRYPTO },
+  { key: 'coindesk', label: 'CoinDesk', rss: 'https://www.coindesk.com/arc/outboundfeeds/rss/', asset: SOURCE_ASSET.CRYPTO },
+  { key: 'decrypt', label: 'Decrypt', rss: 'https://decrypt.co/feed', asset: SOURCE_ASSET.CRYPTO },
+  { key: 'theblock', label: 'The Block', rss: 'https://www.theblock.co/rss.xml', asset: SOURCE_ASSET.CRYPTO },
+  { key: 'beincrypto', label: 'BeInCrypto', rss: 'https://beincrypto.com/feed/', asset: SOURCE_ASSET.CRYPTO },
+  { key: 'cryptoslate', label: 'CryptoSlate', rss: 'https://cryptoslate.com/feed/', asset: SOURCE_ASSET.CRYPTO },
+];
+
+const STOCK_FEEDS = [
+  { key: 'yahoofinance', label: 'Yahoo Finance', rss: 'https://finance.yahoo.com/news/rssindex', asset: SOURCE_ASSET.MARKETS },
+  { key: 'marketwatch', label: 'MarketWatch', rss: 'https://feeds.marketwatch.com/marketwatch/topstories/', asset: SOURCE_ASSET.MARKETS },
+  { key: 'cnbc', label: 'CNBC', rss: 'https://www.cnbc.com/id/100003114/device/rss/rss.html', asset: SOURCE_ASSET.MARKETS },
+  { key: 'investing', label: 'Investing.com', rss: 'https://www.investing.com/rss/news_25.rss', asset: SOURCE_ASSET.MARKETS },
+  { key: 'nasdaq', label: 'Nasdaq', rss: 'https://www.nasdaq.com/feed/rssoutbound?category=Markets', asset: SOURCE_ASSET.MARKETS },
+];
+
+// Desks for the asset classes the old two-tab page did not cover. Checked
+// 09/12/2026: each returns RSS 2.0 with ~10 items.
+const MACRO_FEEDS = [
+  { key: 'investing-commodities', label: 'Investing.com', rss: 'https://www.investing.com/rss/news_11.rss', asset: SOURCE_ASSET.COMMODITIES },
+  { key: 'investing-forex', label: 'Investing.com', rss: 'https://www.investing.com/rss/news_1.rss', asset: SOURCE_ASSET.FOREX },
+  { key: 'investing-economy', label: 'Investing.com', rss: 'https://www.investing.com/rss/news_14.rss', asset: SOURCE_ASSET.ECONOMY },
+];
+
 export const NEWS_FEEDS = {
-  crypto: [
-    { key: 'cointelegraph', label: 'CoinTelegraph', rss: 'https://cointelegraph.com/rss' },
-    { key: 'coindesk', label: 'CoinDesk', rss: 'https://www.coindesk.com/arc/outboundfeeds/rss/' },
-    { key: 'decrypt', label: 'Decrypt', rss: 'https://decrypt.co/feed' },
-    { key: 'theblock', label: 'The Block', rss: 'https://www.theblock.co/rss.xml' },
-    { key: 'beincrypto', label: 'BeInCrypto', rss: 'https://beincrypto.com/feed/' },
-    { key: 'cryptoslate', label: 'CryptoSlate', rss: 'https://cryptoslate.com/feed/' },
-  ],
-  stocks: [
-    { key: 'yahoofinance', label: 'Yahoo Finance', rss: 'https://finance.yahoo.com/news/rssindex' },
-    { key: 'marketwatch', label: 'MarketWatch', rss: 'https://feeds.marketwatch.com/marketwatch/topstories/' },
-    { key: 'cnbc', label: 'CNBC', rss: 'https://www.cnbc.com/id/100003114/device/rss/rss.html' },
-    { key: 'investing', label: 'Investing.com', rss: 'https://www.investing.com/rss/news_25.rss' },
-    { key: 'nasdaq', label: 'Nasdaq', rss: 'https://www.nasdaq.com/feed/rssoutbound?category=Markets' },
-  ],
+  crypto: CRYPTO_FEEDS,
+  stocks: STOCK_FEEDS,
+  // One page, one digest: every desk, filtered on the client by asset class.
+  all: [...CRYPTO_FEEDS, ...STOCK_FEEDS, ...MACRO_FEEDS],
 };
 
 // The on-screen list also includes the two outlets the page showed before the
 // rss2json outage. Digest stays on NEWS_FEEDS so its prompt input is unchanged.
 const LIST_EXTRAS = {
   crypto: [
-    { key: 'bitcoinmagazine', label: 'Bitcoin Magazine', rss: 'https://bitcoinmagazine.com/.rss/full/' },
-    { key: 'utoday', label: 'U.Today', rss: 'https://u.today/rss' },
+    { key: 'bitcoinmagazine', label: 'Bitcoin Magazine', rss: 'https://bitcoinmagazine.com/.rss/full/', asset: SOURCE_ASSET.CRYPTO },
+    { key: 'utoday', label: 'U.Today', rss: 'https://u.today/rss', asset: SOURCE_ASSET.CRYPTO },
   ],
 };
 
+const CRYPTO_LIST = [
+  CRYPTO_FEEDS[0],
+  CRYPTO_FEEDS[1],
+  CRYPTO_FEEDS[2],
+  LIST_EXTRAS.crypto[0],
+  CRYPTO_FEEDS[3],
+  CRYPTO_FEEDS[4],
+  CRYPTO_FEEDS[5],
+  LIST_EXTRAS.crypto[1],
+];
+
 export const NEWS_LIST_SOURCES = {
-  crypto: [
-    NEWS_FEEDS.crypto[0],
-    NEWS_FEEDS.crypto[1],
-    NEWS_FEEDS.crypto[2],
-    LIST_EXTRAS.crypto[0],
-    NEWS_FEEDS.crypto[3],
-    NEWS_FEEDS.crypto[4],
-    NEWS_FEEDS.crypto[5],
-    LIST_EXTRAS.crypto[1],
-  ],
-  stocks: NEWS_FEEDS.stocks,
+  crypto: CRYPTO_LIST,
+  stocks: STOCK_FEEDS,
+  all: [...CRYPTO_LIST, ...STOCK_FEEDS, ...MACRO_FEEDS],
 };
+
+// Every market the routes accept. 'crypto' and 'stocks' stay for the home
+// panel and for app builds still cached in a browser.
+export const NEWS_MARKETS = ['crypto', 'stocks', 'all'];
+
+// The cron builds one digest for the whole market. The old per-market keys
+// expire on their own (2-day TTL); the route then falls back to headlines.
+export const DIGEST_MARKETS = ['all'];
+
+export function normalizeNewsMarket(value) {
+  return NEWS_MARKETS.includes(value) ? value : 'crypto';
+}
 
 const DIGEST_ITEM_LIMIT = 20;
 const FEED_ITEM_LIMIT = 30;
 const PER_SOURCE_LIMIT = 15;
+// 'all' reads 16 desks. A lower cap keeps the payload near the old size.
+const ALL_PER_SOURCE_LIMIT = 12;
 const FEED_XML_CAP = 1_000_000;
 const FRESH_TTL = 180;
 const STALE_TTL = 60 * 60;
@@ -114,6 +148,19 @@ export function plainDescription(block) {
     .slice(0, 280);
 }
 
+// Investing.com writes "2026-12-09 11:48:26" with no zone. It is UTC, but a
+// browser parses that shape as local time, so the article showed two hours
+// older in Israel. Give it an explicit Z.
+const ZONELESS_DATE_RE = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)$/;
+
+export function normalizePubDate(value) {
+  const text = String(value || '').trim();
+  const zoneless = text.match(ZONELESS_DATE_RE);
+  if (!zoneless) return text;
+  const iso = `${zoneless[1]}T${zoneless[2]}Z`;
+  return Number.isFinite(Date.parse(iso)) ? new Date(iso).toISOString() : text;
+}
+
 function pushItem(items, block, source, { atom = false, rich = false } = {}) {
   const title = rssTag(block, 'title');
   let link = '';
@@ -130,7 +177,7 @@ function pushItem(items, block, source, { atom = false, rich = false } = {}) {
   const item = {
     title,
     link,
-    pubDate,
+    pubDate: normalizePubDate(pubDate),
     sourceKey: source.key,
     sourceLabel: source.label,
   };
@@ -139,6 +186,7 @@ function pushItem(items, block, source, { atom = false, rich = false } = {}) {
     item.thumbnail = thumbnailFrom(block);
     item.author = (rssTag(block, 'dc:creator') || rssTag(block, 'author')).slice(0, 80);
   }
+  item.assets = classifyNewsAssets(`${title} ${item.description || ''}`, source.asset);
   items.push(item);
 }
 
@@ -185,6 +233,34 @@ export function mergeNewsArticles(groups, perSource = PER_SOURCE_LIMIT) {
   return items;
 }
 
+// ---- Digest input ----------------------------------------------------------
+const NEWS_MAX_HEADLINES = 60;   // cap what the digest sends to the model
+// Per desk, before the newest-60 cut. Crypto outlets publish far more often
+// than the rates or forex desks, so without this they filled the whole input.
+const NEWS_MAX_PER_SOURCE = 5;
+
+// Newest few from each desk, then the newest NEWS_MAX_HEADLINES overall.
+export function pickDigestHeadlines(groups, { cutoff, perSource = NEWS_MAX_PER_SOURCE, max = NEWS_MAX_HEADLINES } = {}) {
+  const time = (it) => Date.parse(it.pubDate) || 0;
+  return groups
+    .flatMap((items) => items
+      .filter((it) => {
+        const t = Date.parse(it.pubDate);
+        return !Number.isFinite(t) || t >= cutoff; // keep items with unparseable dates
+      })
+      .sort((a, b) => time(b) - time(a))
+      .slice(0, perSource))
+    .sort((a, b) => time(b) - time(a))
+    .slice(0, max);
+}
+
+// A story covers every asset class its source headlines were tagged with.
+// Derived from the feeds, not from the model, so the filter cannot be steered
+// by a hallucinated tag.
+export function storyAssets(headlines, ids) {
+  return cleanNewsAssets(ids.flatMap((i) => headlines[i]?.assets || []));
+}
+
 const inflight = new Map();
 
 export function resetNewsFeedGate() {
@@ -212,6 +288,7 @@ export async function collectNewsFeed(market, fetchImpl = fetch) {
   }
   const items = mergeNewsArticles(
     results.filter((r) => r.status === 'fulfilled').map((r) => r.value),
+    market === 'all' ? ALL_PER_SOURCE_LIMIT : PER_SOURCE_LIMIT,
   );
   return { market, updatedAt: Date.now(), items };
 }
@@ -271,7 +348,7 @@ function feedResponse(body, cors, extra, status = 200) {
 }
 
 export async function handleNewsFeed(requestUrl, cors, opts = {}) {
-  const market = new URL(requestUrl).searchParams.get('market') === 'stocks' ? 'stocks' : 'crypto';
+  const market = normalizeNewsMarket(new URL(requestUrl).searchParams.get('market'));
   const fetchImpl = opts.fetchImpl || fetch;
   const cache = opts.cache;
   const fresh = await readCache(cache, freshKey(market));
