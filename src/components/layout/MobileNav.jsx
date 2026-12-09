@@ -124,11 +124,12 @@ export default function MobileNav() {
         ref={containerRef}
         className="pointer-events-auto relative mx-auto flex items-center gap-0.5 px-2 py-1.5 rounded-full"
         style={{
-          background: 'var(--glass-bg)',
-          border: '1px solid var(--glass-border)',
-          boxShadow: '0 12px 40px rgba(0, 0, 0, 0.45)',
-          WebkitBackdropFilter: 'blur(32px) saturate(1.4)',
-          backdropFilter: 'blur(32px) saturate(1.4)',
+          // Liquid Glass tab bar: lighter tint than sheets, so the page shows through.
+          background: 'var(--lg-fill)',
+          border: '1px solid var(--lg-edge)',
+          boxShadow: 'var(--lg-shadow), var(--lg-highlight)',
+          WebkitBackdropFilter: 'var(--lg-blur)',
+          backdropFilter: 'var(--lg-blur)',
         }}
       >
         {/* Active highlight — a quiet NEUTRAL pill (X-style), not an accent

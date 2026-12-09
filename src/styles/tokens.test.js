@@ -56,6 +56,32 @@ describe('design tokens', () => {
     expect(index).toMatch(/\.text-gradient \{[^}]*background: var\(--gradient-text\)/);
   });
 
+  it('keeps three corner sizes and maps Tailwind rounded-* onto them', () => {
+    expect(tokens).toMatch(/--radius-xs:\s*8px/);
+    expect(tokens).toMatch(/--radius-control:\s*12px/);
+    expect(tokens).toMatch(/--radius-card:\s*20px/);
+    const theme = index.slice(index.indexOf('@theme {'), index.indexOf('}', index.indexOf('@theme {')));
+    expect(theme).toMatch(/--radius-lg:\s*var\(--radius-control\)/);
+    expect(theme).toMatch(/--radius-xl:\s*var\(--radius-control\)/);
+    expect(theme).toMatch(/--radius-2xl:\s*var\(--radius-card\)/);
+    expect(index).not.toMatch(/border-radius:\s*0\.875rem/);
+  });
+
+  it('defines Liquid Glass for both themes and uses it for the floating layer', () => {
+    const light = tokens.slice(tokens.indexOf('[data-theme="light"],'));
+    for (const block of [tokens, light]) {
+      for (const name of ['--lg-fill', '--lg-fill-strong', '--lg-edge', '--lg-blur', '--lg-highlight', '--lg-shadow']) {
+        expect(block).toContain(`${name}:`);
+      }
+    }
+    expect(index).toMatch(/--glass-bg:\s*var\(--lg-fill-strong\)/);
+    expect(index).toMatch(/\[class\*="bg-bg-overlay"\] \{[^}]*backdrop-filter: var\(--lg-blur\)/);
+    const header = read('../components/layout/Header.jsx');
+    const nav = read('../components/layout/MobileNav.jsx');
+    expect(header).toContain("backdropFilter: 'var(--lg-blur)'");
+    expect(nav).toContain("background: 'var(--lg-fill)'");
+  });
+
   it('does not mount the design-system launcher as an app route', () => {
     expect(app).not.toMatch(/design-system/);
     expect(app).not.toMatch(/prototypes\/home/);

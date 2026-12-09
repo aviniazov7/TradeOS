@@ -70,6 +70,13 @@ body {
 }
 
 @theme {
+  /* Uniform corners: rounded-sm/md = chips, lg/xl = controls, 2xl/3xl = surfaces. */
+  --radius-sm: var(--radius-xs);
+  --radius-md: var(--radius-xs);
+  --radius-lg: var(--radius-control);
+  --radius-xl: var(--radius-control);
+  --radius-2xl: var(--radius-card);
+  --radius-3xl: var(--radius-card);
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Heebo", "Inter", "Assistant", "Rubik", "Segoe UI", "Arial Hebrew", Arial, sans-serif;
 }
 
@@ -105,9 +112,9 @@ body {
   /* Black glass (21st.dev vibe): the SURFACE stays dark/near-black — the
      "glass" reads from the bright hairline edge + top specular highlight +
      the backdrop frost, NOT from a lighter grey fill. */
-  --glass-bg: rgba(10, 10, 12, 0.66);
-  --glass-border: rgba(255, 255, 255, 0.12);
-  --glass-header: rgba(16, 16, 18, 0.6);
+  --glass-bg: var(--lg-fill-strong);
+  --glass-border: var(--lg-edge);
+  --glass-header: var(--lg-fill);
   /* Fully opaque sticky-header fill: a translucent one let scrolled modal
      content read through and collide with the title. */
   --modal-header-solid: #101012;
@@ -119,15 +126,15 @@ body {
   --pm-hero-fg-faint: rgba(255, 255, 255, 0.5);
   --pm-hero-tile: rgba(255, 255, 255, 0.04);
   --pm-hero-line: rgba(255, 255, 255, 0.10);
-  --glass-shadow: 0 32px 80px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.1) inset;
-  --glass-shadow-sm: 0 28px 70px rgba(0, 0, 0, 0.6);
+  --glass-shadow: var(--lg-shadow), var(--lg-highlight);
+  --glass-shadow-sm: var(--lg-shadow), var(--lg-highlight);
 }
 
 /* Light Theme */
 .light {
-  --glass-bg: rgba(255, 255, 255, 0.72);
-  --glass-border: rgba(15, 23, 42, 0.08);
-  --glass-header: rgba(255, 255, 255, 0.55);
+  --glass-bg: var(--lg-fill-strong);
+  --glass-border: var(--lg-edge);
+  --glass-header: var(--lg-fill);
   --modal-header-solid: #ffffff;
   --pm-hero-bg: #ffffff;
   --pm-hero-fg: #0f172a;
@@ -135,8 +142,8 @@ body {
   --pm-hero-fg-faint: #64748b;
   --pm-hero-tile: rgba(15, 23, 42, 0.04);
   --pm-hero-line: rgba(15, 23, 42, 0.10);
-  --glass-shadow: 0 32px 80px rgba(31, 41, 79, 0.18), 0 0 0 1px rgba(255, 255, 255, 0.5) inset;
-  --glass-shadow-sm: 0 28px 70px rgba(31, 41, 79, 0.16);
+  --glass-shadow: var(--lg-shadow), var(--lg-highlight);
+  --glass-shadow-sm: var(--lg-shadow), var(--lg-highlight);
 }
 
 /* Cards (always-present, sit over the pure-black body): NO backdrop-filter.
@@ -155,9 +162,10 @@ body {
 /* Dropdowns/overlays float over page content → keep the frost (transient, so
    no hover-repaint flicker like the always-present cards). */
 [class*="bg-bg-overlay"] {
-  -webkit-backdrop-filter: blur(32px);
-  backdrop-filter: blur(32px);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+  /* Liquid Glass menus and popovers. */
+  -webkit-backdrop-filter: var(--lg-blur);
+  backdrop-filter: var(--lg-blur);
+  box-shadow: var(--lg-shadow), var(--lg-highlight);
 }
 
 /* Make every SOLID accent fill render as the signature violet→cyan gradient —
@@ -243,7 +251,7 @@ body {
   backdrop-filter: blur(24px) !important;
   -webkit-backdrop-filter: blur(24px) !important;
   border: 1px solid rgba(255, 255, 255, 0.1) !important;
-  border-radius: 16px !important;
+  border-radius: var(--radius-card) !important;
   font-family: var(--font-sans) !important;
   direction: rtl;
   box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5) !important;
@@ -320,7 +328,7 @@ body {
 }
 .react-datepicker__time {
   background-color: rgba(10, 12, 18, 0.95) !important;
-  border-radius: 0 0 16px 0 !important;
+  border-radius: 0 0 var(--radius-card) 0 !important;
 }
 .react-datepicker-time__header {
   font-size: 13px !important;
@@ -541,7 +549,7 @@ input[type="number"] {
      like the rest of the app and adapts to light mode automatically. */
   background: var(--color-bg-secondary);
   border: 1px solid var(--color-border-primary);
-  border-radius: 0.875rem;
+  border-radius: var(--radius-card);
   /* No backdrop-filter: over the near-black body the blur is invisible, but as a
      raised blur layer it re-rasterized on hover and painted a 1px "seam" onto the
      neighbouring card. Dropping it removes that artifact (same fix as the top
@@ -687,7 +695,7 @@ input[type="number"] {
   height: 2.5rem;
   padding-top: 0;
   padding-bottom: 0;
-  border-radius: 0.75rem;
+  border-radius: var(--radius-control);
 }
 /* Light theme: solid card */
 :root.light .bento-card,

@@ -69,7 +69,7 @@
   --bg-surface-2: var(--p-apple-gray-2);
   --bg-surface-3: var(--p-apple-gray-3);
   --bg-elevated: var(--p-apple-gray-1);
-  --bg-overlay: rgba(28, 28, 30, 0.88);
+  --bg-overlay: rgba(30, 30, 32, 0.74);
   --bg-inverse: var(--p-apple-parchment);
   --scrim: rgba(0, 0, 0, 0.62);
   --canvas-glow: none;
@@ -126,6 +126,16 @@
 
   /* focus */
   --focus-ring: var(--p-apple-blue-dark);
+
+  /* Liquid Glass — the floating layer only (bars, menus, sheets, popovers):
+     a translucent tint, a strong blur with extra saturation, a bright edge
+     and a top specular highlight. Content cards stay solid. */
+  --lg-fill: rgba(30, 30, 32, 0.50);
+  --lg-fill-strong: rgba(30, 30, 32, 0.72);
+  --lg-edge: rgba(255, 255, 255, 0.16);
+  --lg-blur: blur(28px) saturate(180%);
+  --lg-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.20), inset 0 -1px 0 rgba(0, 0, 0, 0.30);
+  --lg-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
 }
 
 /* ==========================================================================
@@ -142,7 +152,7 @@
   --bg-surface-2: var(--p-apple-parchment);
   --bg-surface-3: #e8e8ed;
   --bg-elevated: #ffffff;
-  --bg-overlay: rgba(255, 255, 255, 0.92);
+  --bg-overlay: rgba(255, 255, 255, 0.80);
   --bg-inverse: var(--p-apple-ink);
   --scrim: rgba(0, 0, 0, 0.32);
   --canvas-glow: none;
@@ -192,6 +202,13 @@
   --gradient-text: linear-gradient(var(--p-apple-blue), var(--p-apple-blue));
 
   --focus-ring: var(--p-apple-blue-focus);
+
+  --lg-fill: rgba(255, 255, 255, 0.55);
+  --lg-fill-strong: rgba(255, 255, 255, 0.78);
+  --lg-edge: rgba(255, 255, 255, 0.80);
+  --lg-blur: blur(28px) saturate(180%);
+  --lg-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(0, 0, 0, 0.05);
+  --lg-shadow: 0 12px 40px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.08);
 }
 
 /* ==========================================================================
@@ -246,9 +263,11 @@
   --space-16: 4rem;      /* 64 */
 
   /* shape */
-  --radius-xs: 6px;
-  --radius-control: 10px;
-  --radius-card: 14px;
+  /* Three corner sizes, Apple style: small chips, controls, surfaces.
+     Tailwind's rounded-* scale maps onto the same three (see index.css). */
+  --radius-xs: 8px;
+  --radius-control: 12px;
+  --radius-card: 20px;
   --radius-panel: 20px;
   --radius-pill: 999px;
 
