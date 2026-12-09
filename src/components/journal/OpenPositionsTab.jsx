@@ -13,7 +13,7 @@ import { JOURNAL_POLL_MS, useTerminalData } from '../../hooks/useTerminalData';
 import { useJournalContext } from '../../contexts/JournalContext';
 import {
   EXCHANGE_LABELS, positionMetrics, positionTotals, journalTradeForPosition, saneLiveMark,
-  fmtUsd, fmtPct, agoLabel, pnlTone,
+  fmtUsd, fmtPct, agoLabel, pnlTone, syncedBalanceFor,
 } from '../../utils/terminal';
 
 const ExchangeSettings = lazy(() => import('../exchange/ExchangeSettings'));
@@ -29,8 +29,14 @@ function UpdatedLabel({ at, refreshing }) {
   );
 }
 
-export function ConnectionHeader({ exchanges, healthy, lastUpdated, refreshing, onRefresh, manage, onManage }) {
-  const names = exchanges.map((ex) => EXCHANGE_LABELS[ex] || ex).join(' · ');
+function balanceTitle({ balance, equity }) {
+  const base = `יתרת ארנק ${fmtUsd(balance)}, בלי רווח/הפסד לא ממומש`;
+  return equity != null && Math.abs(equity - balance) >= 0.005
+    ? `${base}. כולל פוזיציות פתוחות: ${fmtUsd(equity)}`
+    : base;
+}
+
+export function ConnectionHeader({ exchanges, healthy, lastUpdated, refreshing, onRefresh, manage, onManage, syncedBalance = null }) {
   return (
     <Card data-testid="exchange-connection" className="rounded-2xl px-3 py-2.5">
       <div className="flex items-center gap-2 min-w-0">
@@ -41,7 +47,24 @@ export function ConnectionHeader({ exchanges, healthy, lastUpdated, refreshing, 
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 min-w-0">
-            <span className="text-sm font-bold text-text-primary truncate">{names}</span>
+            <span className="flex items-center gap-1.5 min-w-0 truncate">
+              {exchanges.map((ex, i) => {
+                const synced = syncedBalanceFor(ex, syncedBalance);
+                return (
+                  <span key={ex} className="inline-flex items-center gap-1.5 min-w-0">
+                    {i > 0 && <span className="text-text-muted">·</span>}
+                    <span className="text-sm font-bold text-text-primary truncate">{EXCHANGE_LABELS[ex] || ex}</span>
+                    {synced && (
+                      <span data-testid={`synced-balance-${ex}`} className="shrink-0">
+                        <Num title={balanceTitle(synced)} className="text-[12px] font-semibold text-text-secondary">
+                          {fmtUsd(synced.balance)}
+                        </Num>
+                      </span>
+                    )}
+                  </span>
+                );
+              })}
+            </span>
             <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${healthy ? 'bg-profit' : 'bg-breakeven'}`} title={healthy ? 'מחובר' : 'דורש טיפול'} />
             <span className="hidden sm:inline text-[11px] font-semibold text-profit shrink-0">מחובר</span>
           </div>
@@ -118,7 +141,7 @@ function SectionTitle({ children }) {
 // The journal's בורסה tab: connection status, then open positions, then
 // resting orders. Read-only. Polls every 15s while this tab is mounted.
 // With no exchange connected, the connect UI is the whole tab.
-export default function OpenPositionsTab() {
+export default function OpenPositionsTab({ syncedBalance = null } = {}) {
   const { journals, activeJournalId } = useJournalContext();
   const { connected, snapshots, marks, openTrades, loading, refreshing, lastUpdated, refresh } = useTerminalData({ pollMs: JOURNAL_POLL_MS });
   const [manage, setManage] = useState(false);
@@ -194,6 +217,7 @@ export default function OpenPositionsTab() {
         onRefresh={refresh}
         manage={manage}
         onManage={() => setManage((v) => !v)}
+        syncedBalance={syncedBalance}
       />
 
       {manage && (

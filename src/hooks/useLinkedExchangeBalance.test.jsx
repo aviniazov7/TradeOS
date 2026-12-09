@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRoot } from 'react-dom/client';
-import { useLinkedExchangeBalance } from './useLinkedExchangeBalance';
+import { useLinkedExchange, useLinkedExchangeBalance } from './useLinkedExchangeBalance';
 
 const user = { uid: 'u1' };
 const pending = {};
@@ -26,6 +26,11 @@ vi.mock('../services/exchangeService', () => ({
 function Probe({ exchange }) {
   const balance = useLinkedExchangeBalance(exchange);
   return <output>{balance == null ? 'empty' : String(balance)}</output>;
+}
+
+function FullProbe({ exchange }) {
+  const { balance, equity } = useLinkedExchange(exchange);
+  return <output>{`${balance ?? 'empty'}|${equity ?? 'none'}`}</output>;
 }
 
 describe('useLinkedExchangeBalance', () => {
@@ -66,6 +71,18 @@ describe('useLinkedExchangeBalance', () => {
     await act(async () => { root.render(<Probe exchange="other" />); });
     expect(el.textContent).toBe('empty');
     expect(balanceCalls).not.toContain('other');
+    await act(async () => { root.unmount(); });
+    el.remove();
+  });
+
+  it('passes Bybit equity through next to the wallet balance', async () => {
+    pending.bybit = Promise.resolve({ balance: 1000.12, equity: 1250.12 });
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    await act(async () => { root.render(<FullProbe exchange="bybit" />); });
+    await act(async () => { await Promise.resolve(); });
+    expect(el.textContent).toBe('1000.12|1250.12');
     await act(async () => { root.unmount(); });
     el.remove();
   });

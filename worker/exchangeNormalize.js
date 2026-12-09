@@ -629,19 +629,53 @@ export function mexcCronClosed(p, contractSize = 1) {
 }
 
 // ── Bybit wallet balance ─────────────────────────────────────────────────────
-// /v5/account/wallet-balance list → USD equity, or null when the account type
-// returned nothing. A Unified account reports totalEquity; a Classic CONTRACT
-// account leaves the totals empty, so sum the coins' USD value (stablecoins at
-// par when usdValue is missing).
-export function bybitWalletEquity(list = []) {
+// /v5/account/wallet-balance list → { balance, equity } in USD, or null when
+// the account type returned nothing.
+//   balance — wallet balance: realized money only, no unrealized P&L. This is
+//             Bybit's "Wallet Balance" and what the journal calls the current
+//             balance (the journal adds up closed trades only).
+//   equity  — balance plus the unrealized P&L of open positions.
+// A Unified account reports totalWalletBalance / totalEquity. A Classic
+// CONTRACT account leaves the totals empty, so the coins are summed:
+// stablecoins at par, other coins at the price implied by usdValue / equity.
+export function bybitWalletSummary(list = []) {
   const acct = Array.isArray(list) ? list[0] : null;
   if (!acct) return null;
-  if (has(acct.totalEquity)) return num(acct.totalEquity);
-  let sum = 0;
-  let any = false;
-  for (const c of acct.coin || []) {
-    if (has(c.usdValue)) { sum += num(c.usdValue); any = true; }
-    else if ((c.coin === 'USDT' || c.coin === 'USDC') && has(c.equity)) { sum += num(c.equity); any = true; }
+  const coins = Array.isArray(acct.coin) ? acct.coin : [];
+  const stable = (c) => c?.coin === 'USDT' || c?.coin === 'USDC';
+
+  let equity;
+  if (has(acct.totalEquity)) equity = num(acct.totalEquity);
+  else {
+    let sum = 0;
+    for (const c of coins) {
+      if (has(c.usdValue)) sum += num(c.usdValue);
+      else if (stable(c) && has(c.equity)) sum += num(c.equity);
+    }
+    equity = trim(sum);
   }
-  return any ? trim(sum) : 0;
+
+  let balance;
+  if (has(acct.totalWalletBalance)) balance = num(acct.totalWalletBalance);
+  else {
+    let sum = 0;
+    let any = false;
+    for (const c of coins) {
+      if (has(c.walletBalance)) {
+        if (stable(c)) { sum += num(c.walletBalance); any = true; continue; }
+        const qty = num(c.equity);
+        if (has(c.usdValue) && qty > 0) { sum += num(c.walletBalance) * (num(c.usdValue) / qty); any = true; continue; }
+      }
+      if (has(c.usdValue)) { sum += num(c.usdValue); any = true; }
+      else if (stable(c) && has(c.equity)) { sum += num(c.equity); any = true; }
+    }
+    balance = any ? trim(sum) : equity;
+  }
+  return { balance, equity };
+}
+
+// Equity only, for callers that want the old single number.
+export function bybitWalletEquity(list = []) {
+  const summary = bybitWalletSummary(list);
+  return summary ? summary.equity : null;
 }

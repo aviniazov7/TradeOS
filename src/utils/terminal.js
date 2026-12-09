@@ -253,6 +253,22 @@ export function fmtQty(v) {
 }
 
 /** $ amount; signed: true adds +/− (with the LRM so RTL keeps the sign in front). */
+/**
+ * The synced wallet balance shown next to an exchange's name in the status
+ * row. `synced` is { exchange, balance, equity } from the journal's linked
+ * exchange; null when the balance is not loaded or belongs to another venue.
+ */
+export function syncedBalanceFor(exchange, synced) {
+  if (!synced || synced.exchange !== exchange) return null;
+  const balance = Number(synced.balance);
+  if (synced.balance == null || !Number.isFinite(balance)) return null;
+  const equity = Number(synced.equity);
+  return {
+    balance,
+    equity: synced.equity != null && Number.isFinite(equity) ? equity : null,
+  };
+}
+
 export function fmtUsd(v, { signed = false, compact = false } = {}) {
   const n = Number(v);
   if (v == null || !Number.isFinite(n)) return '—';
