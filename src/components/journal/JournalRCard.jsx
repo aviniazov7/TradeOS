@@ -3,7 +3,6 @@ import { ShieldAlert } from 'lucide-react';
 import { computeRStats } from '../../utils/journalAnalytics';
 import { formatCurrency } from '../../utils/formatters';
 import { formatRText } from '../../utils/signedNumbers';
-import Card from '../shared/Card';
 import StatTile from '../shared/StatTile';
 
 const fmtR = (v, digits = 2) => (v === null || v === undefined ? '—' : (formatRText(v, digits) || '—'));
@@ -18,9 +17,7 @@ export default function JournalRCard({ trades }) {
   const maxCount = Math.max(1, ...r.buckets.map((b) => b.count));
 
   return (
-    <Card className="relative overflow-hidden p-4 md:p-5 mb-4 md:mb-6">
-      <div className="absolute inset-0 pointer-events-none"
-        style={{ background: 'radial-gradient(70% 120% at 100% 0%, rgba(37,99,235,0.10) 0%, transparent 60%)' }} />
+    <div className="relative overflow-hidden bg-bg-secondary border border-border-primary rounded-2xl p-4 md:p-5 mb-4">
 
       <div className="relative flex flex-wrap items-start justify-between gap-2 mb-4">
         <div>
@@ -84,6 +81,6 @@ export default function JournalRCard({ trades }) {
           </p>
         </div>
       )}
-    </Card>
+    </div>
   );
 }

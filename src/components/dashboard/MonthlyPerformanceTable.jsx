@@ -17,7 +17,7 @@ export default function MonthlyPerformanceTable({ data }) {
   const pnlColor = (v) => (v >= 0 ? 'text-profit' : 'text-loss');
 
   return (
-    <div className="bg-bg-secondary border border-border-primary rounded-xl p-5">
+    <div className="bg-bg-secondary border border-border-primary rounded-2xl p-5">
       <h3 className="text-sm font-semibold text-text-primary mb-3">ביצועים חודשיים</h3>
       {/* tabular-nums keeps digit columns aligned; whitespace-nowrap stops cells
           wrapping to 2 lines (which made rows look crooked on narrow phones);

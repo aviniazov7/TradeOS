@@ -64,7 +64,7 @@ export default function TradeHeatmap({ trades }) {
   };
 
   return (
-    <div ref={containerRef} className="bg-bg-secondary border border-border-primary rounded-xl p-4 md:p-5 relative">
+    <div ref={containerRef} className="bg-bg-secondary border border-border-primary rounded-2xl p-4 md:p-5 relative">
       <h3 className="text-sm font-semibold text-text-primary mb-4">מפת חום - ביצועים לפי יום ושעה</h3>
 
       {/* Tooltip — absolute (not fixed) to avoid Safari backdrop-filter stacking context bug */}
@@ -76,7 +76,7 @@ export default function TradeHeatmap({ trades }) {
             top: tooltip.y - 38,
             background: 'var(--color-bg-overlay)',
             border: '1px solid var(--color-border-primary)',
-            color: tooltip.val > 0 ? '#22c55e' : tooltip.val < 0 ? '#ef4444' : '#606070',
+            color: tooltip.val > 0 ? 'var(--status-profit)' : tooltip.val < 0 ? 'var(--status-loss)' : '#606070',
             boxShadow: '0 4px 16px rgba(0,0,0,0.5)',
           }}
         >

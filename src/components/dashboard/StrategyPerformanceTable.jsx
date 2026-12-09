@@ -6,7 +6,7 @@ export default function StrategyPerformanceTable({ data, onStrategyClick }) {
   const pnlColor = (v) => (v >= 0 ? 'text-profit' : 'text-loss');
 
   return (
-    <div className="bg-bg-secondary border border-border-primary rounded-xl p-5">
+    <div className="bg-bg-secondary border border-border-primary rounded-2xl p-5">
       <h3 className="text-sm font-semibold text-text-primary mb-3">ביצועים לפי אסטרטגיה</h3>
       <div className="overflow-x-auto">
         <table className="w-full text-xs sm:text-sm tabular-nums">
