@@ -47,6 +47,8 @@ function SectionTitle({ id, title, accent, sub }) {
 export default function LandingPage() {
   const { user, loading } = useAuth();
   const [shot, setShot] = useState(LANDING_SHOWCASE[0].id);
+  // One FAQ answer open at a time; null when all are closed.
+  const [openFaq, setOpenFaq] = useState(0);
   const current = LANDING_SHOWCASE.find((s) => s.id === shot) || LANDING_SHOWCASE[0];
 
   useEffect(() => {
@@ -142,9 +144,10 @@ export default function LandingPage() {
                 אותו יומן, אותם מספרים. עובד בדפדפן, ואפשר להוסיף אותו למסך הבית כמו אפליקציה.
               </p>
             </div>
-            <div className="flex justify-center items-end gap-4 sm:gap-6">
-              <PhoneFrame src="/landing/stats-phone.webp" alt="מסך הסטטיסטיקה בטלפון, עם נתוני דוגמה" className="w-[44%] max-w-[230px]" />
-              <PhoneFrame src="/landing/login-phone.webp" alt="מסך הכניסה בטלפון" className="w-[40%] max-w-[210px] mb-8 opacity-90" />
+            {/* Two phones of the same size, two different screens. */}
+            <div className="flex justify-center items-start gap-4 sm:gap-6" data-testid="phone-pair">
+              <PhoneFrame src="/landing/stats-phone.webp" alt="מסך הסטטיסטיקה בטלפון, עם נתוני דוגמה" className="w-[44%] max-w-[220px]" />
+              <PhoneFrame src="/landing/journal-phone.webp" alt="יומן העסקאות בטלפון, עם נתוני דוגמה" className="w-[44%] max-w-[220px]" />
             </div>
           </div>
         </section>
@@ -205,8 +208,15 @@ export default function LandingPage() {
           </div>
           <div className="rounded-[24px] border border-border-primary bg-bg-secondary px-5 sm:px-7">
             {LANDING_FAQ.map((f, i) => (
-              <details key={f.q} className="group border-t border-border-primary first:border-t-0" open={i === 0}>
-                <summary className="flex items-center justify-between gap-4 py-5 cursor-pointer list-none text-base font-medium [&::-webkit-details-marker]:hidden">
+              <details key={f.q} className="group border-t border-border-primary first:border-t-0" open={openFaq === i}>
+                <summary
+                  className="flex items-center justify-between gap-4 py-5 cursor-pointer list-none text-base font-medium [&::-webkit-details-marker]:hidden"
+                  onClick={(e) => {
+                    // Controlled: opening one answer closes the one that was open.
+                    e.preventDefault();
+                    setOpenFaq((cur) => (cur === i ? null : i));
+                  }}
+                >
                   {f.q}
                   <span className="text-accent-primary text-xl leading-none transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                 </summary>

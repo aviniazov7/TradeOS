@@ -20,12 +20,16 @@ const SHOTS = [
   ['calendar-desktop', 'calendar', 1440, 900],
   ['login-phone', 'login', 390, 844],
   ['stats-phone', 'stats', 390, 844],
+  ['journal-phone', 'journal', 390, 844],
 ];
+
+// SHOTS_ONLY=journal-phone,stats-phone captures just those names.
+const ONLY = (process.env.SHOTS_ONLY || '').split(',').filter(Boolean);
 
 (async () => {
   mkdirSync(TMP, { recursive: true });
   const browser = await chromium.launch();
-  for (const [name, view, width, height] of SHOTS) {
+  for (const [name, view, width, height] of SHOTS.filter(([n]) => !ONLY.length || ONLY.includes(n))) {
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2 });
     await page.goto(`${BASE}?view=${view}`, { waitUntil: 'networkidle' });
     await page.waitForTimeout(2500);

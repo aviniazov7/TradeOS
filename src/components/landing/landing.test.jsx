@@ -79,6 +79,17 @@ describe('landing page', () => {
     for (const img of el.querySelectorAll('img')) expect(img.getAttribute('alt')).not.toBeNull();
   });
 
+  it('shows two same-size phones with different screens', async () => {
+    await render(null, '/welcome');
+    const phones = [...el.querySelectorAll('[data-testid="phone-pair"] [data-testid="phone-frame"]')];
+    expect(phones.map((p) => p.querySelector('img').getAttribute('src'))).toEqual([
+      '/landing/stats-phone.webp',
+      '/landing/journal-phone.webp',
+    ]);
+    const size = (p) => p.className.split(' ').filter((c) => /^(w-|max-w-)/.test(c)).join(' ');
+    expect(size(phones[0])).toBe(size(phones[1]));
+  });
+
   it('switches the browser-window screenshot from the tabs', async () => {
     await render(null, '/welcome');
     const tabs = [...el.querySelectorAll('#inside [role="tab"]')];
@@ -108,6 +119,19 @@ describe('landing page', () => {
     for (const f of LANDING_FAQ) expect(text()).toContain(f.q);
   });
 
+  it('keeps only one FAQ answer open at a time', async () => {
+    await render(null, '/welcome');
+    const items = () => [...el.querySelectorAll('#faq details')];
+    const openIdx = () => items().map((d, i) => (d.open ? i : -1)).filter((i) => i >= 0);
+    await act(async () => { items()[2].querySelector('summary').click(); });
+    expect(openIdx()).toEqual([2]);
+    await act(async () => { items()[4].querySelector('summary').click(); });
+    expect(openIdx()).toEqual([4]);
+    // Clicking the open one closes it.
+    await act(async () => { items()[4].querySelector('summary').click(); });
+    expect(openIdx()).toEqual([]);
+  });
+
   it('links the nav to the page sections', async () => {
     await render(null, '/welcome');
     for (const id of ['inside', 'connect', 'faq']) {
@@ -121,6 +145,7 @@ describe('landing page', () => {
       ...LANDING_SHOWCASE.map((s) => s.src),
       '/landing/login-phone.webp',
       '/landing/stats-phone.webp',
+      '/landing/journal-phone.webp',
     ]);
     for (const src of srcs) expect(existsSync(resolve(cwd(), 'public', src.slice(1)))).toBe(true);
   });
