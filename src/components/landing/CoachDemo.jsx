@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUp } from 'lucide-react';
 import { buildPublicDemoTrades, demoSnapshot } from '../../utils/publicDemo';
 import { answerLength, buildCoachScript } from './landingCoach';
-import AgentAvatar from './AgentAvatar';
+import AgentAvatar from '../shared/AgentAvatar';
 
 // Landing preview of TradeAI: a question is typed into the chat box letter
 // by letter, as if by the visitor, and sent; the coach "thinks" and types an

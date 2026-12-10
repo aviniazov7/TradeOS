@@ -531,7 +531,7 @@ input[type="range"]::-moz-range-thumb {
   to { opacity: 1; transform: none; }
 }
 
-/* Landing TradeAI avatar (AgentAvatar.jsx): breathes, blinks, a light sweeps
+/* TradeAI avatar (shared/AgentAvatar.jsx): breathes, blinks, a light sweeps
    the visor and the halo pulses. While the demo thinks or types, the eyes
    look side to side and the halo glows. Still when motion is reduced. */
 .agent-avatar__body { animation: agent-float 4s ease-in-out infinite; }
@@ -577,7 +577,8 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .agent-avatar--still *,
-.agent-avatar--still .agent-avatar__body { animation: none !important; }
+.agent-avatar--still .agent-avatar__body,
+.a11y-stop-motion .agent-avatar * { animation: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .agent-avatar * { animation: none !important; }
 }

@@ -5,6 +5,7 @@ import {
   Sparkles, Brain, TrendingUp, Target, ImagePlus, RefreshCw, X,
   Copy, Check, Crown, Eye, Activity, Layers, Lightbulb, BarChart3, GitBranch,
 } from 'lucide-react';
+import AgentAvatar from '../shared/AgentAvatar';
 import { sendMessageStream } from '../../services/groqApi';
 import { useAiUsage } from '../../hooks/useAiUsage';
 import { useAuth } from '../../contexts/AuthContext';
@@ -372,7 +373,7 @@ export default function ChartAnalyzer({ heightClass = '', initialImage = null })
                   </m.div>
                 ) : !analyzing && (
                   <div className="hidden lg:flex h-full min-h-[14rem] flex-col items-center justify-center text-center gap-2 rounded-2xl border border-dashed border-border-primary px-6">
-                    <Sparkles className="w-6 h-6 text-accent-hover" />
+                    <AgentAvatar size="w-12 h-12" />
                     <p className="text-sm text-text-secondary">הניתוח יופיע כאן: מגמה, שלב ויקוף, אזורי מפתח ותרחישים.</p>
                   </div>
                 )}

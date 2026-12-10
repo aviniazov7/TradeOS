@@ -36,6 +36,14 @@ describe('WalletAnalystModal quota', () => {
     vi.clearAllMocks();
   });
 
+  it('shows the TradeAI avatar beside the analyst title', async () => {
+    await render({ used: 0, limit: 200, premium: true, loading: false, refresh: vi.fn() });
+    const avatar = document.body.querySelector('[data-testid="coach-avatar"]');
+    expect(avatar).toBeTruthy();
+    expect(avatar.dataset.thinking).toBe('false');
+    expect(avatar.parentElement.textContent).toContain('האנליסט הפרטי');
+  });
+
   it('shows the Hebrew cap message and does not call the model when the daily quota is spent', async () => {
     await render({ used: 200, limit: 200, premium: true, loading: false, refresh: vi.fn() });
     expect(document.body.textContent).toContain('הגעת לתקרה היומית של Premium (200). נסה מחר.');

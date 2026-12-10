@@ -62,5 +62,7 @@ describe('AgentAvatar', () => {
     expect(css).toMatch(/\.agent-avatar\[data-thinking="true"\] \.agent-avatar__look \{ animation: agent-look/);
     expect(css).toMatch(/\.agent-avatar--still \*[\s\S]*?animation: none !important/);
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.agent-avatar \* \{ animation: none !important; \}/);
+    // The app's own "stop motion" accessibility toggle stops it too.
+    expect(css).toMatch(/\.a11y-stop-motion \.agent-avatar \* \{ animation: none !important; \}/);
   });
 });

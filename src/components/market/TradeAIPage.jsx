@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { m } from 'framer-motion';
-import { Sparkles } from 'lucide-react';
 import { pageVariants, pageTransition } from '../../utils/animations';
 import { useJournalContext } from '../../contexts/JournalContext';
 import { useTrades } from '../../hooks/useTrades';
@@ -9,6 +8,7 @@ import { useDashboardStats } from '../../hooks/useDashboardStats';
 import { isClosedTrade } from '../../utils/calculations';
 import { LRM } from '../../utils/formatters';
 import PageHeader from '../shared/PageHeader';
+import AgentAvatar from '../shared/AgentAvatar';
 import TabStrip from '../shared/TabStrip';
 import AIChat from './AIChat';
 import ChartAnalyzer from './ChartAnalyzer';
@@ -78,7 +78,7 @@ export default function TradeAIPage() {
   return (
     <m.div variants={pageVariants} initial="initial" animate="animate" exit="exit" transition={pageTransition} className="max-w-5xl mx-auto">
       <PageHeader
-        icon={Sparkles}
+        avatar={<AgentAvatar size="w-full h-full" />}
         title="TradeAI"
         subtitle={contextLine}
         actions={(
