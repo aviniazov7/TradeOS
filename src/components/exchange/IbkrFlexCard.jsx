@@ -8,6 +8,7 @@ import {
 import { buildIbkrImportTrades, describeIbkrSkipped, parseIbkrFlex } from '../../utils/ibkrFlex';
 import { formatDateTime } from '../../utils/formatters';
 import ConfirmDialog from '../shared/ConfirmDialog';
+import { AvailableTile, ExLogo } from './ExchangeTiles';
 
 // Interactive Brokers by Flex Web Service: the user pastes a Flex token and
 // a Flex Query id once; "סנכרן" downloads the report through the Worker and
@@ -15,6 +16,9 @@ import ConfirmDialog from '../shared/ConfirmDialog';
 // already in the journal (same importKey) are skipped.
 
 const IBKR_RED = '#D81222';
+const IBKR_ID = 'interactivebrokers';
+// Same shape as an exchange in exchangeConfig, for the shared tile.
+const IBKR_TILE = { id: IBKR_ID, name: 'Interactive Brokers', tagline: 'Stocks & Futures · Flex Query', accent: IBKR_RED, canSync: true };
 const lastSyncKey = (uid) => `tradeos_ibkr_sync_${uid || 'anon'}`;
 
 function readLastSync(uid) {
@@ -142,7 +146,7 @@ export default function IbkrFlexCard({ uid, journalId, existingTrades = [], onIm
 
   const header = (
     <div className="flex items-center gap-3">
-      <span className="w-10 h-10 rounded-xl flex items-center justify-center text-white text-sm font-bold shrink-0" style={{ background: IBKR_RED }} aria-hidden="true">IB</span>
+      <ExLogo id={IBKR_ID} size={40} accent={IBKR_RED} />
       <div className="min-w-0">
         <p className="font-semibold text-text-primary" dir="ltr">Interactive Brokers</p>
         <p className="text-[11px] text-text-muted">סנכרון דרך Flex Query</p>
@@ -152,6 +156,16 @@ export default function IbkrFlexCard({ uid, journalId, existingTrades = [], onIm
       )}
     </div>
   );
+
+  const idle = !status.loading && !status.connected && !form;
+  if (idle) {
+    return (
+      <div data-testid="ibkr-card">
+        <AvailableTile exchange={IBKR_TILE} index={0} testId="ibkr-connect"
+          onConnect={() => setForm({ token: '', queryId: '' })} />
+      </div>
+    );
+  }
 
   return (
     <div className="rounded-2xl border border-border-primary bg-bg-secondary p-5 flex flex-col gap-4" data-testid="ibkr-card">
@@ -193,6 +207,7 @@ export default function IbkrFlexCard({ uid, journalId, existingTrades = [], onIm
         </>
       ) : form ? (
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); connect(); }} data-testid="ibkr-form">
+          <p className="text-xs text-text-secondary">מחברים פעם אחת עם Flex Token לקריאה בלבד, ומסנכרנים עסקאות במניות ובחוזים עתידיים בלחיצה.</p>
           <ol className="text-xs text-text-secondary space-y-1.5 list-decimal pr-4">
             {STEPS.map((s) => <li key={s}>{s}</li>)}
           </ol>
@@ -227,15 +242,7 @@ export default function IbkrFlexCard({ uid, journalId, existingTrades = [], onIm
             </button>
           </div>
         </form>
-      ) : (
-        <>
-          <p className="text-xs text-text-secondary">מחברים פעם אחת עם Flex Token לקריאה בלבד, ומסנכרנים עסקאות במניות ובחוזים עתידיים בלחיצה.</p>
-          <button type="button" onClick={() => setForm({ token: '', queryId: '' })}
-            className="self-start px-4 py-2 rounded-lg bg-accent-muted text-white text-sm font-medium cursor-pointer">
-            חבר
-          </button>
-        </>
-      )}
+      ) : null}
 
       <ConfirmDialog
         isOpen={confirmOff}
