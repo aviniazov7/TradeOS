@@ -105,11 +105,11 @@ export default function DemoPage() {
             <section className="mt-8 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3" aria-label="סיכום">
               <Tile label="רווח נטו" value={formatCurrency(snap.net, 0)} tone={pnlTone(snap.net)} hint={`${snap.count} עסקאות`} />
               <Tile label="אחוז הצלחה" value={snap.winRate == null ? '—' : `${snap.winRate.toFixed(1)}%`} />
-              <Tile label="פקטור רווח" value={Number.isFinite(snap.profitFactor) ? snap.profitFactor.toFixed(2) : '∞'} />
+              <Tile label="מקדם רווח" value={Number.isFinite(snap.profitFactor) ? snap.profitFactor.toFixed(2) : '∞'} />
               <Tile label="תוחלת לעסקה" value={formatCurrency(snap.expectancy, 0)} tone={pnlTone(snap.expectancy)} />
               <Tile label="R ממוצע" value={fmtR(snap.avgR)} tone={snap.avgR == null ? '' : pnlTone(snap.avgR)} />
               <Tile
-                label="דראודאון מקסימלי"
+                label="ירידה מקסימלית"
                 value={`${(dd.maxDrawdownPct ?? 0).toFixed(1)}%`}
                 hint={formatCurrency(-dd.maxDrawdownAbs, 0)}
               />

@@ -8,7 +8,7 @@ import { TERMINAL_EXCHANGES, EXCHANGE_LABELS } from '../../utils/terminal';
 // of dashes, so the next action is the page — not a footnote under it.
 const OUTCOMES = [
   { title: 'רווח והפסד', text: 'נקי, לפי שבוע, חודש או הכל' },
-  { title: 'אחוז הצלחה', text: 'יחד עם פקטור רווח ורצף' },
+  { title: 'אחוז הצלחה', text: 'יחד עם מקדם רווח ורצף' },
   { title: 'פוזיציות פתוחות', text: 'רווח לא ממומש, בלי לפתוח את הבורסה' },
 ];
 
