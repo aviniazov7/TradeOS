@@ -91,6 +91,13 @@ describe('landing page', () => {
       expect(coach.querySelectorAll('button')).toHaveLength(0);
       expect(coach.querySelector('[data-testid="coach-draft"]').textContent).toBe('שאל את TradeAI…');
       expect(coach.querySelector('[data-testid="coach-composer"]').closest('[aria-hidden="true"]')).toBeTruthy();
+      // The TradeAI avatar replaces the old spinning orb and stays still.
+      const avatar = coach.querySelector('[data-testid="coach-avatar"]');
+      expect(avatar).toBeTruthy();
+      expect(avatar.dataset.still).toBe('true');
+      expect(avatar.dataset.thinking).toBe('false');
+      expect(avatar.classList.contains('agent-avatar--still')).toBe(true);
+      expect(coach.innerHTML).not.toContain('conic-gradient');
     } finally {
       window.matchMedia = mm;
     }
@@ -117,7 +124,11 @@ describe('landing page', () => {
       // Nothing is sent yet: an empty chat, and the box starts typing.
       expect(q('coach-question')).toBeNull();
       expect(q('coach-empty')).toBeTruthy();
+      const thinking = () => q('coach-avatar').dataset.thinking;
+      expect(q('coach-avatar').dataset.still).toBe('false');
+      expect(thinking()).toBe('false');
       await tick(300);
+      expect(thinking()).toBe('false');
       const draft = q('coach-draft').textContent;
       expect(draft.length).toBeGreaterThan(0);
       expect('איפה אני מפסיד הכי הרבה?'.startsWith(draft)).toBe(true);
@@ -128,9 +139,14 @@ describe('landing page', () => {
       expect(q('coach-draft').textContent).toBe('שאל את TradeAI…');
       expect(q('coach-empty')).toBeNull();
       expect(q('coach-thinking')).toBeTruthy();
+      // The avatar looks around while it thinks and while it types the answer.
+      expect(thinking()).toBe('true');
       await tick(1200);
       const partial = q('coach-answer').textContent.length;
+      expect(thinking()).toBe('true');
       await tick(4000);
+      // The answer is ready: back to the calm state.
+      expect(thinking()).toBe('false');
       expect(q('coach-answer').textContent.length).toBeGreaterThan(partial);
       expect(q('coach-chart')).toBeTruthy();
       // After a pause of about 4 seconds, the next question is typed into the box.
