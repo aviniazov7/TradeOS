@@ -204,6 +204,13 @@ export default function Dashboard() {
     setMarketAttempt((n) => n + 1);
   }, []);
   const [latestNews, setLatestNews] = useState(() => readSessionCache('latestNews', 15 * 60 * 1000) || []);
+  const [newsFailed, setNewsFailed] = useState(false);
+  // Bumped by the news card's "נסה שוב" to run the load again from scratch.
+  const [newsAttempt, setNewsAttempt] = useState(0);
+  const retryNews = useCallback(() => {
+    setNewsFailed(false);
+    setNewsAttempt((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -237,23 +244,30 @@ export default function Dashboard() {
 
   useEffect(() => {
     const controller = new AbortController();
+    let retryTimer;
+    // Same shape as the market load: two retries, then the card shows an
+    // error with a retry instead of "loading" forever. An empty feed counts
+    // as a miss, since it would leave the card on "loading" too.
     const fetchNews = async (attempt = 0) => {
       try {
         const feed = await fetchNewsFeed('crypto', { signal: controller.signal });
+        const items = Array.isArray(feed) ? feed.slice(0, 6) : [];
+        if (!items.length) throw new Error('empty news feed');
         if (!controller.signal.aborted) {
-          const items = feed.slice(0, 6);
           setLatestNews(items);
+          setNewsFailed(false);
           writeSessionCache('latestNews', items);
         }
       } catch (e) {
-        if (e.name === 'AbortError') return;
-        if (attempt < 2) setTimeout(() => fetchNews(attempt + 1), 3000 * (attempt + 1));
+        if (e.name === 'AbortError' || controller.signal.aborted) return;
+        if (attempt < 2) retryTimer = setTimeout(() => fetchNews(attempt + 1), 3000 * (attempt + 1));
+        else setNewsFailed(true);
       }
     };
     fetchNews();
     const interval = setInterval(() => fetchNews(), 15 * 60 * 1000);
-    return () => { controller.abort(); clearInterval(interval); };
-  }, []);
+    return () => { controller.abort(); clearTimeout(retryTimer); clearInterval(interval); };
+  }, [newsAttempt]);
 
   // Fear & Greed index (alternative.me, CORS-open, daily value).
   const [fng, setFng] = useState(() => readSessionCache('fng', 60 * 60 * 1000));
@@ -633,7 +647,7 @@ export default function Dashboard() {
         <div className="split split--market">
           <MarketCard market={globalMarket} fng={fng} failed={marketFailed} onRetry={retryMarket} updatedAt={marketAt} refreshing={marketRefreshing} />
           <HomePanel title="חדשות" link="לכל החדשות" onLink={() => navigate('/news')} className="news" titleId="newsTitle">
-            <NewsList items={latestNews} max={3} />
+            <NewsList items={latestNews} max={3} failed={newsFailed} onRetry={retryNews} />
           </HomePanel>
         </div>
       </Reveal>
