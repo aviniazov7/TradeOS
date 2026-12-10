@@ -55,7 +55,7 @@ export default function ExchangeSearch({ value, onChange, label = 'בורסה / 
   const filtered = choices.filter((ex) => {
     if (!query.trim()) return true;
     const q = query.trim().toLowerCase();
-    return ex.label.toLowerCase().includes(q) || ex.value.toLowerCase().includes(q);
+    return [ex.label, ex.value, ...(ex.aliases || [])].some((name) => name.toLowerCase().includes(q));
   });
 
   const handleSelect = (ex) => {

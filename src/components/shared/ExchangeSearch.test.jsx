@@ -47,4 +47,25 @@ describe('ExchangeSearch Vantage', () => {
     expect(option).toBeTruthy();
     await view.unmount();
   });
+
+  it.each([
+    ['קולמקס', 'Colmex Pro', 'colmexpro'],
+    ['מיטב', 'מיטב טרייד', 'meitav'],
+    ['Meitav', 'מיטב טרייד', 'meitav'],
+    ['IBI', 'IBI טרייד', 'ibi'],
+    ['פסגות', 'פסגות טרייד', 'psagot'],
+    ['אקסלנס', 'אקסלנס טרייד', 'excellence'],
+    ['Interactive Israel', 'אינטראקטיב ישראל', 'interisrael'],
+  ])('finds the Israeli broker for "%s" under ברוקרים', async (query, label, value) => {
+    const picked = [];
+    const view = await render({ onChange: (v) => picked.push(v) });
+    await type(view.el.querySelector('input'), query);
+    expect(view.el.textContent).toContain('ברוקרים');
+    const option = [...view.el.querySelectorAll('button')].find((b) => b.textContent.includes(label));
+    expect(option).toBeTruthy();
+    expect(option.querySelector('img').getAttribute('src')).toContain('favicons?domain=');
+    await act(async () => { option.click(); });
+    expect(picked.at(-1)).toBe(value);
+    await view.unmount();
+  });
 });
