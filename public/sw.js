@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tradeos-v360';
+const CACHE_NAME = 'tradeos-v361';
 const STATIC_ASSETS = [
   '/icon-192.png',
   '/icon-512.png',
