@@ -157,27 +157,3 @@ export default function HomeNextStep({ stage = 'fresh', showDemo = false, onDemo
   );
 }
 
-// One line above the overview when the journal already has trades but no sync.
-export function HomeConnectNudge() {
-  const navigate = useNavigate();
-  return (
-    <Card data-testid="home-connect-nudge" className="rounded-2xl p-3.5 md:px-4 md:py-3.5 mb-4 flex flex-col sm:flex-row sm:items-center gap-3">
-      <div className="flex items-center gap-3 min-w-0 flex-1">
-        <span className="w-10 h-10 rounded-xl bg-accent-primary/12 border border-accent-primary/20 grid place-items-center shrink-0">
-          <Link2 className="w-5 h-5 text-accent-primary" />
-        </span>
-        <div className="min-w-0">
-          <p className="text-sm font-bold text-text-primary">חבר בורסה כדי שהעסקאות ייכנסו לבד</p>
-          <p className="text-xs text-text-secondary mt-0.5">היומן כבר מציג ביצועים. חיבור לקריאה בלבד יוסיף יתרה ופוזיציות פתוחות.</p>
-        </div>
-      </div>
-      <button
-        type="button"
-        onClick={() => navigate('/journal?tab=exchange')}
-        className="h-10 px-4 rounded-xl bg-accent-primary text-sm font-bold shrink-0 cursor-pointer"
-      >
-        חבר בורסה
-      </button>
-    </Card>
-  );
-}
