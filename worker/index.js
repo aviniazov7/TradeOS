@@ -54,6 +54,7 @@ import { handleCandlesRoute } from './candles.js';
 import { handleOpenOrdersRoute } from './openOrders.js';
 import { handleCoinGecko } from './coingeckoProxy.js';
 import { verifyExchangeKeyReadOnly, KeyPermissionError, STORABLE_EXCHANGES } from './exchangeKeyPermissions.js';
+import { handleIbkrFlexRoute } from './ibkrFlex.js';
 import { exchangeConnectBody } from '../src/utils/exchangeConnectErrors.js';
 import { NEWS_FEEDS, NEWS_MARKETS, DIGEST_MARKETS, normalizeNewsMarket, parseRssItems, handleNewsFeed, collectNewsFeed, pickDigestHeadlines, storyAssets } from './newsFeed.js';
 import { digestFromArticles } from './newsDigestFallback.js';
@@ -4909,6 +4910,21 @@ async function handleRequest(request, env) {
       await pushexchIndexRemove(env, (n) => n.startsWith(`pushexch:${uid}:`));
     }
     return new Response(JSON.stringify({ ok: true }), { headers: { ...cors, 'Content-Type': 'application/json' } });
+  }
+
+  // Interactive Brokers via the Flex Web Service: connect, status,
+  // disconnect, sync. Kept out of the exchange-key store and its cron index.
+  if (path.startsWith('/broker/ibkr/')) {
+    return handleIbkrFlexRoute(request, path, {
+      env,
+      cors,
+      verifyUid: (req) => verifyFirebaseToken((req.headers.get('Authorization') || '').replace('Bearer ', '')),
+      encrypt: (obj) => encryptCreds(env, obj),
+      decrypt: (raw) => decodeCreds(env, raw),
+      durableBump,
+      bumpWindow,
+      sha256Hex,
+    });
   }
 
   // Caller's own AI usage for the current day — drives the progress bar.
