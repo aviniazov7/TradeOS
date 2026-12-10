@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
-import { EXCHANGES, exchangeLabel, getExchangeLogo, isSquareExchangeLogo } from './constants';
+import { EXCHANGES, exchangeLabel, getExchangeIcon, getExchangeLogo, isSquareExchangeLogo } from './constants';
 
 describe('getExchangeLogo', () => {
   it('does not request a favicon for the default broker id', () => {
@@ -102,5 +102,18 @@ describe('bundled broker icons', () => {
     expect(isSquareExchangeLogo('okx')).toBe(false);
     expect(isSquareExchangeLogo('bybit')).toBe(false);
     expect(isSquareExchangeLogo('interisrael')).toBe(true);
+  });
+});
+
+describe('getExchangeIcon', () => {
+  it.each(['bybit', 'okx', 'mexc', 'bitget', 'hyperliquid'])('%s has a bundled square app icon', (id) => {
+    const src = getExchangeIcon(id);
+    expect(src).toBe(`/logos/exchanges/${id}-icon.png`);
+    expect(existsSync(fileURLToPath(new URL(`../../public${src}`, import.meta.url)))).toBe(true);
+  });
+
+  it('falls back to the logo for brokers and others', () => {
+    expect(getExchangeIcon('meitav')).toBe('/logos/exchanges/meitav.png');
+    expect(getExchangeIcon('binance')).toBe(getExchangeLogo('binance'));
   });
 });
