@@ -47,12 +47,13 @@ describe('HomeExchangeRow', () => {
     await render({ connected: false });
     const row = el.querySelector('[data-testid="home-exchange-row"]');
     expect(row.getAttribute('data-state')).toBe('disconnected');
-    expect(row.textContent).toContain('חבר בורסה, והעסקאות שלך ייובאו ליומן');
+    expect(row.textContent).toContain('חבר בורסה או ברוקר, והעסקאות שלך ייובאו ליומן');
+    expect(row.textContent).toContain('Colmex Pro');
     expect(row.textContent).toContain('קריאה בלבד');
     for (const ex of ['bybit', 'okx', 'mexc', 'bitget', 'hyperliquid', 'interactivebrokers']) {
       expect(row.querySelector(`[data-testid="home-exchange-logo-${ex}"]`)).toBeTruthy();
     }
-    await act(async () => { button('חבר בורסה').click(); });
+    await act(async () => { button('חבר בורסה או ברוקר').click(); });
     expect(el.querySelector('[data-testid="loc"]').textContent).toBe('/journal?tab=exchange');
   });
 
@@ -66,6 +67,20 @@ describe('HomeExchangeRow', () => {
     el.remove();
     await render({ connected: true, venues: ['bybit'], total: 1448.16, hidden: true });
     expect(el.querySelector('[data-testid="home-exchange-balance"]').textContent).toBe('••••');
+  });
+
+  it('tells a connected account it can add more exchanges and brokers', async () => {
+    await render({ connected: true, venues: ['bybit'], total: 100 });
+    const more = el.querySelector('[data-testid="home-connect-more"]');
+    expect(more).toBeTruthy();
+    expect(more.textContent).toContain('אפשר לחבר עוד בורסות וברוקרים');
+    expect(more.textContent).toContain('Colmex Pro');
+    expect(more.querySelector('[data-testid="home-exchange-logo-bybit"]')).toBeNull();
+    for (const ex of ['okx', 'mexc', 'bitget', 'hyperliquid', 'interactivebrokers']) {
+      expect(more.querySelector(`[data-testid="home-exchange-logo-${ex}"]`)).toBeTruthy();
+    }
+    await act(async () => { button('חבר בורסה או ברוקר').click(); });
+    expect(el.querySelector('[data-testid="loc"]').textContent).toBe('/journal?tab=exchange');
   });
 
   it('flags a connection that needs attention', async () => {

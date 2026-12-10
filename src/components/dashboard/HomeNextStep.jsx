@@ -102,7 +102,7 @@ export default function HomeNextStep({ stage = 'fresh', showDemo = false, onDemo
           <div className="flex flex-col sm:flex-row gap-2.5 mt-5">
             {fresh ? (
               <>
-                <PrimaryButton onClick={connect}><Link2 className="w-4 h-4" /> חבר בורסה</PrimaryButton>
+                <PrimaryButton onClick={connect}><Link2 className="w-4 h-4" /> חבר בורסה או ברוקר</PrimaryButton>
                 <SecondaryButton onClick={logTrade}><PenLine className="w-4 h-4" /> רשום עסקה ידנית</SecondaryButton>
               </>
             ) : (

@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, Plus } from 'lucide-react';
 import Card from '../shared/Card';
 import ExchangeLogo from '../shared/ExchangeLogo';
 import { TERMINAL_EXCHANGES, EXCHANGE_LABELS, fmtUsd } from '../../utils/terminal';
@@ -11,6 +11,8 @@ import { TERMINAL_EXCHANGES, EXCHANGE_LABELS, fmtUsd } from '../../utils/termina
 const EXCHANGE_TAB = '/journal?tab=exchange';
 // What can connect today, shown as logos so the offer is concrete.
 const SUPPORTED = [...TERMINAL_EXCHANGES, 'interactivebrokers'];
+// Brokers without an API (Colmex Pro, Meitav and others) come in by CSV.
+const CSV_NOTE = 'ברוקר ישראלי כמו Colmex Pro או מיטב? מוסיפים עסקאות בייבוא CSV מהגדרות היומן.';
 
 function LogoTile({ exchange }) {
   return (
@@ -54,7 +56,32 @@ function ConnectedRow({ venues, total, problem, hidden, onOpen }) {
           <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
       </div>
+      <MoreVenues connected={venues} onOpen={onOpen} />
     </Card>
+  );
+}
+
+// A connected account still sees that more exchanges and brokers can join,
+// with the ones it has not connected yet.
+function MoreVenues({ connected, onOpen }) {
+  const rest = SUPPORTED.filter((ex) => !connected.includes(ex));
+  return (
+    <div data-testid="home-connect-more" className="mt-2.5 pt-2.5 border-t border-border-primary flex flex-col sm:flex-row sm:items-center gap-2.5">
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-semibold text-text-primary">אפשר לחבר עוד בורסות וברוקרים</p>
+        {rest.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 mt-1.5" aria-label="בורסות וברוקרים שאפשר לחבר">
+            {rest.map((ex) => <LogoTile key={ex} exchange={ex} />)}
+          </div>
+        )}
+        <p className="text-[11px] text-text-muted mt-1.5">{CSV_NOTE}</p>
+      </div>
+      <button type="button" onClick={onOpen}
+        className="h-9 shrink-0 px-3 inline-flex items-center justify-center gap-1.5 rounded-xl border border-accent-primary/40 bg-accent-primary/10 text-xs font-bold text-accent-hover hover:bg-accent-primary/20 cursor-pointer">
+        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+        חבר בורסה או ברוקר
+      </button>
+    </div>
   );
 }
 
@@ -63,15 +90,16 @@ function ConnectRow({ onOpen }) {
     <Card data-testid="home-exchange-row" data-state="disconnected" className="rounded-2xl p-3.5 md:px-4 md:py-3.5 mb-4">
       <div data-testid="home-connect-nudge" className="flex flex-col sm:flex-row sm:items-center gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-bold text-text-primary">חבר בורסה, והעסקאות שלך ייובאו ליומן</p>
+          <p className="text-sm font-bold text-text-primary">חבר בורסה או ברוקר, והעסקאות שלך ייובאו ליומן</p>
           <p className="text-xs text-text-secondary mt-0.5">חיבור לקריאה בלבד מוסיף יתרה חיה ופוזיציות פתוחות. אי אפשר לסחור או למשוך דרכו.</p>
-          <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 mt-2.5" aria-label="בורסות שאפשר לחבר">
+          <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 mt-2.5" aria-label="בורסות וברוקרים שאפשר לחבר">
             {SUPPORTED.map((ex) => <LogoTile key={ex} exchange={ex} />)}
           </div>
+          <p className="text-[11px] text-text-muted mt-2">{CSV_NOTE}</p>
         </div>
         <button type="button" onClick={onOpen}
           className="h-10 px-4 rounded-xl bg-accent-primary text-sm font-bold shrink-0 cursor-pointer">
-          חבר בורסה
+          חבר בורסה או ברוקר
         </button>
       </div>
     </Card>
