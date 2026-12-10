@@ -340,6 +340,23 @@ describe('landing page', () => {
     expect(text()).toContain('לפי נכס');
   });
 
+  it('names the metrics the way the stats screen does, with one breakdown order', () => {
+    const metrics = LANDING_FEATURES.find((f) => f.title === 'מדדים ונתונים');
+    expect(metrics).toBeTruthy();
+    expect(LANDING_FEATURES.some((f) => f.title === 'מדדים ופילוחים')).toBe(false);
+    // Same labels as the stats screen shown in the first showcase.
+    expect(metrics.text).toContain('מקדם רווח');
+    expect(metrics.text).toContain('ירידה מקסימלית');
+    expect(LANDING_SHOWCASE[0].text).toContain('מקדם רווח');
+    expect(LANDING_SHOWCASE[0].text).toContain('ירידה מקסימלית');
+    const all = [...LANDING_FEATURES, ...LANDING_STEPS, ...LANDING_SHOWCASE].map((x) => x.text).join(' ');
+    for (const word of ['פקטור רווח', 'דראודאון', 'פילוח']) expect(all).not.toContain(word);
+    // Every breakdown list uses the same order.
+    const order = 'לפי נכס, אסטרטגיה, סשן וכיוון';
+    expect(metrics.text).toContain(order);
+    expect(LANDING_STEPS[2].text).toContain(order);
+  });
+
   it('drops the slogan headlines and the motivational closer', async () => {
     await render(null, '/welcome');
     for (const old of [
