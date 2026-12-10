@@ -317,6 +317,16 @@ describe('landing page', () => {
     expect(chips.at(-1).textContent).toContain('CSV');
   });
 
+  it('shows Interactive Brokers as a sync, not a file import', async () => {
+    await render(null, '/welcome');
+    const ibkr = [...el.querySelectorAll('[data-testid="connection-chip"]')]
+      .find((chip) => chip.textContent.includes('Interactive Brokers'));
+    expect(ibkr.textContent).toContain('סנכרון');
+    expect(ibkr.textContent).not.toContain('XML');
+    expect(text()).not.toContain('מקובץ של MetaTrader או Interactive Brokers');
+    expect(text()).toContain('לחיצה על סנכרון מביאה את השנה האחרונה');
+  });
+
   it('has an FAQ with the first answer open', async () => {
     await render(null, '/welcome');
     const items = [...el.querySelectorAll('#faq details')];
