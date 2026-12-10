@@ -224,7 +224,7 @@ export default function DemoPage() {
 
         <section className="mt-16 text-center">
           <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight">עכשיו עם העסקאות שלך.</h2>
-          <p className="mt-3 text-text-secondary">פתיחת חשבון בחינם, וייבוא מהבורסה או <span className="whitespace-nowrap">מ-{'\u200F'}MetaTrader</span> בכמה דקות.</p>
+          <p className="mt-3 text-text-secondary">פתיחת חשבון בחינם.</p>
           <Link
             to="/login?mode=register"
             className="inline-block mt-7 px-7 py-3 rounded-full bg-accent-muted text-white font-medium hover:opacity-90 transition-opacity"

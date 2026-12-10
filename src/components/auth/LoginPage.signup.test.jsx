@@ -56,6 +56,22 @@ describe('signup value line', () => {
     el.remove();
   });
 
+  it('calls TradeOS a trading journal, with no credit-card line and no long dashes', async () => {
+    const { cleanup } = await mount();
+    // Login mode keeps its subtitle.
+    expect(document.body.textContent).toContain('התחבר כדי להמשיך ליומן המסחר שלך');
+    const register = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'הרשמה');
+    await act(async () => { register.click(); });
+    const body = document.body.textContent;
+    expect(body).toContain('פתיחת חשבון');
+    expect(body).toContain('יומן מסחר');
+    expect(body).not.toContain('מערכת ההפעלה');
+    expect(body).not.toContain('כרטיס אשראי');
+    expect(body).not.toContain('לוקח פחות מדקה');
+    expect(body).not.toMatch(/[\u2013\u2014]/);
+    await cleanup();
+  });
+
   async function mount() {
     const el = document.createElement('div');
     document.body.appendChild(el);

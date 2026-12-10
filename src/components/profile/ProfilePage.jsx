@@ -317,7 +317,7 @@ export default function ProfilePage() {
       try {
         await navigator.share({
           title: 'TradeOS',
-          text: 'מערכת הפעלה למסחר - יומן מסחר, בקטסטינג, DCA ועוד',
+          text: 'יומן מסחר בעברית, עם בקטסטינג, DCA ועוד',
           url: APP_URL,
         });
       } catch {

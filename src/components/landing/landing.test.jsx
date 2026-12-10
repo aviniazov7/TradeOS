@@ -87,34 +87,61 @@ describe('landing page', () => {
       expect(coach.querySelector('[data-testid="coach-question"]').textContent).toBe('איפה אני מפסיד הכי הרבה?');
       expect(coach.querySelector('[data-testid="coach-answer"]').textContent).toContain('עסקאות');
       expect(coach.querySelector('[data-testid="coach-chart"]')).toBeTruthy();
-      const chips = [...coach.querySelectorAll('button[aria-pressed]')];
-      expect(chips).toHaveLength(3);
-      await act(async () => { chips[2].click(); });
-      expect(chips[2].getAttribute('aria-pressed')).toBe('true');
-      expect(coach.querySelector('[data-testid="coach-question"]').textContent).toBe('איזו אסטרטגיה מצליחה?');
+      // No ready-made question buttons; the chat box waits with its placeholder.
+      expect(coach.querySelectorAll('button')).toHaveLength(0);
+      expect(coach.querySelector('[data-testid="coach-draft"]').textContent).toBe('שאל את TradeAI…');
+      expect(coach.querySelector('[data-testid="coach-composer"]').closest('[aria-hidden="true"]')).toBeTruthy();
     } finally {
       window.matchMedia = mm;
     }
   });
 
-  it('types the answer out and moves to the next prompt on its own', async () => {
+  it('types the question into the chat box, sends it, types the answer, then the next question', async () => {
     vi.useFakeTimers();
     const io = globalThis.IntersectionObserver;
     delete globalThis.IntersectionObserver;
+    // Each step is its own timer set after a render, so advance in small steps.
+    const tick = async (ms) => { for (let t = 0; t < ms; t += 20) await act(async () => { vi.advanceTimersByTime(20); }); };
+    // Advance until a condition holds, at most `max` ms; returns the ms spent.
+    const until = async (cond, max) => {
+      let t = 0;
+      while (!cond() && t < max) { await act(async () => { vi.advanceTimersByTime(20); }); t += 20; }
+      expect(cond()).toBe(true);
+      return t;
+    };
+    const q = (sel) => coach.querySelector(`[data-testid="${sel}"]`);
+    let coach;
     try {
       await render(null, '/welcome');
-      const coach = el.querySelector('[data-testid="coach-demo"]');
-      expect(coach.querySelector('[data-testid="coach-question"]').textContent).toBe('איפה אני מפסיד הכי הרבה?');
-      expect(coach.querySelector('[data-testid="coach-answer"]')).toBeNull();
-      await act(async () => { vi.advanceTimersByTime(700); });
-      expect(coach.querySelector('[data-testid="coach-thinking"]')).toBeTruthy();
-      await act(async () => { vi.advanceTimersByTime(1200); });
-      const partial = coach.querySelector('[data-testid="coach-answer"]').textContent.length;
-      for (let i = 0; i < 200; i++) await act(async () => { vi.advanceTimersByTime(20); });
-      expect(coach.querySelector('[data-testid="coach-answer"]').textContent.length).toBeGreaterThan(partial);
-      expect(coach.querySelector('[data-testid="coach-chart"]')).toBeTruthy();
-      await act(async () => { vi.advanceTimersByTime(4300); });
-      expect(coach.querySelector('[data-testid="coach-question"]').textContent).toBe('מה הנכס הכי רווחי שלי?');
+      coach = el.querySelector('[data-testid="coach-demo"]');
+      // Nothing is sent yet: an empty chat, and the box starts typing.
+      expect(q('coach-question')).toBeNull();
+      expect(q('coach-empty')).toBeTruthy();
+      await tick(300);
+      const draft = q('coach-draft').textContent;
+      expect(draft.length).toBeGreaterThan(0);
+      expect('איפה אני מפסיד הכי הרבה?'.startsWith(draft)).toBe(true);
+      expect(q('coach-question')).toBeNull();
+      // Typed in full, then sent: the bubble shows it and the box empties.
+      await tick(2000);
+      expect(q('coach-question').textContent).toBe('איפה אני מפסיד הכי הרבה?');
+      expect(q('coach-draft').textContent).toBe('שאל את TradeAI…');
+      expect(q('coach-empty')).toBeNull();
+      expect(q('coach-thinking')).toBeTruthy();
+      await tick(1200);
+      const partial = q('coach-answer').textContent.length;
+      await tick(4000);
+      expect(q('coach-answer').textContent.length).toBeGreaterThan(partial);
+      expect(q('coach-chart')).toBeTruthy();
+      // After a pause of about 4 seconds, the next question is typed into the box.
+      const paused = await until(() => !q('coach-question'), 8000);
+      await tick(200);
+      const next = q('coach-draft').textContent;
+      expect(next.length).toBeGreaterThan(0);
+      expect('מה הנכס הכי רווחי שלי?'.startsWith(next)).toBe(true);
+      await until(() => !!q('coach-question'), 3000);
+      expect(q('coach-question').textContent).toBe('מה הנכס הכי רווחי שלי?');
+      expect(paused).toBeGreaterThan(0);
     } finally {
       globalThis.IntersectionObserver = io;
       vi.useRealTimers();
@@ -352,6 +379,25 @@ describe('public demo', () => {
     expect(text()).toContain('לונג מול שורט');
     expect(el.querySelectorAll('section[aria-labelledby="recent-title"] li')).toHaveLength(8);
     expect(hrefs()).toContain('/login?mode=register');
+  });
+
+  it('has no long dashes and no credit-card line on the public pages', async () => {
+    await render(null, '/welcome');
+    expect(text()).not.toMatch(/[\u2013\u2014]/);
+    expect(LANDING_FAQ.map((f) => f.a).join(' ')).not.toContain('כרטיס אשראי');
+    expect(text()).not.toContain('מערכת ההפעלה');
+    await act(async () => { root.unmount(); });
+    el.remove();
+    await render(null, '/demo');
+    expect(text()).not.toMatch(/[\u2013\u2014]/);
+  });
+
+  it('invites the visitor to open an account, without the import line', async () => {
+    await render(null, '/demo');
+    const cta = [...el.querySelectorAll('section')].find((s) => s.textContent.includes('עכשיו עם העסקאות שלך.'));
+    expect(cta.querySelector('p').textContent).toBe('פתיחת חשבון בחינם.');
+    expect(cta.textContent).not.toContain('MetaTrader');
+    expect(cta.textContent).not.toContain('בכמה דקות');
   });
 
   it('shares the day/night choice with the landing page', async () => {

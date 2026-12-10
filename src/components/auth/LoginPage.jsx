@@ -17,7 +17,7 @@ import { releaseLoginCredentialFocus } from '../../utils/loginAutofillRelease';
 
 // One line under the sign-up title on a phone. The desktop panel already
 // carries the longer pitch; this is the only value line a 390px screen sees.
-export const SIGNUP_VALUE_LINE = 'יומן מסחר בעברית — חבר בורסה, עקוב אחרי כל עסקה, וקבל סוכן AI אישי.';
+export const SIGNUP_VALUE_LINE = 'יומן מסחר בעברית. חבר בורסה, עקוב אחרי כל עסקה, וקבל סוכן AI אישי.';
 
 // What the product does, in three lines — shown beside the form on wide screens.
 // The exchange line stays generic: auto-sync from the user's venues, plus a
@@ -226,7 +226,7 @@ export default function LoginPage() {
             <span className="text-gradient">שמכיר כל עסקה שלך</span>
           </h2>
           <p className="text-base text-text-secondary mt-4 leading-relaxed">
-            מתעדים, מודדים ומשתפרים — הכל במקום אחד, בעברית, מותאם לפיוצ׳רס.
+            מתעדים, מודדים ומשתפרים. הכל במקום אחד, בעברית, מותאם לפיוצ׳רס.
           </p>
           <div className="mt-8 rounded-2xl border border-border-primary bg-bg-primary/60 p-4">
             <CurveArt />
@@ -259,9 +259,8 @@ export default function LoginPage() {
           <div className="lg:hidden flex justify-center mb-8"><BrandMark size="lg" /></div>
 
           <h1 className="text-2xl font-extrabold text-text-primary">{isLogin ? 'ברוך שובך' : 'פתיחת חשבון'}</h1>
-          <p className="text-sm text-text-secondary mt-1.5">
-            {isLogin ? 'התחבר כדי להמשיך ליומן המסחר שלך' : 'חינם, בלי כרטיס אשראי. לוקח פחות מדקה.'}
-          </p>
+          {/* Sign-up has no subtitle; on phones the value line below says what TradeOS is. */}
+          {isLogin && <p className="text-sm text-text-secondary mt-1.5">התחבר כדי להמשיך ליומן המסחר שלך</p>}
           {!isLogin && (
             <p data-testid="signup-value" className="lg:hidden text-sm text-text-secondary mt-2 leading-relaxed">
               {SIGNUP_VALUE_LINE}
