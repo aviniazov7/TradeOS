@@ -3,7 +3,8 @@ import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import ExchangeLogo from '../shared/ExchangeLogo';
 import CoachDemo from './CoachDemo';
-import { BrowserFrame, LaptopFrame, PhoneFrame, PublicFooter, PublicNav } from './landingParts';
+import HeroShowcase from './HeroShowcase';
+import { BrowserFrame, PhoneFrame, PublicFooter, PublicNav } from './landingParts';
 import { themedShot, usePublicTheme } from './publicTheme';
 import {
   LANDING_CONNECTIONS, LANDING_FAQ, LANDING_FEATURES, LANDING_SHOWCASE, LANDING_STEPS,
@@ -11,8 +12,9 @@ import {
 
 // Public landing page (/welcome). Logged-out visitors to "/" land here.
 // The real app in a laptop, a phone and a browser window (screenshots of
-// real screens with the demo book), what connects, FAQ. Dark by default; the
-// nav button switches to day mode and the screenshots switch with it.
+// real screens with the demo book; the laptop grows as you scroll), what
+// connects, FAQ. Dark by default; the nav button switches to day mode and
+// the screenshots switch with it.
 
 const glassCard = {
   background: 'var(--lg-fill)',
@@ -97,13 +99,7 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <div className="relative max-w-5xl mx-auto px-6 sm:px-10 mt-14 sm:mt-16" aria-label="TradeOS במחשב ובטלפון">
-            <LaptopFrame src={shotSrc('/landing/stats-desktop.webp')} alt="מסך הסטטיסטיקה של TradeOS במחשב, עם נתוני דוגמה" />
-            {/* Overlaps the laptop's lower-left corner (the frame itself is position:relative). */}
-            <div className="absolute bottom-[3%] left-2 sm:left-4 w-[19%] min-w-[84px] max-w-[190px]" data-testid="hero-phone">
-              <PhoneFrame src={shotSrc('/landing/login-phone.webp')} alt="מסך הכניסה של TradeOS בטלפון" />
-            </div>
-          </div>
+          <HeroShowcase laptopSrc={shotSrc('/landing/stats-desktop.webp')} phoneSrc={shotSrc('/landing/login-phone.webp')} />
           <p className="mt-10 text-center text-xs text-text-muted">מסכים אמיתיים מתוך TradeOS, עם נתוני דוגמה.</p>
         </section>
 

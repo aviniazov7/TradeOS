@@ -198,6 +198,56 @@ describe('landing page', () => {
     for (const img of el.querySelectorAll('img')) expect(img.getAttribute('alt')).not.toBeNull();
   });
 
+  it('pins the laptop on scroll, starting tilted back and small', async () => {
+    await render(null, '/welcome');
+    const stage = el.querySelector('[data-testid="hero-stage"]');
+    expect(stage.dataset.motion).toBe('scroll');
+    expect(stage.firstElementChild.className).toContain('sticky');
+    const laptop = stage.querySelector('[aria-label="TradeOS במחשב ובטלפון"]');
+    expect(laptop.style.transform).toContain('rotateX(16deg)');
+    expect(laptop.style.transform).toContain('scale(0.86)');
+  });
+
+  it('straightens and grows the laptop as the page scrolls past it', async () => {
+    await render(null, '/welcome');
+    const stage = el.querySelector('[data-testid="hero-stage"]');
+    const laptop = stage.querySelector('[aria-label="TradeOS במחשב ובטלפון"]');
+    // Scrolled 3000px: the stage, 500px down at first, is now far above.
+    stage.getBoundingClientRect = () => ({ top: -2500, height: 1000 });
+    vi.stubGlobal('scrollY', 3000);
+    await act(async () => {
+      window.dispatchEvent(new Event('scroll'));
+      await new Promise((r) => requestAnimationFrame(r));
+    });
+    expect(laptop.style.transform).toContain('rotateX(0deg)');
+    expect(laptop.style.transform).not.toContain('scale(0.86)');
+  });
+
+  it('shows a still laptop when the visitor prefers reduced motion', async () => {
+    vi.stubGlobal('matchMedia', (q) => ({ matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} }));
+    await render(null, '/welcome');
+    const stage = el.querySelector('[data-testid="hero-stage"]');
+    expect(stage.dataset.motion).toBe('static');
+    expect(stage.firstElementChild.className).not.toContain('sticky');
+    expect(stage.querySelector('[aria-label="TradeOS במחשב ובטלפון"]').style.transform).toBe('');
+    window.dispatchEvent(new Event('scroll'));
+    expect(stage.querySelector('[aria-label="TradeOS במחשב ובטלפון"]').style.transform).toBe('');
+  });
+
+  it('draws iPhones: corners in proportion, a status bar and an island', async () => {
+    await render(null, '/welcome');
+    const phones = [...el.querySelectorAll('[data-testid="phone-frame"]')];
+    expect(phones).toHaveLength(3);
+    for (const phone of phones) {
+      // Fixed-pixel corners turned a small phone into a pill; the corners are
+      // percentages now (happy-dom drops elliptical radii, so check the classes).
+      const layers = [phone, ...phone.querySelectorAll('*')];
+      expect(layers.some((n) => /rounded-\[\d+px\]/.test(n.getAttribute('class') || ''))).toBe(false);
+      expect(phone.querySelector('[data-testid="phone-status-bar"]').textContent).toContain('9:41');
+      expect(phone.querySelector('.rounded-full.bg-black')).not.toBeNull();
+    }
+  });
+
   it('shows two same-size phones with different screens', async () => {
     await render(null, '/welcome');
     const phones = [...el.querySelectorAll('[data-testid="phone-pair"] [data-testid="phone-frame"]')];
