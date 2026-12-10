@@ -415,6 +415,14 @@ export const EXCHANGES = [
   { value: 'tradestation', label: 'TradeStation', domain: 'tradestation.com', type: 'broker' },
   { value: 'tdameritrade', label: 'TD Ameritrade', domain: 'tdameritrade.com', type: 'broker' },
   { value: 'charles_schwab', label: 'Charles Schwab', domain: 'schwab.com', type: 'broker' },
+  // Israeli brokers: a journal label and logo only, no import or sync yet.
+  // `aliases` lets the search find them by their Hebrew or English name.
+  { value: 'colmexpro', label: 'Colmex Pro', domain: 'colmexpro.com', type: 'broker', aliases: ['קולמקס'] },
+  { value: 'meitav', label: 'מיטב טרייד', domain: 'meitav.co.il', type: 'broker', aliases: ['Meitav'] },
+  { value: 'ibi', label: 'IBI טרייד', domain: 'ibi.co.il', type: 'broker', aliases: ['אי בי אי'] },
+  { value: 'psagot', label: 'פסגות טרייד', domain: 'psagot.co.il', type: 'broker', aliases: ['Psagot'] },
+  { value: 'excellence', label: 'אקסלנס טרייד', domain: 'excellence.co.il', type: 'broker', aliases: ['Excellence'] },
+  { value: 'interisrael', label: 'אינטראקטיב ישראל', domain: 'inter-il.com', type: 'broker', aliases: ['Interactive Israel'] },
   // תיקים ממומנים
   { value: 'apex', label: 'Apex Trader Funding', domain: 'apextraderfunding.com', type: 'prop' },
   { value: 'cryptofundtrader', label: 'Crypto Fund Trader', domain: 'cryptofundtrader.com', type: 'prop' },
