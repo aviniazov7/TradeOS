@@ -97,7 +97,9 @@ describe('HomeExchangeRow', () => {
     for (const [ex, name] of [['colmexpro', 'Colmex Pro'], ['meitav', 'מיטב טרייד'], ['ibi', 'IBI טרייד'], ['psagot', 'פסגות טרייד'], ['excellence', 'אקסלנס טרייד'], ['interisrael', 'אינטראקטיב ישראל']]) {
       const tile = il.querySelector(`[data-testid="home-exchange-logo-${ex}"]`);
       expect(tile).toBeTruthy();
-      expect(tile.querySelector('img')).toBeTruthy();
+      const img = tile.querySelector('img');
+      expect(img).toBeTruthy();
+      if (ex !== 'interisrael') expect(img.getAttribute('src')).toBe(`/logos/exchanges/${ex}.png`);
       expect(tile.textContent).toContain(name);
     }
     await act(async () => { button('לייבוא CSV').click(); });
@@ -108,6 +110,7 @@ describe('HomeExchangeRow', () => {
     await render({ connected: false });
     const ib = el.querySelector('[data-testid="home-exchange-logo-interactivebrokers"]');
     expect(ib.textContent).toContain('Interactive Brokers');
+    expect(ib.querySelector('img').getAttribute('src')).toBe('/logos/exchanges/interactivebrokers.png');
     expect(ib.querySelector('span').className).toContain('h-5 w-5');
     expect(ib.querySelector('span').className).not.toContain('w-9');
     const okx = el.querySelector('[data-testid="home-exchange-logo-okx"]');

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getExchangeLogo, EXCHANGES } from '../../utils/constants';
+import { getExchangeLogo, EXCHANGES, SQUARE_EXCHANGE_LOGOS } from '../../utils/constants';
 
 // The app defaults to dark and adds `light` on <html> for the light theme.
 function useLightTheme() {
@@ -42,11 +42,12 @@ export default function ExchangeLogo({ exchange, size = 'w-4 h-4', badge, theme 
     );
   }
 
+  // Bundled square app icons (brokers) get rounded corners like an app tile.
   const frame = remote
     ? (light
       ? 'rounded-md bg-black/[0.06] ring-1 ring-inset ring-black/10'
       : 'rounded-md bg-white/10 ring-1 ring-inset ring-white/15')
-    : '';
+    : (SQUARE_EXCHANGE_LOGOS.has(exchange) ? 'rounded-md' : '');
 
   return (
     <span className={`${size} ${frame} inline-flex items-center justify-center flex-shrink-0 overflow-hidden`}>

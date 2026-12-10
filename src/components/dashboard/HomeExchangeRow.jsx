@@ -3,7 +3,7 @@ import { ChevronLeft, Plus } from 'lucide-react';
 import Card from '../shared/Card';
 import ExchangeLogo from '../shared/ExchangeLogo';
 import { TERMINAL_EXCHANGES, EXCHANGE_LABELS, fmtUsd } from '../../utils/terminal';
-import { EXCHANGES, getExchangeLogo } from '../../utils/constants';
+import { EXCHANGES, isSquareExchangeLogo } from '../../utils/constants';
 
 // Exchange connection lives in the journal's "בורסה" tab, which people did not
 // find. This row puts it on the home page: the live status when connected, and
@@ -18,11 +18,11 @@ const ISRAELI_BROKERS = ['colmexpro', 'meitav', 'ibi', 'psagot', 'excellence', '
 const CSV_SETTINGS = '/journal?settings=1';
 const labelOf = (ex) => EXCHANGE_LABELS[ex] || EXCHANGES.find((e) => e.value === ex)?.label || ex;
 
-// Bundled marks are wordmarks and get a wide box. A site favicon (Interactive
-// Brokers, the Israeli brokers) is square: in the wide box it stretched into a
-// pill, so it gets a square box and its name beside it.
+// Exchange marks are wordmarks and get a wide box. Broker icons (Interactive
+// Brokers, the Israeli brokers) are square: in the wide box they stretched
+// into a pill, so they get a square box and their name beside them.
 function LogoTile({ exchange }) {
-  const favicon = /^https?:/i.test(getExchangeLogo(exchange) || '');
+  const favicon = isSquareExchangeLogo(exchange);
   return (
     <span title={labelOf(exchange)} className="h-8 px-1 sm:px-1.5 gap-1.5 rounded-xl border border-border-primary bg-bg-tertiary inline-flex items-center justify-center shrink-0" data-testid={`home-exchange-logo-${exchange}`}>
       <ExchangeLogo exchange={exchange} size={favicon ? 'h-5 w-5' : 'h-4 w-9 sm:w-10'} />

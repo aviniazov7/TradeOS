@@ -1,6 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
-import { EXCHANGES, exchangeLabel, getExchangeLogo } from './constants';
+import { EXCHANGES, exchangeLabel, getExchangeLogo, isSquareExchangeLogo } from './constants';
 
 describe('getExchangeLogo', () => {
   it('does not request a favicon for the default broker id', () => {
@@ -84,5 +85,22 @@ describe('getExchangeLogo', () => {
     expect(dark).toContain('#FFFFFF');
     expect(light).toContain('#034854');
     expect(light).toContain('#e35728');
+  });
+});
+
+describe('bundled broker icons', () => {
+  const ids = ['interactivebrokers', 'colmexpro', 'meitav', 'ibi', 'psagot', 'excellence'];
+
+  it.each(ids)('%s uses a bundled square icon that exists', (id) => {
+    const src = getExchangeLogo(id);
+    expect(src).toBe(`/logos/exchanges/${id}.png`);
+    expect(existsSync(fileURLToPath(new URL(`../../public${src}`, import.meta.url)))).toBe(true);
+    expect(isSquareExchangeLogo(id)).toBe(true);
+  });
+
+  it('keeps wordmarks wide and favicons square', () => {
+    expect(isSquareExchangeLogo('okx')).toBe(false);
+    expect(isSquareExchangeLogo('bybit')).toBe(false);
+    expect(isSquareExchangeLogo('interisrael')).toBe(true);
   });
 });
