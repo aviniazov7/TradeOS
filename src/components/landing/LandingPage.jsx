@@ -40,7 +40,7 @@ function Glow({ className, color }) {
 function SectionTitle({ id, title, accent, sub }) {
   return (
     <div className="text-center max-w-2xl mx-auto">
-      <h2 id={id} className="text-3xl sm:text-5xl font-semibold tracking-tight leading-[1.1]">
+      <h2 id={id} className="text-3xl sm:text-5xl font-semibold tracking-tight leading-[1.1] text-balance">
         {title}
         {accent && <span className="text-accent-primary"> {accent}</span>}
       </h2>
@@ -60,7 +60,7 @@ export default function LandingPage() {
 
   useEffect(() => {
     const prev = document.title;
-    document.title = 'TradeOS - יומן מסחר חכם';
+    document.title = 'TradeOS - יומן מסחר בעברית';
     return () => { document.title = prev; };
   }, []);
 
@@ -84,14 +84,12 @@ export default function LandingPage() {
           <Glow className="w-[520px] h-[520px] top-40 -left-48 opacity-30" color="radial-gradient(circle, rgba(94,92,230,0.55), transparent 65%)" />
 
           <div className="relative max-w-6xl mx-auto px-4 sm:px-6 text-center">
-            <h1 className="text-4xl sm:text-6xl lg:text-7xl font-semibold tracking-tight leading-[1.05]">
-              כל עסקה. כל החלטה.
-              <br />
-              <span className="text-accent-primary">במקום אחד.</span>
+            <h1 className="text-4xl sm:text-6xl lg:text-7xl font-semibold tracking-tight leading-[1.05] text-balance">
+              יומן מסחר
+              <span className="block text-balance text-accent-primary">לקריפטו, פורקס, זהב ומדדים</span>
             </h1>
-            <p className="mt-6 text-lg sm:text-xl text-text-secondary max-w-2xl mx-auto leading-relaxed">
-              יומן מסחר בעברית שמחבר בין העסקאות שלך לבין מה שאפשר ללמוד מהן.
-              קריפטו, פורקס, זהב ומדדים.
+            <p className="mt-6 text-lg sm:text-xl text-text-secondary max-w-2xl mx-auto leading-relaxed text-pretty">
+              יומן מסחר בעברית שמרכז את העסקאות שלך ומראה מה באמת עובד: לפי נכס, אסטרטגיה, סשן וכיוון.
             </p>
             <div className="mt-9 flex flex-col sm:flex-row items-center justify-center gap-3">
               <Link to="/login?mode=register" className={`w-full sm:w-auto ${ctaPrimary}`}>התחל בחינם</Link>
@@ -105,7 +103,7 @@ export default function LandingPage() {
 
         {/* Inside the journal: tabs over a browser window */}
         <section id="inside" className="max-w-6xl mx-auto px-4 sm:px-6 mt-28 scroll-mt-24" aria-labelledby="inside-title">
-          <SectionTitle id="inside-title" title="אותן עסקאות." accent="מבט עמוק יותר." sub="מגלים דפוסים, חוזרים להחלטות ולומדים מהמספרים." />
+          <SectionTitle id="inside-title" title="שלושה מסכים שמראים את המסחר שלך מכל כיוון" sub="סטטיסטיקה מלאה, כל עסקה עם הנתונים שלה, ולוח שנה של ימי רווח והפסד." />
 
           <div className="mt-10 flex justify-center">
             <div className="inline-flex p-1 rounded-full border border-border-primary bg-bg-secondary" role="tablist" aria-label="מסכים">
@@ -137,10 +135,10 @@ export default function LandingPage() {
         <section className="max-w-6xl mx-auto px-4 sm:px-6 mt-28" aria-labelledby="phone-title">
           <div className="rounded-[32px] border border-border-primary p-8 sm:p-14 grid md:grid-cols-2 gap-10 items-center overflow-hidden relative" style={glassCard}>
             <div className="text-center md:text-right relative">
-              <h2 id="phone-title" className="text-3xl sm:text-5xl font-semibold tracking-tight leading-[1.1]">
-                גם בטלפון.
+              <h2 id="phone-title" className="text-3xl sm:text-5xl font-semibold tracking-tight leading-[1.1] text-balance">
+                עובד בטלפון,
                 <br />
-                <span className="text-text-secondary">בלי להתקין כלום.</span>
+                <span className="text-text-secondary">בלי התקנה</span>
               </h2>
               <p className="mt-4 text-lg text-text-secondary">
                 אותו יומן, אותם מספרים. עובד בדפדפן, ואפשר להוסיף אותו למסך הבית כמו אפליקציה.
@@ -156,7 +154,7 @@ export default function LandingPage() {
 
         {/* Connections */}
         <section id="connect" className="max-w-6xl mx-auto px-4 sm:px-6 mt-28 scroll-mt-24" aria-labelledby="connect-title">
-          <SectionTitle id="connect-title" title="העסקאות שלך כבר שם." accent="מביאים אותן לכאן." sub="חיבור לקריאה בלבד או ייבוא מקובץ. העסקאות שנסגרו נכנסות ליומן." />
+          <SectionTitle id="connect-title" title="איך העסקאות נכנסות ליומן" sub="חיבור לקריאה בלבד מייבא עסקאות של עד 90 ימים אחורה, ומציע כל עסקה חדשה לייבוא. מברוקר בלי חיבור מייבאים קובץ." />
           <ul className="mt-12 flex flex-wrap justify-center gap-3">
             {LANDING_CONNECTIONS.map((c) => (
               <li key={c.name} className="flex items-center gap-2.5 h-12 px-4 rounded-2xl border border-border-primary bg-bg-secondary" data-testid="connection-chip">
@@ -167,14 +165,14 @@ export default function LandingPage() {
             ))}
             <li className="flex items-center gap-2.5 h-12 px-4 rounded-2xl border border-dashed border-border-hover text-text-secondary" data-testid="connection-chip">
               <span className="font-medium">כל ברוקר אחר</span>
-              <span className="text-[11px] text-text-muted" dir="ltr">CSV</span>
+              <span className="text-[11px] text-text-muted px-2 py-0.5 rounded-full border border-border-primary">קובץ CSV</span>
             </li>
           </ul>
         </section>
 
         {/* Features */}
         <section className="max-w-6xl mx-auto px-4 sm:px-6 mt-28" aria-labelledby="features-title">
-          <SectionTitle id="features-title" title="כל מה שסוחר צריך." accent="בלי הרעש." />
+          <SectionTitle id="features-title" title="מה יש ביומן" />
           {/* Feature cards on the right, the TradeAI preview beside them. */}
           <div className="mt-12 grid lg:grid-cols-[1.35fr_1fr] gap-4 items-stretch">
             <div className="grid sm:grid-cols-2 gap-4">
@@ -191,7 +189,7 @@ export default function LandingPage() {
 
         {/* How it works */}
         <section className="max-w-6xl mx-auto px-4 sm:px-6 mt-28" aria-labelledby="steps-title">
-          <SectionTitle id="steps-title" title="שלושה צעדים." />
+          <SectionTitle id="steps-title" title="איך מתחילים" />
           <ol className="mt-12 grid sm:grid-cols-3 gap-8">
             {LANDING_STEPS.map((s, i) => (
               <li key={s.title} className="text-center sm:text-right">
@@ -206,10 +204,8 @@ export default function LandingPage() {
         {/* FAQ */}
         <section id="faq" className="max-w-6xl mx-auto px-4 sm:px-6 mt-28 scroll-mt-24 grid lg:grid-cols-[1fr_1.6fr] gap-10" aria-labelledby="faq-title">
           <div className="text-center lg:text-right">
-            <h2 id="faq-title" className="text-3xl sm:text-5xl font-semibold tracking-tight leading-[1.1]">
-              שאלות טובות.
-              <br />
-              <span className="text-accent-primary">תשובות ישרות.</span>
+            <h2 id="faq-title" className="text-3xl sm:text-5xl font-semibold tracking-tight leading-[1.1] text-balance">
+              שאלות נפוצות
             </h2>
           </div>
           <div className="rounded-[24px] border border-border-primary bg-bg-secondary px-5 sm:px-7">
@@ -237,12 +233,11 @@ export default function LandingPage() {
           <div className="relative rounded-[32px] border border-border-primary p-8 sm:p-14 overflow-hidden grid md:grid-cols-2 gap-10 items-center" style={glassCard}>
             <Glow className="w-[460px] h-[460px] -bottom-48 -left-24 opacity-40" color="radial-gradient(circle, rgba(0,113,227,0.6), transparent 65%)" />
             <div className="relative text-center md:text-right">
-              <h2 className="text-3xl sm:text-5xl font-semibold tracking-tight leading-[1.1]">
-                המסחר שלך.
-                <br />
-                <span className="text-accent-primary">ברור יותר.</span>
+              <h2 className="text-3xl sm:text-5xl font-semibold tracking-tight leading-[1.1] text-balance">
+                פותחים יומן
+                <span className="block text-balance text-accent-primary">ורואים את המספרים שלך</span>
               </h2>
-              <p className="mt-4 text-text-secondary text-lg">העסקה הבאה היא עוד הזדמנות ללמוד. מתחילים בחינם.</p>
+              <p className="mt-4 text-text-secondary text-lg">חינם. חיבור לבורסה או ייבוא קובץ בכמה דקות.</p>
               <div className="mt-8 flex flex-col sm:flex-row items-center md:items-start justify-center md:justify-start gap-3">
                 <Link to="/login?mode=register" className={`w-full sm:w-auto ${ctaPrimary}`}>פתח חשבון</Link>
                 <Link to="/login" className="w-full sm:w-auto px-5 py-3 text-text-secondary hover:text-text-primary text-center">כבר יש לך חשבון? התחברות</Link>
