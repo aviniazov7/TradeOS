@@ -33,7 +33,7 @@ const JOURNAL_TABS = [
   { id: 'trades', label: 'עסקאות', mobileLabel: 'עסקאות', count: 113 },
   { id: 'exchange', label: 'בורסה', mobileLabel: 'בורסה' },
   { id: 'analytics', label: 'אנליטיקה', mobileLabel: 'אנליטיקה' },
-  { id: 'calendar', label: 'יומן חודשי', mobileLabel: 'יומן' },
+  { id: 'calendar', label: 'לוח שנה', mobileLabel: 'לוח שנה' },
 ];
 
 function shell(node) {
@@ -147,7 +147,7 @@ describe('mobile chrome', () => {
     expect(list.className).not.toContain('flex-nowrap');
     expect(list.className).not.toContain('grid-cols-6');
     const tabs = [...phone.querySelectorAll('[role="tab"]')];
-    expect(tabs.map((t) => t.textContent.replace(/\s+/g, ''))).toEqual(['עסקאות113', 'בורסה', 'אנליטיקה', 'יומן']);
+    expect(tabs.map((t) => t.textContent.replace(/\s+/g, ''))).toEqual(['עסקאות113', 'בורסה', 'אנליטיקה', 'לוחשנה']);
     tabs.forEach((tab) => {
       expect(tab.className).not.toContain('col-span-');
       expect(tab.className).toContain('h-7');
@@ -164,7 +164,7 @@ describe('mobile chrome', () => {
     expect(desktop).toBeTruthy();
     expect(phone.contains(desktop)).toBe(false);
     expect([...desktop.querySelectorAll('[role="tab"]')].map((t) => t.textContent.replace(/\s+/g, ' ').trim())).toEqual([
-      'עסקאות113', 'בורסה', 'אנליטיקה', 'יומן חודשי',
+      'עסקאות113', 'בורסה', 'אנליטיקה', 'לוח שנה',
     ]);
     await view.cleanup();
   });
@@ -184,12 +184,12 @@ describe('mobile chrome', () => {
     expect(list.className).not.toContain('grid-cols-6');
     const buttons = [...list.querySelectorAll('[role="tab"]')];
     expect(buttons.map((t) => t.textContent.replace(/\s+/g, ''))).toEqual([
-      'עסקאות113', 'אנליטיקה', 'יומן',
+      'עסקאות113', 'אנליטיקה', 'לוחשנה',
     ]);
     buttons.forEach((tab) => {
       expect(tab.className).not.toContain('col-span-');
     });
-    expect(list.querySelector('[aria-selected="true"]').textContent).toBe('יומן');
+    expect(list.querySelector('[aria-selected="true"]').textContent).toBe('לוח שנה');
     await view.cleanup();
   });
 

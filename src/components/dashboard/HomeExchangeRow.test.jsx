@@ -47,7 +47,7 @@ describe('HomeExchangeRow', () => {
     await render({ connected: false });
     const row = el.querySelector('[data-testid="home-exchange-row"]');
     expect(row.getAttribute('data-state')).toBe('disconnected');
-    expect(row.textContent).toContain('חבר בורסה, והעסקאות ייכנסו ליומן לבד');
+    expect(row.textContent).toContain('חבר בורסה, והעסקאות שלך ייובאו ליומן');
     expect(row.textContent).toContain('קריאה בלבד');
     for (const ex of ['bybit', 'okx', 'mexc', 'bitget', 'hyperliquid', 'interactivebrokers']) {
       expect(row.querySelector(`[data-testid="home-exchange-logo-${ex}"]`)).toBeTruthy();

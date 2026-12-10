@@ -69,7 +69,7 @@ describe('journal stats layout', () => {
     await click(short);
     expect(view.jump).toHaveBeenLastCalledWith({ direction: 'short' });
 
-    const heading = [...view.el.querySelectorAll('h3')].find((h) => h.textContent === 'ביצועים לפי זוג');
+    const heading = [...view.el.querySelectorAll('h3')].find((h) => h.textContent === 'ביצועים לפי נכס');
     const row = heading.parentElement.querySelector('tbody tr');
     expect(row.querySelector('[data-testid="coin"]')).toBeTruthy();
     await click(row);
