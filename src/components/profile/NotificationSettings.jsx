@@ -86,7 +86,7 @@ function ScheduleSection({ user }) {
       label: 'תנועת מחיר חריגה עם סיבה',
       Icon: Activity,
       hasTime: false,
-      hint: 'רק כשמחיר וווליום חורגים יחד ויש סיקור מאושש שמסביר — לא התראה על כל כותרת.',
+      hint: 'רק כשמחיר וווליום חורגים יחד ויש סיקור מאושש שמסביר, לא התראה על כל כותרת.',
     },
   ];
 
@@ -221,7 +221,7 @@ export default function NotificationSettings() {
         const reason = r.results?.[0]?.status
           ? `שגיאה ${r.results[0].status}${r.results[0].body ? `: ${r.results[0].body}` : ''}`
           : 'השליחה נכשלה';
-        toast.error(`רשום ${r.total} מכשירים אך השליחה נכשלה — ${reason}`);
+        toast.error(`רשום ${r.total} מכשירים אך השליחה נכשלה: ${reason}`);
       }
     } catch (e) {
       toast.error(e.message || 'שליחת הבדיקה נכשלה');
@@ -271,7 +271,7 @@ export default function NotificationSettings() {
             <div className="px-5 py-4 space-y-3 bg-bg-tertiary/50">
               {permission === 'denied' ? (
                 <p className="text-xs text-loss bg-loss/10 border border-loss/30 rounded-lg p-2">
-                  ההתראות חסומות בדפדפן. כדי להפעיל — אשר התראות עבור האתר בהגדרות הדפדפן/המכשיר.
+                  ההתראות חסומות בדפדפן. כדי להפעיל: אשר התראות עבור האתר בהגדרות הדפדפן/המכשיר.
                 </p>
               ) : (
                 <>

@@ -149,7 +149,7 @@ export default function JournalSettingsModal({ isOpen, onClose, onArchive, onImp
       toast.success('היומן עודכן');
       onClose();
     } catch (err) {
-      toast.error(err.code === 'permission-denied' ? 'אין הרשאה לעדכן' : 'שגיאה בעדכון היומן — נסה שוב');
+      toast.error(err.code === 'permission-denied' ? 'אין הרשאה לעדכן' : 'שגיאה בעדכון היומן. נסה שוב');
     } finally {
       setSaving(false);
     }
@@ -162,7 +162,7 @@ export default function JournalSettingsModal({ isOpen, onClose, onArchive, onImp
       setDeleteOpen(false);
       onClose();
     } catch (err) {
-      toast.error(err.code === 'permission-denied' ? 'אין הרשאה למחוק' : 'שגיאה במחיקת היומן — נסה שוב');
+      toast.error(err.code === 'permission-denied' ? 'אין הרשאה למחוק' : 'שגיאה במחיקת היומן. נסה שוב');
     }
   };
 
@@ -174,7 +174,7 @@ export default function JournalSettingsModal({ isOpen, onClose, onArchive, onImp
       onArchive?.(name);
       await archiveJournal(activeJournalId);
     } catch (err) {
-      toast.error(err.code === 'permission-denied' ? 'אין הרשאה' : 'שגיאה בהעברה לארכיון — נסה שוב');
+      toast.error(err.code === 'permission-denied' ? 'אין הרשאה' : 'שגיאה בהעברה לארכיון. נסה שוב');
     }
   };
 

@@ -139,7 +139,7 @@ export default function PsychologicalJourney() {
               column leaves an empty gap under it. */}
           <div className="grid gap-4 lg:grid-cols-2 items-stretch">
             <m.section variants={tileItem} className={`${panel} flex flex-col`} aria-label="פרופיל המדדים">
-              <PanelTitle icon={Radar} aside="0–100">פרופיל המדדים</PanelTitle>
+              <PanelTitle icon={Radar} aside="0-100">פרופיל המדדים</PanelTitle>
               <div className="flex-1 grid place-items-center">
                 <DimensionRadar dimensions={a.dimensions} />
               </div>

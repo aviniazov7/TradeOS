@@ -335,7 +335,7 @@ export function describeFinding(f) {
   const dir = f.changePct >= 0 ? 'עלה' : 'ירד';
   const head = `${f.ticker} ${dir} ${Math.abs(f.changePct)}% ${spanPhrase(f.windowMin)}, בווליום גבוה פי ${f.volumeX} מהרגיל`;
   if (!f.story) {
-    return `${head}. לא נמצא סיקור מאושש שמסביר את התנועה — ייתכן שהסיבה עדיין לא פורסמה.`;
+    return `${head}. לא נמצא סיקור מאושש שמסביר את התנועה, ייתכן שהסיבה עדיין לא פורסמה.`;
   }
   const when = f.story.ageMin === null ? '' : `, האחרון לפני ${f.story.ageMin} דקות`;
   const lead = f.cause === 'macro'

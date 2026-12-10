@@ -53,7 +53,7 @@ const EXPIRY_WARN_DAYS = 14;
 const PROBLEM_HELP = {
   key_expired: (ex) => `צור מפתח חדש ב-${ex.name}${ex.renewHint ? ` (או חדש את הקיים: ${ex.renewHint})` : ''} ועדכן אותו כאן.`,
   key_invalid: () => 'ייתכן שהמפתח נמחק בבורסה או הועתק לא במלואו. צור מפתח חדש ועדכן אותו כאן.',
-  ip_blocked: () => 'הסר את הגבלת ה-IP מהמפתח בבורסה — TradeOS מתחבר מכתובות משתנות — ועדכן כאן.',
+  ip_blocked: () => 'הסר את הגבלת ה-IP מהמפתח בבורסה (TradeOS מתחבר מכתובות משתנות) ועדכן כאן.',
   no_permission: () => 'ודא שלמפתח יש הרשאות קריאה לחשבון ולפקודות של Futures, ועדכן כאן.',
 };
 
@@ -153,7 +153,7 @@ function ConnectedCard({ exchange, balance, syncing, onSync, onEdit, onDisconnec
             {daysLeft <= 0 ? 'המפתח פג היום' : `המפתח יפוג בעוד ${daysLeft} ${daysLeft === 1 ? 'יום' : 'ימים'}`}{estimated ? ' (הערכה)' : ''}
           </p>
           <p className="text-[11px] text-text-secondary mt-1 leading-relaxed">
-            חדש אותו ב-{name}{exchange.renewHint ? ` (${exchange.renewHint})` : ''} — או צור מפתח חדש ועדכן כאן.
+            חדש אותו ב-{name}{exchange.renewHint ? ` (${exchange.renewHint})` : ''}, או צור מפתח חדש ועדכן כאן.
           </p>
           <button type="button" onClick={onRenewed}
             className="mt-2 h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold bg-breakeven/15 text-breakeven border border-breakeven/30 hover:bg-breakeven/25 transition-colors cursor-pointer">
@@ -337,13 +337,13 @@ export function ConnectDialog({ exchange, editing, data, saving, onUpdate, onSav
             <p className="text-xs text-text-secondary leading-relaxed">בלי מפתח API. אחרי הייבוא היומן יסומן כ-{name} והעסקאות ייכנסו אליו.</p>
           ) : (
             <>
-              {editing && !byAddress && <p className="text-xs text-text-muted">מטעמי אבטחה המפתחות הקיימים לא מוצגים — הזן מפתחות חדשים כדי להחליף אותם.</p>}
+              {editing && !byAddress && <p className="text-xs text-text-muted">מטעמי אבטחה המפתחות הקיימים לא מוצגים, הזן מפתחות חדשים כדי להחליף אותם.</p>}
 
               {byAddress ? (
                 <label className="block">
                   <span className="block text-[11px] text-text-muted mb-1">{addressField?.label || 'כתובת ארנק'}</span>
                   <SecretInput value={data?.address || ''} onChange={(v) => onUpdate('address', v)} placeholder={addressField?.placeholder || '0x…'} accent={accent} />
-                  {addressInvalid && <span className="block text-xs text-loss mt-1">כתובת לא תקינה — 0x ואחריו 40 תווים (0-9, a-f)</span>}
+                  {addressInvalid && <span className="block text-xs text-loss mt-1">כתובת לא תקינה: 0x ואחריו 40 תווים (0-9, a-f)</span>}
                 </label>
               ) : (
                 <>
@@ -369,7 +369,7 @@ export function ConnectDialog({ exchange, editing, data, saving, onUpdate, onSav
                 <Shield className="w-3.5 h-3.5 text-profit shrink-0 mt-0.5" />
                 <span>
                   {byAddress
-                    ? 'כתובת הארנק היא מידע ציבורי (לא סוד) ומאפשרת קריאה בלבד של העסקאות — אי אפשר לסחור או למשוך בעזרתה. היא נשמרת בהגדרות החשבון שלך.'
+                    ? 'כתובת הארנק היא מידע ציבורי (לא סוד) ומאפשרת קריאה בלבד של העסקאות, אי אפשר לסחור או למשוך בעזרתה. היא נשמרת בהגדרות החשבון שלך.'
                     : 'המפתחות נשמרים בשרת ולא נשארים בדפדפן. Read-Only בלבד, בלי הגבלת IP.'}
                 </span>
               </div>
@@ -608,11 +608,11 @@ export default function ExchangeSettings({ journalId: propJournalId, embedded = 
       const imported = results.filter((r) => r.status === 'fulfilled').length;
       const failed = results.length - imported;
       if (imported) toast.success(`יובאו ${imported} עסקאות ליומן`);
-      if (failed) toast.error(`לא יובאו ${failed} עסקאות — אפשר לסנכרן שוב מהכרטיס`);
+      if (failed) toast.error(`לא יובאו ${failed} עסקאות: אפשר לסנכרן שוב מהכרטיס`);
     } catch (err) {
       if (err?.reason) {
         setBalances((b) => ({ ...b, [id]: { problem: err.reason } }));
-        toast.error(`${err.message} — לחץ "עדכון מפתחות"`);
+        toast.error(`${err.message}. לחץ "עדכון מפתחות"`);
       } else {
         toast.error(`הבורסה חוברה, אבל הייבוא נכשל: ${err?.message || 'נסה לסנכרן מהכרטיס'}`);
       }
@@ -645,7 +645,7 @@ export default function ExchangeSettings({ journalId: propJournalId, embedded = 
     // Second gate behind the button's canSave check: never store OKX/Bitget
     // credentials without the passphrase — every later sync would fail auth.
     if (exDef?.extraField?.required && !(conf[extraKey] || '').trim()) {
-      toast.error(`חסר ${exDef.extraField.label} — חובה לחיבור ${exDef.name}`);
+      toast.error(`חסר ${exDef.extraField.label}, חובה לחיבור ${exDef.name}`);
       return;
     }
     setSaving(id);
@@ -711,7 +711,7 @@ export default function ExchangeSettings({ journalId: propJournalId, embedded = 
       await setUserSetting(user.uid, 'exchanges', newMarkers, false);
       setSavedExchanges(newMarkers);
       const ex = EXCHANGES.find((e) => e.id === id);
-      toast.success(`התזכורת אופסה — ${ex?.keyLifetimeDays || ''} יום מהיום`);
+      toast.success(`התזכורת אופסה: ${ex?.keyLifetimeDays || ''} יום מהיום`);
     } catch { toast.error('שגיאה בשמירה'); }
   };
 
@@ -732,7 +732,7 @@ export default function ExchangeSettings({ journalId: propJournalId, embedded = 
         const partial = outcome.partialError;
         if (partial.reason) {
           setBalances((b) => ({ ...b, [id]: { problem: partial.reason } }));
-          toast.error(`${partial.message} — לחץ "עדכון מפתחות"`);
+          toast.error(`${partial.message}. לחץ "עדכון מפתחות"`);
         } else {
           toast.error(`שגיאת סנכרון: ${partial.message}`);
         }
@@ -742,7 +742,7 @@ export default function ExchangeSettings({ journalId: propJournalId, embedded = 
       if (err.reason) {
         // Show the key problem on the card too, so the fix is one click away.
         setBalances((b) => ({ ...b, [id]: { problem: err.reason } }));
-        toast.error(`${err.message} — לחץ "עדכון מפתחות"`);
+        toast.error(`${err.message}. לחץ "עדכון מפתחות"`);
       } else {
         toast.error(`שגיאת סנכרון: ${err.message}`);
       }
@@ -787,7 +787,7 @@ export default function ExchangeSettings({ journalId: propJournalId, embedded = 
             when the compact connection bar is already on screen. */}
         {!bare && (
           <PageHeader as={embedded ? 'h2' : 'h1'} icon={Link2} title="חיבור בורסות"
-            subtitle="חבר את הבורסה שלך וייבא עסקאות ישירות ליומן — בלי להקליד אותן ידנית.">
+            subtitle="חבר את הבורסה שלך וייבא עסקאות ישירות ליומן, בלי להקליד אותן ידנית.">
             <div className="grid grid-cols-2 gap-2 md:gap-2.5 lg:w-[320px]">
               <StatTile inset icon={Link2} label="מחוברות" value={`${connectedCount}/${EXCHANGES.length}`}
                 sub={problemCount ? `${problemCount} ${problemCount === 1 ? 'דורשת' : 'דורשות'} טיפול` : (!isPremium ? `חינמי: עד ${FREE_LIMITS.exchanges}` : 'ללא הגבלה')}
@@ -824,7 +824,7 @@ export default function ExchangeSettings({ journalId: propJournalId, embedded = 
             <div className="rounded-xl border border-dashed border-border-primary px-5 py-8 text-center">
               <Link2 className="w-6 h-6 text-text-muted mx-auto mb-2" />
               <p className="text-sm font-medium text-text-primary">עוד לא חיברת בורסה</p>
-              <p className="text-xs text-text-muted mt-1">בחר בורסה מהרשימה למטה — העסקאות שלך ייובאו אוטומטית ליומן.</p>
+              <p className="text-xs text-text-muted mt-1">בחר בורסה מהרשימה למטה. העסקאות שלך ייובאו אוטומטית ליומן.</p>
             </div>
           )}
         </section>
@@ -860,7 +860,7 @@ export default function ExchangeSettings({ journalId: propJournalId, embedded = 
         {/* Security footer */}
         <div className="mt-8 flex items-center justify-center gap-2 text-[11px] text-text-muted text-center">
           <Shield className="w-3.5 h-3.5 text-profit shrink-0" />
-          המפתחות נשמרים בשרת ולא נשארים בדפדפן. מומלץ מפתח API לקריאה בלבד — ללא הרשאות מסחר או משיכה.
+          המפתחות נשמרים בשרת ולא נשארים בדפדפן. מומלץ מפתח API לקריאה בלבד, ללא הרשאות מסחר או משיכה.
         </div>
       </m.div>
 

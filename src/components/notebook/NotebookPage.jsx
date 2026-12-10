@@ -269,7 +269,7 @@ export default function NotebookPage({
 
       {demo && (
         <p data-testid="notebook-demo-flag" role="status" className="mb-4 rounded-xl border border-breakeven/30 bg-breakeven/10 px-3.5 py-3 text-sm text-text-primary leading-relaxed">
-          מצב דמו. אלה רשומות לדוגמה על המסך בלבד — הן לא נשמרות בחשבון.
+          מצב דמו. אלה רשומות לדוגמה על המסך בלבד. הן לא נשמרות בחשבון.
         </p>
       )}
 

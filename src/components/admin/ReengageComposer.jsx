@@ -144,7 +144,7 @@ export default function ReengageComposer({ recipients, onSent }) {
           if (n > 0) anySent = true;
           lines.push(n > 0
             ? `התראה לטלפון נשלחה ל-${n === 1 ? 'משתמש אחד' : `${n} משתמשים`}`
-            : single ? 'התראה לטלפון לא נשלחה — המשתמש לא אישר התראות' : 'התראה לטלפון לא נשלחה — אף אחד מהנמענים לא אישר התראות');
+            : single ? 'התראה לטלפון לא נשלחה, המשתמש לא אישר התראות' : 'התראה לטלפון לא נשלחה, אף אחד מהנמענים לא אישר התראות');
         } catch (e) { failed = true; lines.push(`ההתראה לא נשלחה: ${e.message}`); }
       }
       const mailTargets = targets.filter((t) => t.email && t.marketing);
@@ -266,7 +266,7 @@ export default function ReengageComposer({ recipients, onSent }) {
       <div className="flex gap-2">
         <button type="button" onClick={sendTest} disabled={!ready || !!sending}
           className="h-10 px-3 inline-flex items-center gap-1.5 rounded-lg border border-border-primary text-xs font-semibold text-text-secondary hover:bg-bg-tertiary transition-colors cursor-pointer disabled:opacity-40"
-          title="שולח קודם רק אליך — לבדוק איך זה נראה">
+          title="שולח קודם רק אליך, לבדוק איך זה נראה">
           {sending === 'test' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FlaskConical className="w-4 h-4" />}
           בדיקה אליי
         </button>

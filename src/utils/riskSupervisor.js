@@ -168,7 +168,7 @@ export function superviseRisk(trades, plan, { accountBalance = 0, now = new Date
       id: `off-plan-${rule.key}`,
       severity: 'warning',
       title: `${count(offenders.length, 'פוזיציה פתוחה אחת', 'פוזיציות פתוחות')} מחוץ ל${rule.label} של התוכנית`,
-      detail: 'לא בהכרח טעות, אבל זו לא העסקה שתכננת מראש — ולכן אין לך עליה סטטיסטיקה.',
+      detail: 'לא בהכרח טעות, אבל זו לא העסקה שתכננת מראש, ולכן אין לך עליה סטטיסטיקה.',
       evidence: [...new Set(offenders.map((t) => rule.valueOf(t)))],
     });
   }

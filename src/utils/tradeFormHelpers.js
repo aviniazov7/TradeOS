@@ -473,7 +473,7 @@ export function riskBudgetCheck(risk, { riskType, riskValue, currentBalance, bal
         missingBalance: true,
         limitLabel,
         severity: r > limit * 2 ? 'critical' : 'warning',
-        message: `סיכון $${r.toFixed(2)} — חורג מהמגבלה ($${riskValue})`,
+        message: `סיכון $${r.toFixed(2)}, חורג מהמגבלה ($${riskValue})`,
       };
     }
     return {
@@ -495,7 +495,7 @@ export function riskBudgetCheck(risk, { riskType, riskValue, currentBalance, bal
       limitLabel,
       severity: critical ? 'critical' : exceeds ? 'warning' : 'info',
       message: exceeds
-        ? `סיכון ${percent.toFixed(1)}% מהתיק — חורג מהמגבלה (${riskValue}%)`
+        ? `סיכון ${percent.toFixed(1)}% מהתיק: חורג מהמגבלה (${riskValue}%)`
         : `סיכון ${percent.toFixed(1)}% מהתיק`,
     };
   }
@@ -505,7 +505,7 @@ export function riskBudgetCheck(risk, { riskType, riskValue, currentBalance, bal
       exceeds: true,
       limitLabel,
       severity: r > limit * 2 ? 'critical' : 'warning',
-      message: `סיכון $${r.toFixed(2)} — חורג מהמגבלה ($${riskValue})`,
+      message: `סיכון $${r.toFixed(2)}, חורג מהמגבלה ($${riskValue})`,
     };
   }
   return null;

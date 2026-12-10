@@ -50,7 +50,7 @@ function AiDetails({ health, globalAi, aiStats, statsDays, setStatsDays, aiTest,
           <ul className="space-y-1">
             {(lastFail.fails || []).map((f, i) => (
               <li key={i} className="text-xs text-text-secondary">
-                <b className="text-text-primary" dir="ltr">{f.provider} · {f.model}</b> — {f.status}
+                <b className="text-text-primary" dir="ltr">{f.provider} · {f.model}</b>: {f.status}
                 {f.detail && <span className="block font-mono text-[11px] text-text-muted truncate" dir="ltr" title={f.detail}>{f.detail}</span>}
               </li>
             ))}
@@ -179,7 +179,7 @@ function ServiceDetails({ service, ...p }) {
   }
   return (
     <p className="text-sm text-text-secondary leading-relaxed">
-      {health.pushConfigured ? 'מפתחות ההתראות מוגדרים. כל משתמש שאישר התראות יקבל אותן.' : 'חסר VAPID_JWK ב-Worker — אי אפשר לשלוח התראות לטלפון.'}
+      {health.pushConfigured ? 'מפתחות ההתראות מוגדרים. כל משתמש שאישר התראות יקבל אותן.' : 'חסר VAPID_JWK ב-Worker: אי אפשר לשלוח התראות לטלפון.'}
     </p>
   );
 }

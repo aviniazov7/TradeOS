@@ -100,7 +100,7 @@ function PositionCard({ p }) {
       </div>
 
       {/* conviction = share of the wallet's live book in this one position */}
-      <div className="flex items-center gap-2 mt-2" title={`הפוזיציה הזו היא ${convPct}% מכל התיק של הארנק — נתח גדול = ביטחון גבוה`}>
+      <div className="flex items-center gap-2 mt-2" title={`הפוזיציה הזו היא ${convPct}% מכל התיק של הארנק, נתח גדול = ביטחון גבוה`}>
         <span className="text-[9px] text-text-muted shrink-0">נתח מהתיק</span>
         <div className="h-1.5 rounded-full bg-bg-tertiary overflow-hidden flex-1">
           <div className="h-full rounded-full bg-accent-primary" style={{ width: `${convPct}%` }} />

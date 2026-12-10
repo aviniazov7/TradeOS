@@ -90,7 +90,7 @@ export default function SmartConsensus() {
         <div className="flex items-center gap-1.5 min-w-0">
           <Gem className="w-3.5 h-3.5 text-accent-primary shrink-0" />
           <h2 className="text-sm font-bold text-text-primary shrink-0">לאן הכסף החכם זורם</h2>
-          <span className="text-[11px] text-text-muted truncate">— התיקים של {cohortSize} הארנקים המובילים, מאוחדים לתמונה אחת</span>
+          <span className="text-[11px] text-text-muted truncate">· התיקים של {cohortSize} הארנקים המובילים, מאוחדים לתמונה אחת</span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <div className="inline-flex bg-bg-secondary border border-border-primary rounded-lg p-0.5 gap-0.5">
@@ -146,7 +146,7 @@ export default function SmartConsensus() {
         <div className="flex flex-col items-center justify-center gap-2 py-12 rounded-2xl border border-dashed border-border-primary text-text-muted text-center px-6">
           <Gem className="w-7 h-7 opacity-60" />
           <span className="text-sm font-medium">אין כרגע פוזיציה שיותר מארנק חכם אחד מחזיק</span>
-          <span className="text-[11px] max-w-sm leading-relaxed">זה קורה כשהמובילים מפוזרים על שווקים שונים — סימן שאין כרגע הימור משותף ברור.</span>
+          <span className="text-[11px] max-w-sm leading-relaxed">זה קורה כשהמובילים מפוזרים על שווקים שונים, סימן שאין כרגע הימור משותף ברור.</span>
         </div>
       ) : (
         <m.div className="space-y-2" variants={staggerContainer} initial="initial" animate="animate">
@@ -159,7 +159,7 @@ export default function SmartConsensus() {
       )}
 
       <p className="text-[11px] text-text-muted leading-relaxed mt-4 px-1">
-        מחושב מהפוזיציות הפתוחות של {cohortSize} הארנקים הרווחיים ביותר (30 יום). פוזיציה נכנסת לרשימה כששני ארנקים או יותר מחזיקים אותה תוצאה — ריכוז של כסף חכם, לא המלצה.
+        מחושב מהפוזיציות הפתוחות של {cohortSize} הארנקים הרווחיים ביותר (30 יום). פוזיציה נכנסת לרשימה כששני ארנקים או יותר מחזיקים אותה תוצאה, ריכוז של כסף חכם, לא המלצה.
       </p>
     </div>
   );

@@ -108,7 +108,7 @@ export default function PortfolioPage() {
       <PageHeader
         icon={Briefcase}
         title={SCREEN_TITLE}
-        subtitle="ההחזקות שלך לטווח ארוך — ארנקים ותוכניות DCA"
+        subtitle="ההחזקות שלך לטווח ארוך: ארנקים ותוכניות DCA"
         tabs={{ tabs: PORTFOLIO_TABS, value: tab, onChange: setTab, layoutKey: 'portfolio-tab' }}
         actions={(
           <HeaderActions

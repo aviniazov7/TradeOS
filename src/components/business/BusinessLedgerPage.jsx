@@ -344,7 +344,7 @@ export default function BusinessLedgerPage({
 
       {demo && (
         <p data-testid="business-demo-flag" role="status" className="mb-3 rounded-xl border border-breakeven/30 bg-breakeven/10 px-3 py-2 text-[13px] text-text-primary leading-snug">
-          מצב דמו. אלה רשומות לדוגמה על המסך בלבד — הן לא נשמרות בחשבון.
+          מצב דמו. אלה רשומות לדוגמה על המסך בלבד. הן לא נשמרות בחשבון.
         </p>
       )}
 

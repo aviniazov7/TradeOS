@@ -193,7 +193,7 @@ export async function handleFxUsdIls(url, cors) {
     }
   });
   if (!Object.keys(rates).length) {
-    return json({ error: 'אין כרגע נתוני שער דולר — נסה שוב מאוחר יותר' }, 502);
+    return json({ error: 'אין כרגע נתוני שער דולר, נסה שוב מאוחר יותר' }, 502);
   }
   fallback.sort();
   const source = sources.size > 1 ? 'boi+yahoo' : [...sources][0];

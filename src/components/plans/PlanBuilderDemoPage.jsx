@@ -60,7 +60,7 @@ export default function PlanBuilderDemoPage() {
           onClose={() => setDraft(null)}
           onSave={async (data) => {
             const result = await saveBuiltPlan({ demo: true, addPlan: () => { throw new Error('demo must not write'); }, data });
-            if (!result.saved) setNotice('דמו – לא נשמר');
+            if (!result.saved) setNotice('דמו: לא נשמר');
           }}
         />
       </div>

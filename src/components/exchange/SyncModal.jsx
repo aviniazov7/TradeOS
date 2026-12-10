@@ -63,7 +63,7 @@ export function SyncModal({ exchange, trades, onClose, onImport, existingExterna
           <div className="flex items-center gap-3 min-w-0">
             <div className="text-right shrink-0">
               <p className="text-sm font-bold text-text-primary">עסקאות מ-{exchange}</p>
-              <p className="text-xs text-text-muted">{trades.length} נמצאו — בחר מה לייבא</p>
+              <p className="text-xs text-text-muted">{trades.length} נמצאו: בחר מה לייבא</p>
             </div>
             <div className="flex items-center gap-1.5 shrink-0" dir="ltr">
               <span className="text-xs text-text-muted">{selected.size}/{trades.length}</span>

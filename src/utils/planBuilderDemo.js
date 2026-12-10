@@ -4,7 +4,7 @@
 
 import { PLAN_BUILDER_DAILY_LIMIT, draftFromAnswers } from './planBuilderQuestions';
 
-export const PLAN_BUILDER_DEMO_BANNER = 'דמו – נתוני דמה';
+export const PLAN_BUILDER_DEMO_BANNER = 'דמו: נתוני דמה';
 
 export function planBuilderDemoEnabled(search = '', env = import.meta.env) {
   const buildAllows = env?.DEV === true || env?.VITE_PLAN_BUILDER_DEMO === '1';

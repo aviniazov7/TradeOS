@@ -266,8 +266,8 @@ export default function WhalesPage({ embedded = false }) {
   const net = flow.buys - flow.sells;
   const liqTotal = liqStats.long + liqStats.short;
   const liqLead = liqTotal === 0 ? null : liqStats.long >= liqStats.short
-    ? 'בעיקר לונגים — לחץ מכירה'
-    : 'בעיקר שורטים — דלק לעליות';
+    ? 'בעיקר לונגים: לחץ מכירה'
+    : 'בעיקר שורטים: דלק לעליות';
 
   return (
     <m.div
@@ -278,7 +278,7 @@ export default function WhalesPage({ embedded = false }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <LiveDot status={paused ? 'connecting' : status} />
-          <span className="text-sm text-text-secondary">עסקאות ענק, זרימת כסף גדול וחיסולים — ישירות מהשוק</span>
+          <span className="text-sm text-text-secondary">עסקאות ענק, זרימת כסף גדול וחיסולים, ישירות מהשוק</span>
         </div>
         <button
           onClick={() => setShowInfo((v) => !v)}
@@ -399,7 +399,7 @@ export default function WhalesPage({ embedded = false }) {
               !backfilled ? (
                 <div className="space-y-1.5 px-2 py-1">{[...Array(6)].map((_, i) => <div key={i} className="h-9 rounded-lg bg-bg-tertiary animate-pulse" />)}</div>
               ) : (
-                <div className="text-sm text-text-secondary py-10 text-center">אין כרגע עסקאות מעל {fmtUsd(threshold)} — נסה סף נמוך יותר.</div>
+                <div className="text-sm text-text-secondary py-10 text-center">אין כרגע עסקאות מעל {fmtUsd(threshold)}. נסה סף נמוך יותר.</div>
               )
             ) : visibleTrades.map((tr) => (
               <FeedRow

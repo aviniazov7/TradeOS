@@ -55,7 +55,7 @@ function JournalTile({ j, mask, onOpen }) {
   const pnlCls = j.pnl > 0 ? 'text-profit' : j.pnl < 0 ? 'text-loss' : 'text-text-secondary';
   let missingWhy = 'לא הוגדרה יתרה התחלתית ליומן';
   const venue = !isUnsetExchange(j.exchange);
-  if (j.problem) missingWhy = `${KEY_PROBLEM_TEXT[j.problem]} — עדכן בטאב בורסה`;
+  if (j.problem) missingWhy = `${KEY_PROBLEM_TEXT[j.problem]}. עדכן בטאב בורסה`;
   else if (venue && exchangeLabel(j.exchange)) missingWhy = `אין כרגע שווי חי מ-${exchangeLabel(j.exchange)}`;
   else if (venue) missingWhy = 'אין כרגע שווי חי מהבורסה';
   const venueName = exchangeLabel(j.exchange);
@@ -480,7 +480,7 @@ export default function Dashboard() {
             <span>{todayLabel()}</span>
           </div>
           <h1>{greetingFor(profile?.displayName || user?.displayName)}</h1>
-          <p className="masthead__sub">התיק שלך במבט אחד — ומה שווה לבדוק עכשיו.</p>
+          <p className="masthead__sub">התיק שלך במבט אחד, ומה שווה לבדוק עכשיו.</p>
         </div>
         <div className="masthead__actions">
           <button

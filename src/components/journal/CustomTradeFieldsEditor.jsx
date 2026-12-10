@@ -181,7 +181,7 @@ export function useCustomTradeFieldEditor({
         onKeyDown={onDraftKeyDown}
         className="w-full max-w-sm rounded-xl border border-border-primary bg-bg-tertiary p-3 space-y-2"
       >
-        <p className="text-[11px] text-text-muted leading-relaxed">למשל: סטאפ — Breakout / Pullback</p>
+        <p className="text-[11px] text-text-muted leading-relaxed">למשל: סטאפ (Breakout / Pullback)</p>
         <input
           ref={nameRef}
           value={draft.name}

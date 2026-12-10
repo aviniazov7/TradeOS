@@ -154,11 +154,11 @@ export default function AnalystInsights({ trades }) {
   const gaps = useMemo(() => {
     if (loading || loadError) return [];
     const rows = [...(audit?.notMeasurable || [])];
-    if (!plan) rows.push({ rule: 'תוכנית מסחר', reason: 'אין תוכנית פעילה — אין מול מה להשוות את העסקאות' });
+    if (!plan) rows.push({ rule: 'תוכנית מסחר', reason: 'אין תוכנית פעילה, אין מול מה להשוות את העסקאות' });
     if (!accountBalance) {
       rows.push({
         rule: 'יתרת החשבון',
-        reason: 'חבר את היומן לבורסה, או הזן יתרה התחלתית בהגדרות היומן — בלי אחד מהם אי אפשר לתרגם אחוזי סיכון לדולרים',
+        reason: 'חבר את היומן לבורסה, או הזן יתרה התחלתית בהגדרות היומן, בלי אחד מהם אי אפשר לתרגם אחוזי סיכון לדולרים',
       });
     }
     if (!psych) rows.push({ rule: 'יומן בוקר בימי מסחר', reason: 'בלי הצלבה של יומן ועסקאות אי אפשר למדוד את השפעת מצב הראש' });
@@ -177,7 +177,7 @@ export default function AnalystInsights({ trades }) {
         sub={balanceIsLive ? 'עכשיו · מול היתרה החיה בבורסה' : 'מצב הפוזיציות הפתוחות עכשיו'}
       >
         {loadError
-          ? <p className="text-[13px] text-text-secondary bg-bg-tertiary border border-border-primary rounded-2xl p-4">{loadError} רענן כדי לנסות שוב — עד אז אין כאן תשובה, לא &quot;הכול תקין&quot;.</p>
+          ? <p className="text-[13px] text-text-secondary bg-bg-tertiary border border-border-primary rounded-2xl p-4">{loadError} רענן כדי לנסות שוב. עד אז אין כאן תשובה, לא &quot;הכול תקין&quot;.</p>
           : <RiskSupervisor risk={risk} />}
       </Section>
 
@@ -219,7 +219,7 @@ export default function AnalystInsights({ trades }) {
             <ul className="px-4 pb-3 space-y-1.5">
               {gaps.map((g) => (
                 <li key={`${g.rule}-${g.reason}`} className="text-xs text-text-muted leading-relaxed">
-                  <span className="text-text-secondary font-semibold">{g.rule}</span> — {g.reason}
+                  <span className="text-text-secondary font-semibold">{g.rule}</span>: {g.reason}
                 </li>
               ))}
             </ul>

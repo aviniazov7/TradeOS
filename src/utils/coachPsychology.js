@@ -118,7 +118,7 @@ export function buildPsychologyStats(trades, morningEntries, eveningEntries, rou
     finding(
       discipline.avgPnlDelta > 0
         ? `בימים שדיווחת ביומן הערב שעמדת בתוכנית הרווחת ${usdAbs(discipline.avgPnlDelta)} יותר לעסקה מאשר בימים שדיווחת שסטית ממנה (${discipline.followedPlan.trades} מול ${discipline.brokePlan.trades} עסקאות).`
-        : `דווקא בימים שדיווחת ביומן הערב שסטית מהתוכנית התוצאה הייתה טובה יותר ב-${usdAbs(discipline.avgPnlDelta)} לעסקה — סימן שהתוכנית עצמה צריכה בדיקה, לא המשמעת.`,
+        : `דווקא בימים שדיווחת ביומן הערב שסטית מהתוכנית התוצאה הייתה טובה יותר ב-${usdAbs(discipline.avgPnlDelta)} לעסקה: סימן שהתוכנית עצמה צריכה בדיקה, לא המשמעת.`,
       discipline.avgPnlDelta, discipline.brokePlan.trades,
     );
   }
@@ -135,7 +135,7 @@ export function buildPsychologyStats(trades, morningEntries, eveningEntries, rou
     finding(
       topRoutine.avgPnlDelta > 0
         ? `הפעולה "${topRoutine.label}" לפני המסחר שווה לך ${usdAbs(topRoutine.avgPnlDelta)} לעסקה,${wrClause}.`
-        : `הפעולה "${topRoutine.label}" לא שיפרה את התוצאות שלך — בימים שדילגת עליה הרווח לעסקה היה גבוה ב-${usdAbs(topRoutine.avgPnlDelta)}.`,
+        : `הפעולה "${topRoutine.label}" לא שיפרה את התוצאות שלך, בימים שדילגת עליה הרווח לעסקה היה גבוה ב-${usdAbs(topRoutine.avgPnlDelta)}.`,
       topRoutine.avgPnlDelta, topRoutine.done.trades,
       topRoutine.avgPnlDelta > 0 ? 'gain' : 'cost',
     );

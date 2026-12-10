@@ -34,7 +34,7 @@ const DISCLAIMER = 'הדוח הוא כלי עזר בלבד ואינו ייעוץ
 const TRADES_PREVIEW = 30;
 
 const SOURCE_LABELS = {
-  boi: 'שער יציג — בנק ישראל',
+  boi: 'שער יציג: בנק ישראל',
   yahoo: 'שער חלופי (Yahoo)',
   'boi+yahoo': 'בנק ישראל + שער חלופי',
 };
@@ -329,7 +329,7 @@ export default function TaxReportPage() {
             className="w-28"
           />
         )}
-        subtitle="רווחי הון ממומשים בשקלים — סיכום שנתי לרואה החשבון"
+        subtitle="רווחי הון ממומשים בשקלים, סיכום שנתי לרואה החשבון"
         actions={(
           <>
             <button type="button" onClick={exportCsv} disabled={!canExport} className={headerIconBtn}
@@ -420,7 +420,7 @@ export default function TaxReportPage() {
                 </FitText>
                 <div className="relative text-xs text-text-muted mt-1">
                   {t.carryForwardLossIls > 0 ? (
-                    <>אין מס — הפסד להעברה לשנים הבאות: <span dir="ltr" className="num-mono text-text-secondary">{formatIls(t.carryForwardLossIls, { signed: false })}</span></>
+                    <>אין מס. הפסד להעברה לשנים הבאות: <span dir="ltr" className="num-mono text-text-secondary">{formatIls(t.carryForwardLossIls, { signed: false })}</span></>
                   ) : 'על הרווח הנטו החיובי, אחרי קיזוז הפסדים'}
                 </div>
               </Card>
@@ -453,7 +453,7 @@ export default function TaxReportPage() {
                 )}
                 {report.partial.count > 0 && (
                   <Notice tone="info">
-                    {report.partial.count} עסקאות פתוחות עם סגירה חלקית לא נכללו — לסגירות חלקיות אין תאריך, ולכן הן ייכללו בשנה שבה העסקה תיסגר.
+                    {report.partial.count} עסקאות פתוחות עם סגירה חלקית לא נכללו, לסגירות חלקיות אין תאריך, ולכן הן ייכללו בשנה שבה העסקה תיסגר.
                   </Notice>
                 )}
               </div>
@@ -467,7 +467,7 @@ export default function TaxReportPage() {
             <TradesTable rows={report.rows} />
 
             <p className="text-[11px] text-text-muted leading-relaxed px-1">
-              המרה לפי השער היציג של בנק ישראל ביום הסגירה (שעון ישראל), ואם אין שער לאותו יום — יום העסקים הקודם הקרוב.
+              המרה לפי השער היציג של בנק ישראל ביום הסגירה (שעון ישראל), ואם אין שער לאותו יום, יום העסקים הקודם הקרוב.
               עסקאות בבורסת ת״א (.TA) כבר בשקלים ואינן מומרות. הסכומים הם רווח/הפסד נטו אחרי עמלות כפי שנרשמו ביומן.
             </p>
           </>

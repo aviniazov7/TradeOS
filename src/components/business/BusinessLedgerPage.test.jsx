@@ -182,7 +182,7 @@ describe('הכנסות והוצאות', () => {
     expect(text()).toContain('FTMO 100K');
     expect(document.querySelector('[data-testid="business-chart"]').getAttribute('data-currency')).toBe('USD');
     const report = document.querySelector('[data-testid="business-report"]').textContent;
-    expect(report).toContain('הכנסות והוצאות — מרץ 2026');
+    expect(report).toContain('הכנסות והוצאות: מרץ 2026');
     expect(report).toContain('דולר (USD)');
     expect(report).toContain('שקל (ILS)');
     expect(report).not.toContain('294');

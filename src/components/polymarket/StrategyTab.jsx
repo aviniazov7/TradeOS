@@ -113,7 +113,7 @@ export default function StrategyTab({ smartCountByMarket = {}, smartLoading = fa
         <div className="flex items-center gap-1.5 min-w-0">
           <Compass className="w-3.5 h-3.5 text-accent-primary shrink-0" />
           <h2 className="text-sm font-bold text-text-primary shrink-0">האסטרטגיות שלי</h2>
-          <span className="text-[11px] text-text-muted truncate">— הגדר כללים פעם אחת, וסרוק איתם את כל השוק</span>
+          <span className="text-[11px] text-text-muted truncate">· הגדר כללים פעם אחת, וסרוק איתם את כל השוק</span>
         </div>
         <button onClick={() => { setEditing(null); setFormOpen(true); }}
           className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-primary text-bg-primary text-sm font-bold hover:bg-accent-hover transition cursor-pointer">
@@ -130,7 +130,7 @@ export default function StrategyTab({ smartCountByMarket = {}, smartLoading = fa
           <Target className="w-7 h-7 opacity-60" />
           <span className="text-sm font-medium">עדיין אין אסטרטגיה</span>
           <span className="text-[11px] max-w-sm text-center leading-relaxed">
-            בנה כלל אחד — באיזה טווח הסתברות אתה צד, מה רצפת הנזילות, וכמה זמן עד ההכרעה — והמערכת תסרוק איתו את כל השווקים החיים.
+            בנה כלל אחד: באיזה טווח הסתברות אתה צד, מה רצפת הנזילות, וכמה זמן עד ההכרעה, והמערכת תסרוק איתו את כל השווקים החיים.
           </span>
         </button>
       ) : (
@@ -165,7 +165,7 @@ export default function StrategyTab({ smartCountByMarket = {}, smartLoading = fa
             <div className="flex flex-col items-center justify-center gap-2 py-10 rounded-2xl border border-dashed border-border-primary text-text-muted text-center px-6">
               <Target className="w-7 h-7 opacity-60" />
               <span className="text-sm font-medium">אף שוק לא עומד בכללים כרגע</span>
-              <span className="text-[11px] max-w-sm leading-relaxed">זה תקין — אסטרטגיה טובה מסננת הרבה. נסה להרחיב את טווח ההסתברות, להוריד את רצפת הנזילות, או להאריך את חלון הזמן.</span>
+              <span className="text-[11px] max-w-sm leading-relaxed">זה תקין: אסטרטגיה טובה מסננת הרבה. נסה להרחיב את טווח ההסתברות, להוריד את רצפת הנזילות, או להאריך את חלון הזמן.</span>
             </div>
           ) : (
             <m.div className="space-y-2" variants={staggerContainer} initial="initial" animate="animate">

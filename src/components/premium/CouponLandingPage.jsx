@@ -84,7 +84,7 @@ export default function CouponLandingPage() {
                   <Check className="w-7 h-7 text-profit" />
                 </div>
                 <h1 className="text-xl font-bold text-text-primary">{done ? 'הקופון מומש! 🎉' : 'כבר יש לך Premium 👑'}</h1>
-                <p className="text-sm text-text-secondary mt-1">{done ? `קיבלת ${info?.days} ימי Premium. כל הפיצ'רים פתוחים.` : 'אין צורך לממש את הקופון — כל הפיצ\'רים כבר פתוחים אצלך.'}</p>
+                <p className="text-sm text-text-secondary mt-1">{done ? `קיבלת ${info?.days} ימי Premium. כל הפיצ'רים פתוחים.` : 'אין צורך לממש את הקופון, כל הפיצ\'רים כבר פתוחים אצלך.'}</p>
                 <button
                   onClick={() => navigate('/')}
                   className="mt-5 w-full py-3 rounded-xl bg-amber-500 text-bg-primary text-sm font-bold hover:bg-amber-400 transition-colors cursor-pointer"
@@ -118,7 +118,7 @@ export default function CouponLandingPage() {
                   </button>
                 )}
                 {!user && info.valid && (
-                  <p className="text-[11px] text-text-muted mt-2">צריך להתחבר כדי לממש — לוקח שניה.</p>
+                  <p className="text-[11px] text-text-muted mt-2">צריך להתחבר כדי לממש, לוקח שניה.</p>
                 )}
               </>
             )}
@@ -141,7 +141,7 @@ export default function CouponLandingPage() {
           </div>
         )}
 
-        <p className="text-center text-[11px] text-text-muted mt-4">TradeOS — יומן מסחר חכם</p>
+        <p className="text-center text-[11px] text-text-muted mt-4">TradeOS · יומן מסחר חכם</p>
       </m.div>
     </div>
   );
