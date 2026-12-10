@@ -149,6 +149,15 @@ describe('landing page', () => {
     expect(shotSrcs().some((s) => s.includes('-light'))).toBe(false);
   });
 
+  it('shows the day-mode exchange logos in day mode', async () => {
+    localStorage.setItem(PUBLIC_THEME_KEY, 'light');
+    await render(null, '/welcome');
+    const logo = (name) => [...el.querySelectorAll('[data-testid="connection-chip"]')]
+      .find((c) => c.textContent.includes(name)).querySelector('img').getAttribute('src');
+    expect(logo('OKX')).toBe('/logos/exchanges/okx-on-light.svg');
+    expect(logo('Bybit')).toBe('/logos/exchanges/bybit-on-light.png');
+  });
+
   it('opens in day mode when the visitor chose it before', async () => {
     localStorage.setItem(PUBLIC_THEME_KEY, 'light');
     await render(null, '/welcome');
@@ -214,6 +223,7 @@ describe('landing page', () => {
 
   it('lists every way to bring trades in, plus any broker by CSV', async () => {
     await render(null, '/welcome');
+    expect(LANDING_CONNECTIONS.map((c) => c.name)).toContain('Interactive Brokers');
     const chips = [...el.querySelectorAll('[data-testid="connection-chip"]')];
     expect(chips).toHaveLength(LANDING_CONNECTIONS.length + 1);
     for (const c of LANDING_CONNECTIONS) expect(text()).toContain(c.name);

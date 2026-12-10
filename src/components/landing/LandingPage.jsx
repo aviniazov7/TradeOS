@@ -164,7 +164,7 @@ export default function LandingPage() {
           <ul className="mt-12 flex flex-wrap justify-center gap-3">
             {LANDING_CONNECTIONS.map((c) => (
               <li key={c.name} className="flex items-center gap-2.5 h-12 px-4 rounded-2xl border border-border-primary bg-bg-secondary" data-testid="connection-chip">
-                {c.id && <ExchangeLogo exchange={c.id} size="w-6 h-6" />}
+                {c.id && <ExchangeLogo exchange={c.id} size="w-6 h-6" theme={theme} />}
                 <span className="font-medium" dir="ltr">{c.name}</span>
                 <span className="text-[11px] text-text-muted px-2 py-0.5 rounded-full border border-border-primary">{c.how}</span>
               </li>

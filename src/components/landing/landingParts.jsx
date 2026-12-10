@@ -125,15 +125,15 @@ export function LaptopFrame({ src, alt, className = '' }) {
   );
 }
 
-// A phone with rounded glass, a dynamic-island pill and a screenshot.
+// A phone with a thin bezel, a dynamic-island pill and a screenshot.
 export function PhoneFrame({ src, alt, className = '' }) {
   return (
     <div
-      className={`relative rounded-[42px] bg-[#0b0b0d] p-[3.5%] border border-white/15 shadow-[0_30px_60px_-20px_var(--frame-shadow)] ${className}`}
+      className={`relative rounded-[36px] bg-[#0b0b0d] p-[1.8%] border border-white/15 shadow-[0_30px_60px_-20px_var(--frame-shadow)] ${className}`}
       data-testid="phone-frame"
     >
-      <div className="absolute top-[2.6%] left-1/2 -translate-x-1/2 h-[3.2%] w-[30%] rounded-full bg-black z-10" aria-hidden="true" />
-      <div className="overflow-hidden rounded-[34px] bg-black aspect-[390/844]">
+      <div className="absolute top-[2.2%] left-1/2 -translate-x-1/2 h-[2.6%] w-[28%] rounded-full bg-black z-10" aria-hidden="true" />
+      <div className="overflow-hidden rounded-[32px] bg-black aspect-[390/844]">
         <img src={src} alt={alt} className="w-full h-full object-cover object-top" loading="lazy" decoding="async" />
       </div>
     </div>
