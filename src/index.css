@@ -807,12 +807,6 @@ input[type="number"] {
     bottom: calc(env(safe-area-inset-bottom, 0px) + 80px + var(--push-nudge-clearance, 4.75rem));
   }
 
-  /* The "connect exchange" chip hangs off the tab bar and shares the banner's
-     band. -2.75rem is its resting -top-11; the extra 0.5rem is air. */
-  html[data-push-nudge='open'] .mobile-connect-chip {
-    top: calc(-2.75rem - var(--push-nudge-clearance, 4.75rem) - 0.5rem);
-  }
-
   /* react-hot-toast sets an inline bottom on its container, so toasts landed
      on the tab bar (and on the banner while it is open). */
   .toast-clear-nav {
