@@ -190,6 +190,7 @@ Values are not in this repository. Set Worker secrets in the Cloudflare dashboar
 | `GEMINI_API_KEY` | Optional Gemini route (off unless `GEMINI_ENABLED` is true) |
 | `GMAIL_APP_PASSWORD` | Outbound SMTP |
 | `MORALIS_API_KEY` | Wallet lookups |
+| `SEC_CONTACT_EMAIL` | Contact address the Worker sends to SEC EDGAR in its User-Agent (`/insider/latest`). Without it the route answers 503 and the stocks view of "כסף גדול" shows the reason |
 | `VAPID_JWK` | Web Push |
 | `UNSUBSCRIBE_SECRET` | One-click email unsubscribe |
 | `MAIL_TO_ADMIN_OVERRIDE` | Optional admin mailbox override |
@@ -283,7 +284,7 @@ Notes from experience:
 
 | What | Where | Who changes it |
 |---|---|---|
-| Marketing version `APP_VERSION` (currently `2.4.1`) | `src/utils/constants.js` | **by hand**, only for a user-visible milestone — see [`docs/VERSIONING.md`](docs/VERSIONING.md) |
+| Marketing version `APP_VERSION` (currently `2.5.0`) | `src/utils/constants.js` | **by hand**, only for a user-visible milestone — see [`docs/VERSIONING.md`](docs/VERSIONING.md) |
 | Cache version `CACHE_NAME` (`tradeos-vN`) | `public/sw.js` | **automatically** on every push to `main` (`scripts/bump-version.mjs`) — never edit it |
 
 ### Silent updates
