@@ -75,6 +75,7 @@ async function render(props = {}) {
 }
 
 const button = (label) => [...el.querySelectorAll('button')].find((b) => b.textContent.trim() === label);
+const connectTile = () => el.querySelector('[data-testid="ibkr-connect"]');
 const click = async (node) => { await act(async () => { node.click(); }); };
 async function type(input, value) {
   const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
@@ -85,7 +86,7 @@ async function type(input, value) {
 }
 
 async function openFormAndFill(token = TOKEN, query = '987654') {
-  await click(button('חבר'));
+  await click(connectTile());
   await type(el.querySelector('input[name="ibkr-token"]'), token);
   await type(el.querySelector('input[name="ibkr-query"]'), query);
 }
@@ -94,7 +95,12 @@ describe('IbkrFlexCard', () => {
   it('offers to connect, with the Flex steps and a read-only note', async () => {
     await render();
     expect(el.textContent).toContain('Interactive Brokers');
-    await click(button('חבר'));
+    const tile = connectTile();
+    expect(tile.tagName).toBe('BUTTON');
+    expect(tile.textContent).toContain('חבר');
+    expect(tile.querySelector('img[alt="interactivebrokers"]')).toBeTruthy();
+    expect(el.textContent).not.toContain('IB' + 'Interactive');
+    await click(connectTile());
     const form = el.querySelector('[data-testid="ibkr-form"]');
     expect(form.textContent).toContain('Flex Queries');
     expect(form.textContent).toContain('Flex Web Service');
@@ -189,7 +195,7 @@ describe('IbkrFlexCard', () => {
     await render();
     await click(button('סנכרן'));
     expect(button('סנכרן')).toBeUndefined();
-    expect(button('חבר')).toBeTruthy();
+    expect(connectTile()).toBeTruthy();
   });
 
   it('asks for a journal before syncing', async () => {
@@ -206,6 +212,6 @@ describe('IbkrFlexCard', () => {
     await click(button('נתק'));
     await click(el.querySelector('[data-testid="confirm"]'));
     expect(svc.disconnectIbkrFlex).toHaveBeenCalledTimes(1);
-    expect(button('חבר')).toBeTruthy();
+    expect(connectTile()).toBeTruthy();
   });
 });
