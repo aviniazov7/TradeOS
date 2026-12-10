@@ -131,19 +131,6 @@ export function LaptopFrame({ src, alt, className = '' }) {
 // layers around it.
 const PHONE_RADIUS = { rim: '15% / 7.1%', body: '14.4% / 6.75%', screen: '13.3% / 6.15%' };
 
-// Side buttons as [top, height] in % of the phone's height.
-const PHONE_LEFT_BUTTONS = [[17, 4.2], [24.5, 7.6], [33.6, 7.6]];
-const PHONE_RIGHT_BUTTON = [27, 11.5];
-
-function PhoneButton({ side, at: [top, height] }) {
-  return (
-    <span
-      className={`absolute w-[1.3%] min-w-[2px] bg-[#2c2c30] ${side === 'left' ? 'right-full rounded-l-sm' : 'left-full rounded-r-sm'}`}
-      style={{ top: `${top}%`, height: `${height}%` }}
-    />
-  );
-}
-
 // The iPhone status bar: time beside the Dynamic Island, signal and battery
 // on the other side. Sized in container units so it scales with the phone.
 // Its background is the page's canvas colour, which is the screenshot's.
@@ -172,8 +159,8 @@ function PhoneStatusBar() {
 }
 
 // An iPhone: titanium rim, thin black bezel, status bar with the Dynamic
-// Island, side buttons. The screenshot sits below the status bar, so the
-// island never covers it.
+// Island, and no side buttons. The screenshot sits below the status bar, so
+// the island never covers it.
 export function PhoneFrame({ src, alt, className = '' }) {
   return (
     <div
@@ -184,10 +171,6 @@ export function PhoneFrame({ src, alt, className = '' }) {
       }}
       data-testid="phone-frame"
     >
-      <span aria-hidden="true">
-        {PHONE_LEFT_BUTTONS.map((at) => <PhoneButton key={at[0]} side="left" at={at} />)}
-        <PhoneButton side="right" at={PHONE_RIGHT_BUTTON} />
-      </span>
       <div className="bg-black p-[1.4%]" style={{ borderRadius: PHONE_RADIUS.body }}>
         <div className="@container relative overflow-hidden bg-bg-primary aspect-[390/844]" style={{ borderRadius: PHONE_RADIUS.screen }}>
           <img src={src} alt={alt} className="absolute inset-x-0 bottom-0 w-full h-[93.7%] object-cover object-top" loading="lazy" decoding="async" />

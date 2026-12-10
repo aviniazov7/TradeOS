@@ -234,7 +234,7 @@ describe('landing page', () => {
     expect(stage.querySelector('[aria-label="TradeOS במחשב ובטלפון"]').style.transform).toBe('');
   });
 
-  it('draws iPhones: corners in proportion, a status bar and an island', async () => {
+  it('draws iPhones: corners in proportion, a status bar, an island and no side buttons', async () => {
     await render(null, '/welcome');
     const phones = [...el.querySelectorAll('[data-testid="phone-frame"]')];
     expect(phones).toHaveLength(3);
@@ -245,6 +245,8 @@ describe('landing page', () => {
       expect(layers.some((n) => /rounded-\[\d+px\]/.test(n.getAttribute('class') || ''))).toBe(false);
       expect(phone.querySelector('[data-testid="phone-status-bar"]').textContent).toContain('9:41');
       expect(phone.querySelector('.rounded-full.bg-black')).not.toBeNull();
+      // Nothing sticks out of the frame's sides.
+      expect(phone.querySelector('.right-full, .left-full')).toBeNull();
     }
   });
 
