@@ -17,6 +17,7 @@ import {
   LANDING_CONNECTIONS, LANDING_FAQ, LANDING_FEATURES, LANDING_SHOWCASE, LANDING_STEPS,
 } from './landingContent';
 import DemoPage from './DemoPage';
+import { PUBLIC_THEME_KEY, themedShot } from './publicTheme';
 import ProtectedRoute from '../auth/ProtectedRoute';
 
 let root;
@@ -41,6 +42,9 @@ async function render(ui, path = '/') {
 
 const hrefs = () => [...el.querySelectorAll('a')].map((a) => a.getAttribute('href'));
 const text = () => el.textContent;
+const landingRoot = () => el.querySelector('[data-testid="landing-root"]');
+const themeButton = () => el.querySelector('[data-testid="theme-toggle"]');
+const shotSrcs = () => [...el.querySelectorAll('img[src^="/landing/"]')].map((i) => i.getAttribute('src'));
 
 beforeAll(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -50,6 +54,8 @@ afterEach(async () => {
   await act(async () => { root.unmount(); });
   el.remove();
   auth.value = { user: null, loading: false };
+  vi.unstubAllGlobals();
+  localStorage.removeItem(PUBLIC_THEME_KEY);
 });
 
 describe('landing page', () => {
@@ -115,9 +121,61 @@ describe('landing page', () => {
     }
   });
 
-  it('is always dark, whatever the app theme is', async () => {
+  it('starts dark, even when the app theme is light', async () => {
+    document.documentElement.classList.add('light');
+    try {
+      await render(null, '/welcome');
+      expect(landingRoot().getAttribute('data-theme')).toBe('dark');
+      expect(themeButton().getAttribute('aria-label')).toBe('מעבר למצב יום');
+      expect(shotSrcs().some((s) => s.includes('-light'))).toBe(false);
+    } finally {
+      document.documentElement.classList.remove('light');
+    }
+  });
+
+  it('switches to day mode from the nav, screenshots included, and remembers it', async () => {
     await render(null, '/welcome');
-    expect(el.querySelector('[dir="rtl"]').getAttribute('data-theme')).toBe('dark');
+    await act(async () => { themeButton().click(); });
+    expect(landingRoot().getAttribute('data-theme')).toBe('light');
+    expect(themeButton().getAttribute('aria-label')).toBe('מעבר למצב לילה');
+    expect(localStorage.getItem(PUBLIC_THEME_KEY)).toBe('light');
+    // Laptop, hero phone, browser window, two phones, two closing cards.
+    expect(shotSrcs()).toHaveLength(7);
+    expect(shotSrcs().every((s) => s.endsWith('-light.webp'))).toBe(true);
+
+    await act(async () => { themeButton().click(); });
+    expect(landingRoot().getAttribute('data-theme')).toBe('dark');
+    expect(localStorage.getItem(PUBLIC_THEME_KEY)).toBe('dark');
+    expect(shotSrcs().some((s) => s.includes('-light'))).toBe(false);
+  });
+
+  it('opens in day mode when the visitor chose it before', async () => {
+    localStorage.setItem(PUBLIC_THEME_KEY, 'light');
+    await render(null, '/welcome');
+    expect(landingRoot().getAttribute('data-theme')).toBe('light');
+    expect(el.querySelector('[data-testid="laptop-frame"] img').getAttribute('src')).toBe('/landing/stats-desktop-light.webp');
+    // The tabs keep the day-mode screenshot too.
+    await act(async () => { el.querySelectorAll('#inside [role="tab"]')[1].click(); });
+    expect(el.querySelector('[data-testid="browser-frame"] img').getAttribute('src'))
+      .toBe(themedShot(LANDING_SHOWCASE[1].src, 'light'));
+  });
+
+  it('still switches when storage is blocked, and starts dark', async () => {
+    const blocked = () => { throw new Error('blocked'); };
+    const getItem = vi.fn(blocked);
+    const setItem = vi.fn(blocked);
+    vi.stubGlobal('localStorage', { getItem, setItem, removeItem() {} });
+    await render(null, '/welcome');
+    expect(getItem).toHaveBeenCalledWith(PUBLIC_THEME_KEY);
+    expect(landingRoot().getAttribute('data-theme')).toBe('dark');
+    await act(async () => { themeButton().click(); });
+    expect(setItem).toHaveBeenCalledWith(PUBLIC_THEME_KEY, 'light');
+    expect(landingRoot().getAttribute('data-theme')).toBe('light');
+  });
+
+  it('maps each screenshot to its day-mode twin', () => {
+    expect(themedShot('/landing/stats-desktop.webp', 'light')).toBe('/landing/stats-desktop-light.webp');
+    expect(themedShot('/landing/stats-desktop.webp', 'dark')).toBe('/landing/stats-desktop.webp');
   });
 
   it('shows the app on a laptop with the login screen on a phone', async () => {
@@ -192,14 +250,19 @@ describe('landing page', () => {
     }
   });
 
-  it('ships every screenshot it shows', () => {
+  it('ships every screenshot it shows, in both themes', () => {
     const srcs = new Set([
       ...LANDING_SHOWCASE.map((s) => s.src),
       '/landing/login-phone.webp',
       '/landing/stats-phone.webp',
       '/landing/journal-phone.webp',
     ]);
-    for (const src of srcs) expect(existsSync(resolve(cwd(), 'public', src.slice(1)))).toBe(true);
+    for (const src of srcs) {
+      for (const theme of ['dark', 'light']) {
+        const file = themedShot(src, theme);
+        expect(existsSync(resolve(cwd(), 'public', file.slice(1))), file).toBe(true);
+      }
+    }
   });
 
   it('sends a signed-in user to the app', async () => {
@@ -219,6 +282,16 @@ describe('public demo', () => {
     expect(text()).toContain('לונג מול שורט');
     expect(el.querySelectorAll('section[aria-labelledby="recent-title"] li')).toHaveLength(8);
     expect(hrefs()).toContain('/login?mode=register');
+  });
+
+  it('shares the day/night choice with the landing page', async () => {
+    localStorage.setItem(PUBLIC_THEME_KEY, 'light');
+    await render(null, '/demo');
+    const page = el.querySelector('[dir="rtl"]');
+    expect(page.getAttribute('data-theme')).toBe('light');
+    await act(async () => { themeButton().click(); });
+    expect(page.getAttribute('data-theme')).toBe('dark');
+    expect(localStorage.getItem(PUBLIC_THEME_KEY)).toBe('dark');
   });
 
   it('switches period from the tabs', async () => {

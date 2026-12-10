@@ -6,7 +6,8 @@ import { answerLength, buildCoachScript } from './landingCoach';
 // types an answer built from the demo book, with a small chart. It plays
 // once the card scrolls into view and loops through the prompts; clicking a
 // prompt shows that answer and stops the loop. With reduced motion the
-// answer is shown whole.
+// answer is shown whole. Colours come from the theme tokens, so the card
+// follows the landing page's day/night mode; the orb stays dark in both.
 
 const ASK_MS = 650;
 const THINK_MS = 1100;
@@ -37,7 +38,7 @@ function MiniBars({ rows }) {
       {rows.map((r) => (
         <li key={r.label} className="grid grid-cols-[72px_1fr] items-center gap-2 text-[11px]">
           <span className="text-text-muted truncate" dir="ltr">{r.label}</span>
-          <span className="h-2 rounded-full bg-white/5 overflow-hidden">
+          <span className="h-2 rounded-full bg-bg-tertiary overflow-hidden">
             <span
               className={`block h-full rounded-full transition-[width] duration-700 ease-out ${r.value >= 0 ? 'bg-profit' : 'bg-loss'}`}
               style={{ width: `${Math.max(6, (Math.abs(r.value) / max) * 100)}%` }}
@@ -127,11 +128,11 @@ export default function CoachDemo({ className = '' }) {
   const answered = phase === 'type' || phase === 'done';
 
   return (
-    <div ref={rootRef} className={`relative rounded-[24px] p-px bg-gradient-to-b from-[#0a84ff]/50 via-white/10 to-[#bf5af2]/40 ${className}`} data-testid="coach-demo">
-      <div className="relative h-full rounded-[23px] bg-[#0b0b0d] overflow-hidden flex flex-col">
+    <div ref={rootRef} className={`relative rounded-[24px] p-px bg-gradient-to-b from-[#0a84ff]/50 via-border-hover to-[#bf5af2]/40 ${className}`} data-testid="coach-demo">
+      <div className="relative h-full rounded-[23px] bg-bg-solid overflow-hidden flex flex-col">
         <div className="absolute -top-24 -left-16 w-72 h-72 rounded-full bg-[#0a84ff]/20 blur-3xl pointer-events-none" aria-hidden="true" />
 
-        <header className="relative flex items-center gap-3 px-5 py-4 border-b border-white/10">
+        <header className="relative flex items-center gap-3 px-5 py-4 border-b border-border-primary">
           <Orb />
           <div className="min-w-0">
             <p className="font-semibold text-sm">TradeAI</p>
@@ -140,7 +141,7 @@ export default function CoachDemo({ className = '' }) {
               {`עובר על ${snapshot.count} עסקאות מהיומן`}
             </p>
           </div>
-          <span className="ms-auto text-[10px] text-text-muted px-2 py-0.5 rounded-full border border-white/10">נתוני דמו</span>
+          <span className="ms-auto text-[10px] text-text-muted px-2 py-0.5 rounded-full border border-border-primary">נתוני דמו</span>
         </header>
 
         <div className="relative flex-1 px-5 py-5 space-y-3 min-h-[300px]" aria-live="polite">
@@ -153,7 +154,7 @@ export default function CoachDemo({ className = '' }) {
           )}
           {thinking && phase === 'think' && (
             <div className="flex justify-end" data-testid="coach-thinking">
-              <span className="inline-flex items-center gap-1 rounded-2xl rounded-tl-md bg-white/5 border border-white/10 px-3.5 py-3">
+              <span className="inline-flex items-center gap-1 rounded-2xl rounded-tl-md bg-bg-tertiary border border-border-primary px-3.5 py-3">
                 {[0, 1, 2].map((d) => (
                   <span key={d} className="w-1.5 h-1.5 rounded-full bg-text-secondary animate-bounce" style={{ animationDelay: `${d * 140}ms` }} />
                 ))}
@@ -162,7 +163,7 @@ export default function CoachDemo({ className = '' }) {
           )}
           {answered && (
             <div className="flex justify-end" key={`a-${index}`}>
-              <div className="max-w-[92%] rounded-2xl rounded-tl-md bg-white/[0.04] border border-white/10 px-3.5 py-3 text-sm leading-relaxed text-text-secondary" data-testid="coach-answer">
+              <div className="max-w-[92%] rounded-2xl rounded-tl-md bg-bg-secondary border border-border-primary px-3.5 py-3 text-sm leading-relaxed text-text-secondary" data-testid="coach-answer">
                 <Answer parts={current.a} shown={shown} />
                 {phase === 'type' && <span className="inline-block w-[2px] h-4 align-middle bg-accent-primary ms-0.5 animate-pulse" aria-hidden="true" />}
                 {phase === 'done' && <MiniBars rows={current.chart} />}
@@ -179,7 +180,7 @@ export default function CoachDemo({ className = '' }) {
                 type="button"
                 onClick={() => choose(i)}
                 aria-pressed={i === index}
-                className={`text-xs px-3 py-1.5 rounded-full border transition-colors ${i === index ? 'border-accent-primary/60 bg-accent-primary/10 text-text-primary' : 'border-white/10 text-text-muted hover:text-text-primary hover:border-white/20'}`}
+                className={`text-xs px-3 py-1.5 rounded-full border transition-colors ${i === index ? 'border-accent-primary/60 bg-accent-primary/10 text-text-primary' : 'border-border-primary text-text-muted hover:text-text-primary hover:border-border-hover'}`}
               >
                 {s.q}
               </button>

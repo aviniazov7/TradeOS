@@ -8,9 +8,11 @@ import { formatCurrency, formatDate } from '../../utils/formatters';
 import { signedTradeR } from '../../utils/calculations';
 import { chartTick } from '../../utils/chartTicks';
 import { PublicFooter, PublicNav } from './landingParts';
+import { usePublicTheme } from './publicTheme';
 
 // Public demo (/demo): a sample journal computed in the browser. No sign-in,
-// no Firestore reads or writes, nothing is saved.
+// no Firestore reads or writes, nothing is saved. Shares the landing page's
+// day/night choice.
 
 const tooltipStyle = {
   background: 'var(--color-bg-overlay)',
@@ -47,6 +49,7 @@ const dayLabel = (key) => {
 export default function DemoPage() {
   const trades = useMemo(() => buildPublicDemoTrades(), []);
   const [period, setPeriod] = useState('all');
+  const [theme, toggleTheme] = usePublicTheme();
   const snap = useMemo(() => demoSnapshot(trades, period), [trades, period]);
   const a = snap.analytics;
   const daily = useMemo(() => a.dailyPnL.map((d) => ({ ...d, label: dayLabel(d.key) })), [a]);
@@ -61,8 +64,8 @@ export default function DemoPage() {
   const dd = snap.maxDrawdown;
 
   return (
-    <div className="min-h-screen bg-bg-primary text-text-primary" dir="rtl">
-      <PublicNav active="demo" />
+    <div className="min-h-screen bg-bg-primary text-text-primary" dir="rtl" data-theme={theme} style={{ colorScheme: theme }}>
+      <PublicNav active="demo" theme={theme} onToggleTheme={toggleTheme} />
 
       <div className="border-b border-border-primary bg-bg-secondary" role="note" data-testid="demo-banner">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-sm">

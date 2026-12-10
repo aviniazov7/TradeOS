@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { Moon, Sun } from 'lucide-react';
 import BrandMark from '../shared/BrandMark';
 
 // Shared pieces of the public pages (/welcome and /demo). No auth, no
@@ -11,8 +12,9 @@ const glass = {
   boxShadow: 'var(--lg-shadow), var(--lg-highlight)',
 };
 
-// Floating glass bar. Section links only on the landing page.
-export function PublicNav({ active, sections = false }) {
+// Floating glass bar. Section links only on the landing page; the day/night
+// button only when the page passes onToggleTheme.
+export function PublicNav({ active, sections = false, theme = 'dark', onToggleTheme }) {
   return (
     <header className="sticky top-0 z-30 px-3 sm:px-6 pt-3">
       <nav
@@ -31,6 +33,18 @@ export function PublicNav({ active, sections = false }) {
           </div>
         )}
         <div className="flex items-center gap-1 sm:gap-2 text-sm">
+          {onToggleTheme && (
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              aria-label={theme === 'light' ? 'מעבר למצב לילה' : 'מעבר למצב יום'}
+              title={theme === 'light' ? 'מצב לילה' : 'מצב יום'}
+              className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-text-secondary hover:text-text-primary hover:bg-bg-tertiary transition-colors"
+              data-testid="theme-toggle"
+            >
+              {theme === 'light' ? <Moon size={18} aria-hidden="true" /> : <Sun size={18} aria-hidden="true" />}
+            </button>
+          )}
           <Link
             to="/demo"
             aria-current={active === 'demo' ? 'page' : undefined}
@@ -94,7 +108,7 @@ export function PublicFooter() {
 export function LaptopFrame({ src, alt, className = '' }) {
   return (
     <div className={`relative ${className}`} data-testid="laptop-frame">
-      <div className="relative mx-auto rounded-t-[18px] sm:rounded-t-[22px] bg-[#0b0b0d] p-[1.6%] pb-[2.2%] border border-white/10 shadow-[0_40px_80px_-30px_rgba(0,0,0,0.9)]">
+      <div className="relative mx-auto rounded-t-[18px] sm:rounded-t-[22px] bg-[#0b0b0d] p-[1.6%] pb-[2.2%] border border-white/10 shadow-[0_40px_80px_-30px_var(--frame-shadow)]">
         <div className="absolute top-0 left-1/2 -translate-x-1/2 h-[2.2%] w-[11%] rounded-b-lg bg-[#0b0b0d] z-10" aria-hidden="true" />
         <div className="overflow-hidden rounded-[6px] bg-black aspect-[16/10]">
           <img src={src} alt={alt} className="w-full h-full object-cover object-top" loading="eager" decoding="async" />
@@ -115,7 +129,7 @@ export function LaptopFrame({ src, alt, className = '' }) {
 export function PhoneFrame({ src, alt, className = '' }) {
   return (
     <div
-      className={`relative rounded-[42px] bg-[#0b0b0d] p-[3.5%] border border-white/15 shadow-[0_30px_60px_-20px_rgba(0,0,0,0.9)] ${className}`}
+      className={`relative rounded-[42px] bg-[#0b0b0d] p-[3.5%] border border-white/15 shadow-[0_30px_60px_-20px_var(--frame-shadow)] ${className}`}
       data-testid="phone-frame"
     >
       <div className="absolute top-[2.6%] left-1/2 -translate-x-1/2 h-[3.2%] w-[30%] rounded-full bg-black z-10" aria-hidden="true" />
@@ -127,19 +141,20 @@ export function PhoneFrame({ src, alt, className = '' }) {
 }
 
 // A browser window: traffic lights and an address pill above the screenshot.
+// The window chrome follows the page theme, like a real browser.
 export function BrowserFrame({ src, alt, url = 'tradeoslive.web.app', className = '' }) {
   return (
-    <div className={`rounded-2xl overflow-hidden border border-border-hover bg-[#0b0b0d] shadow-[0_40px_80px_-30px_rgba(0,0,0,0.9)] ${className}`} data-testid="browser-frame">
-      <div className="h-10 px-4 flex items-center gap-3 border-b border-white/10" dir="ltr">
+    <div className={`rounded-2xl overflow-hidden border border-border-hover bg-bg-solid shadow-[0_40px_80px_-30px_var(--frame-shadow)] ${className}`} data-testid="browser-frame">
+      <div className="h-10 px-4 flex items-center gap-3 border-b border-border-primary" dir="ltr">
         <span className="flex gap-1.5" aria-hidden="true">
           <span className="w-3 h-3 rounded-full bg-[#ff5f57]" />
           <span className="w-3 h-3 rounded-full bg-[#febc2e]" />
           <span className="w-3 h-3 rounded-full bg-[#28c840]" />
         </span>
-        <span className="mx-auto px-4 py-1 rounded-md bg-white/5 text-[12px] text-white/60">{url}</span>
+        <span className="mx-auto px-4 py-1 rounded-md bg-bg-tertiary text-[12px] text-text-muted">{url}</span>
         <span className="w-[54px]" aria-hidden="true" />
       </div>
-      <div className="aspect-[16/10] bg-black">
+      <div className="aspect-[16/10] bg-bg-primary">
         <img src={src} alt={alt} className="w-full h-full object-cover object-top" loading="lazy" decoding="async" />
       </div>
     </div>
