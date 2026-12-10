@@ -4,6 +4,12 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ## Unreleased
 
+None.
+
+## 2.5.0 - 2026-12-10
+
+MINOR. `APP_VERSION` moves to `2.5.0`. The market page covers the whole capital market, Interactive Brokers and MetaTrader trades come into the journal, and there is a public landing page with a demo. Includes #713 to #758. Worker secrets: the optional `SEC_CONTACT_EMAIL` is new (see README). No Firestore rules change.
+
 ### Added
 
 - #729 The market overview covers stocks, bonds, commodities and forex next to crypto. An asset-class filter (`?asset=`) opens an index view with an S&P 500 sector map and large-cap movers, a commodities view, a US Treasury yield curve with the 10Y-2Y and 10Y-3M spreads, and a forex view. "הכל" adds a capital-market strip above the crypto overview. The Worker `/stk/quotes` accepts index symbols that start with `^`.
