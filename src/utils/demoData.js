@@ -4,7 +4,7 @@
 
 export const DEMO_CHANGE_EVENT = 'tradeos-demo-change';
 export const DEMO_START_BALANCE = 10000;
-export const DEMO_BANNER_TEXT = 'מצב דמו. אלה עסקאות לדוגמה על המסך בלבד — הן לא נשמרות ולא מתערבבות עם הנתונים שלך.';
+export const DEMO_BANNER_TEXT = 'מצב דמו. אלה עסקאות לדוגמה על המסך בלבד. הן לא נשמרות ולא מתערבבות עם הנתונים שלך.';
 
 export function demoStorageKey(uid) {
   return uid ? `tradeos_demo_${uid}` : '';

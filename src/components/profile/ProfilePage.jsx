@@ -48,8 +48,8 @@ const APP_URL = 'https://tradeoslive.web.app';
 // catalog it shows. Multi-select (Premium): crypto, futures, stocks.
 const ASSET_CLASSES = [
   { id: 'crypto', label: 'קריפטו', desc: 'מטבעות וחוזי פרפ', Icon: Coins },
-  { id: 'futures_cme', label: 'חוזים עתידיים', desc: 'מדדים וסחורות — ES, NQ, GC', Icon: LineChart },
-  { id: 'stocks', label: 'מניות', desc: 'מניות ו-ETF — AAPL, NVDA, SPY', Icon: Briefcase },
+  { id: 'futures_cme', label: 'חוזים עתידיים', desc: 'מדדים וסחורות: ES, NQ, GC', Icon: LineChart },
+  { id: 'stocks', label: 'מניות', desc: 'מניות ו-ETF: AAPL, NVDA, SPY', Icon: Briefcase },
 ];
 
 // One topic on the settings column: a readable caption on a hairline, then
@@ -271,7 +271,7 @@ export default function ProfilePage() {
     } catch (err) {
       console.error('Rename failed:', err);
       setNameError(err?.code === 'auth/requires-recent-login'
-        ? 'נדרש אימות מחדש — התנתק, התחבר שוב ונסה'
+        ? 'נדרש אימות מחדש: התנתק, התחבר שוב ונסה'
         : 'עדכון השם נכשל');
     } finally {
       setNameSaving(false);
@@ -438,7 +438,7 @@ export default function ProfilePage() {
       <div className="bg-bg-secondary border border-border-primary rounded-2xl p-4">
         <h3 className="text-sm font-semibold text-text-primary mb-1">סוג מסחר</h3>
         <p className="text-xs text-text-muted mb-3">
-          מה אתה סוחר — קובע את ברירת המחדל ליומן חדש. את הסוג של כל יומן אפשר לשנות בהגדרות היומן.
+          מה אתה סוחר: קובע את ברירת המחדל ליומן חדש. את הסוג של כל יומן אפשר לשנות בהגדרות היומן.
           {isPremium ? ' אפשר לבחור כמה.' : ' אפשר לבחור סוג אחד.'}
         </p>
         <div className="grid grid-cols-3 gap-2">
@@ -477,7 +477,7 @@ export default function ProfilePage() {
             className="mt-3 flex items-center gap-1.5 text-[11px] text-accent-primary hover:underline cursor-pointer"
           >
             <Crown className="w-3.5 h-3.5" />
-            מסחר בכמה סוגים במקביל — שדרג ל-Premium
+            מסחר בכמה סוגים במקביל, שדרג ל-Premium
           </button>
         )}
         <p className="text-[11px] text-text-muted mt-3" data-testid="custom-fields-settings-note">
@@ -512,7 +512,7 @@ export default function ProfilePage() {
           </span>
           <span className="flex-1 min-w-0">
             <span className="block text-sm font-semibold text-text-primary">דוח מס שנתי</span>
-            <span className="block text-xs text-text-muted mt-0.5">רווחי הון בשקלים לפי שער בנק ישראל — לרואה החשבון</span>
+            <span className="block text-xs text-text-muted mt-0.5">רווחי הון בשקלים לפי שער בנק ישראל, לרואה החשבון</span>
           </span>
           <ChevronLeft className="w-4 h-4 text-text-muted shrink-0" />
         </button>
@@ -595,7 +595,7 @@ export default function ProfilePage() {
                 <div className="relative">
                   <input type={showPasswords ? 'text' : 'password'} value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="סיסמה חדשה — 8+ תווים, אות גדולה ומספר" required
+                    placeholder="סיסמה חדשה: 8+ תווים, אות גדולה ומספר" required
                     dir={newPassword ? 'ltr' : 'rtl'}
                     className={`${inputClass} ${newPassword ? 'text-left' : 'text-right'}`} />
                 </div>
@@ -722,8 +722,8 @@ export default function ProfilePage() {
         <p className="text-sm text-text-secondary mb-3">
           {reauthStep
             ? (isEmailUser
-              ? 'Firebase דורש התחברות טרייה לפני מחיקת חשבון. הזן את הסיסמה — המחיקה תמשיך מיד אחרי האימות.'
-              : 'Firebase דורש התחברות טרייה לפני מחיקת חשבון. אשר את חלון Google — המחיקה תמשיך מיד אחרי האימות.')
+              ? 'Firebase דורש התחברות טרייה לפני מחיקת חשבון. הזן את הסיסמה, המחיקה תמשיך מיד אחרי האימות.'
+              : 'Firebase דורש התחברות טרייה לפני מחיקת חשבון. אשר את חלון Google, המחיקה תמשיך מיד אחרי האימות.')
             : 'פעולה זו תמחק את כל הנתונים שלך לצמיתות ולא ניתן לשחזר אותם.'}
         </p>
         {isEmailUser ? (

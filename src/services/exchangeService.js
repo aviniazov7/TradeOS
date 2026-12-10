@@ -95,7 +95,7 @@ export async function getHyperliquidAddress() {
 
 async function hlGet(path, params) {
   const address = await getHyperliquidAddress();
-  if (!address) throw new Error('חבר מחדש את Hyperliquid — כתובת הארנק חסרה');
+  if (!address) throw new Error('חבר מחדש את Hyperliquid, כתובת הארנק חסרה');
   const qs = new URLSearchParams({ address, ...params }).toString();
   const res = await authedFetch(`${path}?${qs}`, undefined, 'GET');
   const data = await res.json().catch(() => ({}));
@@ -153,7 +153,7 @@ export async function fetchOpenOrders(exchange) {
   let qs = `exchange=${encodeURIComponent(exchange)}`;
   if (exchange === 'hyperliquid') {
     const address = await getHyperliquidAddress();
-    if (!address) throw new Error('חבר מחדש את Hyperliquid — כתובת הארנק חסרה');
+    if (!address) throw new Error('חבר מחדש את Hyperliquid, כתובת הארנק חסרה');
     qs += `&address=${address}`;
   }
   const res = await authedFetch(`/exchange/open-orders?${qs}`, undefined, 'GET');

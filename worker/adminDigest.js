@@ -45,7 +45,7 @@ export function computeDigest(users, now = Date.now()) {
     inactive,
     notOnboarded,
     joined: joined.map((u) => ({ name: nameOf(u), at: ms(u.createdAt) })),
-    range: `${fmtDay(now - 6 * DAY)}–${fmtDay(now)}`,
+    range: `${fmtDay(now - 6 * DAY)}-${fmtDay(now)}`,
   };
 }
 

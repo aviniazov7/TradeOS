@@ -66,7 +66,7 @@ function rangeLabel(points) {
   const a = new Date(Math.min(...times));
   const b = new Date(Math.max(...times));
   const fmt = (d) => d.toLocaleDateString('he-IL', { day: 'numeric', month: 'long' });
-  return `${fmt(a)} — ${fmt(b)} ${b.getFullYear()}`;
+  return `${fmt(a)} - ${fmt(b)} ${b.getFullYear()}`;
 }
 
 function EquityChart({ points, hidden, tone }) {

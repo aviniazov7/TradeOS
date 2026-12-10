@@ -364,7 +364,7 @@ export const PREMIUM_FEATURES = [
   { icon: 'NotebookPen', title: 'מחברת', free: `עד ${FREE_LIMITS.notebookEntries}`, premium: 'ללא הגבלה' },
   // Premium-gated page that was missing from the table entirely, so the one
   // feature nobody else has was also the one nobody was told about.
-  { icon: 'Trophy', title: 'Polymarket — מכ"ם כסף חכם', free: '—', premium: 'כלול' },
+  { icon: 'Trophy', title: 'Polymarket: מכ"ם כסף חכם', free: '—', premium: 'כלול' },
 ];
 
 export const EXCHANGES = [

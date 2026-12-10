@@ -100,7 +100,7 @@ export default function JournalAnalyticsTab({
           <EmptyState
             icon={BarChart3}
             title="אין עסקאות סגורות בתקופה שנבחרה"
-            description="טווח הזמן שבחרת לא כולל עסקאות סגורות — נסה תקופה רחבה יותר."
+            description="טווח הזמן שבחרת לא כולל עסקאות סגורות, נסה תקופה רחבה יותר."
             actionLabel="הצג את כל התקופות"
             onAction={() => onPeriodChange('all')}
           />
@@ -108,7 +108,7 @@ export default function JournalAnalyticsTab({
           <EmptyState
             icon={BarChart3}
             title="אין עדיין נתונים לאנליטיקה"
-            description="האנליטיקה נבנית מהעסקאות הסגורות שלך — ברגע שתסגור את העסקה הראשונה, הגרפים והמדדים יתעוררו כאן."
+            description="האנליטיקה נבנית מהעסקאות הסגורות שלך. ברגע שתסגור את העסקה הראשונה, הגרפים והמדדים יתעוררו כאן."
             actionLabel="הוסף עסקה ראשונה"
             onAction={onAddFirstTrade}
           />

@@ -225,7 +225,7 @@ export default function AdminNotifications({ demo = false, onUnreadChange, setti
     <div dir="rtl" className="space-y-3" data-testid="admin-notif-panel">
       {demo && (
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-400 leading-relaxed">
-          תצוגת דמו — נתונים לדוגמה, בלי כתיבה ל-Firestore. ההתראות האמיתיות נוצרות בפונקציה המתוזמנת אחרי שהיא תפורס.
+          תצוגת דמו: נתונים לדוגמה, בלי כתיבה ל-Firestore. ההתראות האמיתיות נוצרות בפונקציה המתוזמנת אחרי שהיא תפורס.
         </div>
       )}
 
@@ -235,8 +235,8 @@ export default function AdminNotifications({ demo = false, onUnreadChange, setti
             on={settings.enabled}
             label="התראות אדמין"
             description={settings.enabled
-              ? 'פועל — התראות חדשות נוצרות ומגיעות לרשימה.'
-              : 'כבוי — לא נוצרות התראות חדשות. הרשימה למטה נשארת כהיסטוריה.'}
+              ? 'פועל: התראות חדשות נוצרות ומגיעות לרשימה.'
+              : 'כבוי: לא נוצרות התראות חדשות. הרשימה למטה נשארת כהיסטוריה.'}
             disabled={saving}
             onClick={toggleGlobal}
           />
@@ -306,7 +306,7 @@ export default function AdminNotifications({ demo = false, onUnreadChange, setti
               </label>
             </div>
             <p className="text-[11px] text-text-muted leading-relaxed">
-              סיכון נטישה: היה פעיל (עסקה, או כניסה אחרי יום ההרשמה) ואז שקט. לא פעיל: אין כניסה זמן ארוך יותר — בלי התראה כפולה על אותו שקט.
+              סיכון נטישה: היה פעיל (עסקה, או כניסה אחרי יום ההרשמה) ואז שקט. לא פעיל: אין כניסה זמן ארוך יותר, בלי התראה כפולה על אותו שקט.
             </p>
             <button type="button" onClick={saveThresholds} disabled={saving} className={`${softBtn} h-9`}>
               שמירת סף

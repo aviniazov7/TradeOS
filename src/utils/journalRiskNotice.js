@@ -26,7 +26,7 @@ const LINES = [
   ['dailyLossPercent', 'הפסד יומי', (row) => `הפסד היום ${money(row.loss)} מתוך ${money(row.cap)} (${plain(row.percent)}% מיתרת הפתיחה)`],
   ['weeklyLossPercent', 'הפסד שבועי באחוזים', (row) => `הפסד השבוע באחוזים ${money(row.loss)} מתוך ${money(row.cap)} (${plain(row.percent)}% מיתרת הפתיחה)`],
   ['maxTrades', 'עסקאות ביום', (row) => `נסגרו ${plain(row.count)} עסקאות היום, והתקרה היא ${plain(row.max)}`],
-  ['tradingHours', 'שעות מסחר', (row) => `${plain(row.outsideCount)} עסקאות נכנסו מחוץ לשעות ${mark(row.start)}–${mark(row.end)}`],
+  ['tradingHours', 'שעות מסחר', (row) => `${plain(row.outsideCount)} עסקאות נכנסו מחוץ לשעות ${mark(row.start)}-${mark(row.end)}`],
 ];
 
 /** Null when nothing enabled is breached. Otherwise the banner and the new-trade warning. */

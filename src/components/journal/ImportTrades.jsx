@@ -131,9 +131,9 @@ export default function ImportTrades({ isOpen, onClose, onImport, onImportBulk, 
       // failure, and show the real error instead of guessing "no permission".
       const done = progressCount > 0 ? ` (${progressCount} מתוך ${trades.length} כבר יובאו)` : '';
       const msg = err?.code === 'permission-denied'
-        ? `השרת דחה את הייבוא — ייתכן שיש שורה עם נתונים לא תקינים${done}. פרטים: ${err.message || err.code}`
+        ? `השרת דחה את הייבוא, ייתכן שיש שורה עם נתונים לא תקינים${done}. פרטים: ${err.message || err.code}`
         : /network|unavailable|offline/i.test(`${err?.code || ''} ${err?.message || ''}`)
-        ? `בעיית חיבור — בדוק את האינטרנט${done}`
+        ? `בעיית חיבור: בדוק את האינטרנט${done}`
         : `שגיאה בייבוא${done}: ${err?.message || err?.code || 'נסה שוב'}`;
       toast.error(msg, { duration: 8000 });
     } finally {
@@ -325,7 +325,7 @@ export default function ImportTrades({ isOpen, onClose, onImport, onImportBulk, 
                 )}
                 {plan.estimatedSize > 0 && (
                   <span className="text-breakeven">
-                    {plan.estimatedSize} ללא גודל עסקה — הרווח/הפסד יילקח מהקובץ והכמות תסומן כמשוערת (1)
+                    {plan.estimatedSize} ללא גודל עסקה: הרווח/הפסד יילקח מהקובץ והכמות תסומן כמשוערת (1)
                   </span>
                 )}
               </div>

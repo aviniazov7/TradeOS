@@ -113,7 +113,7 @@ export default function StrategyFormModal({ isOpen, onClose, onSave, strategy })
 
         {/* 3 — quality floors */}
         <div>
-          <label className={LABEL}>3. רצפת איכות — כדי לא להיתקע בשוק דליל</label>
+          <label className={LABEL}>3. רצפת איכות: כדי לא להיתקע בשוק דליל</label>
           <div className="grid grid-cols-2 gap-2">
             <div>
               <label className="block text-[10px] text-text-muted mb-1">נזילות מינימלית ($)</label>

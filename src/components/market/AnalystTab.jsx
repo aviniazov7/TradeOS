@@ -38,7 +38,7 @@ export default function AnalystTab({ heightClass, trades }) {
             <div>
               <p className="text-sm font-bold text-text-primary">אין עדיין עסקאות ביומן הזה</p>
               <p className="text-[13px] text-text-secondary mt-1 max-w-sm">
-                האנליסט מודד את מה שעשית בפועל מול התוכנית שלך — הוא מתחיל לעבוד מהעסקה הראשונה.
+                האנליסט מודד את מה שעשית בפועל מול התוכנית שלך, הוא מתחיל לעבוד מהעסקה הראשונה.
               </p>
             </div>
             <Link to="/journal?new=1" className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-accent-muted hover:bg-accent-primary text-white text-sm font-bold transition-colors">

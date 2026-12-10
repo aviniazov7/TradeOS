@@ -39,7 +39,7 @@ export default function JournalRCard({ trades }) {
         <div className="relative grid grid-cols-1 lg:grid-cols-5 gap-4">
           <div className="lg:col-span-2 grid grid-cols-2 gap-2 content-start">
             <StatTile inset label="תוחלת לעסקה" value={fmtR(r.expectancyR)} tone={rTone(r.expectancyR)}
-              title="הממוצע של R לכל עסקה — מעל 0 אומר שהשיטה מרוויחה לאורך זמן" />
+              title="הממוצע של R לכל עסקה, מעל 0 אומר שהשיטה מרוויחה לאורך זמן" />
             <StatTile inset label="סה״כ R בתקופה" value={fmtR(r.totalR, 1)} tone={rTone(r.totalR)} />
             <StatTile inset label="רווח ממוצע" value={fmtR(r.avgWinR)} tone={rTone(r.avgWinR)} />
             <StatTile inset label="הפסד ממוצע" value={fmtR(r.avgLossR)} tone={rTone(r.avgLossR)}
@@ -75,7 +75,7 @@ export default function JournalRCard({ trades }) {
           <ShieldAlert className="w-4 h-4 text-breakeven shrink-0 mt-0.5" />
           <p className="text-[12px] text-text-secondary leading-relaxed">
             <span className="font-semibold text-text-primary">{r.noStop.count} עסקאות בלי סטופ</span>
-            {' '}— סה״כ{' '}
+            {', '}סה״כ{' '}
             <span className={`num-mono font-semibold ${r.noStop.pnl >= 0 ? 'text-profit' : 'text-loss'}`} dir="ltr">{formatCurrency(r.noStop.pnl)}</span>.
             {' '}בלי סטופ הסיכון לא מוגדר, ועסקה אחת רעה יכולה למחוק שבועות של רווח.
           </p>

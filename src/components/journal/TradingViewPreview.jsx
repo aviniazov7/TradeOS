@@ -44,7 +44,7 @@ export default function TradingViewPreview({ url, pair = '' }) {
         <a href={safe} target="_blank" rel="noopener noreferrer" className="block bg-black/30">
           <img
             src={image}
-            alt={pair ? `צילום גרף — ${pair}` : 'צילום גרף'}
+            alt={pair ? `צילום גרף: ${pair}` : 'צילום גרף'}
             loading="lazy"
             referrerPolicy="no-referrer"
             onError={() => setFailed(true)}
@@ -67,7 +67,7 @@ export default function TradingViewPreview({ url, pair = '' }) {
           className="h-24 flex flex-col items-center justify-center gap-1.5 text-text-muted text-xs hover:text-text-secondary transition-colors"
         >
           <ImageOff className="w-5 h-5" />
-          אין תצוגה מקדימה — לחץ לפתיחת הקישור
+          אין תצוגה מקדימה. לחץ לפתיחת הקישור
         </a>
       )}
     </div>

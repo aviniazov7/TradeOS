@@ -64,7 +64,7 @@ export default function GettingStartedCard({ trades, journals, morningCount }) {
     balance: {
       icon: Wallet,
       label: 'הגדר יתרת פתיחה',
-      desc: 'בהגדרות היומן — כך האחוזים והדראודאון מדויקים',
+      desc: 'בהגדרות היומן: כך האחוזים והדראודאון מדויקים',
       go: () => navigate('/journal?settings=1'),
     },
     mind: {
@@ -96,7 +96,7 @@ export default function GettingStartedCard({ trades, journals, morningCount }) {
           <div className="flex items-center gap-2.5">
             <div>
               <h2 className="text-sm font-bold text-text-primary leading-tight">צעדים ראשונים</h2>
-              <p className="text-[11px] text-text-muted">{doneCount}/{steps.length} הושלמו — עוד קצת והדשבורד מתעורר</p>
+              <p className="text-[11px] text-text-muted">{doneCount}/{steps.length} הושלמו. עוד קצת והדשבורד מתעורר</p>
             </div>
           </div>
           <button

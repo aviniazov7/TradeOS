@@ -147,9 +147,9 @@ describe('new trade defaults', () => {
     view = { unmount() { root.unmount(); el.remove(); } };
     expect(buttonNamed('+ שדה משלך')).toBeTruthy();
     expect(document.getElementById('custom-f1')).toBeNull();
-    expect(document.body.textContent).not.toContain('למשל: סטאפ — Breakout / Pullback');
+    expect(document.body.textContent).not.toContain('למשל: סטאפ (Breakout / Pullback)');
     click(buttonNamed('+ שדה משלך'));
-    expect(document.body.textContent).toContain('למשל: סטאפ — Breakout / Pullback');
+    expect(document.body.textContent).toContain('למשל: סטאפ (Breakout / Pullback)');
     expect(document.getElementById('custom-f1')).toBeTruthy();
     expect(document.querySelector('[aria-label="עריכת סשן"]')).toBeTruthy();
     expect(document.querySelector('[role="alert"]')).toBeNull();

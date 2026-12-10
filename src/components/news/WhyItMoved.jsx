@@ -109,8 +109,8 @@ export default function WhyItMoved() {
         </ul>
       ) : (
         <p className="text-xs text-text-secondary bg-bg-secondary border border-border-primary rounded-2xl p-4">
-          אף נכס לא עבר כרגע את הסף של תנועה חריגה גם במחיר וגם בווליום. זה לא אומר שהשוק שקט —
-          זה אומר ששום דבר לא חרג מספיק כדי להיות ראוי לציון.
+          אף נכס לא עבר כרגע את הסף של תנועה חריגה גם במחיר וגם בווליום. זה לא אומר שהשוק שקט,
+          אלא ששום דבר לא חרג מספיק כדי להיות ראוי לציון.
         </p>
       )}
 

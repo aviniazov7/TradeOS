@@ -225,7 +225,7 @@ export function AuthProvider({ children }) {
     if (firstFailure) {
       throw firstFailure.reason instanceof Error
         ? firstFailure.reason
-        : new Error('מחיקת הנתונים נכשלה — נסה שוב');
+        : new Error('מחיקת הנתונים נכשלה. נסה שוב');
     }
 
     // Delete user doc

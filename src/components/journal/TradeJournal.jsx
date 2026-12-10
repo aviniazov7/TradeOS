@@ -75,8 +75,8 @@ const SORT_OPTIONS = [
   { value: 'pnl:asc', label: 'הפסד גבוה קודם' },
   { value: 'r:desc', label: 'R גבוה קודם' },
   { value: 'r:asc', label: 'R נמוך קודם' },
-  { value: 'pair:asc', label: 'זוג A–Z' },
-  { value: 'pair:desc', label: 'זוג Z–A' },
+  { value: 'pair:asc', label: 'זוג A-Z' },
+  { value: 'pair:desc', label: 'זוג Z-A' },
 ];
 
 const getCoinFromPair = (pair = '') => pair.replace(/USDT$|BUSD$|USDC$|USD$/, '').toUpperCase();
@@ -206,7 +206,7 @@ export default function TradeJournal() {
       await addJournal(data);
       toast.success('היומן נוצר');
     } catch (err) {
-      toast.error(err.code === 'permission-denied' ? 'אין הרשאה ליצור יומן' : 'שגיאה ביצירת היומן — נסה שוב');
+      toast.error(err.code === 'permission-denied' ? 'אין הרשאה ליצור יומן' : 'שגיאה ביצירת היומן. נסה שוב');
       // Rethrow so JournalFormModal's own catch keeps it OPEN — otherwise its
       // `await onSave(); onClose()` closes the modal and wipes the typed form
       // on a failed write.
@@ -510,14 +510,14 @@ export default function TradeJournal() {
           return Math.abs(tMs - entryMs) < 10 * 60 * 1000;
         });
         if (isDuplicate) {
-          toast('עסקה דומה כבר קיימת — בדוק שאין כפל', { icon: '⚠️', duration: 4000 });
+          toast('עסקה דומה כבר קיימת, בדוק שאין כפל', { icon: '⚠️', duration: 4000 });
         }
         await addTrade(data);
         toast.success('העסקה נוספה');
       }
     } catch (error) {
       console.error('Save trade failed:', error);
-      const msg = error.code === 'permission-denied' ? 'אין הרשאה לשמור' : 'שגיאה בשמירת העסקה — נסה שוב';
+      const msg = error.code === 'permission-denied' ? 'אין הרשאה לשמור' : 'שגיאה בשמירת העסקה. נסה שוב';
       toast.error(msg);
       return false;
     }
@@ -776,7 +776,7 @@ export default function TradeJournal() {
                 icon={isCryptoJournal ? Link2 : BookOpen}
                 title="אין עסקאות עדיין"
                 description={isCryptoJournal
-                  ? 'חבר בורסה והעסקאות ייכנסו לבד — או תעד ידנית, או סייר עם נתוני דמו.'
+                  ? 'חבר בורסה והעסקאות ייכנסו לבד, או תעד ידנית, או סייר עם נתוני דמו.'
                   : 'התחל לתעד את העסקאות שלך למעקב ביצועים'}
                 action={isCryptoJournal ? (
                   <div className="flex flex-col items-center gap-2 w-full max-w-xs">

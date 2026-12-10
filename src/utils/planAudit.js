@@ -156,7 +156,7 @@ export function auditPlan(plan, allTrades, { accountBalance = 0 } = {}) {
     if (!positions.conclusive) {
       notMeasurable.push({
         rule: 'מקסימום פוזיציות',
-        reason: 'לזמני הכניסה/יציאה של העסקאות אין משך שמאפשר לזהות חפיפה — אי אפשר לקבוע שלא חרגת',
+        reason: 'לזמני הכניסה/יציאה של העסקאות אין משך שמאפשר לזהות חפיפה, אי אפשר לקבוע שלא חרגת',
       });
     }
   }
@@ -169,7 +169,7 @@ export function auditPlan(plan, allTrades, { accountBalance = 0 } = {}) {
   } else if (!(accountBalance > 0)) {
     notMeasurable.push({
       rule: 'הפסד יומי מקסימלי',
-      reason: 'התוכנית מגדירה אחוז מהחשבון, אבל ליומן הפעיל אין יתרת פתיחה — אין במה להכפיל',
+      reason: 'התוכנית מגדירה אחוז מהחשבון, אבל ליומן הפעיל אין יתרת פתיחה, אין במה להכפיל',
     });
   } else {
     const byDay = new Map();
@@ -274,7 +274,7 @@ export function auditPlan(plan, allTrades, { accountBalance = 0 } = {}) {
       kind: compliance.avgPnlDelta > 0 ? 'cost' : 'gain',
       text: compliance.avgPnlDelta > 0
         ? `עסקאות שחרגו מכללי התוכנית (מטבע/טיימפריים/סשן) הניבו פחות ב-${usdAbs(compliance.avgPnlDelta)} לעסקה מעסקאות שעמדו בהם (${compliance.offPlan.trades} מול ${compliance.onPlan.trades} עסקאות).`
-        : `העסקאות שחרגו מכללי התוכנית (מטבע/טיימפריים/סשן) דווקא הניבו יותר ב-${usdAbs(compliance.avgPnlDelta)} לעסקה — התוכנית עצמה צרה מדי, לא המשמעת.`,
+        : `העסקאות שחרגו מכללי התוכנית (מטבע/טיימפריים/סשן) דווקא הניבו יותר ב-${usdAbs(compliance.avgPnlDelta)} לעסקה: התוכנית עצמה צרה מדי, לא המשמעת.`,
     });
   }
   // When the same trades breach several rules at once (an off-plan pair that is
@@ -300,7 +300,7 @@ export function auditPlan(plan, allTrades, { accountBalance = 0 } = {}) {
     } else {
       findings.push({
         cost: Math.abs(rule.offPlan.pnl),
-        text: `${rule.offPlan.trades} עסקאות חרגו מ${rule.label} של התוכנית ועלו ${usdAbs(rule.offPlan.pnl)}. הבולטת ביניהן "${lead.value}", אך היא נשענת על ${countTrades(lead.trades)} בלבד — מדגם קטן מכדי להסיק על הערך עצמו.`,
+        text: `${rule.offPlan.trades} עסקאות חרגו מ${rule.label} של התוכנית ועלו ${usdAbs(rule.offPlan.pnl)}. הבולטת ביניהן "${lead.value}", אך היא נשענת על ${countTrades(lead.trades)} בלבד: מדגם קטן מכדי להסיק על הערך עצמו.`,
       });
     }
   }
@@ -313,7 +313,7 @@ export function auditPlan(plan, allTrades, { accountBalance = 0 } = {}) {
     const days = dailyLoss.breachDays === 1 ? 'ביום אחד' : `ב-${dailyLoss.breachDays} ימים`;
     findings.push({
       cost: Math.abs(w.pnl),
-      text: `חצית את תקרת ההפסד היומי (${dailyLoss.limitPct}% ≈ ${usdAbs(dailyLoss.limitUsd)}) ${days} מתוך ${dailyLoss.tradingDays}. הגרוע: ${w.date}, הפסד של ${usdAbs(w.pnl)} — ${w.pctOfAccount}% מהחשבון.`,
+      text: `חצית את תקרת ההפסד היומי (${dailyLoss.limitPct}% ≈ ${usdAbs(dailyLoss.limitUsd)}) ${days} מתוך ${dailyLoss.tradingDays}. הגרוע: ${w.date}, הפסד של ${usdAbs(w.pnl)}, ${w.pctOfAccount}% מהחשבון.`,
     });
   }
   if (positions?.breached) {

@@ -1423,7 +1423,7 @@ function TradeForm({
       onClose();
     } catch (err) {
       console.error('Save failed:', err);
-      const msg = err.code === 'permission-denied' ? 'אין הרשאה לשמור' : 'שגיאה בשמירת העסקה — נסה שוב';
+      const msg = err.code === 'permission-denied' ? 'אין הרשאה לשמור' : 'שגיאה בשמירת העסקה. נסה שוב';
       formToast(msg);
     } finally {
       setSaving(false);
@@ -1459,7 +1459,7 @@ function TradeForm({
       <input id="tt-fees" type="number" step="any" min="0" value={feesValue}
         onChange={(e) => { setFeesAuto(false); update('fees', e.target.value); }}
         className={numInputClass} placeholder="0.00" inputMode="decimal"
-        title={feesFromPreset ? 'מחושב לפי פריסט העמלות של היומן — הקלדה תעבור למצב ידני' : undefined} />
+        title={feesFromPreset ? 'מחושב לפי פריסט העמלות של היומן, הקלדה תעבור למצב ידני' : undefined} />
     </Field>
   );
 
@@ -1504,7 +1504,7 @@ function TradeForm({
             </button>
           )
           : <span className="text-[10px] font-semibold text-text-muted shrink-0">אוטומטי</span>}
-        hint={manualQty ? 'כמות ידנית — גוברת על החישוב מהסיכון' : 'ריק = מחושב מהסיכון. הקלדה עוברת לכמות ידנית'}>
+        hint={manualQty ? 'כמות ידנית: גוברת על החישוב מהסיכון' : 'ריק = מחושב מהסיכון. הקלדה עוברת לכמות ידנית'}>
         <input id="tt-qty" type="number" step="any" min="0" value={manualQty}
           onChange={(e) => {
             const v = e.target.value;
@@ -1582,7 +1582,7 @@ function TradeForm({
           {riskInfo?.limitLabel && <Row label="מגבלה" value={riskInfo.limitLabel} tone="text-text-secondary" />}
           <Row label="מרחק לסטופ" value={stopDistance != null ? `${stopDistance.toFixed(2)}%` : '—'} tone="text-text-secondary" />
           {wrongStopMessage && (
-            <p role="alert" className="mt-2 text-[11px] leading-snug text-loss">{wrongStopMessage} — אין חישוב פוזיציה</p>
+            <p role="alert" className="mt-2 text-[11px] leading-snug text-loss">{wrongStopMessage}. אין חישוב פוזיציה</p>
           )}
           {riskInfo && riskInfo.severity !== 'info' && (
             <p role="alert" className={`mt-2 flex items-start gap-1.5 text-[11px] leading-snug ${riskInfo.severity === 'critical' ? 'text-loss' : 'text-breakeven'}`}>
@@ -1942,7 +1942,7 @@ function TradeForm({
             aside={additionalExitsPercent > 0 ? (
               <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md shrink-0 ${exitedTone}`}>
                 {additionalExitsPercent > 100
-                  ? `${additionalExitsPercent.toFixed(0)}% — חורג מ-100%`
+                  ? `${additionalExitsPercent.toFixed(0)}%, חורג מ-100%`
                   : `${additionalExitsPercent.toFixed(0)}% נסגר`}
               </span>
             ) : null}>
@@ -2055,7 +2055,7 @@ function TradeForm({
                 <Plus className="w-3.5 h-3.5" /> הוסף יעד (TP)
               </button>
               <div className="border-t border-border-primary px-2.5 py-2.5 space-y-2">
-                <p className="text-[11px] text-text-muted">סגירת היתרה בלי יעד — הפסד בסטופ לא דורש TP</p>
+                <p className="text-[11px] text-text-muted">סגירת היתרה בלי יעד, הפסד בסטופ לא דורש TP</p>
                 <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="סוג סגירה">
                   {[{ id: 'stop', label: 'פגיעת סטופ' }, { id: 'price', label: 'מחיר יציאה' }].map((opt) => {
                     const on = closeKind === opt.id;
@@ -2111,7 +2111,7 @@ function TradeForm({
             {planOptions.length === 0 && !form.planId ? (
               <p className="flex items-center gap-2 text-[11px] text-text-muted">
                 <ClipboardCheck className="w-4 h-4 shrink-0" />
-                אין תוכניות מסחר פעילות — צור תוכנית עם צ׳קליסט בעמוד התוכניות כדי לבדוק כל עסקה מולה.
+                אין תוכניות מסחר פעילות. צור תוכנית עם צ׳קליסט בעמוד התוכניות כדי לבדוק כל עסקה מולה.
               </p>
             ) : (
               <div className="space-y-3">

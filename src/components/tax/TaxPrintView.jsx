@@ -56,7 +56,7 @@ export default function TaxPrintView({ report, journalLabel, sourceLabel }) {
   return createPortal(
     <div id="tax-print-root" aria-hidden="true">
       <style>{PRINT_CSS}</style>
-      <h1>דוח רווחי הון — שנת {report.year}</h1>
+      <h1>דוח רווחי הון: שנת {report.year}</h1>
       <div className="tp-meta">
         TradeOS · הופק ב-{generated} · יומנים: {journalLabel} · שערי המרה: {sourceLabel}
       </div>
@@ -143,7 +143,7 @@ export default function TaxPrintView({ report, journalLabel, sourceLabel }) {
           <li>{report.missingRate.length} עסקאות ללא שער המרה לא נכללו בסיכום.</li>
         )}
         {report.partial.count > 0 && (
-          <li>{report.partial.count} עסקאות פתוחות עם סגירה חלקית לא נכללו — הן ייכללו בשנה שבה ייסגרו.</li>
+          <li>{report.partial.count} עסקאות פתוחות עם סגירה חלקית לא נכללו, הן ייכללו בשנה שבה ייסגרו.</li>
         )}
       </ul>
     </div>,

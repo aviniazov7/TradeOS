@@ -109,7 +109,7 @@ export default function AdminPanel() {
         setUsers(data); setPayments(pays || []); setLoadedAt(Date.now());
       })
       .catch((e) => setError(e?.code === 'permission-denied'
-        ? 'אין הרשאת אדמין — ודא שהשדה role מוגדר ל-admin במסמך המשתמש שלך.'
+        ? 'אין הרשאת אדמין: ודא שהשדה role מוגדר ל-admin במסמך המשתמש שלך.'
         : 'טעינת המשתמשים נכשלה. נסה שוב.'))
       .finally(() => setLoading(false));
   };
@@ -614,7 +614,7 @@ function BulkNotifyModal({ isOpen, onClose, segments, initialSegment = 'all' }) 
                     <Avatar user={u} size="w-7 h-7 text-[10px]" />
                     <span className="flex-1 min-w-0">
                       <span className="block text-sm text-text-primary truncate">{u.displayName || u.email || '—'}</span>
-                      <span className="block text-xs text-text-secondary truncate" dir="ltr" style={{ textAlign: 'right' }}>{u.email || 'אין מייל — רק התראה'}</span>
+                      <span className="block text-xs text-text-secondary truncate" dir="ltr" style={{ textAlign: 'right' }}>{u.email || 'אין מייל: רק התראה'}</span>
                     </span>
                     <span className="text-xs text-text-secondary whitespace-nowrap">{relativeActive(u.lastActive)}</span>
                   </label>
@@ -718,7 +718,7 @@ function UserDetailModal({ user, onClose, onUserChanged, startWith = null }) {
       toast.success('ההערה נשמרה');
     } catch (e) {
       toast.error(e?.code === 'permission-denied'
-        ? 'אין הרשאה — ודא שכללי ה-Firestore נפרסו'
+        ? 'אין הרשאה: ודא שכללי ה-Firestore נפרסו'
         : 'שמירת ההערה נכשלה');
     } finally {
       setNoteSaving(false);
@@ -772,8 +772,8 @@ function UserDetailModal({ user, onClose, onUserChanged, startWith = null }) {
         ? expiresAt.toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' })
         : null;
       const body = lifetime
-        ? '🎉 קיבלת Premium ללא הגבלה. כל הפיצ\'רים פתוחים — בהצלחה במסחר!'
-        : `🎉 קיבלת Premium עד ${expiryStr}. כל הפיצ\'רים פתוחים — בהצלחה במסחר!`;
+        ? '🎉 קיבלת Premium ללא הגבלה. כל הפיצ\'רים פתוחים. בהצלחה במסחר!'
+        : `🎉 קיבלת Premium עד ${expiryStr}. כל הפיצ\'רים פתוחים. בהצלחה במסחר!`;
       adminSendNotification({
         uid: user.id,
         title: '🎁 שודרגת ל-TradeOS Premium',
@@ -810,7 +810,7 @@ function UserDetailModal({ user, onClose, onUserChanged, startWith = null }) {
       onUserChanged?.();
     } catch (e) {
       toast.error(e.code === 'permission-denied'
-        ? 'אין הרשאה — ייתכן שכללי Firestore לא פורסו מחדש'
+        ? 'אין הרשאה: ייתכן שכללי Firestore לא פורסו מחדש'
         : 'הענקת ה-Premium נכשלה');
     } finally {
       setGranting(false);
@@ -852,7 +852,7 @@ function UserDetailModal({ user, onClose, onUserChanged, startWith = null }) {
       setCounts(map);
       // If every count failed → rules probably haven't been redeployed yet
       if (Object.values(map).every((v) => v === null)) {
-        setCountsError('לא ניתן לטעון ספירות — ודא שכללי ה-Firestore נפרסו (firebase deploy --only firestore:rules).');
+        setCountsError('לא ניתן לטעון ספירות, ודא שכללי ה-Firestore נפרסו (firebase deploy --only firestore:rules).');
       }
     });
     return () => { cancelled = true; };
@@ -930,7 +930,7 @@ function UserDetailModal({ user, onClose, onUserChanged, startWith = null }) {
             <div className="grid sm:grid-cols-2 gap-3">
               {/* Optional amount paid — feeds revenue / MRR analytics. */}
               <div>
-                <label className="text-xs text-text-secondary block mb-1">סכום ששולם (₪) — לא חובה</label>
+                <label className="text-xs text-text-secondary block mb-1">סכום ששולם (₪): לא חובה</label>
                 <input
                   type="number"
                   min="0"
@@ -1244,7 +1244,7 @@ function AuditLogModal({ isOpen, onClose, users }) {
                     </div>
                     {ev.title && (
                       <div className="text-[11px] text-text-muted mt-1 italic truncate">
-                        "{ev.title}" — {ev.body}
+                        "{ev.title}": {ev.body}
                       </div>
                     )}
                   </div>

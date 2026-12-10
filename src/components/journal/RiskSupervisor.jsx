@@ -66,11 +66,11 @@ export default function RiskSupervisor({ risk }) {
   let status;
   if (findings.length) {
     const meta = SEVERITY[worst] || SEVERITY.info;
-    status = { Icon: meta.Icon, cls: meta.text, chip: `${meta.bg} ${meta.border}`, title: `${findings.length} ממצאים מול התוכנית`, sub: 'פירוט ומה לעשות — למטה' };
+    status = { Icon: meta.Icon, cls: meta.text, chip: `${meta.bg} ${meta.border}`, title: `${findings.length} ממצאים מול התוכנית`, sub: 'פירוט ומה לעשות: למטה' };
   } else if (risk.hasPlan) {
     status = { Icon: ShieldCheck, cls: 'text-profit', chip: 'bg-profit/10 border-profit/30', title: 'הספר הפתוח תואם את התוכנית', sub: 'אין חריגה ממגבלת הפוזיציות, מתקרת ההפסד היומי או מרשימות המסחר' };
   } else {
-    status = { Icon: Info, cls: 'text-text-secondary', chip: 'bg-bg-tertiary border-border-primary', title: 'לא נבדק — אין תוכנית פעילה', sub: 'הגדר תוכנית עם מגבלות סיכון והבדיקות ירוצו אוטומטית' };
+    status = { Icon: Info, cls: 'text-text-secondary', chip: 'bg-bg-tertiary border-border-primary', title: 'לא נבדק: אין תוכנית פעילה', sub: 'הגדר תוכנית עם מגבלות סיכון והבדיקות ירוצו אוטומטית' };
   }
   const StatusIcon = status.Icon;
 

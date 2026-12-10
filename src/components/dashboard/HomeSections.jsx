@@ -67,7 +67,7 @@ export function HomeKpis({ kpi, hidden }) {
   const pf = Number.isFinite(profitFactor) ? profitFactor : null;
   const pfNote = pf == null ? 'ללא הפסדים עדיין'
     : pf < 1 ? 'מתחת ל-1: ההפסדים גדולים מהרווחים'
-      : pf < 1.5 ? 'רווחי, יש מקום לשיפור' : 'חזק — ממשיכים כך';
+      : pf < 1.5 ? 'רווחי, יש מקום לשיפור' : 'חזק: ממשיכים כך';
   const streakWin = streakTrades.win;
   const n = streakTrades.current;
   const pnlCls = netPnl > 0 ? 'profit text-profit' : netPnl < 0 ? 'loss text-loss' : '';

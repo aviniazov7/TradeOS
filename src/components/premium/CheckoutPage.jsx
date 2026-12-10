@@ -31,8 +31,8 @@ export default function CheckoutPage() {
         // ready-to-pay user isn't lost. Best-effort; the friendly message
         // shows regardless.
         try {
-          await requestPurchaseInquiry(`בקשת רכישת Premium — מסלול ${plan.label} (₪${plan.price}).`);
-          toast.success('רשמנו את הבקשה — ניצור איתך קשר לתיאום התשלום 🙏', { duration: 5000 });
+          await requestPurchaseInquiry(`בקשת רכישת Premium: מסלול ${plan.label} (₪${plan.price}).`);
+          toast.success('רשמנו את הבקשה. ניצור איתך קשר לתיאום התשלום 🙏', { duration: 5000 });
         } catch {
           toast('הסליקה תיפתח בקרוב 🙏', { icon: '⏳' });
         }
@@ -110,7 +110,7 @@ export default function CheckoutPage() {
             <span className="num-mono text-xl font-extrabold text-text-primary" dir="ltr">₪{plan.price}</span>
           </div>
           <p className="text-xs text-text-secondary leading-relaxed">
-            החיוב הוא בשקלים (₪) — זה מטבע התשלום, לא מטבע היומן. רווח והפסד בעסקאות נשארים בדולרים.
+            החיוב הוא בשקלים (₪): זה מטבע התשלום, לא מטבע היומן. רווח והפסד בעסקאות נשארים בדולרים.
           </p>
           <details className="group border-t border-border-primary pt-3">
             <summary className="text-xs font-semibold text-accent-hover cursor-pointer list-none flex items-center gap-1">

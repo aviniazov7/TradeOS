@@ -30,8 +30,8 @@ const QUOTA_TTL_SECONDS = 60 * 60 * 48;
 // AUTH PLAIN, which is the app password in base64.
 const WORKER_MAILER_LOG_ERROR = 3;
 
-export const MISSING_SECRET_MESSAGE = 'GMAIL_APP_PASSWORD חסר ב-Worker — לא ניתן לשלוח מיילים';
-export const DAILY_CAP_MESSAGE = 'הגעת למכסת המיילים היומית של Gmail (כ-500 ביום). מי שלא נשלח לא קיבל מייל — אפשר לנסות שוב מחר';
+export const MISSING_SECRET_MESSAGE = 'GMAIL_APP_PASSWORD חסר ב-Worker: לא ניתן לשלוח מיילים';
+export const DAILY_CAP_MESSAGE = 'הגעת למכסת המיילים היומית של Gmail (כ-500 ביום). מי שלא נשלח לא קיבל מייל, אפשר לנסות שוב מחר';
 export const DEADLINE_MESSAGE = 'השליחה נעצרה באמצע כדי להספיק להחזיר תשובה. מי שלא נשלח לא קיבל מייל; שליחה נוספת תגיע שוב גם למי שכבר קיבל';
 export const QUOTA_CHECK_MESSAGE = 'לא הצלחנו לבדוק את מכסת Gmail, אז לא נשלח מייל';
 const GENERIC_FAILURE = 'שליחת המייל נכשלה';
@@ -138,8 +138,8 @@ export function friendlyMailError(err) {
     }
     if (isAuthError(err)) return 'Gmail דחה את ההתחברות. צריך סיסמת אפליקציה תקינה ל-tradeos.app@gmail.com';
     if (isDailyLimitError(err)) return 'הגעת למכסת השליחה היומית של Gmail (כ-500 מיילים ביום)';
-    if (isTransientRateLimit(err)) return 'Gmail ביקש להאט את השליחה — נסה שוב בעוד כמה דקות';
-    if (/refusing-multiple-recipients/.test(errText(err))) return 'נמסר יותר מנמען אחד באותו מייל — השליחה בוטלה';
+    if (isTransientRateLimit(err)) return 'Gmail ביקש להאט את השליחה, נסה שוב בעוד כמה דקות';
+    if (/refusing-multiple-recipients/.test(errText(err))) return 'נמסר יותר מנמען אחד באותו מייל, השליחה בוטלה';
     if (status === 422 || /invalid-recipient|invalid address|recipient address rejected|invalid rcpt|5\.1\.1|5\.1\.3/.test(errText(err))) {
       return 'כתובת המייל של הנמען לא תקינה';
     }

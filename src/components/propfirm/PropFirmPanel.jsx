@@ -194,7 +194,7 @@ export default function PropFirmPanel({ propFirm, trades, onEdit }) {
             )}
           </div>
         ) : (
-          <p className="mt-1 text-[11px] text-text-muted">חשבון ללא יעד רווח — שומרים על הכללים.</p>
+          <p className="mt-1 text-[11px] text-text-muted">חשבון ללא יעד רווח, שומרים על הכללים.</p>
         )}
       </div>
 
@@ -254,7 +254,7 @@ export default function PropFirmPanel({ propFirm, trades, onEdit }) {
           </span>
         )}
         <span className="text-[10px] text-text-muted ms-auto">
-          {!ev.verified && 'ערכי ברירת מחדל — בדקו מול תנאי החברה · '}
+          {!ev.verified && 'ערכי ברירת מחדל: בדקו מול תנאי החברה · '}
           לפי עסקאות סגורות, ימים בשעון ישראל
         </span>
       </div>

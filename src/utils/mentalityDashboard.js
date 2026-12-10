@@ -7,8 +7,8 @@ import { localDayKey } from './calculations';
 
 // Recommended fill windows, in local hours. `end` is exclusive (11:59 → 12).
 export const JOURNAL_WINDOWS = {
-  morning: { start: 5, end: 12, label: '05:00–11:59' },
-  evening: { start: 19, end: 24, label: '19:00–23:59' },
+  morning: { start: 5, end: 12, label: '05:00-11:59' },
+  evening: { start: 19, end: 24, label: '19:00-23:59' },
 };
 
 const POSITIVE = ['inspired', 'grateful', 'excited', 'calm', 'happy'];

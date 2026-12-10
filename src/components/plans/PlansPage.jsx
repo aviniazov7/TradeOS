@@ -93,7 +93,7 @@ export default function PlansPage() {
       }
     } catch (error) {
       console.error('Save plan failed:', error);
-      toast.error(error.code === 'permission-denied' ? 'אין הרשאה לשמור' : 'שגיאה בשמירת התוכנית — נסה שוב');
+      toast.error(error.code === 'permission-denied' ? 'אין הרשאה לשמור' : 'שגיאה בשמירת התוכנית. נסה שוב');
     }
   };
 
@@ -110,7 +110,7 @@ export default function PlansPage() {
       setDeleteTarget(null);
     } catch (error) {
       console.error('Delete plan failed:', error);
-      toast.error(error.code === 'permission-denied' ? 'אין הרשאה למחוק' : 'שגיאה במחיקת התוכנית — נסה שוב');
+      toast.error(error.code === 'permission-denied' ? 'אין הרשאה למחוק' : 'שגיאה במחיקת התוכנית. נסה שוב');
     }
   };
 
@@ -118,10 +118,10 @@ export default function PlansPage() {
     try {
       const result = await saveBuiltPlan({ demo, addPlan, data });
       if (result.saved) toast.success('התוכנית נוצרה');
-      else toast('דמו – לא נשמר');
+      else toast('דמו: לא נשמר');
     } catch (error) {
       console.error('Save plan failed:', error);
-      toast.error(error.code === 'permission-denied' ? 'אין הרשאה לשמור' : 'שגיאה בשמירת התוכנית — נסה שוב');
+      toast.error(error.code === 'permission-denied' ? 'אין הרשאה לשמור' : 'שגיאה בשמירת התוכנית. נסה שוב');
     }
   };
 
@@ -297,7 +297,7 @@ export default function PlansPage() {
               </Modal>
 
               {processes.length === 0 && !processFormOpen ? (
-                <EmptyState icon={FileImage} title="אין אנליטיקה עדיין" description="הוסף אנליטיקה, דוגמאות כניסה, ניהול עסקה ועוד — עם תמונות TradingView"
+                <EmptyState icon={FileImage} title="אין אנליטיקה עדיין" description="הוסף אנליטיקה, דוגמאות כניסה, ניהול עסקה ועוד, עם תמונות TradingView"
                   action={<button onClick={() => { setProcessForm(defaultProcessForm); setEditingProcessId(null); setProcessFormOpen(true); }} className="mt-2 px-4 py-2 bg-accent-primary text-bg-primary font-semibold rounded-lg hover:bg-accent-hover transition-colors cursor-pointer">הוסף ניתוח ראשון</button>} />
               ) : (
                 <>

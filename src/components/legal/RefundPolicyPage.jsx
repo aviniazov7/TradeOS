@@ -35,23 +35,23 @@ export default function RefundPolicyPage() {
   // Worked examples — computed from the live prices so the numbers stay honest.
   const examples = [
     {
-      case: `מנוי חודשי (₪${MONTHLY}) — ביטול אחרי יומיים`,
-      rule: 'בתוך 14 יום — החזר בניכוי שימוש יחסי',
+      case: `מנוי חודשי (₪${MONTHLY}): ביטול אחרי יומיים`,
+      rule: 'בתוך 14 יום: החזר בניכוי שימוש יחסי',
       refund: `₪${(MONTHLY - (MONTHLY / 30) * 2).toFixed(0)}`,
     },
     {
-      case: `מנוי חודשי (₪${MONTHLY}) — ביטול אחרי 20 יום`,
-      rule: 'אחרי 14 יום — אין החזר; הפרימיום נשאר עד סוף החודש ששולם',
+      case: `מנוי חודשי (₪${MONTHLY}): ביטול אחרי 20 יום`,
+      rule: 'אחרי 14 יום: אין החזר; הפרימיום נשאר עד סוף החודש ששולם',
       refund: '₪0',
     },
     {
-      case: `מנוי שנתי (₪${YEARLY}) — ביטול אחרי שבוע`,
-      rule: 'בתוך 14 יום — החזר בניכוי שימוש יחסי',
+      case: `מנוי שנתי (₪${YEARLY}): ביטול אחרי שבוע`,
+      rule: 'בתוך 14 יום: החזר בניכוי שימוש יחסי',
       refund: `₪${(YEARLY - (YEARLY / 365) * 7).toFixed(0)}`,
     },
     {
-      case: `מנוי שנתי (₪${YEARLY}) — ביטול אחרי 3 חודשים`,
-      rule: `אחרי 14 יום — החזר יחסי: החודשים שנוצלו מחויבים לפי התעריף החודשי (₪${MONTHLY})`,
+      case: `מנוי שנתי (₪${YEARLY}): ביטול אחרי 3 חודשים`,
+      rule: `אחרי 14 יום, החזר יחסי: החודשים שנוצלו מחויבים לפי התעריף החודשי (₪${MONTHLY})`,
       refund: `₪${YEARLY - 3 * MONTHLY}`,
     },
   ];
@@ -77,7 +77,7 @@ export default function RefundPolicyPage() {
           <p>
             מנוי TradeOS Premium נמכר בשני מסלולים: <b className="text-text-primary">חודשי (₪{MONTHLY})</b> ו
             <b className="text-text-primary">שנתי (₪{YEARLY})</b>. התשלום הוא <b className="text-text-primary">חד-פעמי מראש</b> לתקופת
-            המנוי — <b className="text-text-primary">אין חיוב חוזר אוטומטי</b> ואין הוראת קבע. בתום התקופה המנוי פשוט
+            המנוי: <b className="text-text-primary">אין חיוב חוזר אוטומטי</b> ואין הוראת קבע. בתום התקופה המנוי פשוט
             מסתיים, אלא אם בחרת לחדש.
           </p>
           <p>
@@ -102,20 +102,20 @@ export default function RefundPolicyPage() {
           <ul className="list-disc pr-5 space-y-1">
             <li>מנוי חודשי: החזר = ₪{MONTHLY} פחות (₪{MONTHLY} ÷ 30 × מספר הימים שחלפו).</li>
             <li>מנוי שנתי: החזר = ₪{YEARLY} פחות (₪{YEARLY} ÷ 365 × מספר הימים שחלפו).</li>
-            <li>לפנים משורת הדין — <b className="text-text-primary">לא נגבים דמי ביטול</b> (החוק מתיר עד 5% או ₪100, הנמוך מביניהם).</li>
+            <li>לפנים משורת הדין: <b className="text-text-primary">לא נגבים דמי ביטול</b> (החוק מתיר עד 5% או ₪100, הנמוך מביניהם).</li>
           </ul>
         </Section>
 
         <Section Icon={RotateCcw} title="ביטול אחרי 14 יום" tone="warn">
           <ul className="list-disc pr-5 space-y-1">
             <li>
-              <b className="text-text-primary">מנוי חודשי:</b> אין החזר על החודש הנוכחי — הפרימיום נשאר פעיל עד סוף
+              <b className="text-text-primary">מנוי חודשי:</b> אין החזר על החודש הנוכחי, הפרימיום נשאר פעיל עד סוף
               התקופה ששולמה, ופשוט לא מתחדש.
             </li>
             <li>
               <b className="text-text-primary">מנוי שנתי:</b> ניתן לבטל בכל עת ולקבל החזר יחסי על התקופה שלא נוצלה.
               החודשים שכן נוצלו (כולל חודש שהתחיל) מחויבים לפי <b className="text-text-primary">התעריף החודשי המלא (₪{MONTHLY})</b>,
-              והיתרה מוחזרת. אם סכום החיוב לפי התעריף החודשי עולה על מה ששולם — לא יגבה תשלום נוסף, אך לא יינתן החזר.
+              והיתרה מוחזרת. אם סכום החיוב לפי התעריף החודשי עולה על מה ששולם, לא יגבה תשלום נוסף, אך לא יינתן החזר.
             </li>
             <li>עם ביצוע ההחזר, גישת הפרימיום מוסרת מהחשבון.</li>
           </ul>
@@ -146,14 +146,14 @@ export default function RefundPolicyPage() {
 
         <Section Icon={Gift} title="קופונים, מתנות ותקופות ניסיון">
           <p>
-            פרימיום שהתקבל <b className="text-text-primary">ללא תשלום</b> — קוד קופון, מתנה או הטבה — אינו מקנה החזר
+            פרימיום שהתקבל <b className="text-text-primary">ללא תשלום</b> (קוד קופון, מתנה או הטבה) אינו מקנה החזר
             כספי, וניתן להפסיקו בכל עת. קופון שמומש אינו ניתן להעברה או להמרה לכסף.
           </p>
         </Section>
 
         <Section Icon={Ban} title="הבהרות">
           <ul className="list-disc pr-5 space-y-1">
-            <li>המדיניות כפופה לחוק הגנת הצרכן, התשמ"א-1981 ולתקנותיו; בכל סתירה — הוראות החוק גוברות.</li>
+            <li>המדיניות כפופה לחוק הגנת הצרכן, התשמ"א-1981 ולתקנותיו; בכל סתירה: הוראות החוק גוברות.</li>
             <li>TradeOS הוא כלי ניהול ותיעוד למסחר ואינו ייעוץ השקעות; אחריות ההחלטות היא על המשתמש בלבד.</li>
           </ul>
         </Section>

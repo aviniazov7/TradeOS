@@ -389,7 +389,7 @@ function PlanAuditPanel({ audit }) {
           <ul className="space-y-1">
             {audit.notMeasurable.map((n) => (
               <li key={n.rule} className="text-[11px] text-text-muted">
-                <span className="text-text-secondary">{n.rule}</span> — {n.reason}
+                <span className="text-text-secondary">{n.rule}</span>: {n.reason}
               </li>
             ))}
           </ul>
@@ -446,7 +446,7 @@ function StatsDashboard({ stats, focus }) {
     return (
       <div className="space-y-3">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-          <PnlBars title="איפה אתה מפסיד — לפי מטבע" rows={losingPairs.slice(0, 5)} Icon={TrendingDown} />
+          <PnlBars title="איפה אתה מפסיד: לפי מטבע" rows={losingPairs.slice(0, 5)} Icon={TrendingDown} />
           {losingSessions.length > 0 && <PnlBars title="סשנים מפסידים" rows={losingSessions} Icon={Target} />}
         </div>
         <TradeRows title="העסקאות הגרועות ביותר" rows={stats.worstTrades} Icon={TrendingDown} />
@@ -484,7 +484,7 @@ function StatsDashboard({ stats, focus }) {
       ? <PsychologyPanel psych={stats.psychology} />
       : (
         <div className="bg-bg-secondary border border-border-primary rounded-xl p-4 text-xs text-text-secondary">
-          אין עדיין ימים שבהם מילאת יומן בוקר וגם סגרת עסקה — בלי הצלבה כזו אי אפשר למדוד את ההשפעה של מצב הראש.
+          אין עדיין ימים שבהם מילאת יומן בוקר וגם סגרת עסקה. בלי הצלבה כזו אי אפשר למדוד את ההשפעה של מצב הראש.
         </div>
       );
   }

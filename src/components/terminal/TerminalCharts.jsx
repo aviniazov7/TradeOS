@@ -254,7 +254,7 @@ function PaneSymbolInput({ own, followed, exchange, onSet }) {
           if (e.key === 'Escape') { e.stopPropagation(); setDraft(null); e.currentTarget.blur(); }
         }}
         aria-label="סימבול לגרף הזה"
-        title={own ? `${own} — ריק = עוקב אחרי הפוזיציה הנבחרת` : 'הקלד סימבול (ETH, SOLUSDT, BINANCE:BTCUSDT) — ריק = עוקב אחרי הפוזיציה הנבחרת'}
+        title={own ? `${own}. ריק = עוקב אחרי הפוזיציה הנבחרת` : 'הקלד סימבול (ETH, SOLUSDT, BINANCE:BTCUSDT). ריק = עוקב אחרי הפוזיציה הנבחרת'}
         spellCheck={false}
         autoComplete="off"
         className={`num-mono w-24 h-6 px-1.5 rounded-md bg-white/5 border text-xs font-semibold uppercase outline-none focus:border-accent-primary/60 ${
@@ -464,7 +464,7 @@ export default function TerminalCharts({ symbol, exchange, theme, mobile, toolba
             onClick={() => setPref({ topBar: !prefs.topBar })}
             aria-pressed={prefs.topBar}
             className={toolBtn(prefs.topBar)}
-            title={prefs.topBar ? 'הסתרת הסרגל העליון של TradingView (אינדיקטורים) — מראה נקי' : 'הצגת הסרגל העליון של TradingView (אינדיקטורים)'}
+            title={prefs.topBar ? 'הסתרת הסרגל העליון של TradingView (אינדיקטורים), מראה נקי' : 'הצגת הסרגל העליון של TradingView (אינדיקטורים)'}
             aria-label="הסרגל העליון של TradingView"
           >
             <PanelTop className="w-4 h-4" />

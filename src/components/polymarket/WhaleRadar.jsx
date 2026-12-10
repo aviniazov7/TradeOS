@@ -110,7 +110,7 @@ export default function WhaleRadar() {
         const rows = await fetchTrades({ limit: 100 });
         if (!stop) { merge(rows); setError(''); }
       } catch {
-        if (!stop) setError('החיבור החי נפל — מנסה להתחבר מחדש…');
+        if (!stop) setError('החיבור החי נפל, מנסה להתחבר מחדש…');
       } finally {
         if (!stop) timer = setTimeout(tick, POLL_MS);
       }
@@ -156,7 +156,7 @@ export default function WhaleRadar() {
       ) : view.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-2 py-12 rounded-2xl border border-dashed border-border-primary text-text-muted">
           <Waves className="w-7 h-7 opacity-60" />
-          <span className="text-sm font-medium">אין עדיין עסקאות מעל הסף — הפיד חי וימשיך להתעדכן</span>
+          <span className="text-sm font-medium">אין עדיין עסקאות מעל הסף, הפיד חי וימשיך להתעדכן</span>
         </div>
       ) : (
         <div className="space-y-2">

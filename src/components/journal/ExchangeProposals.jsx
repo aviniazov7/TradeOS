@@ -109,7 +109,7 @@ export default function ExchangeProposals({ exchange, trades, onImportTrade, ena
       });
       setModalOpen(false);
       if (ok > 0) toast.success(`🎉 נוספו ${ok} עסקאות ליומן`);
-      if (failed > 0) toast.error(`נכשלו ${failed} עסקאות — נסה שוב`);
+      if (failed > 0) toast.error(`נכשלו ${failed} עסקאות. נסה שוב`);
     } finally {
       setImporting(false);
     }

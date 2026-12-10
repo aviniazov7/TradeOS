@@ -132,7 +132,7 @@ export default function PropFirmSettings({ value: f, onChange }) {
           {!preset.verified && (
             <p className="flex items-start gap-1.5 rounded-lg border border-breakeven/30 bg-breakeven/10 px-2.5 py-2 text-[11px] text-breakeven">
               <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" />
-              ערכי ברירת מחדל — בדקו מול תנאי החברה.
+              ערכי ברירת מחדל: בדקו מול תנאי החברה.
             </p>
           )}
 
@@ -170,7 +170,7 @@ export default function PropFirmSettings({ value: f, onChange }) {
                   onChange={(e) => set({ minTradingDays: e.target.value })} className={inputClass} dir="ltr" style={{ textAlign: 'right' }} />
               </div>
               <div className="min-w-0">
-                <label className={labelClass}>עקביות — יום מקס׳ (%)</label>
+                <label className={labelClass}>עקביות: יום מקס׳ (%)</label>
                 <input type="number" min="0" max="99" step="any" inputMode="decimal" value={f.consistencyPct} placeholder="ללא"
                   onChange={(e) => set({ consistencyPct: e.target.value })} className={inputClass} dir="ltr" style={{ textAlign: 'right' }} />
               </div>

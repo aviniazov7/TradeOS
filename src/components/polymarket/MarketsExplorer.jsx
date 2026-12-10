@@ -46,7 +46,7 @@ function MarketRow({ m, onOpen }) {
           {m.isNew && <span className="text-[9px] font-bold px-1 py-0.5 rounded bg-accent-primary/15 text-accent-primary shrink-0">חדש</span>}
           {hasArb && (
             <span className="text-[9px] font-bold px-1 py-0.5 rounded bg-amber-400/15 text-amber-400 shrink-0"
-              title={`סכום המחירים ${Math.round(m.priceSum * 100)}¢ במקום 100¢ — פער תמחור של ${Math.round(gap * 100)}¢ (איתות, לא ארביטראז' מובטח)`}>
+              title={`סכום המחירים ${Math.round(m.priceSum * 100)}¢ במקום 100¢: פער תמחור של ${Math.round(gap * 100)}¢ (איתות, לא ארביטראז' מובטח)`}>
               פער {Math.round(gap * 100)}¢
             </span>
           )}

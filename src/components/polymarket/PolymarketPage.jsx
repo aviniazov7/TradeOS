@@ -115,7 +115,7 @@ function Hero({ stats, watchedCount = 0, strategyCount = 0, onOpenAnalyst, onOpe
               <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full bg-accent-primary text-bg-primary font-bold"><Crown className="w-2.5 h-2.5" /> Premium</span>
             </div>
             <p className="text-[11px] sm:text-xs leading-relaxed mt-1" style={{ color: 'var(--pm-hero-fg-soft)' }}>
-              הטריידרים הרווחיים ב-Polymarket, מדורגים לפי יעילות (רווח לכל $ מחזור) — לא רק רווח גולמי. דאטה ציבורי, 30 יום.
+              הטריידרים הרווחיים ב-Polymarket, מדורגים לפי יעילות (רווח לכל $ מחזור), לא רק רווח גולמי. דאטה ציבורי, 30 יום.
             </p>
           </div>
         </div>
@@ -283,7 +283,7 @@ function LockedTeaser() {
           תוכן Premium <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full bg-accent-primary text-bg-primary font-bold"><Crown className="w-2.5 h-2.5" /> Premium</span>
         </h2>
         <p className="text-sm text-text-secondary max-w-sm leading-relaxed">
-          הכירו את הטריידרים הרווחיים ביותר ב-Polymarket, מדורגים לפי יעילות אמיתית — ועקבו אחרי הארנקים החכמים.
+          הכירו את הטריידרים הרווחיים ביותר ב-Polymarket, מדורגים לפי יעילות אמיתית, ועקבו אחרי הארנקים החכמים.
         </p>
         <button onClick={() => navigate('/premium')}
           className="px-5 py-2.5 rounded-xl bg-accent-primary text-bg-primary text-sm font-semibold hover:bg-accent-hover transition-colors cursor-pointer">
@@ -506,7 +506,7 @@ function PolymarketBoard() {
       <div className="flex items-start gap-2 mt-5 p-3 rounded-xl bg-bg-secondary/60 border border-border-primary text-[11px] text-text-muted leading-relaxed">
         <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
         <p>
-          כלי אנליטיקה על דאטה ציבורי של Polymarket — לא ייעוץ פיננסי. מעקב אחרי טריידרים אחרים לא מבטיח רווח (הם טועים, הדאטה מגיעה באיחור, והנזילות שלהם שונה משלך).
+          כלי אנליטיקה על דאטה ציבורי של Polymarket, לא ייעוץ פיננסי. מעקב אחרי טריידרים אחרים לא מבטיח רווח (הם טועים, הדאטה מגיעה באיחור, והנזילות שלהם שונה משלך).
           הציון מקדים ומבוסס על רווח + יעילות (30 יום); שיעור-הצלחה ועקביות יתווספו בהמשך.
         </p>
       </div>

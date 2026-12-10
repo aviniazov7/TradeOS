@@ -6,9 +6,9 @@ import { chartTick } from '../../utils/chartTicks';
 
 const BUCKETS = [
   { label: '<1h',   minMs: 0,           maxMs: 3_600_000 },
-  { label: '1–4h',  minMs: 3_600_000,   maxMs: 14_400_000 },
-  { label: '4–24h', minMs: 14_400_000,  maxMs: 86_400_000 },
-  { label: '1–3d',  minMs: 86_400_000,  maxMs: 259_200_000 },
+  { label: '1-4h',  minMs: 3_600_000,   maxMs: 14_400_000 },
+  { label: '4-24h', minMs: 14_400_000,  maxMs: 86_400_000 },
+  { label: '1-3d',  minMs: 86_400_000,  maxMs: 259_200_000 },
   { label: '>3d',   minMs: 259_200_000, maxMs: Infinity },
 ];
 

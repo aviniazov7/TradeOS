@@ -194,7 +194,7 @@ export default function TradeExcursion({ trade }) {
           )}
           {r.coarse && (
             <p className="mt-1 text-[11px] text-breakeven">
-              הנרות ארוכים ({fmtDuration(r.stepMs)}) יחסית למשך העסקה — המספרים משוערים ועשויים לכלול תנועה מחוץ לעסקה.
+              הנרות ארוכים ({fmtDuration(r.stepMs)}) יחסית למשך העסקה. המספרים משוערים ועשויים לכלול תנועה מחוץ לעסקה.
             </p>
           )}
           <div className="mt-2 flex items-center justify-between gap-2">

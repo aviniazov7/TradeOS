@@ -91,7 +91,7 @@ export default function PremiumPage() {
       <PageHeader
         icon={Crown}
         title="TradeOS Premium"
-        subtitle={isPremium ? 'המנוי שלך פעיל — כל הכלים פתוחים' : 'כל הכלים, בלי מגבלות'}
+        subtitle={isPremium ? 'המנוי שלך פעיל: כל הכלים פתוחים' : 'כל הכלים, בלי מגבלות'}
       />
 
       <div className="space-y-4">

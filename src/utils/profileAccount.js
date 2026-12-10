@@ -41,7 +41,7 @@ export function emailReauthMissingPassword(user, password) {
 export function accountDeletionErrorText(err) {
   if (err?.code === 'auth/wrong-password' || err?.code === 'auth/invalid-credential') return 'סיסמה שגויה';
   if (err?.code === 'auth/requires-recent-login') return 'כדי למחוק את החשבון צריך לאמת את הזהות שוב. אשר ואז המחיקה תמשיך.';
-  if (err?.code === 'auth/popup-closed-by-user' || err?.code === 'auth/cancelled-popup-request') return 'האימות בוטל — כדי למחוק את החשבון יש לאשר את חלון ההתחברות';
+  if (err?.code === 'auth/popup-closed-by-user' || err?.code === 'auth/cancelled-popup-request') return 'האימות בוטל: כדי למחוק את החשבון יש לאשר את חלון ההתחברות';
   if (err?.code === 'auth/popup-blocked') return 'הדפדפן חסם את חלון ההתחברות';
   if (typeof err?.message === 'string' && /[\u0590-\u05FF]/.test(err.message)) return err.message;
   return authErrorHe(err, 'שגיאה במחיקת החשבון');
