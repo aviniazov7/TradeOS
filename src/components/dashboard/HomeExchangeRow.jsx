@@ -3,6 +3,7 @@ import { ChevronLeft, Plus } from 'lucide-react';
 import Card from '../shared/Card';
 import ExchangeLogo from '../shared/ExchangeLogo';
 import { TERMINAL_EXCHANGES, EXCHANGE_LABELS, fmtUsd } from '../../utils/terminal';
+import { EXCHANGES, getExchangeLogo } from '../../utils/constants';
 
 // Exchange connection lives in the journal's "בורסה" tab, which people did not
 // find. This row puts it on the home page: the live status when connected, and
@@ -11,25 +12,53 @@ import { TERMINAL_EXCHANGES, EXCHANGE_LABELS, fmtUsd } from '../../utils/termina
 const EXCHANGE_TAB = '/journal?tab=exchange';
 // What can connect today, shown as logos so the offer is concrete.
 const SUPPORTED = [...TERMINAL_EXCHANGES, 'interactivebrokers'];
-// Brokers without an API (Colmex Pro, Meitav and others) come in by CSV.
-const CSV_NOTE = 'ברוקר ישראלי כמו Colmex Pro או מיטב? מוסיפים עסקאות בייבוא CSV מהגדרות היומן.';
+// Israeli brokers have no API: their trades come in by CSV import, which
+// lives in the journal settings.
+const ISRAELI_BROKERS = ['colmexpro', 'meitav', 'ibi', 'psagot', 'excellence', 'interisrael'];
+const CSV_SETTINGS = '/journal?settings=1';
+const labelOf = (ex) => EXCHANGE_LABELS[ex] || EXCHANGES.find((e) => e.value === ex)?.label || ex;
 
+// Bundled marks are wordmarks and get a wide box. A site favicon (Interactive
+// Brokers, the Israeli brokers) is square: in the wide box it stretched into a
+// pill, so it gets a square box and its name beside it.
 function LogoTile({ exchange }) {
+  const favicon = /^https?:/i.test(getExchangeLogo(exchange) || '');
   return (
-    <span className="h-8 px-1 sm:px-1.5 rounded-xl border border-border-primary bg-bg-tertiary inline-flex items-center justify-center shrink-0" data-testid={`home-exchange-logo-${exchange}`}>
-      <ExchangeLogo exchange={exchange} size="h-4 w-9 sm:w-10" />
+    <span title={labelOf(exchange)} className="h-8 px-1 sm:px-1.5 gap-1.5 rounded-xl border border-border-primary bg-bg-tertiary inline-flex items-center justify-center shrink-0" data-testid={`home-exchange-logo-${exchange}`}>
+      <ExchangeLogo exchange={exchange} size={favicon ? 'h-5 w-5' : 'h-4 w-9 sm:w-10'} />
+      {favicon && <span className="text-[11px] font-semibold text-text-secondary pe-1 whitespace-nowrap">{labelOf(exchange)}</span>}
     </span>
   );
 }
 
-function ConnectedRow({ venues, total, problem, hidden, onOpen }) {
-  const names = venues.map((v) => EXCHANGE_LABELS[v] || v);
+function IsraeliBrokers() {
+  const navigate = useNavigate();
+  return (
+    <div data-testid="home-israeli-brokers" className="mt-3 pt-2.5 border-t border-border-primary">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-semibold text-text-primary">ברוקרים ישראליים · ייבוא CSV</p>
+        <button type="button" onClick={() => navigate(CSV_SETTINGS)}
+          className="text-[11px] font-semibold text-accent-hover hover:underline cursor-pointer shrink-0">
+          לייבוא CSV
+        </button>
+      </div>
+      <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 mt-1.5" aria-label="ברוקרים ישראליים, ייבוא CSV">
+        {ISRAELI_BROKERS.map((ex) => <LogoTile key={ex} exchange={ex} />)}
+      </div>
+      <p className="text-[11px] text-text-muted mt-1.5">אין להם חיבור אוטומטי. מייצאים דוח עסקאות מהברוקר ומייבאים אותו בהגדרות היומן.</p>
+    </div>
+  );
+}
+
+function ConnectedRow({ linked, venues, total, problem, hidden, onOpen }) {
+  const shown = [...new Set([...venues, ...linked])];
+  const names = shown.map(labelOf);
   return (
     <Card data-testid="home-exchange-row" data-state="connected" className="rounded-2xl px-3 py-2.5 sm:px-4 sm:py-3 mb-4">
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-        {venues.length > 0 && (
+        {shown.length > 0 && (
           <div className="flex items-center gap-1.5 shrink-0">
-            {venues.slice(0, 3).map((v) => <LogoTile key={v} exchange={v} />)}
+            {shown.slice(0, 3).map((v) => <LogoTile key={v} exchange={v} />)}
           </div>
         )}
         <div className="min-w-0 flex-1">
@@ -56,7 +85,7 @@ function ConnectedRow({ venues, total, problem, hidden, onOpen }) {
           <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
       </div>
-      <MoreVenues connected={venues} onOpen={onOpen} />
+      <MoreVenues connected={shown} onOpen={onOpen} />
     </Card>
   );
 }
@@ -66,21 +95,23 @@ function ConnectedRow({ venues, total, problem, hidden, onOpen }) {
 function MoreVenues({ connected, onOpen }) {
   const rest = SUPPORTED.filter((ex) => !connected.includes(ex));
   return (
-    <div data-testid="home-connect-more" className="mt-2.5 pt-2.5 border-t border-border-primary flex flex-col sm:flex-row sm:items-center gap-2.5">
-      <div className="min-w-0 flex-1">
-        <p className="text-xs font-semibold text-text-primary">אפשר לחבר עוד בורסות וברוקרים</p>
-        {rest.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 mt-1.5" aria-label="בורסות וברוקרים שאפשר לחבר">
-            {rest.map((ex) => <LogoTile key={ex} exchange={ex} />)}
-          </div>
-        )}
-        <p className="text-[11px] text-text-muted mt-1.5">{CSV_NOTE}</p>
+    <div data-testid="home-connect-more" className="mt-2.5 pt-2.5 border-t border-border-primary">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-semibold text-text-primary">אפשר לחבר עוד בורסות וברוקרים</p>
+          {rest.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 mt-1.5" aria-label="בורסות וברוקרים שאפשר לחבר">
+              {rest.map((ex) => <LogoTile key={ex} exchange={ex} />)}
+            </div>
+          )}
+        </div>
+        <button type="button" onClick={onOpen}
+          className="h-9 shrink-0 px-3 inline-flex items-center justify-center gap-1.5 rounded-xl border border-accent-primary/40 bg-accent-primary/10 text-xs font-bold text-accent-hover hover:bg-accent-primary/20 cursor-pointer">
+          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+          חבר בורסה או ברוקר
+        </button>
       </div>
-      <button type="button" onClick={onOpen}
-        className="h-9 shrink-0 px-3 inline-flex items-center justify-center gap-1.5 rounded-xl border border-accent-primary/40 bg-accent-primary/10 text-xs font-bold text-accent-hover hover:bg-accent-primary/20 cursor-pointer">
-        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-        חבר בורסה או ברוקר
-      </button>
+      <IsraeliBrokers />
     </div>
   );
 }
@@ -95,24 +126,24 @@ function ConnectRow({ onOpen }) {
           <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 mt-2.5" aria-label="בורסות וברוקרים שאפשר לחבר">
             {SUPPORTED.map((ex) => <LogoTile key={ex} exchange={ex} />)}
           </div>
-          <p className="text-[11px] text-text-muted mt-2">{CSV_NOTE}</p>
         </div>
         <button type="button" onClick={onOpen}
           className="h-10 px-4 rounded-xl bg-accent-primary text-sm font-bold shrink-0 cursor-pointer">
           חבר בורסה או ברוקר
         </button>
       </div>
+      <IsraeliBrokers />
     </Card>
   );
 }
 
 // `venues` are exchange ids with a live balance, `total` their sum (null when
-// none answered yet).
-export default function HomeExchangeRow({ connected, venues = [], total = null, problem = false, hidden = false }) {
+// none answered yet). `linked` are the ids of every connected exchange, with or without a balance.
+export default function HomeExchangeRow({ connected, linked = [], venues = [], total = null, problem = false, hidden = false }) {
   const navigate = useNavigate();
   const onOpen = () => navigate(EXCHANGE_TAB);
   if (connected === null || connected === undefined) return null;
   return connected
-    ? <ConnectedRow venues={venues} total={total} problem={problem} hidden={hidden} onOpen={onOpen} />
+    ? <ConnectedRow linked={linked} venues={venues} total={total} problem={problem} hidden={hidden} onOpen={onOpen} />
     : <ConnectRow onOpen={onOpen} />;
 }
