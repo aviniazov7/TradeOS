@@ -63,6 +63,58 @@ describe('landing page', () => {
     expect(hrefs()).toContain('/accessibility');
   });
 
+  it('has no free-to-start badge above the headline', async () => {
+    await render(null, '/welcome');
+    const hero = el.querySelector('h1').parentElement;
+    expect(hero.textContent).not.toContain('חינם להתחלה');
+    expect(hero.textContent).not.toContain('כרטיס אשראי');
+  });
+
+  it('shows the TradeAI preview next to the features, answering from the demo book', async () => {
+    const mm = window.matchMedia;
+    // Reduced motion: the answer is shown whole, no timers.
+    window.matchMedia = (q) => ({ matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} });
+    try {
+      await render(null, '/welcome');
+      const coach = el.querySelector('[data-testid="coach-demo"]');
+      expect(coach.closest('section').querySelector('#features-title')).toBeTruthy();
+      expect(coach.querySelector('[data-testid="coach-question"]').textContent).toBe('איפה אני מפסיד הכי הרבה?');
+      expect(coach.querySelector('[data-testid="coach-answer"]').textContent).toContain('עסקאות');
+      expect(coach.querySelector('[data-testid="coach-chart"]')).toBeTruthy();
+      const chips = [...coach.querySelectorAll('button[aria-pressed]')];
+      expect(chips).toHaveLength(3);
+      await act(async () => { chips[2].click(); });
+      expect(chips[2].getAttribute('aria-pressed')).toBe('true');
+      expect(coach.querySelector('[data-testid="coach-question"]').textContent).toBe('איזו אסטרטגיה מצליחה?');
+    } finally {
+      window.matchMedia = mm;
+    }
+  });
+
+  it('types the answer out and moves to the next prompt on its own', async () => {
+    vi.useFakeTimers();
+    const io = globalThis.IntersectionObserver;
+    delete globalThis.IntersectionObserver;
+    try {
+      await render(null, '/welcome');
+      const coach = el.querySelector('[data-testid="coach-demo"]');
+      expect(coach.querySelector('[data-testid="coach-question"]').textContent).toBe('איפה אני מפסיד הכי הרבה?');
+      expect(coach.querySelector('[data-testid="coach-answer"]')).toBeNull();
+      await act(async () => { vi.advanceTimersByTime(700); });
+      expect(coach.querySelector('[data-testid="coach-thinking"]')).toBeTruthy();
+      await act(async () => { vi.advanceTimersByTime(1200); });
+      const partial = coach.querySelector('[data-testid="coach-answer"]').textContent.length;
+      for (let i = 0; i < 200; i++) await act(async () => { vi.advanceTimersByTime(20); });
+      expect(coach.querySelector('[data-testid="coach-answer"]').textContent.length).toBeGreaterThan(partial);
+      expect(coach.querySelector('[data-testid="coach-chart"]')).toBeTruthy();
+      await act(async () => { vi.advanceTimersByTime(4300); });
+      expect(coach.querySelector('[data-testid="coach-question"]').textContent).toBe('מה הנכס הכי רווחי שלי?');
+    } finally {
+      globalThis.IntersectionObserver = io;
+      vi.useRealTimers();
+    }
+  });
+
   it('is always dark, whatever the app theme is', async () => {
     await render(null, '/welcome');
     expect(el.querySelector('[dir="rtl"]').getAttribute('data-theme')).toBe('dark');

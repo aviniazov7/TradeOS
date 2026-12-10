@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import ExchangeLogo from '../shared/ExchangeLogo';
+import CoachDemo from './CoachDemo';
 import { BrowserFrame, LaptopFrame, PhoneFrame, PublicFooter, PublicNav } from './landingParts';
 import {
   LANDING_CONNECTIONS, LANDING_FAQ, LANDING_FEATURES, LANDING_SHOWCASE, LANDING_STEPS,
@@ -72,11 +73,7 @@ export default function LandingPage() {
           <Glow className="w-[520px] h-[520px] top-40 -left-48 opacity-30" color="radial-gradient(circle, rgba(94,92,230,0.55), transparent 65%)" />
 
           <div className="relative max-w-6xl mx-auto px-4 sm:px-6 text-center">
-            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-border-hover text-xs text-text-secondary" style={glassCard}>
-              <span className="w-1.5 h-1.5 rounded-full bg-profit" aria-hidden="true" />
-              חינם להתחלה. בלי כרטיס אשראי.
-            </span>
-            <h1 className="mt-6 text-4xl sm:text-6xl lg:text-7xl font-semibold tracking-tight leading-[1.05]">
+            <h1 className="text-4xl sm:text-6xl lg:text-7xl font-semibold tracking-tight leading-[1.05]">
               כל עסקה. כל החלטה.
               <br />
               <span className="text-accent-primary">במקום אחד.</span>
@@ -173,13 +170,17 @@ export default function LandingPage() {
         {/* Features */}
         <section className="max-w-6xl mx-auto px-4 sm:px-6 mt-28" aria-labelledby="features-title">
           <SectionTitle id="features-title" title="כל מה שסוחר צריך." accent="בלי הרעש." />
-          <div className="mt-12 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {LANDING_FEATURES.map((f) => (
-              <article key={f.title} className="rounded-[20px] border border-border-primary bg-bg-secondary p-6">
-                <h3 className="text-lg font-semibold">{f.title}</h3>
-                <p className="mt-2 text-sm text-text-secondary leading-relaxed">{f.text}</p>
-              </article>
-            ))}
+          {/* Feature cards on the right, the TradeAI preview beside them. */}
+          <div className="mt-12 grid lg:grid-cols-[1.35fr_1fr] gap-4 items-stretch">
+            <div className="grid sm:grid-cols-2 gap-4">
+              {LANDING_FEATURES.map((f) => (
+                <article key={f.title} className="rounded-[20px] border border-border-primary bg-bg-secondary p-6">
+                  <h3 className="text-lg font-semibold">{f.title}</h3>
+                  <p className="mt-2 text-sm text-text-secondary leading-relaxed">{f.text}</p>
+                </article>
+              ))}
+            </div>
+            <CoachDemo />
           </div>
         </section>
 
