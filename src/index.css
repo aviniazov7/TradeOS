@@ -531,6 +531,58 @@ input[type="range"]::-moz-range-thumb {
   to { opacity: 1; transform: none; }
 }
 
+/* TradeAI avatar (shared/AgentAvatar.jsx): breathes, blinks, a light sweeps
+   the visor and the halo pulses. While the demo thinks or types, the eyes
+   look side to side and the halo glows. Still when motion is reduced. */
+.agent-avatar__body { animation: agent-float 4s ease-in-out infinite; }
+.agent-avatar__halo { animation: agent-halo 3.2s ease-in-out infinite; }
+.agent-avatar__ring { transform-box: view-box; transform-origin: center; animation: agent-ring 9s linear infinite; }
+.agent-avatar__eyes { transform-box: fill-box; transform-origin: center; animation: agent-blink 5.2s ease-in-out infinite; }
+.agent-avatar__scan { animation: agent-scan 7s ease-in-out infinite; }
+.agent-avatar__signal { animation: agent-signal 2.6s ease-in-out infinite; }
+.agent-avatar[data-thinking="true"] .agent-avatar__look { animation: agent-look 1.2s ease-in-out infinite; }
+.agent-avatar[data-thinking="true"] .agent-avatar__halo { animation-duration: 1.2s; }
+.agent-avatar[data-thinking="true"] .agent-avatar__scan { animation-duration: 1.4s; }
+.agent-avatar[data-thinking="true"] .agent-avatar__ring { animation-duration: 2.4s; }
+[data-theme="light"] .agent-avatar__halo-wrap,
+.light .agent-avatar__halo-wrap { opacity: 0.6; }
+
+@keyframes agent-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.5px); }
+}
+@keyframes agent-halo {
+  0%, 100% { transform: scale(0.92); opacity: 0.55; }
+  50% { transform: scale(1.12); opacity: 1; }
+}
+@keyframes agent-ring { to { transform: rotate(360deg); } }
+@keyframes agent-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.15); }
+}
+@keyframes agent-scan {
+  0%, 60% { transform: translateX(0); opacity: 0; }
+  65% { opacity: 1; }
+  85% { transform: translateX(24px); opacity: 1; }
+  86%, 100% { transform: translateX(24px); opacity: 0; }
+}
+@keyframes agent-signal {
+  0%, 70%, 100% { opacity: 0.45; }
+  80% { opacity: 1; }
+}
+@keyframes agent-look {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-2px); }
+  75% { transform: translateX(2px); }
+}
+
+.agent-avatar--still *,
+.agent-avatar--still .agent-avatar__body,
+.a11y-stop-motion .agent-avatar * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .agent-avatar * { animation: none !important; }
+}
+
 /* Shadow under the landing device frames: deep on dark, soft on day mode. */
 :root,
 [data-theme="dark"] {

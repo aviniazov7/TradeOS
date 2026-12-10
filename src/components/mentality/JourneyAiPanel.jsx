@@ -3,8 +3,9 @@ import { useAiUsage } from '../../hooks/useAiUsage';
 import { dailyAiQuotaMessage, isDailyAiQuotaExhausted } from '../../utils/aiQuotaGate';
 import { useNavigate } from 'react-router-dom';
 import { m } from 'framer-motion';
-import { BrainCircuit, Sparkles, RefreshCw, AlertCircle, Crown, MapPin, AlertTriangle, Footprints } from 'lucide-react';
+import { Sparkles, RefreshCw, AlertCircle, Crown, MapPin, AlertTriangle, Footprints } from 'lucide-react';
 import ThinkingIndicator from '../shared/ThinkingIndicator';
+import AgentAvatar from '../shared/AgentAvatar';
 import { generateCoachReport } from '../../services/aiCoachService';
 import { parseSections } from '../../utils/aiReportSections';
 import { renderBulletHtml } from '../../utils/renderBulletHtml';
@@ -67,9 +68,7 @@ export default function JourneyAiPanel({ assessment, uid, isPremium }) {
     <section className={panel} aria-label="ניתוח AI אישי">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <span className="shrink-0 w-10 h-10 rounded-xl grid place-items-center" style={{ background: 'linear-gradient(135deg, #2563eb 0%, #38bdf8 100%)' }} aria-hidden>
-            <BrainCircuit className="w-5 h-5" style={{ color: '#06060a' }} />
-          </span>
+          <AgentAvatar thinking={loading} />
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h2 className="text-sm md:text-[15px] font-bold text-text-primary">ניתוח AI אישי</h2>

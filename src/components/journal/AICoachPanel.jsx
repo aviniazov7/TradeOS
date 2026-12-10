@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react';
 import { m } from 'framer-motion';
 import {
-  BrainCircuit, Crown, RefreshCw, AlertCircle, Lock, Sparkles,
+  Crown, RefreshCw, AlertCircle, Lock, Sparkles,
   TrendingUp, TrendingDown, Target, Lightbulb, HeartPulse, ClipboardCheck, ShieldAlert,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import ThinkingIndicator from '../shared/ThinkingIndicator';
+import AgentAvatar from '../shared/AgentAvatar';
 import { renderBulletHtml } from '../../utils/renderBulletHtml';
 import { useAuth } from '../../contexts/AuthContext';
 import { useJournalContext } from '../../contexts/JournalContext';
@@ -663,9 +664,7 @@ export default function AICoachPanel({ trades }) {
         className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border-primary bg-bg-secondary px-4 py-3.5"
       >
         <div className="flex items-center gap-3 min-w-0">
-          <span className="shrink-0 w-10 h-10 rounded-xl grid place-items-center" style={{ background: 'linear-gradient(135deg, #2563eb 0%, #38bdf8 100%)' }}>
-            <BrainCircuit className="w-5 h-5" style={{ color: '#06060a' }} />
-          </span>
+          <AgentAvatar thinking={loading} />
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h2 className="text-base font-bold text-text-primary" data-testid="guidance-feature-label">{GUIDANCE_FEATURE_NAME}</h2>

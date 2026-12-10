@@ -2,7 +2,8 @@ import { useState, useEffect, useRef, Suspense } from 'react';
 import { lazyWithChunkReload as lazy } from '../../utils/chunkReload';
 import { createPortal } from 'react-dom';
 import { m, AnimatePresence } from 'framer-motion';
-import { Bot, Send, RotateCcw, Sparkles, BarChart3, History, Trash2, Crown, Image as ImageIcon, Copy, Check, TrendingDown, Target, Clock, AlertTriangle, ShieldCheck, ClipboardList } from 'lucide-react';
+import { Bot, Send, RotateCcw, BarChart3, History, Trash2, Crown, Image as ImageIcon, Copy, Check, TrendingDown, Target, Clock, AlertTriangle, ShieldCheck, ClipboardList } from 'lucide-react';
+import AgentAvatar from '../shared/AgentAvatar';
 import { sendMessageStream } from '../../services/groqApi';
 import { buildChatJournalContext, chatRowHint } from '../../utils/recentTradesContext';
 import { formatAIText } from '../../utils/aiChatHelpers';
@@ -71,7 +72,7 @@ const QUICK_QUESTIONS = [
 function TypingIndicator() {
   return (
     <div className="flex items-start gap-2.5 flex-row-reverse">
-      <BotMark />
+      <BotMark thinking />
       <div className="bg-bg-tertiary rounded-2xl rounded-tl-md px-4 py-3">
         <div className="flex items-center gap-1">
           {[0, 1, 2].map((i) => (
@@ -88,13 +89,10 @@ function TypingIndicator() {
   );
 }
 
-// The assistant's small mark beside its messages.
-function BotMark() {
-  return (
-    <div className="w-8 h-8 rounded-xl shrink-0 grid place-items-center" style={{ background: 'linear-gradient(135deg, #2563eb 0%, #38bdf8 100%)' }}>
-      <Sparkles className="w-4 h-4" style={{ color: '#06060a' }} />
-    </div>
-  );
+// The assistant's avatar beside its messages: still on past answers, and
+// looking around while it thinks or writes the current one.
+function BotMark({ thinking = false }) {
+  return <AgentAvatar size="w-8 h-8" thinking={thinking} still={!thinking} />;
 }
 
 export default function AIChat({ heightClass = 'h-[calc(100dvh-13.5rem)] md:h-[calc(100vh-220px)]', seedQuestion = null, trades = null, journalId = null, journalName = '', hint = '' }) {
@@ -460,9 +458,7 @@ export default function AIChat({ heightClass = 'h-[calc(100dvh-13.5rem)] md:h-[c
         <div className={`flex-1 overflow-y-auto overscroll-contain px-3 sm:px-5 py-5 space-y-5 relative ${isEmpty ? 'flex flex-col' : ''}`} onScroll={onMessagesScroll}>
           {isEmpty ? (
             <div className="flex-1 flex flex-col items-center justify-center text-center gap-5">
-              <div className="w-14 h-14 rounded-2xl grid place-items-center" style={{ background: 'linear-gradient(135deg, #2563eb 0%, #38bdf8 100%)', boxShadow: '0 0 28px -6px rgba(59,130,246,0.7)' }}>
-                <Sparkles className="w-7 h-7" style={{ color: '#06060a' }} />
-              </div>
+              <AgentAvatar size="w-16 h-16" />
               <div className="space-y-1.5">
                 <h2 className="text-xl md:text-2xl font-bold text-text-primary">הסוכן מכיר כל עסקה שלך</h2>
                 <p className="text-sm text-text-secondary max-w-md mx-auto leading-relaxed">
@@ -541,7 +537,7 @@ export default function AIChat({ heightClass = 'h-[calc(100dvh-13.5rem)] md:h-[c
           {/* Streaming AI response */}
           {streaming && streamingText && (
             <div className="flex items-start gap-2.5 flex-row-reverse">
-              <BotMark />
+              <BotMark thinking />
               <div className="max-w-[92%] sm:max-w-[85%] rounded-2xl rounded-tl-md px-4 py-3 text-[15px] leading-relaxed bg-bg-tertiary text-text-primary/90">
                 {pendingChart && (
                   <div className="mb-3 h-10 rounded-xl bg-bg-secondary border border-border-primary flex items-center gap-2 px-3 text-xs text-text-secondary">

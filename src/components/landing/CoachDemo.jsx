@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUp } from 'lucide-react';
 import { buildPublicDemoTrades, demoSnapshot } from '../../utils/publicDemo';
 import { answerLength, buildCoachScript } from './landingCoach';
+import AgentAvatar from '../shared/AgentAvatar';
 
 // Landing preview of TradeAI: a question is typed into the chat box letter
 // by letter, as if by the visitor, and sent; the coach "thinks" and types an
@@ -10,7 +11,8 @@ import { answerLength, buildCoachScript } from './landingCoach';
 // ready-made question buttons, and the box only plays the typing: it is not
 // a real input. With reduced motion the first question and its answer are
 // shown whole. Colours come from the theme tokens, so the card follows the
-// landing page's day/night mode; the orb stays dark in both.
+// landing page's day/night mode. The avatar's visor stays dark in both, and
+// it looks around while an answer is being thought out and typed.
 
 const KEY_MS = 55;
 const SEND_PAUSE_MS = 450;
@@ -52,20 +54,6 @@ function MiniBars({ rows }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-function Orb() {
-  return (
-    <span className="relative w-9 h-9 shrink-0" aria-hidden="true">
-      <span
-        className="absolute inset-0 rounded-full animate-spin blur-[1px]"
-        style={{ animationDuration: '6s', background: 'conic-gradient(from 0deg, #0a84ff, #5e5ce6, #bf5af2, #30d158, #0a84ff)' }}
-      />
-      <span className="absolute inset-[3px] rounded-full bg-[#0b0b0d] flex items-center justify-center">
-        <span className="w-2.5 h-2.5 rounded-full bg-white/90 shadow-[0_0_12px_rgba(10,132,255,0.9)]" />
-      </span>
-    </span>
   );
 }
 
@@ -137,7 +125,7 @@ export default function CoachDemo({ className = '' }) {
         <div className="absolute -top-24 -left-16 w-72 h-72 rounded-full bg-[#0a84ff]/20 blur-3xl pointer-events-none" aria-hidden="true" />
 
         <header className="relative flex items-center gap-3 px-5 py-4 border-b border-border-primary">
-          <Orb />
+          <AgentAvatar thinking={phase === 'think' || phase === 'type'} still={reduced} />
           <div className="min-w-0">
             <p className="font-semibold text-sm">TradeAI</p>
             <p className="text-[11px] text-text-muted flex items-center gap-1.5">

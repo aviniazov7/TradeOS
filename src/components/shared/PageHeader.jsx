@@ -28,7 +28,7 @@ import TabStrip from './TabStrip';
 //           a readable width and let the action cluster wrap, instead of
 //           shrinking the label down to a glyph. Journal headers pass `center`
 //           stats and keep the older shrink.
-export default function PageHeader({ icon: Icon, title, titleAside, subtitle, meta, tabs, tabsLead, actions, center, children, className = '', as = 'h1', mobileTabsFirst = false, compactMobile = false, readableAside = false }) {
+export default function PageHeader({ icon: Icon, avatar, title, titleAside, subtitle, meta, tabs, tabsLead, actions, center, children, className = '', as = 'h1', mobileTabsFirst = false, compactMobile = false, readableAside = false }) {
   const Title = as === 'h2' ? 'h2' : 'h1';
   const tabStrip = (variant) => tabs && (
     <TabStrip tabs={tabs.tabs} value={tabs.value} onChange={tabs.onChange} variant={variant} layoutKey={tabs.layoutKey || 'page-tab'} />
@@ -59,7 +59,12 @@ export default function PageHeader({ icon: Icon, title, titleAside, subtitle, me
         <div className={compactMobile
           ? `grid w-full flex-1 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 sm:flex sm:flex-nowrap sm:items-center sm:gap-2 ${center ? '' : 'min-w-0'}`
           : `flex flex-1 min-w-0 flex-wrap ${subtitle || meta ? 'items-start' : 'items-center'} gap-3`}>
-          {Icon && (
+          {/* `avatar` (a node, e.g. the TradeAI agent) takes the icon tile's place. */}
+          {avatar ? (
+            <span className={`${compactMobile ? 'col-start-1 row-start-1 w-8 h-8 sm:col-auto sm:row-auto md:w-11 md:h-11' : 'w-10 h-10 md:w-11 md:h-11'} grid place-items-center shrink-0`} data-testid="page-header-avatar">
+              {avatar}
+            </span>
+          ) : Icon && (
             <span className={`${compactMobile ? 'col-start-1 row-start-1 w-8 h-8 sm:col-auto sm:row-auto md:w-11 md:h-11' : 'w-10 h-10 md:w-11 md:h-11'} rounded-xl bg-accent-primary/12 border border-accent-primary/20 grid place-items-center shrink-0`}>
               <Icon className={`${compactMobile ? 'w-4 h-4 md:w-5 md:h-5' : 'w-5 h-5'} text-accent-primary`} />
             </span>
