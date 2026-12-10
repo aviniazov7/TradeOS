@@ -249,7 +249,7 @@ export default function ReengageComposer({ recipients, onSent }) {
               <span className="w-8 h-8 rounded-lg bg-[#111111] border border-[#333] text-white text-sm font-bold grid place-items-center">T</span>
               <span>
                 <span className="block text-sm font-bold text-[#f0f0f0]" dir="ltr">TradeOS</span>
-                <span className="block text-[10px] text-[#a0a0a0]">מערכת ההפעלה למסחר</span>
+                <span className="block text-[10px] text-[#a0a0a0]">יומן מסחר</span>
               </span>
             </div>
             <div className="text-lg font-bold text-[#f0f0f0]">{(title || '—').replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').trim() || '—'}</div>

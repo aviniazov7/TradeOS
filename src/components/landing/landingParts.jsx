@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { Moon, Sun } from 'lucide-react';
 import BrandMark from '../shared/BrandMark';
 
 // Shared pieces of the public pages (/welcome and /demo). No auth, no
@@ -11,8 +12,9 @@ const glass = {
   boxShadow: 'var(--lg-shadow), var(--lg-highlight)',
 };
 
-// Floating glass bar. Section links only on the landing page.
-export function PublicNav({ active, sections = false }) {
+// Floating glass bar. Section links only on the landing page; the day/night
+// button only when the page passes onToggleTheme.
+export function PublicNav({ active, sections = false, theme = 'dark', onToggleTheme }) {
   return (
     <header className="sticky top-0 z-30 px-3 sm:px-6 pt-3">
       <nav
@@ -31,6 +33,18 @@ export function PublicNav({ active, sections = false }) {
           </div>
         )}
         <div className="flex items-center gap-1 sm:gap-2 text-sm">
+          {onToggleTheme && (
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              aria-label={theme === 'light' ? 'מעבר למצב לילה' : 'מעבר למצב יום'}
+              title={theme === 'light' ? 'מצב לילה' : 'מצב יום'}
+              className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-text-secondary hover:text-text-primary hover:bg-bg-tertiary transition-colors"
+              data-testid="theme-toggle"
+            >
+              {theme === 'light' ? <Moon size={18} aria-hidden="true" /> : <Sun size={18} aria-hidden="true" />}
+            </button>
+          )}
           <Link
             to="/demo"
             aria-current={active === 'demo' ? 'page' : undefined}
@@ -89,14 +103,14 @@ export function PublicFooter() {
   );
 }
 
-// A laptop drawn in CSS around a screenshot: dark bezel with a camera notch,
-// then a thin aluminium base.
+// A laptop drawn in CSS around a screenshot: a thin dark bezel with a camera
+// notch, then a thin aluminium base.
 export function LaptopFrame({ src, alt, className = '' }) {
   return (
     <div className={`relative ${className}`} data-testid="laptop-frame">
-      <div className="relative mx-auto rounded-t-[18px] sm:rounded-t-[22px] bg-[#0b0b0d] p-[1.6%] pb-[2.2%] border border-white/10 shadow-[0_40px_80px_-30px_rgba(0,0,0,0.9)]">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 h-[2.2%] w-[11%] rounded-b-lg bg-[#0b0b0d] z-10" aria-hidden="true" />
-        <div className="overflow-hidden rounded-[6px] bg-black aspect-[16/10]">
+      <div className="relative mx-auto rounded-t-[9px] sm:rounded-t-[16px] bg-[#0b0b0d] p-[0.8%] pb-[1.1%] border border-white/10 shadow-[0_40px_80px_-30px_var(--frame-shadow)]" data-testid="laptop-bezel">
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 h-[1.7%] w-[9%] rounded-b-md bg-[#0b0b0d] z-10" aria-hidden="true" />
+        <div className="overflow-hidden rounded-t-[6px] sm:rounded-t-[9px] bg-black aspect-[16/10]">
           <img src={src} alt={alt} className="w-full h-full object-cover object-top" loading="eager" decoding="async" />
         </div>
       </div>
@@ -111,35 +125,78 @@ export function LaptopFrame({ src, alt, className = '' }) {
   );
 }
 
-// A phone with rounded glass, a dynamic-island pill and a screenshot.
+// Corner radii as percentages of the box (horizontal / vertical), so the
+// phone keeps an iPhone's corners at any size instead of turning into a pill
+// when it is drawn small. Each layer's radius is the outer one minus the
+// layers around it.
+const PHONE_RADIUS = { rim: '15% / 7.1%', body: '14.4% / 6.75%', screen: '13.3% / 6.15%' };
+
+// The iPhone status bar: time beside the Dynamic Island, signal and battery
+// on the other side. Sized in container units so it scales with the phone.
+// Its background is the page's canvas colour, which is the screenshot's.
+function PhoneStatusBar() {
+  return (
+    <div
+      className="absolute inset-x-0 top-0 h-[6.3%] grid grid-cols-[1fr_31%_1fr] items-center bg-bg-primary text-text-primary"
+      dir="ltr"
+      aria-hidden="true"
+      data-testid="phone-status-bar"
+    >
+      <span className="justify-self-center text-[3.9cqw] font-semibold leading-none tracking-tight">9:41</span>
+      <span />
+      <span className="justify-self-center flex items-end gap-[1.6cqw]">
+        <span className="flex items-end gap-[0.5cqw]">
+          {[35, 55, 78, 100].map((h) => (
+            <span key={h} className="w-[0.9cqw] rounded-[0.3cqw] bg-current" style={{ height: `${h * 0.028}cqw` }} />
+          ))}
+        </span>
+        <span className="relative w-[6.4cqw] h-[3cqw] rounded-[0.9cqw] border border-current/40 p-[0.4cqw]">
+          <span className="block h-full w-[80%] rounded-[0.5cqw] bg-current" />
+        </span>
+      </span>
+    </div>
+  );
+}
+
+// An iPhone: titanium rim, thin black bezel, status bar with the Dynamic
+// Island, and no side buttons. The screenshot sits below the status bar, so
+// the island never covers it.
 export function PhoneFrame({ src, alt, className = '' }) {
   return (
     <div
-      className={`relative rounded-[42px] bg-[#0b0b0d] p-[3.5%] border border-white/15 shadow-[0_30px_60px_-20px_rgba(0,0,0,0.9)] ${className}`}
+      className={`relative p-[0.9%] shadow-[0_30px_60px_-20px_var(--frame-shadow)] ${className}`}
+      style={{
+        borderRadius: PHONE_RADIUS.rim,
+        background: 'linear-gradient(145deg, #5b5b60 0%, #2a2a2e 22%, #1a1a1d 55%, #3b3b40 85%, #6a6a70 100%)',
+      }}
       data-testid="phone-frame"
     >
-      <div className="absolute top-[2.6%] left-1/2 -translate-x-1/2 h-[3.2%] w-[30%] rounded-full bg-black z-10" aria-hidden="true" />
-      <div className="overflow-hidden rounded-[34px] bg-black aspect-[390/844]">
-        <img src={src} alt={alt} className="w-full h-full object-cover object-top" loading="lazy" decoding="async" />
+      <div className="bg-black p-[1.4%]" style={{ borderRadius: PHONE_RADIUS.body }}>
+        <div className="@container relative overflow-hidden bg-bg-primary aspect-[390/844]" style={{ borderRadius: PHONE_RADIUS.screen }}>
+          <img src={src} alt={alt} className="absolute inset-x-0 bottom-0 w-full h-[93.7%] object-cover object-top" loading="lazy" decoding="async" />
+          <PhoneStatusBar />
+          <div className="absolute top-[1.3%] left-1/2 -translate-x-1/2 h-[4.3%] w-[31%] rounded-full bg-black" aria-hidden="true" />
+        </div>
       </div>
     </div>
   );
 }
 
 // A browser window: traffic lights and an address pill above the screenshot.
+// The window chrome follows the page theme, like a real browser.
 export function BrowserFrame({ src, alt, url = 'tradeoslive.web.app', className = '' }) {
   return (
-    <div className={`rounded-2xl overflow-hidden border border-border-hover bg-[#0b0b0d] shadow-[0_40px_80px_-30px_rgba(0,0,0,0.9)] ${className}`} data-testid="browser-frame">
-      <div className="h-10 px-4 flex items-center gap-3 border-b border-white/10" dir="ltr">
+    <div className={`rounded-2xl overflow-hidden border border-border-hover bg-bg-solid shadow-[0_40px_80px_-30px_var(--frame-shadow)] ${className}`} data-testid="browser-frame">
+      <div className="h-10 px-4 flex items-center gap-3 border-b border-border-primary" dir="ltr">
         <span className="flex gap-1.5" aria-hidden="true">
           <span className="w-3 h-3 rounded-full bg-[#ff5f57]" />
           <span className="w-3 h-3 rounded-full bg-[#febc2e]" />
           <span className="w-3 h-3 rounded-full bg-[#28c840]" />
         </span>
-        <span className="mx-auto px-4 py-1 rounded-md bg-white/5 text-[12px] text-white/60">{url}</span>
+        <span className="mx-auto px-4 py-1 rounded-md bg-bg-tertiary text-[12px] text-text-muted">{url}</span>
         <span className="w-[54px]" aria-hidden="true" />
       </div>
-      <div className="aspect-[16/10] bg-black">
+      <div className="aspect-[16/10] bg-bg-primary">
         <img src={src} alt={alt} className="w-full h-full object-cover object-top" loading="lazy" decoding="async" />
       </div>
     </div>

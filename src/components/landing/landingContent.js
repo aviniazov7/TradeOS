@@ -12,7 +12,7 @@ export const LANDING_FEATURES = [
 
 export const LANDING_STEPS = [
   { title: 'פותחים חשבון', text: 'בחינם, עם Google או מייל. לוקח פחות מדקה.' },
-  { title: 'מכניסים עסקאות', text: 'ידנית, מחיבור לבורסה או מקובץ MetaTrader.' },
+  { title: 'מכניסים עסקאות', text: 'ידנית, מחיבור לבורסה או מקובץ של MetaTrader או Interactive Brokers.' },
   { title: 'רואים מה עובד', text: 'המספרים מראים מה להמשיך לעשות, וממה כדאי להפסיק.' },
 ];
 
@@ -42,8 +42,8 @@ export const LANDING_SHOWCASE = [
   },
 ];
 
-// What can bring trades in today. `id` is the app's exchange id (for the
-// bundled logo); MetaTrader and CSV have no logo.
+// What can bring trades in today. `id` is the app's exchange or broker id
+// (for its logo); MetaTrader and CSV have no logo.
 export const LANDING_CONNECTIONS = [
   { id: 'bybit', name: 'Bybit', how: 'API' },
   { id: 'okx', name: 'OKX', how: 'API' },
@@ -52,6 +52,7 @@ export const LANDING_CONNECTIONS = [
   { id: 'hyperliquid', name: 'Hyperliquid', how: 'ארנק' },
   { id: 'binance', name: 'Binance', how: 'CSV' },
   { id: null, name: 'MetaTrader 4/5', how: 'HTML' },
+  { id: 'interactivebrokers', name: 'Interactive Brokers', how: 'XML' },
 ];
 
 export const LANDING_FAQ = [
@@ -61,7 +62,7 @@ export const LANDING_FAQ = [
   },
   {
     q: 'כמה זה עולה?',
-    a: 'מתחילים בחינם, בלי כרטיס אשראי. יש מסלול פרימיום עם יותר חיבורים, אנליטיקה מתקדמת וניתוח AI על כל ההיסטוריה, ומשדרגים רק אם זה שווה לך.',
+    a: 'מתחילים בחינם. יש מסלול פרימיום עם יותר חיבורים, אנליטיקה מתקדמת וניתוח AI על כל ההיסטוריה, ומשדרגים רק אם זה שווה לך.',
   },
   {
     q: 'החיבור לבורסה בטוח?',
@@ -69,7 +70,7 @@ export const LANDING_FAQ = [
   },
   {
     q: 'אפשר להביא עסקאות מלפני ההרשמה?',
-    a: 'כן. אפשר לייבא קובץ CSV או דוח מ-‏MetaTrader 4 ו-5, ובבורסה מחוברת העסקאות שנסגרו נכנסות ליומן לבד.',
+    a: 'כן. אפשר לייבא קובץ CSV, דוח מ-‏MetaTrader 4 ו-5 או דוח Flex מ-‏Interactive Brokers, ובבורסה מחוברת העסקאות שנסגרו נכנסות ליומן לבד.',
   },
   {
     q: 'צריך להתקין משהו?',

@@ -525,6 +525,22 @@ input[type="range"]::-moz-range-thumb {
   animation-play-state: paused;
 }
 
+/* Landing TradeAI preview: a chat bubble rises into place. */
+@keyframes coach-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Shadow under the landing device frames: deep on dark, soft on day mode. */
+:root,
+[data-theme="dark"] {
+  --frame-shadow: rgba(0, 0, 0, 0.9);
+}
+[data-theme="light"],
+.light {
+  --frame-shadow: rgba(15, 23, 42, 0.28);
+}
+
 /* Hide native number-input spinner arrows app-wide. They render inconsistently
    across browsers and clash with the dark UI; where stepping is useful we
    provide our own NumberStepper (−/+) control instead. */

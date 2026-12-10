@@ -4,7 +4,7 @@
 
 export const PRODUCTION_HOST = 'tradeoslive.web.app';
 
-export const STAGING_BANNER_TEXT = 'STAGING – shared production data';
+export const STAGING_BANNER_TEXT = 'STAGING - shared production data';
 
 // Preview channels: https://tradeoslive--CHANNEL-HASH.web.app
 // (site tradeoslive only). Same shape as the Worker CORS allowlist.

@@ -20,10 +20,12 @@ function useLightTheme() {
 // Bundled marks are transparent and sit directly on the UI. A Google favicon
 // (unknown broker) gets a subtle neutral chip — not a white tile. No logo,
 // or a failed load, becomes a readable letter. `badge` is the journal name
-// when the caller has one.
-export default function ExchangeLogo({ exchange, size = 'w-4 h-4', badge }) {
+// when the caller has one. `theme` ('light' | 'dark') overrides the app
+// theme, for pages that set their own (the public landing page).
+export default function ExchangeLogo({ exchange, size = 'w-4 h-4', badge, theme }) {
   const [failedUrl, setFailedUrl] = useState(null);
-  const light = useLightTheme();
+  const appLight = useLightTheme();
+  const light = theme ? theme === 'light' : appLight;
   const logoUrl = getExchangeLogo(exchange, { theme: light ? 'light' : 'dark' });
   const label = EXCHANGES.find((e) => e.value === exchange)?.label || exchange;
   const letter = Array.from(String(badge || label || '?').trim())[0] || '?';

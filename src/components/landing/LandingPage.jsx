@@ -2,14 +2,19 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import ExchangeLogo from '../shared/ExchangeLogo';
-import { BrowserFrame, LaptopFrame, PhoneFrame, PublicFooter, PublicNav } from './landingParts';
+import CoachDemo from './CoachDemo';
+import HeroShowcase from './HeroShowcase';
+import { BrowserFrame, PhoneFrame, PublicFooter, PublicNav } from './landingParts';
+import { themedShot, usePublicTheme } from './publicTheme';
 import {
   LANDING_CONNECTIONS, LANDING_FAQ, LANDING_FEATURES, LANDING_SHOWCASE, LANDING_STEPS,
 } from './landingContent';
 
 // Public landing page (/welcome). Logged-out visitors to "/" land here.
-// Dark showcase: the real app in a laptop, a phone and a browser window
-// (screenshots of real screens with the demo book), what connects, FAQ.
+// The real app in a laptop, a phone and a browser window (screenshots of
+// real screens with the demo book; the laptop grows as you scroll), what
+// connects, FAQ. Dark by default; the nav button switches to day mode and
+// the screenshots switch with it.
 
 const glassCard = {
   background: 'var(--lg-fill)',
@@ -49,6 +54,8 @@ export default function LandingPage() {
   const [shot, setShot] = useState(LANDING_SHOWCASE[0].id);
   // One FAQ answer open at a time; null when all are closed.
   const [openFaq, setOpenFaq] = useState(0);
+  const [theme, toggleTheme] = usePublicTheme();
+  const shotSrc = (src) => themedShot(src, theme);
   const current = LANDING_SHOWCASE.find((s) => s.id === shot) || LANDING_SHOWCASE[0];
 
   useEffect(() => {
@@ -61,9 +68,14 @@ export default function LandingPage() {
   if (!loading && user) return <Navigate to="/" replace />;
 
   return (
-    // Always dark: the screenshots are dark, and the page reads as one scene.
-    <div className="min-h-screen bg-bg-primary text-text-primary overflow-x-clip" dir="rtl" data-theme="dark">
-      <PublicNav sections />
+    <div
+      className="min-h-screen bg-bg-primary text-text-primary overflow-x-clip"
+      dir="rtl"
+      data-theme={theme}
+      style={{ colorScheme: theme }}
+      data-testid="landing-root"
+    >
+      <PublicNav sections theme={theme} onToggleTheme={toggleTheme} />
 
       <main>
         {/* Hero with the app on a laptop and a phone */}
@@ -72,11 +84,7 @@ export default function LandingPage() {
           <Glow className="w-[520px] h-[520px] top-40 -left-48 opacity-30" color="radial-gradient(circle, rgba(94,92,230,0.55), transparent 65%)" />
 
           <div className="relative max-w-6xl mx-auto px-4 sm:px-6 text-center">
-            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-border-hover text-xs text-text-secondary" style={glassCard}>
-              <span className="w-1.5 h-1.5 rounded-full bg-profit" aria-hidden="true" />
-              חינם להתחלה. בלי כרטיס אשראי.
-            </span>
-            <h1 className="mt-6 text-4xl sm:text-6xl lg:text-7xl font-semibold tracking-tight leading-[1.05]">
+            <h1 className="text-4xl sm:text-6xl lg:text-7xl font-semibold tracking-tight leading-[1.05]">
               כל עסקה. כל החלטה.
               <br />
               <span className="text-accent-primary">במקום אחד.</span>
@@ -91,13 +99,7 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <div className="relative max-w-5xl mx-auto px-6 sm:px-10 mt-14 sm:mt-16" aria-label="TradeOS במחשב ובטלפון">
-            <LaptopFrame src="/landing/stats-desktop.webp" alt="מסך הסטטיסטיקה של TradeOS במחשב, עם נתוני דוגמה" />
-            {/* Overlaps the laptop's lower-left corner (the frame itself is position:relative). */}
-            <div className="absolute bottom-[3%] left-2 sm:left-4 w-[19%] min-w-[84px] max-w-[190px]" data-testid="hero-phone">
-              <PhoneFrame src="/landing/login-phone.webp" alt="מסך הכניסה של TradeOS בטלפון" />
-            </div>
-          </div>
+          <HeroShowcase laptopSrc={shotSrc('/landing/stats-desktop.webp')} phoneSrc={shotSrc('/landing/login-phone.webp')} />
           <p className="mt-10 text-center text-xs text-text-muted">מסכים אמיתיים מתוך TradeOS, עם נתוני דוגמה.</p>
         </section>
 
@@ -127,7 +129,7 @@ export default function LandingPage() {
               <h3 className="text-2xl sm:text-3xl font-semibold tracking-tight">{current.title}</h3>
               <p className="mt-3 text-text-secondary leading-relaxed">{current.text}</p>
             </div>
-            <BrowserFrame key={current.id} src={current.src} alt={`${current.tab} ב-TradeOS, עם נתוני דוגמה`} />
+            <BrowserFrame key={current.id} src={shotSrc(current.src)} alt={`${current.tab} ב-TradeOS, עם נתוני דוגמה`} />
           </div>
         </section>
 
@@ -146,8 +148,8 @@ export default function LandingPage() {
             </div>
             {/* Two phones of the same size, two different screens. */}
             <div className="flex justify-center items-start gap-4 sm:gap-6" data-testid="phone-pair">
-              <PhoneFrame src="/landing/stats-phone.webp" alt="מסך הסטטיסטיקה בטלפון, עם נתוני דוגמה" className="w-[44%] max-w-[220px]" />
-              <PhoneFrame src="/landing/journal-phone.webp" alt="יומן העסקאות בטלפון, עם נתוני דוגמה" className="w-[44%] max-w-[220px]" />
+              <PhoneFrame src={shotSrc('/landing/stats-phone.webp')} alt="מסך הסטטיסטיקה בטלפון, עם נתוני דוגמה" className="w-[44%] max-w-[220px]" />
+              <PhoneFrame src={shotSrc('/landing/journal-phone.webp')} alt="יומן העסקאות בטלפון, עם נתוני דוגמה" className="w-[44%] max-w-[220px]" />
             </div>
           </div>
         </section>
@@ -158,7 +160,7 @@ export default function LandingPage() {
           <ul className="mt-12 flex flex-wrap justify-center gap-3">
             {LANDING_CONNECTIONS.map((c) => (
               <li key={c.name} className="flex items-center gap-2.5 h-12 px-4 rounded-2xl border border-border-primary bg-bg-secondary" data-testid="connection-chip">
-                {c.id && <ExchangeLogo exchange={c.id} size="w-6 h-6" />}
+                {c.id && <ExchangeLogo exchange={c.id} size="w-6 h-6" theme={theme} />}
                 <span className="font-medium" dir="ltr">{c.name}</span>
                 <span className="text-[11px] text-text-muted px-2 py-0.5 rounded-full border border-border-primary">{c.how}</span>
               </li>
@@ -173,13 +175,17 @@ export default function LandingPage() {
         {/* Features */}
         <section className="max-w-6xl mx-auto px-4 sm:px-6 mt-28" aria-labelledby="features-title">
           <SectionTitle id="features-title" title="כל מה שסוחר צריך." accent="בלי הרעש." />
-          <div className="mt-12 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {LANDING_FEATURES.map((f) => (
-              <article key={f.title} className="rounded-[20px] border border-border-primary bg-bg-secondary p-6">
-                <h3 className="text-lg font-semibold">{f.title}</h3>
-                <p className="mt-2 text-sm text-text-secondary leading-relaxed">{f.text}</p>
-              </article>
-            ))}
+          {/* Feature cards on the right, the TradeAI preview beside them. */}
+          <div className="mt-12 grid lg:grid-cols-[1.35fr_1fr] gap-4 items-stretch">
+            <div className="grid sm:grid-cols-2 gap-4">
+              {LANDING_FEATURES.map((f) => (
+                <article key={f.title} className="rounded-[20px] border border-border-primary bg-bg-secondary p-6">
+                  <h3 className="text-lg font-semibold">{f.title}</h3>
+                  <p className="mt-2 text-sm text-text-secondary leading-relaxed">{f.text}</p>
+                </article>
+              ))}
+            </div>
+            <CoachDemo />
           </div>
         </section>
 
@@ -243,11 +249,11 @@ export default function LandingPage() {
               </div>
             </div>
             <div className="relative hidden md:block h-[300px]" aria-hidden="true">
-              <div className="absolute top-0 left-0 w-[88%] rounded-2xl overflow-hidden border border-border-hover shadow-[0_30px_60px_-20px_rgba(0,0,0,0.9)] -rotate-2">
-                <img src="/landing/stats-desktop.webp" alt="" className="w-full aspect-[16/7] object-cover object-top" loading="lazy" />
+              <div className="absolute top-0 left-0 w-[88%] rounded-2xl overflow-hidden border border-border-hover shadow-[0_30px_60px_-20px_var(--frame-shadow)] -rotate-2">
+                <img src={shotSrc('/landing/stats-desktop.webp')} alt="" className="w-full aspect-[16/7] object-cover object-top" loading="lazy" />
               </div>
-              <div className="absolute bottom-0 right-0 w-[62%] rounded-2xl overflow-hidden border border-border-hover shadow-[0_30px_60px_-20px_rgba(0,0,0,0.9)] rotate-2">
-                <img src="/landing/journal-desktop.webp" alt="" className="w-full aspect-[16/8] object-cover object-top" loading="lazy" />
+              <div className="absolute bottom-0 right-0 w-[62%] rounded-2xl overflow-hidden border border-border-hover shadow-[0_30px_60px_-20px_var(--frame-shadow)] rotate-2">
+                <img src={shotSrc('/landing/journal-desktop.webp')} alt="" className="w-full aspect-[16/8] object-cover object-top" loading="lazy" />
               </div>
             </div>
           </div>

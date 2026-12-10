@@ -107,7 +107,8 @@ describe('mobile chrome', () => {
     expect(brand.getAttribute('href')).toBe('/');
     expect(brand.textContent).toContain('TradeOS');
     expect(brand.querySelector('svg')).toBeTruthy();
-    expect(brand.textContent).not.toContain('מערכת ההפעלה למסחר');
+    // The small mark has no tagline under the name.
+    expect(brand.textContent).not.toContain('יומן מסחר');
     const ticker = document.querySelector('[data-testid="mobile-ticker"]');
     expect(ticker.className).toContain('md:hidden');
     expect(ticker.textContent.length).toBeGreaterThan(0);

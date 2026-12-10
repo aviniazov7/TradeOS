@@ -29,7 +29,7 @@ export default function BrandMark({ size = 'md' }) {
       </svg>
       <div className="leading-tight">
         <div className={`${word} font-extrabold text-text-primary`} dir="ltr">TradeOS</div>
-        {!sm && <div className="text-xs text-text-muted">מערכת ההפעלה למסחר</div>}
+        {!sm && <div className="text-xs text-text-muted">יומן מסחר</div>}
       </div>
     </div>
   );
