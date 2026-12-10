@@ -38,7 +38,7 @@ const BUILD_LABEL = (() => {
   const date = typeof __APP_BUILD_DATE__ !== 'undefined' ? new Date(__APP_BUILD_DATE__) : null;
   const parts = [];
   if (build) parts.push(`build ${build}`);
-  if (date && !Number.isNaN(date.getTime())) parts.push(date.toLocaleDateString('he-IL'));
+  if (date && !Number.isNaN(date.getTime())) parts.push(formatDate(date));
   return parts.length ? ` · ${parts.join(' · ')}` : '';
 })();
 
@@ -397,7 +397,9 @@ export default function ProfilePage() {
               </form>
             ) : (
               <div className="flex items-center gap-1.5 min-w-0">
-                <h1 className="text-xl font-bold text-text-primary truncate">{shownName || 'הפרופיל שלי'}</h1>
+                {/* dir="auto": a Latin name runs LTR, so a long one is cut at its end
+                    ("probe.tra…") rather than its start. */}
+                <h1 dir="auto" title={shownName || undefined} className="text-lg sm:text-xl font-bold text-text-primary truncate text-right">{shownName || 'הפרופיל שלי'}</h1>
                 <button type="button" onClick={startEditName} aria-label="עריכת שם תצוגה" title="עריכת שם"
                   className="shrink-0 p-1 rounded-md text-text-muted hover:text-accent-primary hover:bg-bg-tertiary cursor-pointer">
                   <Pencil className="w-3.5 h-3.5" />
@@ -794,7 +796,7 @@ function PlanCard({ profile, isAdmin, isPremium, onUpgrade }) {
     : null;
   const isExpiringSoon = isPremium && !isAdmin && daysLeft != null && daysLeft >= 0 && daysLeft <= EXPIRY_WARN_DAYS;
   const expiryStr = expMs != null
-    ? new Date(expMs).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' })
+    ? formatDate(expMs)
     : null;
 
   // 1. Admin → short, neutral, cyan

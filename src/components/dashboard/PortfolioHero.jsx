@@ -215,7 +215,7 @@ export default function PortfolioHero({ balance, declaredStart = 0, series, trad
             )}
             {!askForStart && s.percent != null && s.percent !== 0 && (
               <span dir="ltr" data-testid="portfolio-return" className={`chip hero__return ${s.percent >= 0 ? 'chip--profit text-profit' : 'chip--loss text-loss'}`}>
-                {m(`${LRM}${s.percent > 0 ? '+' : ''}${s.percent.toFixed(1)}%`)}
+                {m(`${LRM}${s.percent > 0 ? '+' : ''}${s.percent.toFixed(2)}%`)}
               </span>
             )}
           </div>

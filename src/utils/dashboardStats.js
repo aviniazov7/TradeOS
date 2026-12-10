@@ -22,6 +22,7 @@ import {
 import { getSessionFromDate, SESSION_UNKNOWN } from './sessions';
 import { getPeriodStart, toDate } from './period';
 import { accountPeriodReturn } from './accountReturn';
+import { formatDateShort } from './formatters';
 
 // A closed trade's effective date. Broker-CSV imports (a profit column but no
 // exit-date column) and live SL/TP auto-closes can lack `exitDate`; without the
@@ -233,7 +234,7 @@ export function computeDashboardStats(trades, initialBalance = 0, period = 'all'
         currentLen++;
       } else {
         if (currentType && currentLen > 0) {
-          streakHistory.push({ index: streakHistory.length, type: currentType, length: currentType === 'win' ? currentLen : -currentLen, date: toDate(streakStart).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit' }) });
+          streakHistory.push({ index: streakHistory.length, type: currentType, length: currentType === 'win' ? currentLen : -currentLen, date: formatDateShort(toDate(streakStart)) });
         }
         currentType = r;
         currentLen = 1;
@@ -241,7 +242,7 @@ export function computeDashboardStats(trades, initialBalance = 0, period = 'all'
       }
     });
     if (currentType && currentLen > 0) {
-      streakHistory.push({ index: streakHistory.length, type: currentType, length: currentType === 'win' ? currentLen : -currentLen, date: toDate(streakStart).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit' }) });
+      streakHistory.push({ index: streakHistory.length, type: currentType, length: currentType === 'win' ? currentLen : -currentLen, date: formatDateShort(toDate(streakStart)) });
     }
   }
 
