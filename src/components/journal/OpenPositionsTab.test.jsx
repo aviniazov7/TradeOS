@@ -156,6 +156,25 @@ describe('בורסה tab', () => {
     await view.unmount();
   });
 
+  it('puts logo, green balance, status and update time in one row', async () => {
+    terminal.connected = ['bybit'];
+    terminal.loading = false;
+    terminal.snapshots = { bybit: { positions: [], orders: [] } };
+    const view = await mount({ syncedBalance: { exchange: 'bybit', balance: 1448.16, equity: 1448.16 } });
+    const header = document.querySelector('[data-testid="exchange-connection"]');
+    const row = header.firstElementChild;
+    expect(row.children.length).toBe(4);
+    expect(row.querySelector('[data-testid="header-logo-bybit"]')).toBeTruthy();
+    const balance = row.querySelector('[data-testid="synced-balance-bybit"] [title]');
+    expect(balance.className).toContain('text-profit');
+    expect(balance.className).toContain('font-bold');
+    expect(row.textContent).toContain('$1,448.16');
+    expect(row.textContent).toContain('מחובר');
+    expect(row.textContent).toMatch(/עודכן|טוען/);
+    expect(row.querySelector('[data-testid="manage-connection"]').textContent).toContain('ניהול חיבור');
+    await view.unmount();
+  });
+
   it('shows no balance before it is synced', async () => {
     terminal.connected = ['bybit'];
     terminal.loading = false;
