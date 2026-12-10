@@ -12,7 +12,7 @@ export const LANDING_FEATURES = [
 
 export const LANDING_STEPS = [
   { title: 'פותחים חשבון', text: 'בחינם, עם Google או מייל. לוקח פחות מדקה.' },
-  { title: 'מכניסים עסקאות', text: 'ידנית, מחיבור לבורסה או מקובץ של MetaTrader או Interactive Brokers.' },
+  { title: 'מכניסים עסקאות', text: 'ידנית, מחיבור לבורסה או ל-‏Interactive Brokers, או מקובץ של MetaTrader.' },
   { title: 'רואים מה עובד', text: 'המספרים מראים מה להמשיך לעשות, וממה כדאי להפסיק.' },
 ];
 
@@ -52,7 +52,7 @@ export const LANDING_CONNECTIONS = [
   { id: 'hyperliquid', name: 'Hyperliquid', how: 'ארנק' },
   { id: 'binance', name: 'Binance', how: 'CSV' },
   { id: null, name: 'MetaTrader 4/5', how: 'HTML' },
-  { id: 'interactivebrokers', name: 'Interactive Brokers', how: 'XML' },
+  { id: 'interactivebrokers', name: 'Interactive Brokers', how: 'סנכרון' },
 ];
 
 export const LANDING_FAQ = [
@@ -70,7 +70,7 @@ export const LANDING_FAQ = [
   },
   {
     q: 'אפשר להביא עסקאות מלפני ההרשמה?',
-    a: 'כן. אפשר לייבא קובץ CSV, דוח מ-‏MetaTrader 4 ו-5 או דוח Flex מ-‏Interactive Brokers, ובבורסה מחוברת העסקאות שנסגרו נכנסות ליומן לבד.',
+    a: 'כן. אפשר לייבא קובץ CSV או דוח מ-‏MetaTrader 4 ו-5. בבורסה מחוברת העסקאות שנסגרו נכנסות ליומן לבד, וב-‏Interactive Brokers מחובר לחיצה על סנכרון מביאה את השנה האחרונה.',
   },
   {
     q: 'צריך להתקין משהו?',
