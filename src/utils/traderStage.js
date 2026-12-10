@@ -470,7 +470,7 @@ function scoreEdge(m) {
   const evidence = [];
   if (expR != null) evidence.push(`תוחלת ${signed(expR)}R לעסקה (${m.rs.length} עסקאות עם סטופ)`);
   else evidence.push('פחות מ-15 עסקאות עם סטופ: אי אפשר למדוד תוחלת ב-R');
-  evidence.push(`Profit Factor ${Number.isFinite(pf) ? pf.toFixed(2) : '∞'} · אחוז הצלחה ${wr}%`);
+  evidence.push(`מקדם רווח ${Number.isFinite(pf) ? pf.toFixed(2) : '∞'} · אחוז הצלחה ${wr}%`);
   if (m.n < 100) evidence.push(`מדגם של ${m.n} עסקאות: הציון מוגבל עד שיצטברו 100`);
 
   let tip;

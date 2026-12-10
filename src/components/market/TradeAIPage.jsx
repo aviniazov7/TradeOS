@@ -48,7 +48,7 @@ export default function TradeAIPage() {
       הסוכן רואה את {closedCount} העסקאות הסגורות שלך
       {' · '}<span dir="ltr" className={pnl >= 0 ? 'text-profit' : 'text-loss'}>{fmtK(pnl)}</span>
       {' · '}<span dir="ltr">{(Number(stats?.winRate) || 0).toFixed(1)}%</span> הצלחה
-      {Number.isFinite(pf) && <>{' · '}פקטור רווח <span dir="ltr">{pf.toFixed(2)}</span></>}
+      {Number.isFinite(pf) && <>{' · '}מקדם רווח <span dir="ltr">{pf.toFixed(2)}</span></>}
     </>
   ) : 'הוסף עסקאות ליומן כדי שהסוכן יוכל לנתח את המסחר שלך.';
 

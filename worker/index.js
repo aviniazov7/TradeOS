@@ -2069,7 +2069,7 @@ async function checkDailySummaries(env, settingsMap) {
     if (stats && stats.tradeCount > 0) {
       const pnlStr = stats.pnl >= 0 ? `+$${stats.pnl.toFixed(2)}` : `-$${Math.abs(stats.pnl).toFixed(2)}`;
       const wr = Math.round((stats.wins / stats.tradeCount) * 100);
-      body = `${stats.tradeCount} עסקאות · P&L: ‏${pnlStr} · Win Rate: ‏${wr}%`;
+      body = `${stats.tradeCount} עסקאות · P&L: ‏${pnlStr} · אחוז הצלחה: ‏${wr}%`;
       if (stats.bestTrade && stats.bestTrade.pnl > 0) body += ` · 🏆 ${stats.bestTrade.pair} ‏+$${stats.bestTrade.pnl.toFixed(2)}`;
     } else {
       // Say which day, so a summary that lands after midnight is not read as

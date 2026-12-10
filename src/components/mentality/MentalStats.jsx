@@ -156,7 +156,7 @@ function EmotionTable({ data }) {
           <tr className="text-text-muted text-[11px]">
             <th className="text-right pb-2 font-medium">רגש</th>
             <th className="text-center pb-2 font-medium">עסקאות</th>
-            <th className="text-center pb-2 font-medium">Win Rate</th>
+            <th className="text-center pb-2 font-medium">אחוז הצלחה</th>
             <th className="text-center pb-2 font-medium">ממוצע P&L</th>
             <th className="text-center pb-2 font-medium">סה"כ P&L</th>
           </tr>
@@ -201,7 +201,7 @@ function ReadinessTable({ data, avgProfit, avgLoss }) {
             <tr className="text-text-muted text-[11px]">
               <th className="text-right pb-2 font-medium">רמת מוכנות</th>
               <th className="text-center pb-2 font-medium">עסקאות</th>
-              <th className="text-center pb-2 font-medium">Win Rate</th>
+              <th className="text-center pb-2 font-medium">אחוז הצלחה</th>
               <th className="text-center pb-2 font-medium">ממוצע P&L</th>
               <th className="text-center pb-2 font-medium">סה"כ P&L</th>
             </tr>

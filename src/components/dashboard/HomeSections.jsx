@@ -92,7 +92,7 @@ export function HomeKpis({ kpi, hidden }) {
           </>}
         />
         <Kpi
-          label="פקטור רווח"
+          label="מקדם רווח"
           value={profitFactorText(pf, wins, losses)}
           bar={empty ? <NeutralBar /> : (
             <div className="bar" aria-hidden>

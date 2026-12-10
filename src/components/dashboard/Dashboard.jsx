@@ -393,7 +393,7 @@ export default function Dashboard() {
 
     const metrics = [
       { label: 'אחוז הצלחה', value: winRate },
-      { label: 'פקטור רווח', value: pfScore },
+      { label: 'מקדם רווח', value: pfScore },
       { label: 'יחס סיכון/סיכוי', value: rrScore },
       { label: 'עקביות', value: consistency },
       { label: 'ניהול סיכון', value: riskMgmt },

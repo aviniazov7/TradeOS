@@ -442,8 +442,8 @@ describe('public demo', () => {
     await render(null, '/demo');
     expect(el.querySelector('[data-testid="demo-banner"]').textContent).toContain('נתונים לדוגמה');
     expect(text()).toContain('יומן לדוגמה');
-    expect(text()).toContain('פקטור רווח');
-    expect(text()).toContain('דראודאון מקסימלי');
+    expect(text()).toContain('מקדם רווח');
+    expect(text()).toContain('ירידה מקסימלית');
     expect(text()).toContain('לונג מול שורט');
     expect(el.querySelectorAll('section[aria-labelledby="recent-title"] li')).toHaveLength(8);
     expect(hrefs()).toContain('/login?mode=register');

@@ -64,7 +64,7 @@ export default function GettingStartedCard({ trades, journals, morningCount }) {
     balance: {
       icon: Wallet,
       label: 'הגדר יתרת פתיחה',
-      desc: 'בהגדרות היומן: כך האחוזים והדראודאון מדויקים',
+      desc: 'בהגדרות היומן: כך האחוזים והירידה המקסימלית מדויקים',
       go: () => navigate('/journal?settings=1'),
     },
     mind: {

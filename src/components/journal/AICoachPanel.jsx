@@ -408,7 +408,7 @@ function CompareMonths({ cmp }) {
   const rows = [
     { label: 'P&L', prev: prev ? fmt$Compact(prev.pnl) : '—', cur: cur ? fmt$Compact(cur.pnl) : '—', up: (cur?.pnl ?? 0) >= (prev?.pnl ?? 0) },
     { label: 'אחוז הצלחה', prev: prev ? `${prev.winRate}%` : '—', cur: cur ? `${cur.winRate}%` : '—', up: (cur?.winRate ?? 0) >= (prev?.winRate ?? 0) },
-    { label: 'Profit Factor', prev: prev?.profitFactor ?? '—', cur: cur?.profitFactor ?? '—', up: (cur?.profitFactor ?? 0) >= (prev?.profitFactor ?? 0) },
+    { label: 'מקדם רווח', prev: prev?.profitFactor ?? '—', cur: cur?.profitFactor ?? '—', up: (cur?.profitFactor ?? 0) >= (prev?.profitFactor ?? 0) },
     { label: 'עסקאות', prev: prev?.total ?? '—', cur: cur?.total ?? '—', up: null },
   ];
   return (
@@ -510,7 +510,7 @@ function StatsDashboard({ stats, focus }) {
         />
         <StatCard label="אחוז הצלחה" value={`${s.winRate || 0}%`} sub={`${s.wins}/${s.total} עסקאות`} Icon={Target} />
         <StatCard
-          label="Profit Factor"
+          label="מקדם רווח"
           value={s.profitFactor != null ? s.profitFactor : '—'}
           sub={profitFactorLabel(s.profitFactor, s.total)}
           tone={!conclusionsReady(s.total) ? 'neutral' : s.profitFactor >= 1 ? 'profit' : 'loss'}
