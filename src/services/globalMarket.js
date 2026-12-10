@@ -16,6 +16,9 @@ export function fromPaprika(d) {
     market_cap_change_percentage_24h_usd: d.market_cap_change_24h,
     market_cap_percentage: { btc: d.bitcoin_dominance_percentage },
     active_cryptocurrencies: d.cryptocurrencies_number ?? null,
+    // 24h change of the 24h volume, for the market page's "שינוי נפח" tile.
+    // CoinGecko /global has no such field, so the fallback leaves it null.
+    volume_24h_change_pct: Number.isFinite(d.volume_24h_change_24h) ? d.volume_24h_change_24h : null,
   };
 }
 
