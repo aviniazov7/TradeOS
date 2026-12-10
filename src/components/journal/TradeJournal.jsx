@@ -59,9 +59,9 @@ import {
 } from '../../utils/journalRiskNotice';
 import { CRYPTO_JOURNAL_TABS, OTHER_JOURNAL_TABS, resolveJournalTab } from '../../utils/journalTabs';
 
-const TAB_LABELS = { trades: 'עסקאות', exchange: 'בורסה', analytics: 'אנליטיקה', calendar: 'יומן חודשי' };
+const TAB_LABELS = { trades: 'עסקאות', exchange: 'בורסה', analytics: 'אנליטיקה', calendar: 'לוח שנה' };
 // Phone row: short labels. Four tabs (crypto) or three (stocks/futures) sit on one row.
-const TAB_MOBILE = { trades: 'עסקאות', exchange: 'בורסה', analytics: 'אנליטיקה', calendar: 'יומן' };
+const TAB_MOBILE = { trades: 'עסקאות', exchange: 'בורסה', analytics: 'אנליטיקה', calendar: 'לוח שנה' };
 const defaultFilters = {
   search: '', direction: '', result: '', status: '', strategy: '', setup: '', tag: '', mistake: '',
   timeframe: '', month: '', from: '', to: '', customField: '', customValue: '', customLabel: '',

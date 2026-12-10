@@ -163,11 +163,11 @@ export default function JournalAnalyticsTab({
           {/* By asset beside long vs short, as on the public demo. */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
             <div className={`${cardClass} p-5 lg:col-span-2 min-w-0`}>
-              <h3 className="text-sm font-semibold text-text-primary mb-3">ביצועים לפי זוג</h3>
+              <h3 className="text-sm font-semibold text-text-primary mb-3">ביצועים לפי נכס</h3>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead><tr className="text-xs text-text-muted text-right">
-                    <th className="pb-2 font-normal">זוג</th>
+                    <th className="pb-2 font-normal">נכס</th>
                     <th className="pb-2 font-normal">עסקאות</th>
                     <th className="pb-2 font-normal">% הצלחה</th>
                     <th className="pb-2 font-normal text-left">רווח/הפסד</th>
@@ -190,7 +190,7 @@ export default function JournalAnalyticsTab({
                   </tbody>
                 </table>
               </div>
-              <p className="text-[11px] text-text-muted mt-3">לחץ על שורה לסינון עסקאות לפי זוג</p>
+              <p className="text-[11px] text-text-muted mt-3">לחץ על שורה לסינון עסקאות לפי נכס</p>
             </div>
 
             {(analytics.longCount > 0 || analytics.shortCount > 0) ? (
@@ -223,7 +223,7 @@ export default function JournalAnalyticsTab({
               <MetricList title="תשואה וסיכון" items={[
                 { label: 'תשואה/תנודתיות', value: stats.sharpeRatio.toFixed(2) },
                 // Calmar needs real capital — without a starting balance it is null.
-                { label: 'תשואה/נפילה', value: stats.calmarRatio == null ? '—' : stats.calmarRatio.toFixed(2) },
+                { label: 'תשואה/ירידה מקסימלית', value: stats.calmarRatio == null ? '—' : stats.calmarRatio.toFixed(2) },
                 { label: 'תשואה/הפסדים', value: stats.sortinoRatio === Infinity ? '∞' : stats.sortinoRatio.toFixed(2) },
                 { label: 'התאוששות', value: stats.recoveryFactor.toFixed(2), color: stats.recoveryFactor >= 1 ? 'text-profit' : 'text-loss' },
                 { label: 'סיכון/סיכוי נטו', value: `1:${stats.avgRR.toFixed(2)}` },

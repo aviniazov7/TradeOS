@@ -776,7 +776,7 @@ export default function ExchangeSettings({ journalId: propJournalId, embedded = 
             <div className="rounded-xl border border-dashed border-border-primary px-5 py-8 text-center">
               <Link2 className="w-6 h-6 text-text-muted mx-auto mb-2" />
               <p className="text-sm font-medium text-text-primary">עוד לא חיברת בורסה</p>
-              <p className="text-xs text-text-muted mt-1">בחר בורסה מהרשימה למטה. העסקאות שלך ייובאו אוטומטית ליומן.</p>
+              <p className="text-xs text-text-muted mt-1">בחר בורסה מהרשימה למטה. העסקאות האחרונות ייובאו ליומן מיד, ועסקאות חדשות יחכו לאישור שלך.</p>
             </div>
           )}
         </section>

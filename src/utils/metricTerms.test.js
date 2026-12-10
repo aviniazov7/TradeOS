@@ -73,3 +73,31 @@ describe('metric names in the app', () => {
     expect(worker).not.toContain('· Win Rate: ‏${wr}%');
   });
 });
+
+describe('screen and feature names in the app', () => {
+  it('calls the per-symbol tables "לפי נכס", not "לפי זוג"', () => {
+    // Journals hold gold and indices too, not only currency pairs.
+    expect(hits(/לפי זוג/)).toEqual([]);
+  });
+
+  it('names drawdown "ירידה מקסימלית" in the Calmar row too', () => {
+    expect(hits(/תשואה\/נפילה/)).toEqual([]);
+    const tab = readFileSync(join(SRC, 'components', 'journal', 'JournalAnalyticsTab.jsx'), 'utf8');
+    expect(tab).toContain("label: 'תשואה/ירידה מקסימלית'");
+  });
+
+  it('calls the journal calendar tab "לוח שנה", not a second "יומן"', () => {
+    const journal = readFileSync(join(SRC, 'components', 'journal', 'TradeJournal.jsx'), 'utf8');
+    expect(journal.match(/calendar: 'לוח שנה'/g)).toHaveLength(2);
+    expect(journal).not.toMatch(/calendar: 'יומן/);
+  });
+
+  it('names the AI assistant TradeAI, not "AI Coach", in user-facing copy', () => {
+    expect(hits(/AI Coach/)).toEqual([]);
+  });
+
+  it('does not promise that every exchange trade lands in the journal by itself', () => {
+    // Connecting imports recent trades once; new ones are proposed for approval.
+    expect(hits(/ייכנסו ליומן לבד|ייובאו אוטומטית/)).toEqual([]);
+  });
+});

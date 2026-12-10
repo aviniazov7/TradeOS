@@ -155,11 +155,11 @@ export default function BacktestAnalytics({ backtests, period = 'all' }) {
 
       {stats.byPair.length > 0 && (
         <div className={cardClass}>
-          <h3 className="text-sm font-semibold text-text-primary mb-3">ביצועים לפי זוג</h3>
+          <h3 className="text-sm font-semibold text-text-primary mb-3">ביצועים לפי נכס</h3>
           <div className="overflow-x-auto">
             <table className="w-full text-sm tabular-nums">
               <thead><tr className="text-xs text-text-muted border-b border-border-primary">
-                <th className="text-right pb-2 font-medium">זוג</th>
+                <th className="text-right pb-2 font-medium">נכס</th>
                 <th className="text-right pb-2 font-medium">עסקאות</th>
                 <th className="text-right pb-2 font-medium">אחוז הצלחה</th>
                 <th className="text-right pb-2 font-medium">סה"כ R</th>

@@ -63,7 +63,7 @@ function ConnectRow({ onOpen }) {
     <Card data-testid="home-exchange-row" data-state="disconnected" className="rounded-2xl p-3.5 md:px-4 md:py-3.5 mb-4">
       <div data-testid="home-connect-nudge" className="flex flex-col sm:flex-row sm:items-center gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-bold text-text-primary">חבר בורסה, והעסקאות ייכנסו ליומן לבד</p>
+          <p className="text-sm font-bold text-text-primary">חבר בורסה, והעסקאות שלך ייובאו ליומן</p>
           <p className="text-xs text-text-secondary mt-0.5">חיבור לקריאה בלבד מוסיף יתרה חיה ופוזיציות פתוחות. אי אפשר לסחור או למשוך דרכו.</p>
           <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 mt-2.5" aria-label="בורסות שאפשר לחבר">
             {SUPPORTED.map((ex) => <LogoTile key={ex} exchange={ex} />)}
