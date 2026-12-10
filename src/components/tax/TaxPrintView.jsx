@@ -1,6 +1,7 @@
 import { createPortal } from 'react-dom';
 import { ASSET_CLASS_LABELS, ASSET_CLASS_ORDER, MONTH_LABELS, TAX_RATE } from '../../utils/taxReport';
 import { formatIls, formatUsd, formatRate, formatDay, DIRECTION_LABELS } from './taxFormat';
+import { formatDate } from '../../utils/formatters';
 
 // The print/PDF version of the report: a plain black-on-white document the
 // user saves as PDF from the browser's print dialog and hands to an
@@ -40,7 +41,7 @@ const tone = (v) => (v > 0 ? 'num pos' : v < 0 ? 'num neg' : 'num');
 export default function TaxPrintView({ report, journalLabel, sourceLabel }) {
   if (typeof document === 'undefined') return null;
   const t = report.totals;
-  const generated = new Date().toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const generated = formatDate(new Date());
   const summary = [
     ['סה״כ רווחים', formatIls(t.gainsIls), t.gainsIls],
     ['סה״כ הפסדים', formatIls(t.lossesIls), t.lossesIls],
@@ -56,7 +57,7 @@ export default function TaxPrintView({ report, journalLabel, sourceLabel }) {
   return createPortal(
     <div id="tax-print-root" aria-hidden="true">
       <style>{PRINT_CSS}</style>
-      <h1>דוח רווחי הון — שנת {report.year}</h1>
+      <h1>דוח רווחי הון: שנת {report.year}</h1>
       <div className="tp-meta">
         TradeOS · הופק ב-{generated} · יומנים: {journalLabel} · שערי המרה: {sourceLabel}
       </div>
@@ -143,7 +144,7 @@ export default function TaxPrintView({ report, journalLabel, sourceLabel }) {
           <li>{report.missingRate.length} עסקאות ללא שער המרה לא נכללו בסיכום.</li>
         )}
         {report.partial.count > 0 && (
-          <li>{report.partial.count} עסקאות פתוחות עם סגירה חלקית לא נכללו — הן ייכללו בשנה שבה ייסגרו.</li>
+          <li>{report.partial.count} עסקאות פתוחות עם סגירה חלקית לא נכללו, הן ייכללו בשנה שבה ייסגרו.</li>
         )}
       </ul>
     </div>,

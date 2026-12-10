@@ -181,7 +181,7 @@ export default function BacktestAICoachPanel({ backtests }) {
             <h3 className="flex items-center gap-2 text-sm font-bold text-text-primary">
               <Sparkles className="w-4 h-4 text-accent-hover" /> מה ה-AI בודק
             </h3>
-            <p className="text-xs text-text-secondary mt-1">ה-edge לפי אסטרטגיה, סשן וטיימפריים — והאם התוכנית מוכנה למסחר חי</p>
+            <p className="text-xs text-text-secondary mt-1">ה-edge לפי אסטרטגיה, סשן וטיימפריים, והאם התוכנית מוכנה למסחר חי</p>
           </div>
           <button onClick={() => run(null)} disabled={loading || !!quotaMessage}
             className="shrink-0 h-10 px-4 inline-flex items-center gap-1.5 rounded-xl bg-accent-muted hover:bg-accent-primary text-white text-sm font-bold transition-colors cursor-pointer disabled:opacity-50">

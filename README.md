@@ -30,7 +30,7 @@ A trading journal and analytics platform for crypto, stocks and futures traders:
 - Three asset classes — crypto, stocks and CME futures — with their own forms, fees and risk maths. Several journals per user (free plan: 2).
 - Single-screen **trade ticket**: entry, stop, targets, scale-in fills, exits with per-target percentages, trade plan checklist and adherence, up to four TradingView chart links (snapshot preview when the link is a `tradingview.com/x/` share), notes, tags, strategy and timeframe memory. Older chart screenshots saved as Firestore data URLs still display, read-only.
 - Automatic P&L, ROI, **R-multiple** (against the *original* stop), fees from per-journal **commission presets**, **MAE / MFE** excursion, partial exits and break-even moves.
-- Filters (pair, strategy, result, tag, dates) that persist across reloads; monthly calendar with daily P&L; CSV import/export; duplicate detection; 5-second undo for deletes.
+- Filters (pair, strategy, result, tag, dates) that persist across reloads; monthly calendar with daily P&L; CSV import/export; MetaTrader 4/5 HTML statement import (closed trades, saved as CFD/forex with the statement's P&L, commission and swap); duplicate detection; 5-second undo for deletes.
 - **Prop-firm tracker** (profit target, daily/overall drawdown rules) per journal.
 - **Stocks journal** with company logos and live quotes (via the Worker); an **exchange** tab only for crypto journals.
 - Entry and exit times can't be set in the future, nor an exit before the entry.
@@ -101,7 +101,7 @@ flowchart TD
     svc --> fb["Firebase<br/>Auth · Firestore · Hosting"]
     svc --> w["Cloudflare Worker — trade-os<br/>all HTTP routes"]
 
-    cron{{"Cloudflare Worker — tradeos-alerts<br/>same code, cron every 10 min"}} --> kv
+    cron{{"Cloudflare Worker — tradeos-alerts<br/>same code, cron every minute<br/>(main jobs every 10 min)"}} --> kv
     w --> kv[("Workers KV<br/>encrypted exchange keys · push subscriptions<br/>schedules · AI quotas · coupons · audit")]
     w --> fb
     cron --> push
@@ -132,7 +132,7 @@ flowchart TD
 - **Exchange API keys** are never stored in Firestore or the browser. They are sent once to the Worker and kept in KV encrypted with AES-GCM (`CREDS_ENCRYPTION_KEY`); Firestore holds only a "connected" marker. The Worker only calls **read** endpoints — it never places orders or withdraws. `.github/workflows/scan-exchange-keys.yml` re-runs a read-only check and prints counts only.
 - **Admins** can read most user data (trades, trading journals, plans, backtests) but **not** the mental journals, trade screenshots or settings.
 - **Account deletion is complete**: all data, the Auth account, encrypted keys, push subscriptions, the admin's private note, coupon markers, and the local browser cache; payment records are kept but anonymised and the audit entry keeps only an opaque id.
-- **Content-Security-Policy** is in report-only mode (see `firebase.json`); violations from real browsers are logged by the Worker route `POST /csp-report` (search "CSP report" in Cloudflare → trade-os → Observability). It will be enforced once a week of reports is clean.
+- **Content-Security-Policy** is enforced (see `firebase.json`). Blocked requests from real browsers are still logged by the Worker route `POST /csp-report` (search "CSP report" in Cloudflare → trade-os → Observability). The service worker leaves cross-origin images, fonts, styles and media to the browser, because its own fetches are checked against `connect-src`.
 - Passwords: 8+ characters with an uppercase letter and a digit (also set in the Firebase console), email-enumeration protection on.
 - Reference documents: [`docs/legal/DATA_INVENTORY.md`](docs/legal/DATA_INVENTORY.md) (what data is collected and where — input for the privacy policy and terms, which still need legal text) and [`docs/qa/TRADEOS_QA_REPORT.md`](docs/qa/TRADEOS_QA_REPORT.md) (the audit and what fixed each finding).
 
@@ -190,6 +190,7 @@ Values are not in this repository. Set Worker secrets in the Cloudflare dashboar
 | `GEMINI_API_KEY` | Optional Gemini route (off unless `GEMINI_ENABLED` is true) |
 | `GMAIL_APP_PASSWORD` | Outbound SMTP |
 | `MORALIS_API_KEY` | Wallet lookups |
+| `SEC_CONTACT_EMAIL` | Contact address the Worker sends to SEC EDGAR in its User-Agent (`/insider/latest`). Without it the route answers 503 and the stocks view of "כסף גדול" shows the reason |
 | `VAPID_JWK` | Web Push |
 | `UNSUBSCRIBE_SECRET` | One-click email unsubscribe |
 | `MAIL_TO_ADMIN_OVERRIDE` | Optional admin mailbox override |
@@ -252,6 +253,7 @@ npm run build        # must pass on every PR
 | Bitget | ✅ | ✅ | needs passphrase |
 | Hyperliquid | ✅ | — | public wallet address, no keys |
 | Binance | ❌ | ✅ | API requires a static IP |
+| MetaTrader 4 / 5 | ❌ | HTML report | closed trades only; times in broker server time; unsupported symbols are skipped and listed |
 
 ---
 
@@ -282,7 +284,7 @@ Notes from experience:
 
 | What | Where | Who changes it |
 |---|---|---|
-| Marketing version `APP_VERSION` (currently `2.4.1`) | `src/utils/constants.js` | **by hand**, only for a user-visible milestone — see [`docs/VERSIONING.md`](docs/VERSIONING.md) |
+| Marketing version `APP_VERSION` (currently `2.5.0`) | `src/utils/constants.js` | **by hand**, only for a user-visible milestone — see [`docs/VERSIONING.md`](docs/VERSIONING.md) |
 | Cache version `CACHE_NAME` (`tradeos-vN`) | `public/sw.js` | **automatically** on every push to `main` (`scripts/bump-version.mjs`) — never edit it |
 
 ### Silent updates

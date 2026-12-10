@@ -93,7 +93,7 @@ export default function TradeChartLinksField({ links, onChange }) {
       )}
 
       <p className="text-[10px] text-text-muted leading-relaxed">
-        עד {MAX_TRADE_CHART_LINKS} קישורים מ-tradingview.com — צילום (/x/) או גרף. הקישור נפתח ב-TradingView, בלי לשמור תמונה אצלנו.
+        עד {MAX_TRADE_CHART_LINKS} קישורים מ-tradingview.com: צילום (/x/) או גרף. הקישור נפתח ב-TradingView, בלי לשמור תמונה אצלנו.
       </p>
 
       {previews.map((url) => (

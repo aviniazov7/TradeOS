@@ -23,3 +23,26 @@ export function clearSharedAuthUsers(storage) {
     try { storage.removeItem(key); } catch { /* private mode */ }
   }
 }
+
+/**
+ * True inside an app added to the iPhone or iPad home screen.
+ * navigator.standalone exists only on iOS Safari, and is true only there.
+ * Such an app has one window and its own storage, separate from Safari, so
+ * the one-tab-one-account problem above cannot happen in it.
+ */
+export function isIosHomeScreenApp(nav) {
+  return nav?.standalone === true;
+}
+
+/**
+ * Where Auth keeps the signed-in user.
+ *  'local'   — iOS home-screen app. iOS clears sessionStorage whenever the app
+ *              is closed or evicted from memory, which signed users out on
+ *              every launch. localStorage survives that.
+ *  'session' — every browser tab and every other installed app. A desktop or
+ *              Android install shares localStorage with the browser's tabs,
+ *              so it keeps per-tab sessions.
+ */
+export function authPersistenceMode(nav) {
+  return isIosHomeScreenApp(nav) ? 'local' : 'session';
+}

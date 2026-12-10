@@ -2,6 +2,7 @@ import {
   isClosedTrade, localDayKey, winRateOf, safePnl, initialRiskUsd, tradeRMultiple, calculateProfitFactor,
 } from './calculations';
 import { auditPlan } from './planAudit';
+import { asStringList } from './tradeLists';
 import { pickActivePlan } from './pickActivePlan';
 
 // "Where am I as a trader" — a deterministic development assessment.
@@ -401,7 +402,7 @@ function scorePsychology(m) {
     [...m.morning, ...m.evening].map((e) => e?.date).filter((d) => d && d >= from30),
   );
   const reflections = m.evening.filter((e) => String(e?.lessonsLearned || '').trim().length > 0).length;
-  const tagged = m.closed.filter((t) => t.emotionBefore || t.emotionAfter || (Array.isArray(t.mistakes) && t.mistakes.length)).length;
+  const tagged = m.closed.filter((t) => t.emotionBefore || t.emotionAfter || asStringList(t.mistakes).length).length;
 
   // Days with a morning journal AND a closed trade: the raw material for
   // linking mood to results.
@@ -469,7 +470,7 @@ function scoreEdge(m) {
   const evidence = [];
   if (expR != null) evidence.push(`תוחלת ${signed(expR)}R לעסקה (${m.rs.length} עסקאות עם סטופ)`);
   else evidence.push('פחות מ-15 עסקאות עם סטופ: אי אפשר למדוד תוחלת ב-R');
-  evidence.push(`Profit Factor ${Number.isFinite(pf) ? pf.toFixed(2) : '∞'} · אחוז הצלחה ${wr}%`);
+  evidence.push(`מקדם רווח ${Number.isFinite(pf) ? pf.toFixed(2) : '∞'} · אחוז הצלחה ${wr}%`);
   if (m.n < 100) evidence.push(`מדגם של ${m.n} עסקאות: הציון מוגבל עד שיצטברו 100`);
 
   let tip;
@@ -633,10 +634,10 @@ export function formatGateTarget(g) {
 export function buildAiSummary(a) {
   return {
     request: 'מפת התפתחות סוחר. כתוב ניתוח אישי קצר על בסיס developmentAssessment בלבד. '
-      + 'תחת "חוזקות": איפה הסוחר עומד היום בסולם ההתפתחות ולמה (2–3 בולטים). '
-      + 'תחת "חולשות": מה בדיוק מעכב אותו מלעלות לשלב הבא, לפי nextMilestones ו-blockers (2–3 בולטים). '
+      + 'תחת "חוזקות": איפה הסוחר עומד היום בסולם ההתפתחות ולמה (2-3 בולטים). '
+      + 'תחת "חולשות": מה בדיוק מעכב אותו מלעלות לשלב הבא, לפי nextMilestones ו-blockers (2-3 בולטים). '
       + 'תחת "המלצות לפעולה": הבולט הראשון הוא הצעד החשוב ביותר הבא, אחד בלבד וקונקרטי; אחריו לכל היותר 2 צעדים משלימים. '
-      + 'כל המספרים כבר חושבו — אסור לחשב מחדש או להמציא מספר.',
+      + 'כל המספרים כבר חושבו, אסור לחשב מחדש או להמציא מספר.',
     developmentAssessment: {
       stage: `${a.stage.index}/${a.stage.of} ${a.stage.name}`,
       nextStage: a.nextStage ? a.nextStage.name : null,

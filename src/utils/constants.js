@@ -1,6 +1,6 @@
 // App version — bumped on each release. Shown in the sidebar so it's
 // easy to confirm which version a device is actually running.
-export const APP_VERSION = '2.4.1';
+export const APP_VERSION = '2.5.0';
 
 export const COINS = [
   // Layer 1s
@@ -114,6 +114,17 @@ export const FUTURES_CONTRACTS = [
 // is a tenth of that. XAGUSD standard lot = 5,000 oz. NAS100 and US100 are
 // the same Nasdaq-100 CFD under the two symbols brokers use; 1 lot pays
 // $1 per index point.
+// [symbol, short name] for the forex crosses listed as CFDs below.
+export const FOREX_CROSSES = [
+  ['EURGBP', 'Euro / Pound'], ['EURJPY', 'Euro / Yen'], ['EURCHF', 'Euro / Swiss'],
+  ['EURAUD', 'Euro / Aussie'], ['EURCAD', 'Euro / Canada'], ['EURNZD', 'Euro / Kiwi'],
+  ['GBPJPY', 'Pound / Yen'], ['GBPCHF', 'Pound / Swiss'], ['GBPAUD', 'Pound / Aussie'],
+  ['GBPCAD', 'Pound / Canada'], ['GBPNZD', 'Pound / Kiwi'],
+  ['AUDJPY', 'Aussie / Yen'], ['AUDCHF', 'Aussie / Swiss'], ['AUDCAD', 'Aussie / Canada'], ['AUDNZD', 'Aussie / Kiwi'],
+  ['NZDJPY', 'Kiwi / Yen'], ['NZDCHF', 'Kiwi / Swiss'], ['NZDCAD', 'Kiwi / Canada'],
+  ['CADJPY', 'Canada / Yen'], ['CADCHF', 'Canada / Swiss'], ['CHFJPY', 'Swiss / Yen'],
+];
+
 export const CFD_INSTRUMENTS = [
   { symbol: 'XAUUSD', name: 'Gold spot CFD',     exchange: 'CFD', pointValue: 100,  tickSize: 0.01,  currency: 'USD', kind: 'cfd', note: '100 oz/lot' },
   { symbol: 'XAGUSD', name: 'Silver spot CFD',   exchange: 'CFD', pointValue: 5000, tickSize: 0.001, currency: 'USD', kind: 'cfd', note: '5000 oz/lot' },
@@ -130,6 +141,17 @@ export const CFD_INSTRUMENTS = [
   { symbol: 'USDJPY', name: 'US dollar / Yen',   exchange: 'CFD', pointValue: 100000, tickSize: 0.001,   currency: 'JPY', kind: 'cfd', note: '100k' },
   { symbol: 'USDCAD', name: 'US dollar / Canada', exchange: 'CFD', pointValue: 100000, tickSize: 0.00001, currency: 'CAD', kind: 'cfd', note: '100k' },
   { symbol: 'USDCHF', name: 'US dollar / Swiss', exchange: 'CFD', pointValue: 100000, tickSize: 0.00001, currency: 'CHF', kind: 'cfd', note: '100k' },
+  // Crosses, so a MetaTrader statement imports the pairs forex traders use.
+  // P&L is in the quote currency; MT imports keep the statement's profit.
+  ...FOREX_CROSSES.map(([symbol, name]) => {
+    const quote = symbol.slice(3);
+    return {
+      symbol, name, exchange: 'CFD', pointValue: 100000,
+      tickSize: quote === 'JPY' ? 0.001 : 0.00001, currency: quote, kind: 'cfd', note: '100k',
+    };
+  }),
+  { symbol: 'GER40', name: 'DAX 40 CFD', exchange: 'CFD', pointValue: 1, tickSize: 0.1, currency: 'EUR', kind: 'cfd', note: '1/pt' },
+  { symbol: 'UK100', name: 'FTSE 100 CFD', exchange: 'CFD', pointValue: 1, tickSize: 0.1, currency: 'GBP', kind: 'cfd', note: '1/pt' },
 ];
 
 const INSTRUMENTS = [...FUTURES_CONTRACTS, ...CFD_INSTRUMENTS];
@@ -181,6 +203,9 @@ const CFD_MENU_LABEL = {
   USDJPY: 'USDJPY · Yen',
   USDCAD: 'USDCAD · Canada',
   USDCHF: 'USDCHF · Swiss',
+  ...Object.fromEntries(FOREX_CROSSES.map(([symbol, name]) => [symbol, `${symbol} · ${name}`])),
+  GER40: 'GER40 · DAX · 1/pt',
+  UK100: 'UK100 · FTSE · 1/pt',
 };
 
 function instrumentMenuLabel(c) {
@@ -210,13 +235,39 @@ export const STRATEGIES = [
   'AMD',
 ];
 
-export const TRIGGERS = [
+// Wyckoff events. The entry-trigger menu hides these unless the strategy is
+// Wyckoff. A name the trader added themselves is not in this list.
+export const WYCKOFF_TRIGGER_NAMES = [
+  'LPS',
   'Spring',
+  'UTAD',
   'LPSY',
   'SOS',
   'Upthrust',
   'BU/LPS',
+  'UTAD/LPSY short',
 ];
+
+// Entry triggers. This is the single list on the trade form. It includes the
+// names that used to live only on the setup multi-select (LPS, breakout,
+// UTAD, UTAD/LPSY short). Spring and LPSY were already here. `breakout` is
+// not a Wyckoff event, so it stays available on every strategy.
+export const TRIGGERS = [
+  'LPS',
+  'Spring',
+  'breakout',
+  'UTAD',
+  'LPSY',
+  'SOS',
+  'Upthrust',
+  'BU/LPS',
+  'UTAD/LPSY short',
+];
+
+export const TRIGGER_LABELS = {
+  breakout: 'פריצה',
+  'UTAD/LPSY short': 'UTAD/LPSY שורט',
+};
 
 export const TIMEFRAMES = ['15m', '30m', '1H', '4H'];
 
@@ -313,7 +364,7 @@ export const PREMIUM_FEATURES = [
   { icon: 'NotebookPen', title: 'מחברת', free: `עד ${FREE_LIMITS.notebookEntries}`, premium: 'ללא הגבלה' },
   // Premium-gated page that was missing from the table entirely, so the one
   // feature nobody else has was also the one nobody was told about.
-  { icon: 'Trophy', title: 'Polymarket — מכ"ם כסף חכם', free: '—', premium: 'כלול' },
+  { icon: 'Trophy', title: 'Polymarket: מכ"ם כסף חכם', free: '—', premium: 'כלול' },
 ];
 
 export const EXCHANGES = [
@@ -364,6 +415,14 @@ export const EXCHANGES = [
   { value: 'tradestation', label: 'TradeStation', domain: 'tradestation.com', type: 'broker' },
   { value: 'tdameritrade', label: 'TD Ameritrade', domain: 'tdameritrade.com', type: 'broker' },
   { value: 'charles_schwab', label: 'Charles Schwab', domain: 'schwab.com', type: 'broker' },
+  // Israeli brokers: a journal label and logo only, no import or sync yet.
+  // `aliases` lets the search find them by their Hebrew or English name.
+  { value: 'colmexpro', label: 'Colmex Pro', domain: 'colmexpro.com', type: 'broker', aliases: ['קולמקס'] },
+  { value: 'meitav', label: 'מיטב טרייד', domain: 'meitav.co.il', type: 'broker', aliases: ['Meitav'] },
+  { value: 'ibi', label: 'IBI טרייד', domain: 'ibi.co.il', type: 'broker', aliases: ['אי בי אי'] },
+  { value: 'psagot', label: 'פסגות טרייד', domain: 'psagot.co.il', type: 'broker', aliases: ['Psagot'] },
+  { value: 'excellence', label: 'אקסלנס טרייד', domain: 'excellence.co.il', type: 'broker', aliases: ['Excellence'] },
+  { value: 'interisrael', label: 'אינטראקטיב ישראל', domain: 'inter-il.com', type: 'broker', aliases: ['Interactive Israel'] },
   // תיקים ממומנים
   { value: 'apex', label: 'Apex Trader Funding', domain: 'apextraderfunding.com', type: 'prop' },
   { value: 'cryptofundtrader', label: 'Crypto Fund Trader', domain: 'cryptofundtrader.com', type: 'prop' },

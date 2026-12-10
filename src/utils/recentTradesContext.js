@@ -225,7 +225,7 @@ const ROW_QUESTION = /טבל|עסקא|טרייד|\btrades?\b|\btable\b/i;
  */
 export function chatRowHint(question) {
   if (!ROW_QUESTION.test(String(question || ''))) return '';
-  return '\n\n[recentTrades holds the closed rows (d, sym, side, entry, exit, pnl, R), newest first. side is already "Long" or "Short" — write those words, never L or S. The R-multiple column header is R, the uppercase field name, not r. Answer a table request with a GitHub-flavored Markdown table. Do not invent rows, and do not say the dates are missing. Signed numbers keep the sign before the digits, never after (not 11.24-). P&L is currency with a thousands separator: +$8.50 or -$1,234.56. R is two decimals plus an R suffix: +1.20R or -1.06R.]';
+  return '\n\n[recentTrades holds the closed rows (d, sym, side, entry, exit, pnl, R), newest first. side is already "Long" or "Short"; write those words, never L or S. The R-multiple column header is R, the uppercase field name, not r. Answer a table request with a GitHub-flavored Markdown table. Do not invent rows, and do not say the dates are missing. Signed numbers keep the sign before the digits, never after (not 11.24-). P&L is currency with a thousands separator: +$8.50 or -$1,234.56. R is two decimals plus an R suffix: +1.20R or -1.06R.]';
 }
 
 /** The GFM table the chat is asked to answer with. `take` is the row count. */

@@ -301,7 +301,7 @@ describe('edge', () => {
     const trades = Array.from({ length: 30 }, (_, i) => trade({ ago: i, noStop: true, pnl: i % 2 ? -10 : 20 }));
     const d = dim(assessTrader({ trades, now: NOW }), 'edge');
     expect(d.evidence[0]).toContain('אי אפשר למדוד תוחלת');
-    expect(d.evidence[1]).toContain('Profit Factor 2.00');
+    expect(d.evidence[1]).toContain('מקדם רווח 2.00');
     expect(d.score).toBeGreaterThan(0);
   });
 });

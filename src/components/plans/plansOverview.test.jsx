@@ -45,6 +45,9 @@ vi.mock('../../services/coinImageCache', () => ({
   getCachedImage: () => null,
   prefetchCoinImages: () => Promise.resolve({}),
   cacheImage: () => {},
+  subscribeCoinImages: () => () => {},
+  resolveCoinImage: () => Promise.resolve(null),
+  markImageBroken: () => null,
 }));
 
 function shell(node) {
@@ -138,9 +141,9 @@ describe('trading plans overview', () => {
     expect(text(day)).toContain('עסקאות במקביל');
     expect(text(day)).toContain("צ'קליסט 4");
     expect(day.querySelector('[data-accent]').dataset.accent).toBe('#38bdf8');
-    expect(buttonNamed('צפייה בדמו — דיי טריידינג', day).textContent).toContain('צפה בתוכנית');
-    expect(buttonNamed('עריכת דמו — דיי טריידינג', day)).toBeTruthy();
-    expect(buttonNamed('מחיקת דמו — דיי טריידינג', day)).toBeTruthy();
+    expect(buttonNamed('צפייה בדמו: דיי טריידינג', day).textContent).toContain('צפה בתוכנית');
+    expect(buttonNamed('עריכת דמו: דיי טריידינג', day)).toBeTruthy();
+    expect(buttonNamed('מחיקת דמו: דיי טריידינג', day)).toBeTruthy();
 
     const sparse = card('טיוטה');
     expect(sparse.dataset.active).toBe('false');
@@ -150,7 +153,7 @@ describe('trading plans overview', () => {
     expect(text(sparse)).not.toContain('כניסה');
     expect(text(sparse)).not.toContain('טיימפריים');
     expect(sparse.querySelector('[data-accent]').dataset.accent).toBe('#3b82f6');
-    expect(buttonNamed('צפייה בדמו — טיוטה', sparse)).toBeTruthy();
+    expect(buttonNamed('צפייה בדמו: טיוטה', sparse)).toBeTruthy();
 
     expect(text()).not.toMatch(/אחוז הצלחה|win rate|Premium|שדרג/);
     const names = [...document.querySelectorAll('button')]
@@ -167,11 +170,11 @@ describe('trading plans overview', () => {
     const view = await mount(<PlansPage />);
     const day = card('דיי טריידינג');
 
-    await act(async () => { buttonNamed('צפייה בדמו — דיי טריידינג', day).click(); });
+    await act(async () => { buttonNamed('צפייה בדמו: דיי טריידינג', day).click(); });
     const dialog = document.querySelector('[role="dialog"]');
     expect(dialog).toBeTruthy();
     expect(text(dialog)).toContain('Strategy Journal');
-    expect(dialog.querySelector('#strategy-journal-title').textContent.replace(/\s+/g, ' ').trim()).toContain('דמו — דיי טריידינג');
+    expect(dialog.querySelector('#strategy-journal-title').textContent.replace(/\s+/g, ' ').trim()).toContain('דמו: דיי טריידינג');
     expect(text(dialog)).toContain('כללי כניסה');
     expect(text(dialog)).toContain('ירידה ל-15m רק אחרי אישור מבנה');
     expect(text(dialog)).toContain('כללי יציאה');
@@ -185,17 +188,17 @@ describe('trading plans overview', () => {
     expect(document.querySelector('#strategy-journal-title')).toBeNull();
     expect(document.querySelector('[data-testid="plans-workspace"]')).toBeNull();
 
-    await act(async () => { buttonNamed('עריכת דמו — דיי טריידינג', day).click(); });
+    await act(async () => { buttonNamed('עריכת דמו: דיי טריידינג', day).click(); });
     const editTitle = document.querySelector('[role="dialog"] h2').textContent.replace(/\s+/g, ' ');
     expect(editTitle).toContain('עריכת תוכנית');
     expect(editTitle).not.toContain('תוכנית חדשה');
-    const nameInput = [...document.querySelectorAll('input')].find((input) => input.value === 'דמו — דיי טריידינג');
+    const nameInput = [...document.querySelectorAll('input')].find((input) => input.value === 'דמו: דיי טריידינג');
     expect(nameInput).toBeTruthy();
     expect(text()).not.toContain('בחר טמפלייט מוכן');
     await act(async () => { buttonNamed('סגור').click(); });
 
-    await act(async () => { buttonNamed('מחיקת דמו — טיוטה').click(); });
-    expect(text()).toContain('למחוק את "דמו — טיוטה"');
+    await act(async () => { buttonNamed('מחיקת דמו: טיוטה').click(); });
+    expect(text()).toContain('למחוק את "דמו: טיוטה"');
     await act(async () => { buttonNamed('מחק').click(); });
     expect(plansApi.deletePlan).toHaveBeenCalledWith('demo-sparse');
 

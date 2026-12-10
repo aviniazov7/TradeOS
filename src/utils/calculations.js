@@ -695,6 +695,9 @@ export function partialRealizedPnl(t) {
 export function computeTradeFields(tradeData) {
   let pnl, rrRatio, pnlPercent;
   const isFutures = usesContractMath(tradeData);
+  // A stored string (or any non-list) is not a set of fills. Treating it as
+  // one used to throw when the journal called array methods on it.
+  const exits = Array.isArray(tradeData.exits) ? tradeData.exits : [];
   const hasExchangePnl = typeof tradeData.pnlFromExchange === 'number';
   const isClosed = (tradeData.exitPrice > 0) || tradeData.status === 'closed';
   // R is measured against the stop the trade was OPENED with — trailing the
@@ -703,25 +706,25 @@ export function computeTradeFields(tradeData) {
 
   if (hasExchangePnl && isClosed) {
     pnl = tradeData.pnlFromExchange;
-    const exitForRR = tradeData.exits?.length
-      ? calculateWeightedExitPrice(tradeData.exits)
+    const exitForRR = exits.length
+      ? calculateWeightedExitPrice(exits)
       : (tradeData.exitPrice || 0);
     rrRatio = calculateRR(tradeData.entryPrice, exitForRR, riskStop);
   } else if (isFutures) {
     const { pointValue, contracts } = tradeData.contract;
-    if (tradeData.exits?.length) {
-      pnl = tradeData.exits.some((e) => e.contracts != null)
-        ? calculateFuturesContractsPnL(tradeData.direction, tradeData.entryPrice, tradeData.exits, pointValue)
-        : calculateFuturesPartialPnL(tradeData.direction, tradeData.entryPrice, tradeData.exits, pointValue, contracts);
-      rrRatio = calculateRR(tradeData.entryPrice, calculateWeightedExitPrice(tradeData.exits), riskStop);
+    if (exits.length) {
+      pnl = exits.some((e) => e.contracts != null)
+        ? calculateFuturesContractsPnL(tradeData.direction, tradeData.entryPrice, exits, pointValue)
+        : calculateFuturesPartialPnL(tradeData.direction, tradeData.entryPrice, exits, pointValue, contracts);
+      rrRatio = calculateRR(tradeData.entryPrice, calculateWeightedExitPrice(exits), riskStop);
     } else {
       pnl = calculateFuturesPnL(tradeData.direction, tradeData.entryPrice, tradeData.exitPrice, pointValue, contracts);
       rrRatio = calculateRR(tradeData.entryPrice, tradeData.exitPrice, riskStop);
     }
   } else if (!cryptoQuantityPnl(tradeData.pair || tradeData.symbol)) {
     // No lot spec and the quote is not USDT. A price gap times size is not dollars.
-    const exitForRR = tradeData.exits?.length
-      ? calculateWeightedExitPrice(tradeData.exits)
+    const exitForRR = exits.length
+      ? calculateWeightedExitPrice(exits)
       : (tradeData.exitPrice || 0);
     return {
       pnl: null,
@@ -730,9 +733,9 @@ export function computeTradeFields(tradeData) {
       netPnl: null,
       result: null,
     };
-  } else if (tradeData.exits?.length) {
-    pnl = calculatePartialPnL(tradeData.direction, tradeData.entryPrice, tradeData.exits, tradeData.quantity);
-    rrRatio = calculateRR(tradeData.entryPrice, calculateWeightedExitPrice(tradeData.exits), riskStop);
+  } else if (exits.length) {
+    pnl = calculatePartialPnL(tradeData.direction, tradeData.entryPrice, exits, tradeData.quantity);
+    rrRatio = calculateRR(tradeData.entryPrice, calculateWeightedExitPrice(exits), riskStop);
   } else {
     pnl = calculatePnL(tradeData.direction, tradeData.entryPrice, tradeData.exitPrice, tradeData.quantity);
     rrRatio = calculateRR(tradeData.entryPrice, tradeData.exitPrice, riskStop);
@@ -745,6 +748,10 @@ export function computeTradeFields(tradeData) {
     pnlPercent = calculatePnLPercent(pnl, tradeData.entryPrice, tradeData.quantity, tradeData.leverage);
   }
   const netPnl = calculateNetPnL(pnl, tradeData.fees);
-  const result = getTradeResult(netPnl);
+  // A running trade has no result yet. Calling it a breakeven (or a loss of
+  // its fees) let any count over `result` treat it as a closed 0 P&L trade.
+  // Exchange-synced open positions already store result: null.
+  const stillOpen = tradeData.status === 'open' && !exits.length && !(Number(tradeData.exitPrice) > 0);
+  const result = stillOpen ? null : getTradeResult(netPnl);
   return { pnl, pnlPercent, rrRatio, netPnl, result };
 }

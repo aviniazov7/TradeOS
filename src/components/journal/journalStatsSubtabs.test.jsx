@@ -75,7 +75,7 @@ describe('tag and mistake sub-tabs', () => {
   });
 
   it('shows an empty state when closed trades have no tags or mistakes', async () => {
-    const view = await mount(<TagMistakeStatsPanel trades={[closed({ tags: [], mistakes: 'not-a-list' })]} onFilterJump={() => {}} />);
+    const view = await mount(<TagMistakeStatsPanel trades={[closed({ tags: [], mistakes: null })]} onFilterJump={() => {}} />);
     expect(view.el.textContent).toContain('אין תגיות על העסקאות הסגורות בתקופה הזו.');
     const mistakes = [...view.el.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent.includes('טעויות'));
     await click(mistakes);

@@ -3,7 +3,7 @@
 
 export const MIN_CONCLUSION_TRADES = 5;
 
-export const NOT_ENOUGH_DATA_NOTE = 'אין מספיק נתונים להסקת מסקנות — צריך לפחות 5 עסקאות סגורות.';
+export const NOT_ENOUGH_DATA_NOTE = 'אין מספיק נתונים להסקת מסקנות, צריך לפחות 5 עסקאות סגורות.';
 
 export function conclusionsReady(total) {
   return Number(total) >= MIN_CONCLUSION_TRADES;

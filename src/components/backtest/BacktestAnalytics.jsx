@@ -42,7 +42,7 @@ export default function BacktestAnalytics({ backtests, period = 'all' }) {
           <span className={`text-base md:text-lg font-bold ${rColor(stats.avgR)}`}><RValue value={stats.avgR} /></span>
         </div>
         <div className={cardClass}>
-          <span className="text-[11px] md:text-xs text-text-muted block mb-1">Profit Factor (R)</span>
+          <span className="text-[11px] md:text-xs text-text-muted block mb-1">מקדם רווח (R)</span>
           <span dir="ltr" className="num-ltr text-base md:text-lg font-bold text-text-primary">
             {stats.profitFactorR === Infinity ? '∞' : stats.profitFactorR.toFixed(2)}
           </span>
@@ -133,7 +133,7 @@ export default function BacktestAnalytics({ backtests, period = 'all' }) {
               <thead><tr className="text-xs text-text-muted border-b border-border-primary">
                 <th className="text-right pb-2 font-medium">אסטרטגיה</th>
                 <th className="text-right pb-2 font-medium">עסקאות</th>
-                <th className="text-right pb-2 font-medium">Win Rate</th>
+                <th className="text-right pb-2 font-medium">אחוז הצלחה</th>
                 <th className="text-right pb-2 font-medium">סה"כ R</th>
                 <th className="text-right pb-2 font-medium">ממוצע R</th>
               </tr></thead>
@@ -155,13 +155,13 @@ export default function BacktestAnalytics({ backtests, period = 'all' }) {
 
       {stats.byPair.length > 0 && (
         <div className={cardClass}>
-          <h3 className="text-sm font-semibold text-text-primary mb-3">ביצועים לפי זוג</h3>
+          <h3 className="text-sm font-semibold text-text-primary mb-3">ביצועים לפי נכס</h3>
           <div className="overflow-x-auto">
             <table className="w-full text-sm tabular-nums">
               <thead><tr className="text-xs text-text-muted border-b border-border-primary">
-                <th className="text-right pb-2 font-medium">זוג</th>
+                <th className="text-right pb-2 font-medium">נכס</th>
                 <th className="text-right pb-2 font-medium">עסקאות</th>
-                <th className="text-right pb-2 font-medium">Win Rate</th>
+                <th className="text-right pb-2 font-medium">אחוז הצלחה</th>
                 <th className="text-right pb-2 font-medium">סה"כ R</th>
                 <th className="text-right pb-2 font-medium">ממוצע R</th>
               </tr></thead>
@@ -189,7 +189,7 @@ export default function BacktestAnalytics({ backtests, period = 'all' }) {
               <thead><tr className="text-xs text-text-muted border-b border-border-primary">
                 <th className="text-right pb-2 font-medium">סשן</th>
                 <th className="text-right pb-2 font-medium">עסקאות</th>
-                <th className="text-right pb-2 font-medium">Win Rate</th>
+                <th className="text-right pb-2 font-medium">אחוז הצלחה</th>
                 <th className="text-right pb-2 font-medium">סה"כ R</th>
                 <th className="text-right pb-2 font-medium">ממוצע R</th>
               </tr></thead>
@@ -217,7 +217,7 @@ export default function BacktestAnalytics({ backtests, period = 'all' }) {
               <thead><tr className="text-xs text-text-muted border-b border-border-primary">
                 <th className="text-right pb-2 font-medium">חודש</th>
                 <th className="text-right pb-2 font-medium">עסקאות</th>
-                <th className="text-right pb-2 font-medium">Win Rate</th>
+                <th className="text-right pb-2 font-medium">אחוז הצלחה</th>
                 <th className="text-right pb-2 font-medium">סה"כ R</th>
                 <th className="text-right pb-2 font-medium">R מצטבר</th>
               </tr></thead>

@@ -137,33 +137,3 @@ export async function fetchPerpMarks(pairs) {
   for (const j of rows) take(j?.result?.list?.[0]);
   return out;
 }
-
-// Liquidity snapshot for the coin-analysis screen — replaces six direct
-// Binance calls (book ticker, OI, funding, depth) with Bybit equivalents,
-// translated to the Binance field names the UI consumes.
-export async function fetchAnalysisLiquidity(pair) {
-  const [spotJ, linearJ, depthJ] = await Promise.all([
-    getJson(`${BYBIT}/v5/market/tickers?category=spot&symbol=${encodeURIComponent(pair)}`),
-    getJson(`${BYBIT}/v5/market/tickers?category=linear&symbol=${encodeURIComponent(pair)}`),
-    getJson(`${BYBIT}/v5/market/orderbook?category=spot&symbol=${encodeURIComponent(pair)}&limit=20`),
-  ]);
-  const spot = spotJ?.result?.list?.[0] || null;
-  const linear = linearJ?.result?.list?.[0] || null;
-  const ob = depthJ?.result;
-  return {
-    onBybitSpot: !!spot,
-    bookTicker: spot ? {
-      symbol: pair,
-      bidPrice: spot.bid1Price, bidQty: spot.bid1Size,
-      askPrice: spot.ask1Price, askQty: spot.ask1Size,
-    } : null,
-    openInterest: linear?.openInterest ? { symbol: pair, openInterest: linear.openInterest } : null,
-    funding: linear ? {
-      symbol: pair,
-      lastFundingRate: linear.fundingRate,
-      markPrice: linear.markPrice,
-      nextFundingTime: Number(linear.nextFundingTime),
-    } : null,
-    depth: (ob?.b?.length || ob?.a?.length) ? { bids: ob.b || [], asks: ob.a || [] } : null,
-  };
-}

@@ -23,7 +23,7 @@ function Option({ ex, selected, onSelect }) {
       <ExchangeLogo exchange={ex.value} size="w-5 h-5" />
       <span className="text-sm font-medium text-text-primary">{ex.label}</span>
       {manual && (
-        <span className="ms-auto shrink-0 text-[10px] px-1.5 py-0.5 rounded-full bg-bg-tertiary border border-border-primary text-text-muted" title="ללא סנכרון API — העסקאות נרשמות ידנית">
+        <span className="ms-auto shrink-0 text-[10px] px-1.5 py-0.5 rounded-full bg-bg-tertiary border border-border-primary text-text-muted" title="ללא סנכרון API: העסקאות נרשמות ידנית">
           ידני
         </span>
       )}
@@ -55,7 +55,7 @@ export default function ExchangeSearch({ value, onChange, label = 'בורסה / 
   const filtered = choices.filter((ex) => {
     if (!query.trim()) return true;
     const q = query.trim().toLowerCase();
-    return ex.label.toLowerCase().includes(q) || ex.value.toLowerCase().includes(q);
+    return [ex.label, ex.value, ...(ex.aliases || [])].some((name) => name.toLowerCase().includes(q));
   });
 
   const handleSelect = (ex) => {

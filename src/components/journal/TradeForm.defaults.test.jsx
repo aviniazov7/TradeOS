@@ -16,7 +16,7 @@ vi.mock('../../hooks/useUserTimeframes', () => ({
 }));
 vi.mock('../../hooks/useUserTriggers', () => ({
   useUserTriggers: () => ({
-    allTriggers: ['Spring', 'LPSY', 'SOS', 'Upthrust', 'BU/LPS', 'BOS'],
+    allTriggers: ['LPS', 'Spring', 'breakout', 'UTAD', 'LPSY', 'SOS', 'Upthrust', 'BU/LPS', 'UTAD/LPSY short', 'BOS'],
     addTrigger: () => {},
     removeTrigger: () => {},
   }),
@@ -104,6 +104,11 @@ describe('new trade defaults', () => {
     click(buttonNamed('Wyckoff'));
     click(buttonNamed('בחר טריגר...'));
     expect(buttonNamed('Spring')).toBeTruthy();
+    expect(buttonNamed('LPS')).toBeTruthy();
+    expect(buttonNamed('UTAD')).toBeTruthy();
+    expect(buttonNamed('פריצה')).toBeTruthy();
+    expect(buttonNamed('טריגר מותאם')).toBeTruthy();
+    expect(buttonNamed('סטאפ מותאם')).toBeFalsy();
     click(buttonNamed('Spring'));
     expect(buttonNamed('Spring')).toBeTruthy();
 
@@ -114,7 +119,11 @@ describe('new trade defaults', () => {
 
     click(buttonNamed('בחר טריגר...'));
     expect(buttonNamed('Spring')).toBeFalsy();
+    expect(buttonNamed('LPS')).toBeFalsy();
+    expect(buttonNamed('פריצה')).toBeTruthy();
     expect(buttonNamed('BOS')).toBeTruthy();
+    expect(document.body.textContent).not.toContain('סטאפ מותאם');
+    expect(document.body.textContent).not.toContain('LPS, Spring, פריצה');
   });
 
   it('keeps your own fields on the ticket and opens the editor from the header', () => {
@@ -138,11 +147,42 @@ describe('new trade defaults', () => {
     view = { unmount() { root.unmount(); el.remove(); } };
     expect(buttonNamed('+ שדה משלך')).toBeTruthy();
     expect(document.getElementById('custom-f1')).toBeNull();
-    expect(document.body.textContent).not.toContain('למשל: סטאפ — Breakout / Pullback');
+    expect(document.body.textContent).not.toContain('למשל: סטאפ (Breakout / Pullback)');
     click(buttonNamed('+ שדה משלך'));
-    expect(document.body.textContent).toContain('למשל: סטאפ — Breakout / Pullback');
+    expect(document.body.textContent).toContain('למשל: סטאפ (Breakout / Pullback)');
     expect(document.getElementById('custom-f1')).toBeTruthy();
     expect(document.querySelector('[aria-label="עריכת סשן"]')).toBeTruthy();
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('opens a trade whose mistakes, tags, and exits are not arrays', () => {
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    const trade = {
+      id: 'gold-1',
+      pair: 'XAUUSD',
+      assetClass: 'futures_cme',
+      direction: 'long',
+      status: 'closed',
+      entryPrice: 2300,
+      exitPrice: 2320,
+      quantity: 0.1,
+      stopLoss: 2290,
+      fees: 0,
+      contract: { symbol: 'XAUUSD', contracts: 0.1, pointValue: 100, tickSize: 0.01 },
+      mistakes: 'early_exit, moved_sl',
+      tags: 'gold',
+      exits: 'not-a-list',
+      tps: null,
+    };
+    act(() => {
+      root.render(<TradeForm isOpen trade={trade} onClose={() => {}} onSave={() => {}} />);
+    });
+    view = { unmount() { root.unmount(); el.remove(); } };
+    expect(document.body.textContent).toContain('יציאה מוקדמת');
+    expect(document.body.textContent).toContain('הזזת סטופ לוס');
+    expect(document.body.textContent).toContain('gold');
     expect(document.querySelector('[role="alert"]')).toBeNull();
   });
 });

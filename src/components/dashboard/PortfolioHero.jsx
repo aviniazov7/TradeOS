@@ -66,7 +66,7 @@ function rangeLabel(points) {
   const a = new Date(Math.min(...times));
   const b = new Date(Math.max(...times));
   const fmt = (d) => d.toLocaleDateString('he-IL', { day: 'numeric', month: 'long' });
-  return `${fmt(a)} — ${fmt(b)} ${b.getFullYear()}`;
+  return `${fmt(a)} - ${fmt(b)} ${b.getFullYear()}`;
 }
 
 function EquityChart({ points, hidden, tone }) {
@@ -215,7 +215,7 @@ export default function PortfolioHero({ balance, declaredStart = 0, series, trad
             )}
             {!askForStart && s.percent != null && s.percent !== 0 && (
               <span dir="ltr" data-testid="portfolio-return" className={`chip hero__return ${s.percent >= 0 ? 'chip--profit text-profit' : 'chip--loss text-loss'}`}>
-                {m(`${LRM}${s.percent > 0 ? '+' : ''}${s.percent.toFixed(1)}%`)}
+                {m(`${LRM}${s.percent > 0 ? '+' : ''}${s.percent.toFixed(2)}%`)}
               </span>
             )}
           </div>

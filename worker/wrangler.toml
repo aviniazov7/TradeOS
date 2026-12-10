@@ -10,9 +10,12 @@ main = "index.js"
 compatibility_date = "2025-09-27"
 compatibility_flags = ["nodejs_compat"]
 
-# Cron trigger - runs every 10 minutes (optimized for KV free tier)
+# Cron trigger - fires every minute. Minute 0 of each 10-minute block runs
+# every job (same cadence as before); minutes 1-9 each check one shard of the
+# connected exchanges, so each invocation keeps its own fetch budget
+# (worker/cronShards.js). The extra ticks add no KV writes of their own.
 [triggers]
-crons = ["*/10 * * * *"]
+crons = ["* * * * *"]
 
 # KV namespace for storing alerts
 [[kv_namespaces]]

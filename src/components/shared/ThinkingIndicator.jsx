@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { AnimatePresence, m } from 'framer-motion';
-import { Bot } from 'lucide-react';
+import AgentAvatar from './AgentAvatar';
 
 // "TradeAI is thinking" indicator that cycles through `steps` while a report
 // generates. Shared by AICoachPanel + BacktestAICoachPanel, which had near
@@ -14,9 +14,7 @@ export default function ThinkingIndicator({ steps }) {
   }, [steps.length]);
   return (
     <div className="flex items-start gap-3 bg-bg-secondary border border-border-primary rounded-2xl p-4">
-      <div className="shrink-0 w-9 h-9 rounded-full bg-accent-primary/15 border border-accent-primary/30 flex items-center justify-center">
-        <Bot className="w-4.5 h-4.5 text-accent-primary" />
-      </div>
+      <AgentAvatar thinking size="w-9 h-9" />
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
           <span className="text-xs font-semibold text-text-primary">TradeAI</span>

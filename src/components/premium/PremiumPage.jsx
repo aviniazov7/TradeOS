@@ -11,6 +11,7 @@ import { PREMIUM_FEATURES, PREMIUM_PRICING } from '../../utils/constants';
 import { pageVariants, pageTransition } from '../../utils/animations';
 import { redeemCoupon } from '../../services/couponService';
 import { planExpiresMs } from '../../utils/premium';
+import { formatDate } from '../../utils/formatters';
 import PageHeader from '../shared/PageHeader';
 
 const ICONS = { Bot, BookOpen, NotebookPen, Wallet, Link2, Bell, BarChart3, Sparkles, Image, Layers, Trophy, Briefcase };
@@ -58,7 +59,7 @@ export default function PremiumPage() {
   const navigate = useNavigate();
   const expiresAtMs = planExpiresMs(profile?.planExpires);
   const expiresAt = expiresAtMs
-    ? new Date(expiresAtMs).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' })
+    ? formatDate(expiresAtMs)
     : null;
   const timeLeft = timeLeftLabel(profile?.planExpires);
   // Lifetime plan = premium with no expiry date (admins included).
@@ -91,7 +92,7 @@ export default function PremiumPage() {
       <PageHeader
         icon={Crown}
         title="TradeOS Premium"
-        subtitle={isPremium ? 'המנוי שלך פעיל — כל הכלים פתוחים' : 'כל הכלים, בלי מגבלות'}
+        subtitle={isPremium ? 'המנוי שלך פעיל: כל הכלים פתוחים' : 'כל הכלים, בלי מגבלות'}
       />
 
       <div className="space-y-4">

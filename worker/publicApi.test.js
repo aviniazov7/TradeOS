@@ -82,6 +82,47 @@ describe('public API v1', () => {
     expect(fields.entryDate).toBe(payload.trade.entryDate);
   });
 
+  it('stores mistakes as an array from a string, an array, null, or a missing field', async () => {
+    const db = memoryDb();
+    db.put('users/user1/journals/j1', { initialBalance: { doubleValue: 1000 } });
+    const created = await call('/api/v1/trades', {
+      method: 'POST', db, body: { ...tradeBody, mistakes: 'early_exit, moved_sl' },
+    });
+    expect(created.status).toBe(201);
+    const payload = await created.json();
+    expect(payload.trade.mistakes).toEqual(['early_exit', 'moved_sl']);
+    const key = `users/user1/trades/${payload.id}`;
+    expect(decodeFields(db.docs.get(key)).mistakes).toEqual(['early_exit', 'moved_sl']);
+
+    const asArray = await call('/api/v1/trades', {
+      method: 'POST', db, body: { ...tradeBody, pair: 'ETHUSDT', mistakes: ['fomo_entry'] },
+    });
+    expect((await asArray.json()).trade.mistakes).toEqual(['fomo_entry']);
+
+    const cleared = await call('/api/v1/trades', {
+      method: 'POST', db, body: { ...tradeBody, pair: 'SOLUSDT', mistakes: null },
+    });
+    expect((await cleared.json()).trade.mistakes).toEqual([]);
+
+    const omitted = await call('/api/v1/trades', {
+      method: 'POST', db, body: { ...tradeBody, pair: 'ADAUSDT' },
+    });
+    expect((await omitted.json()).trade.mistakes).toBeUndefined();
+
+    db.put(key, { ...db.docs.get(key), mistakes: { stringValue: 'revenge_trade' } });
+    const patched = await call(`/api/v1/trades/${payload.id}`, { method: 'PATCH', db, body: { fees: 2 } });
+    expect(patched.status).toBe(200);
+    const updated = await patched.json();
+    expect(updated.trade.mistakes).toEqual(['revenge_trade']);
+    expect(updated.trade.fees).toBe(2);
+    expect(decodeFields(db.docs.get(key)).mistakes).toEqual(['revenge_trade']);
+
+    const bad = await call('/api/v1/trades', {
+      method: 'POST', db, body: { ...tradeBody, pair: 'XRPUSDT', mistakes: { key: 'nope' } },
+    });
+    expect(bad.status).toBe(400);
+  });
+
   it('replays an Idempotency-Key instead of writing a second trade', async () => {
     const db = memoryDb();
     db.put('users/user1/journals/j1', { initialBalance: { doubleValue: 1000 } });

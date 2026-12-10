@@ -2,11 +2,12 @@ import { initializeApp } from 'firebase/app';
 import {
   initializeAuth,
   GoogleAuthProvider,
+  browserLocalPersistence,
   browserSessionPersistence,
   connectAuthEmulator,
 } from 'firebase/auth';
 import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
-import { clearSharedAuthUsers } from '../utils/authTabIsolation';
+import { authPersistenceMode, clearSharedAuthUsers } from '../utils/authTabIsolation';
 
 // Firebase web client config is intentionally public — Google's docs are
 // explicit about this. The actual security boundary is Firestore Rules
@@ -77,10 +78,18 @@ try {
 // the browserPopupRedirectResolver class into signInWithPopup and
 // signInWithRedirect — Firebase rejects an instance ("Expected a class
 // definition").
-clearSharedAuthUsers(typeof localStorage !== 'undefined' ? localStorage : null);
+//
+// Exception: an app added to the iPhone/iPad home screen. iOS clears its
+// sessionStorage whenever the app is closed or evicted, so session
+// persistence signed users out on every launch. That app has one window and
+// storage of its own (not shared with Safari), so it keeps the user in
+// localStorage (browserLocalPersistence, still not IndexedDB) and does not
+// clear it on start. See authPersistenceMode.
+const keepSignedIn = authPersistenceMode(typeof navigator !== 'undefined' ? navigator : null) === 'local';
+if (!keepSignedIn) clearSharedAuthUsers(typeof localStorage !== 'undefined' ? localStorage : null);
 
 export const auth = initializeAuth(app, {
-  persistence: browserSessionPersistence,
+  persistence: keepSignedIn ? browserLocalPersistence : browserSessionPersistence,
 });
 
 export const googleProvider = new GoogleAuthProvider();

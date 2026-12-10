@@ -15,7 +15,7 @@ export default function SessionAnalysisChart({ data }) {
   if (!data || data.length === 0) return null;
 
   return (
-    <div className="bg-bg-secondary border border-border-primary rounded-xl p-6">
+    <div className="bg-bg-secondary border border-border-primary rounded-2xl p-6">
       <h3 className="text-sm font-semibold text-text-primary mb-4">ביצועים לפי סשן</h3>
       <ResponsiveContainer width="100%" height={220}>
         <BarChart data={data}>
@@ -31,7 +31,7 @@ export default function SessionAnalysisChart({ data }) {
           />
           <Bar dataKey="pnl" radius={[4, 4, 0, 0]} animationDuration={800}>
             {data.map((entry, i) => (
-              <Cell key={i} fill={SESSION_COLORS[entry.name]?.hex || (entry.pnl >= 0 ? '#22c55e' : '#ef4444')} />
+              <Cell key={i} fill={SESSION_COLORS[entry.name]?.hex || (entry.pnl >= 0 ? 'var(--status-profit)' : 'var(--status-loss)')} />
             ))}
           </Bar>
         </BarChart>

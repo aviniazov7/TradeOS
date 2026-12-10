@@ -1,6 +1,7 @@
 import { format } from 'date-fns';
 import { isClosedTrade, safePnl, calculatePnL, localDayKey, winRateOf, calculateMaxStreaks, signedTradeR, usesContractMath } from './calculations';
 import { cryptoQuantityPnl } from './pairCatalog';
+import { asList, asStringList } from './tradeLists';
 
 // Pure analytics for the journal's analytics tab. Extracted from TradeJournal
 // so the (heavy) computation only runs when that tab is open, and so it can be
@@ -95,7 +96,7 @@ export function computeJournalAnalytics(periodTrades) {
 
   const tagMap = {};
   closed.forEach((t) => {
-    const tags = Array.isArray(t.tags) ? t.tags : [];
+    const tags = asStringList(t.tags);
     tags.forEach((tag) => {
       if (!tagMap[tag]) tagMap[tag] = { wins: 0, losses: 0, pnl: 0, count: 0 };
       tagMap[tag].count++;
@@ -174,7 +175,7 @@ export function computeUnrealized(trade, livePrice) {
     const ps = parseFloat(trade.positionSize);
     qty = ps > 0 ? ps / entry : 0;
   }
-  const closedPct = (trade.exits || []).reduce((s, e) => s + (parseFloat(e.percent) || 0), 0);
+  const closedPct = asList(trade.exits).reduce((s, e) => s + (parseFloat(e.percent) || 0), 0);
   const openQty = qty * Math.max(0, 100 - closedPct) / 100;
   if (!(openQty > 0)) return null;
   const pnl = calculatePnL(trade.direction, entry, livePrice, openQty);

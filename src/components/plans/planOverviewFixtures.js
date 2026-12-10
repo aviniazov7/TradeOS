@@ -4,7 +4,7 @@
 export const SYNTHETIC_PLANS = [
   {
     id: 'demo-day',
-    name: 'דמו — דיי טריידינג',
+    name: 'דמו: דיי טריידינג',
     description: 'עסקאות תוך-יומיות לדוגמה. הטקסט הזה ממחיש תיאור, והוא לא תוכנית שמורה.',
     entryRules: 'ניתוח כיוון ב-4H לפני חיפוש אזור\nירידה ל-15m רק אחרי אישור מבנה',
     exitRules: 'יעד ראשון ב-1:2 וסטופ מעבר לאזור',
@@ -20,7 +20,7 @@ export const SYNTHETIC_PLANS = [
   },
   {
     id: 'demo-swing',
-    name: 'דמו — סווינג שבועי',
+    name: 'דמו: סווינג שבועי',
     description: 'פוזיציות לטווח של כמה ימים. אין כאן נתוני ביצוע.',
     entryRules: '',
     pairs: ['BTCUSDT', 'ETHUSDT'],
@@ -34,7 +34,7 @@ export const SYNTHETIC_PLANS = [
   },
   {
     id: 'demo-supply',
-    name: 'דמו — היצע וביקוש על טיימפריים גבוה עם שם ארוך במיוחד',
+    name: 'דמו: היצע וביקוש על טיימפריים גבוה עם שם ארוך במיוחד',
     description: 'כרטיס עם כותרת ארוכה, כדי לבדוק שבירה ושתי שורות בלי לחתוך את הפעולות.',
     entryRules: 'אזור טרי בלבד, ואז אישור נר בכיוון המגמה',
     pairs: ['ETHUSDT'],
@@ -48,7 +48,7 @@ export const SYNTHETIC_PLANS = [
   },
   {
     id: 'demo-sparse',
-    name: 'דמו — טיוטה',
+    name: 'דמו: טיוטה',
     description: '',
     isActive: false,
     color: 'not-a-color',

@@ -188,4 +188,15 @@ describe('organized profile settings', () => {
     await both.cleanup();
     scroller.remove();
   });
+
+  it('lets the display name pick its own direction so a Latin name is cut at its end', async () => {
+    const view = await mount();
+    const h1 = document.querySelector('h1');
+    expect(h1.textContent).toBe('דמו');
+    expect(h1.getAttribute('dir')).toBe('auto');
+    expect(h1.getAttribute('title')).toBe('דמו');
+    expect(h1.className).toContain('truncate');
+    expect(h1.className).toContain('text-right');
+    await view.cleanup();
+  });
 });

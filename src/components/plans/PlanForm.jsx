@@ -56,7 +56,7 @@ const TEMPLATES = [
   },
   {
     name: 'Wyckoff',
-    description: 'מסחר לפי מתודולוגיית Wyckoff — זיהוי Accumulation/Distribution ואיתותי SOS/SOW',
+    description: 'מסחר לפי מתודולוגיית Wyckoff, זיהוי Accumulation/Distribution ואיתותי SOS/SOW',
     entryRules: '1. זיהוי שלב Accumulation/Distribution\n2. חיפוש Spring (Acc) או UTAD (Dist)\n3. אישור SOS/SOW עם ווליום\n4. כניסה ב-LPS/LPSY',
     exitRules: '1. יעד: קצה טווח המסחר\n2. סטופ מתחת ל-Spring / מעל UTAD\n3. יציאה חלקית ב-SOS/SOW\n4. מעקב עד BU/BUEC',
     riskManagement: 'סיכון מקסימלי 1% לעסקה\nכניסה רק אחרי אישור מבנה מלא\nאין כניסה באמצע טווח',

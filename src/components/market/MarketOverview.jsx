@@ -12,12 +12,13 @@ import {
 import { pageVariants, pageTransition, staggerContainer } from '../../utils/animations';
 import PageHeader from '../shared/PageHeader';
 import FearGreedGauge from '../dashboard/FearGreedGauge';
-import CoinAnalysis from './CoinAnalysis';
 import MarketSessionsCard from './MarketSessionsCard';
-import WhalesPage from '../whales/WhalesPage';
+import BigMoney from '../money/BigMoney';
+import { MarketClassFilter, CapitalMarketsStrip, CapitalMarketsView } from './CapitalMarkets';
+import { isMarketClass } from '../../utils/marketAssets';
 import ErrorBoundary from '../shared/ErrorBoundary';
 import LoadingSpinner from '../shared/LoadingSpinner';
-import { getCachedImage, hasKnownIcon } from '../../services/coinImageCache';
+import { getCachedImage, hasKnownIcon, loadCoinLogoSnapshot } from '../../services/coinImageCache';
 import { fetchSpotTickersAsBinance, fetchLinearTickers, fetchAccountRatio } from '../../services/bybitDirect';
 import CoinIcon from '../shared/CoinIcon';
 import Reveal from '../shared/Reveal';
@@ -704,22 +705,36 @@ const PolymarketPage = lazy(() => import('../polymarket/PolymarketPage'));
 // to everyone; the board itself shows a locked teaser to non-premium users.
 const MARKET_TABS = [
   { id: 'overview', label: 'סקירה' },
-  { id: 'analysis', label: 'ניתוח מטבע' },
-  { id: 'whales', label: 'מעקב לווייתנים', mobileLabel: 'לווייתנים' },
+  { id: 'money', label: 'כסף גדול' },
   { id: 'polymarket', label: 'Polymarket' },
 ];
 export default function MarketOverview() {
-  // The tab lives in the URL (?tab=analysis / ?tab=whales / ?tab=polymarket)
+  // The tab lives in the URL (?tab=money / ?tab=polymarket)
   // so links and the back button land on the right view.
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = MARKET_TABS.some((t) => t.id === searchParams.get('tab')) ? searchParams.get('tab') : 'overview';
+  // `whales` is the old id of the "כסף גדול" tab; old links still land on it.
+  const requestedTab = searchParams.get('tab') === 'whales' ? 'money' : searchParams.get('tab');
+  const activeTab = MARKET_TABS.some((t) => t.id === requestedTab) ? requestedTab : 'overview';
   const setActiveTab = (id) => setSearchParams((prev) => {
     const next = new URLSearchParams(prev);
     if (id === 'overview') next.delete('tab'); else next.set('tab', id);
     // `pm` is the Polymarket board's own sub-tab — drop it when leaving.
     if (id !== 'polymarket') next.delete('pm');
+    // `flow` is the "כסף גדול" tab's own market filter.
+    if (id !== 'money') next.delete('flow');
+    // `asset` is the overview's own asset-class filter.
+    if (id !== 'overview') next.delete('asset');
     return next;
   }, { replace: true });
+  // Overview asset class (?asset=stocks ...). "all" keeps the crypto overview
+  // and adds the capital-markets strip; crypto blocks show for all/crypto only.
+  const assetClass = isMarketClass(searchParams.get('asset')) ? searchParams.get('asset') : 'all';
+  const setAssetClass = (key) => setSearchParams((prev) => {
+    const next = new URLSearchParams(prev);
+    if (key === 'all') next.delete('asset'); else next.set('asset', key);
+    return next;
+  }, { replace: true });
+  const showCrypto = assetClass === 'all' || assetClass === 'crypto';
   const [global, setGlobal] = useState(null);
   const [trending, setTrending] = useState([]);
   const [topCoins, setTopCoins] = useState([]);
@@ -804,6 +819,8 @@ export default function MarketOverview() {
         }
       } catch { /* fall through to direct Bybit */ }
       if (!allTickers) allTickers = await fetchSpotTickersAsBinance();
+      // The top-coins logo map loads lazily; the lists below filter on it.
+      await loadCoinLogoSnapshot();
       if (allTickers) {
         // Keep only real USDT spot pairs (filter leveraged tokens, stablecoins, micro-caps)
         const usdtPairs = allTickers.filter((t) => {
@@ -1035,7 +1052,7 @@ export default function MarketOverview() {
       <PageHeader
         icon={Activity}
         title="סקירת שוק"
-        subtitle="מצב השוק, מטבעות חמים, לווייתנים, ניתוח מטבע ו-Polymarket — במקום אחד"
+        subtitle={'מניות, אג"ח, סחורות, מט"ח וקריפטו - מצב שוק ההון במקום אחד'}
         tabs={{ tabs: MARKET_TABS, value: activeTab, onChange: setActiveTab, layoutKey: 'market-tab' }}
       />
 
@@ -1043,6 +1060,12 @@ export default function MarketOverview() {
       {activeTab === 'overview' ? (
       <m.div key="overview" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }} transition={{ duration: 0.25 }}>
 
+      <MarketClassFilter value={assetClass} onChange={setAssetClass} />
+      {assetClass === 'all' && <CapitalMarketsStrip />}
+      <CapitalMarketsView assetClass={assetClass} />
+
+      {showCrypto && (
+      <>
       {/* Top row: global stats — borderless, free, divider-separated (no boxes).
           Uniform typography: 11px label, 2xl number, xs sub on every cell. */}
       <m.div
@@ -1123,12 +1146,16 @@ export default function MarketOverview() {
           )}
         </MarketStatCard>
       </m.div>
+      </>
+      )}
 
-      {/* Market Sessions — full width */}
+      {/* Market Sessions — full width, in every asset view */}
       <Reveal>
       <MarketSessionsCard />
       </Reveal>
 
+      {showCrypto && (
+      <>
       {/* Middle row: Fear & Greed + Hot Categories + Gainers/Losers */}
       <Reveal>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
@@ -1327,11 +1354,9 @@ export default function MarketOverview() {
       <Reveal>
       <CryptoHeatmap coins={allCoins} loading={loading} onRetry={refresh} />
       </Reveal>
+      </>
+      )}
 
-      </m.div>
-      ) : activeTab === 'analysis' ? (
-      <m.div key="analysis" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.25 }}>
-        <CoinAnalysis />
       </m.div>
       ) : activeTab === 'polymarket' ? (
       // Own boundary: this tab streams live third-party data, so a throw here
@@ -1344,10 +1369,9 @@ export default function MarketOverview() {
         </ErrorBoundary>
       </m.div>
       ) : (
-      // Whale tracking — live big trades & liquidations, its own tab next to
-      // the coin analysis.
-      <m.div key="whales" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.25 }}>
-        <WhalesPage embedded />
+      // "כסף גדול": stock insiders (SEC Form 4) and crypto whales.
+      <m.div key="money" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.25 }}>
+        <BigMoney />
       </m.div>
       )}
       </AnimatePresence>

@@ -19,6 +19,7 @@ export function userSingleKvKeys(uid) {
     `usettings:${uid}`,
     `aiq:${uid}`,
     `airl:${uid}`, // legacy rate-limit doc (pre-aiq), expires on its own
+    `ibkrflex:${uid}`, // encrypted Interactive Brokers Flex token (worker/ibkrFlex.js)
   ];
 }
 

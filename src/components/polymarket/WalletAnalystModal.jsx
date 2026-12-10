@@ -3,6 +3,7 @@ import { m } from 'framer-motion';
 import { BrainCircuit, RefreshCw, AlertCircle, TrendingUp, TrendingDown, Target, Lightbulb, Sparkles } from 'lucide-react';
 import Modal from '../shared/Modal';
 import ThinkingIndicator from '../shared/ThinkingIndicator';
+import AgentAvatar from '../shared/AgentAvatar';
 import { renderBulletHtml } from '../../utils/renderBulletHtml';
 import { generateCoachReport } from '../../services/aiCoachService';
 import { fmtUsd, shortWallet } from '../../utils/polymarketScore';
@@ -102,7 +103,7 @@ export default function WalletAnalystModal({ isOpen, onClose, row, positions, sp
     <Modal isOpen={isOpen} onClose={onClose} ariaLabel="ניתוח ארנק AI" maxWidth="max-w-2xl"
       title={(
         <span className="inline-flex items-center gap-2">
-          <BrainCircuit className="w-4 h-4 text-accent-primary" />
+          <AgentAvatar thinking={loading} size="w-7 h-7" />
           <span className="font-bold text-text-primary">האנליסט הפרטי · {title}</span>
         </span>
       )}>
@@ -111,7 +112,7 @@ export default function WalletAnalystModal({ isOpen, onClose, row, positions, sp
         {!report && !loading && (
           <div className="text-center py-4">
             <p className="text-sm text-text-secondary leading-relaxed mb-4 max-w-md mx-auto">
-              ה-AI יקרא את התיק הציבורי של הארנק — {positions.length} פוזיציות בשווי {fmtUsd(positions.reduce((s, p) => s + (p.currentValue || 0), 0))} —
+              ה-AI יקרא את התיק הציבורי של הארנק, {positions.length} פוזיציות בשווי {fmtUsd(positions.reduce((s, p) => s + (p.currentValue || 0), 0))},
               ויחזיר ניתוח: איפה הוא חזק, איפה הסיכון, ומה שווה מעקב.
             </p>
             {quotaOut ? (

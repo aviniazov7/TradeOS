@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react';
 import { m } from 'framer-motion';
 import {
-  BrainCircuit, Crown, RefreshCw, AlertCircle, Lock, Sparkles,
+  Crown, RefreshCw, AlertCircle, Lock, Sparkles,
   TrendingUp, TrendingDown, Target, Lightbulb, HeartPulse, ClipboardCheck, ShieldAlert,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import ThinkingIndicator from '../shared/ThinkingIndicator';
+import AgentAvatar from '../shared/AgentAvatar';
 import { renderBulletHtml } from '../../utils/renderBulletHtml';
 import { useAuth } from '../../contexts/AuthContext';
 import { useJournalContext } from '../../contexts/JournalContext';
@@ -13,7 +14,8 @@ import { useLinkedExchangeBalance } from '../../hooks/useLinkedExchangeBalance';
 import { generateCoachReport } from '../../services/aiCoachService';
 import { useAiUsage } from '../../hooks/useAiUsage';
 import { dailyAiQuotaMessage, isDailyAiQuotaExhausted } from '../../utils/aiQuotaGate';
-import { getUserCollectionDocs } from '../../services/firestoreService';
+import { getUserCollectionDocs, getUserSetting } from '../../services/firestoreService';
+import { MORNING_ROUTINE_SETTING, normalizeRoutineDoc } from '../../utils/morningRoutine';
 import { buildCoachStats, coachScopeTrades } from '../../utils/coachStats';
 import {
   conclusionsReady, directionLabelHe, hebrewDirections, NOT_ENOUGH_DATA_NOTE,
@@ -388,7 +390,7 @@ function PlanAuditPanel({ audit }) {
           <ul className="space-y-1">
             {audit.notMeasurable.map((n) => (
               <li key={n.rule} className="text-[11px] text-text-muted">
-                <span className="text-text-secondary">{n.rule}</span> — {n.reason}
+                <span className="text-text-secondary">{n.rule}</span>: {n.reason}
               </li>
             ))}
           </ul>
@@ -406,7 +408,7 @@ function CompareMonths({ cmp }) {
   const rows = [
     { label: 'P&L', prev: prev ? fmt$Compact(prev.pnl) : '—', cur: cur ? fmt$Compact(cur.pnl) : '—', up: (cur?.pnl ?? 0) >= (prev?.pnl ?? 0) },
     { label: 'אחוז הצלחה', prev: prev ? `${prev.winRate}%` : '—', cur: cur ? `${cur.winRate}%` : '—', up: (cur?.winRate ?? 0) >= (prev?.winRate ?? 0) },
-    { label: 'Profit Factor', prev: prev?.profitFactor ?? '—', cur: cur?.profitFactor ?? '—', up: (cur?.profitFactor ?? 0) >= (prev?.profitFactor ?? 0) },
+    { label: 'מקדם רווח', prev: prev?.profitFactor ?? '—', cur: cur?.profitFactor ?? '—', up: (cur?.profitFactor ?? 0) >= (prev?.profitFactor ?? 0) },
     { label: 'עסקאות', prev: prev?.total ?? '—', cur: cur?.total ?? '—', up: null },
   ];
   return (
@@ -445,7 +447,7 @@ function StatsDashboard({ stats, focus }) {
     return (
       <div className="space-y-3">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-          <PnlBars title="איפה אתה מפסיד — לפי מטבע" rows={losingPairs.slice(0, 5)} Icon={TrendingDown} />
+          <PnlBars title="איפה אתה מפסיד: לפי מטבע" rows={losingPairs.slice(0, 5)} Icon={TrendingDown} />
           {losingSessions.length > 0 && <PnlBars title="סשנים מפסידים" rows={losingSessions} Icon={Target} />}
         </div>
         <TradeRows title="העסקאות הגרועות ביותר" rows={stats.worstTrades} Icon={TrendingDown} />
@@ -483,7 +485,7 @@ function StatsDashboard({ stats, focus }) {
       ? <PsychologyPanel psych={stats.psychology} />
       : (
         <div className="bg-bg-secondary border border-border-primary rounded-xl p-4 text-xs text-text-secondary">
-          אין עדיין ימים שבהם מילאת יומן בוקר וגם סגרת עסקה — בלי הצלבה כזו אי אפשר למדוד את ההשפעה של מצב הראש.
+          אין עדיין ימים שבהם מילאת יומן בוקר וגם סגרת עסקה. בלי הצלבה כזו אי אפשר למדוד את ההשפעה של מצב הראש.
         </div>
       );
   }
@@ -508,7 +510,7 @@ function StatsDashboard({ stats, focus }) {
         />
         <StatCard label="אחוז הצלחה" value={`${s.winRate || 0}%`} sub={`${s.wins}/${s.total} עסקאות`} Icon={Target} />
         <StatCard
-          label="Profit Factor"
+          label="מקדם רווח"
           value={s.profitFactor != null ? s.profitFactor : '—'}
           sub={profitFactorLabel(s.profitFactor, s.total)}
           tone={!conclusionsReady(s.total) ? 'neutral' : s.profitFactor >= 1 ? 'profit' : 'loss'}
@@ -605,7 +607,21 @@ export default function AICoachPanel({ trades }) {
         const j = await loadMentalityJournals();
         // Same trade window buildCoachStats used, so a free user doesn't get
         // this-month headline numbers next to an all-time psychology section.
-        const psych = j && buildPsychologyStats(coachScopeTrades(trades, { premium: isPremium }), j.morning, j.evening);
+        // A missing routine document is the built-in list. A failed read falls
+        // back to that same list so the report still goes out.
+        let routineItems;
+        try {
+          const routineDoc = await getUserSetting(user.uid, MORNING_ROUTINE_SETTING);
+          routineItems = normalizeRoutineDoc(routineDoc).items;
+        } catch {
+          routineItems = undefined;
+        }
+        const psych = j && buildPsychologyStats(
+          coachScopeTrades(trades, { premium: isPremium }),
+          j.morning,
+          j.evening,
+          routineItems,
+        );
         if (psych) built.psychology = forModel(psych);
       } catch {
         journalsRef.current = null;
@@ -648,9 +664,7 @@ export default function AICoachPanel({ trades }) {
         className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border-primary bg-bg-secondary px-4 py-3.5"
       >
         <div className="flex items-center gap-3 min-w-0">
-          <span className="shrink-0 w-10 h-10 rounded-xl grid place-items-center" style={{ background: 'linear-gradient(135deg, #2563eb 0%, #38bdf8 100%)' }}>
-            <BrainCircuit className="w-5 h-5" style={{ color: '#06060a' }} />
-          </span>
+          <AgentAvatar thinking={loading} />
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h2 className="text-base font-bold text-text-primary" data-testid="guidance-feature-label">{GUIDANCE_FEATURE_NAME}</h2>
@@ -681,8 +695,8 @@ export default function AICoachPanel({ trades }) {
 
       {/* Focused questions for the model */}
       <div className="rounded-2xl border border-border-primary bg-bg-secondary p-4">
-        <h3 className="flex items-center gap-2 text-sm font-bold text-text-primary mb-3">
-          <Sparkles className="w-4 h-4 text-accent-hover" /> שאל את ה-AI על המסחר שלך
+        <h3 className="text-sm font-bold text-text-primary mb-3">
+          שאל את ה-AI על המסחר שלך
         </h3>
         <div className="flex flex-wrap gap-2">
           {(isPremium ? [...FREE_PROMPTS, ...PREMIUM_PROMPTS] : FREE_PROMPTS).map((p) => (

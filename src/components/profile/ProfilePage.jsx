@@ -38,7 +38,7 @@ const BUILD_LABEL = (() => {
   const date = typeof __APP_BUILD_DATE__ !== 'undefined' ? new Date(__APP_BUILD_DATE__) : null;
   const parts = [];
   if (build) parts.push(`build ${build}`);
-  if (date && !Number.isNaN(date.getTime())) parts.push(date.toLocaleDateString('he-IL'));
+  if (date && !Number.isNaN(date.getTime())) parts.push(formatDate(date));
   return parts.length ? ` · ${parts.join(' · ')}` : '';
 })();
 
@@ -48,8 +48,8 @@ const APP_URL = 'https://tradeoslive.web.app';
 // catalog it shows. Multi-select (Premium): crypto, futures, stocks.
 const ASSET_CLASSES = [
   { id: 'crypto', label: 'קריפטו', desc: 'מטבעות וחוזי פרפ', Icon: Coins },
-  { id: 'futures_cme', label: 'חוזים עתידיים', desc: 'מדדים וסחורות — ES, NQ, GC', Icon: LineChart },
-  { id: 'stocks', label: 'מניות', desc: 'מניות ו-ETF — AAPL, NVDA, SPY', Icon: Briefcase },
+  { id: 'futures_cme', label: 'חוזים עתידיים', desc: 'מדדים וסחורות: ES, NQ, GC', Icon: LineChart },
+  { id: 'stocks', label: 'מניות', desc: 'מניות ו-ETF: AAPL, NVDA, SPY', Icon: Briefcase },
 ];
 
 // One topic on the settings column: a readable caption on a hairline, then
@@ -271,7 +271,7 @@ export default function ProfilePage() {
     } catch (err) {
       console.error('Rename failed:', err);
       setNameError(err?.code === 'auth/requires-recent-login'
-        ? 'נדרש אימות מחדש — התנתק, התחבר שוב ונסה'
+        ? 'נדרש אימות מחדש: התנתק, התחבר שוב ונסה'
         : 'עדכון השם נכשל');
     } finally {
       setNameSaving(false);
@@ -317,7 +317,7 @@ export default function ProfilePage() {
       try {
         await navigator.share({
           title: 'TradeOS',
-          text: 'מערכת הפעלה למסחר - יומן מסחר, בקטסטינג, DCA ועוד',
+          text: 'יומן מסחר בעברית, עם בקטסטינג, DCA ועוד',
           url: APP_URL,
         });
       } catch {
@@ -397,7 +397,9 @@ export default function ProfilePage() {
               </form>
             ) : (
               <div className="flex items-center gap-1.5 min-w-0">
-                <h1 className="text-xl font-bold text-text-primary truncate">{shownName || 'הפרופיל שלי'}</h1>
+                {/* dir="auto": a Latin name runs LTR, so a long one is cut at its end
+                    ("probe.tra…") rather than its start. */}
+                <h1 dir="auto" title={shownName || undefined} className="text-lg sm:text-xl font-bold text-text-primary truncate text-right">{shownName || 'הפרופיל שלי'}</h1>
                 <button type="button" onClick={startEditName} aria-label="עריכת שם תצוגה" title="עריכת שם"
                   className="shrink-0 p-1 rounded-md text-text-muted hover:text-accent-primary hover:bg-bg-tertiary cursor-pointer">
                   <Pencil className="w-3.5 h-3.5" />
@@ -438,7 +440,7 @@ export default function ProfilePage() {
       <div className="bg-bg-secondary border border-border-primary rounded-2xl p-4">
         <h3 className="text-sm font-semibold text-text-primary mb-1">סוג מסחר</h3>
         <p className="text-xs text-text-muted mb-3">
-          מה אתה סוחר — קובע את ברירת המחדל ליומן חדש. את הסוג של כל יומן אפשר לשנות בהגדרות היומן.
+          מה אתה סוחר: קובע את ברירת המחדל ליומן חדש. את הסוג של כל יומן אפשר לשנות בהגדרות היומן.
           {isPremium ? ' אפשר לבחור כמה.' : ' אפשר לבחור סוג אחד.'}
         </p>
         <div className="grid grid-cols-3 gap-2">
@@ -477,7 +479,7 @@ export default function ProfilePage() {
             className="mt-3 flex items-center gap-1.5 text-[11px] text-accent-primary hover:underline cursor-pointer"
           >
             <Crown className="w-3.5 h-3.5" />
-            מסחר בכמה סוגים במקביל — שדרג ל-Premium
+            מסחר בכמה סוגים במקביל, שדרג ל-Premium
           </button>
         )}
         <p className="text-[11px] text-text-muted mt-3" data-testid="custom-fields-settings-note">
@@ -512,7 +514,7 @@ export default function ProfilePage() {
           </span>
           <span className="flex-1 min-w-0">
             <span className="block text-sm font-semibold text-text-primary">דוח מס שנתי</span>
-            <span className="block text-xs text-text-muted mt-0.5">רווחי הון בשקלים לפי שער בנק ישראל — לרואה החשבון</span>
+            <span className="block text-xs text-text-muted mt-0.5">רווחי הון בשקלים לפי שער בנק ישראל, לרואה החשבון</span>
           </span>
           <ChevronLeft className="w-4 h-4 text-text-muted shrink-0" />
         </button>
@@ -595,7 +597,7 @@ export default function ProfilePage() {
                 <div className="relative">
                   <input type={showPasswords ? 'text' : 'password'} value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="סיסמה חדשה — 8+ תווים, אות גדולה ומספר" required
+                    placeholder="סיסמה חדשה: 8+ תווים, אות גדולה ומספר" required
                     dir={newPassword ? 'ltr' : 'rtl'}
                     className={`${inputClass} ${newPassword ? 'text-left' : 'text-right'}`} />
                 </div>
@@ -722,8 +724,8 @@ export default function ProfilePage() {
         <p className="text-sm text-text-secondary mb-3">
           {reauthStep
             ? (isEmailUser
-              ? 'Firebase דורש התחברות טרייה לפני מחיקת חשבון. הזן את הסיסמה — המחיקה תמשיך מיד אחרי האימות.'
-              : 'Firebase דורש התחברות טרייה לפני מחיקת חשבון. אשר את חלון Google — המחיקה תמשיך מיד אחרי האימות.')
+              ? 'Firebase דורש התחברות טרייה לפני מחיקת חשבון. הזן את הסיסמה, המחיקה תמשיך מיד אחרי האימות.'
+              : 'Firebase דורש התחברות טרייה לפני מחיקת חשבון. אשר את חלון Google, המחיקה תמשיך מיד אחרי האימות.')
             : 'פעולה זו תמחק את כל הנתונים שלך לצמיתות ולא ניתן לשחזר אותם.'}
         </p>
         {isEmailUser ? (
@@ -781,7 +783,7 @@ export default function ProfilePage() {
 const EXPIRY_WARN_DAYS = 7;
 const PREMIUM_BULLETS = [
   'יומנים ללא הגבלה',
-  'AI Coach לניתוח עסקאות',
+  'TradeAI לניתוח עסקאות',
   'סנכרון בורסות אוטומטי',
   'מעקב ארנקים על הבלוקצ\'יין',
 ];
@@ -794,7 +796,7 @@ function PlanCard({ profile, isAdmin, isPremium, onUpgrade }) {
     : null;
   const isExpiringSoon = isPremium && !isAdmin && daysLeft != null && daysLeft >= 0 && daysLeft <= EXPIRY_WARN_DAYS;
   const expiryStr = expMs != null
-    ? new Date(expMs).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' })
+    ? formatDate(expMs)
     : null;
 
   // 1. Admin → short, neutral, cyan

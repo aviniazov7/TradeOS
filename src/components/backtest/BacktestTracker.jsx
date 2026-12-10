@@ -428,7 +428,7 @@ export default function BacktestTracker() {
                       <SortableTh label="Max R" col="maxR" tip="ה-R המקסימלי שהעסקה הגיעה אליו לפני הסגירה" sort={sort} onSort={toggleSort} />
                       <SortableTh label="Stop %" col="stopDistancePct" sort={sort} onSort={toggleSort} />
                       <SortableTh label="R Result" col="rResult" tip="תוצאת ה-R הסופית של העסקה" sort={sort} onSort={toggleSort} />
-                      <th className="text-right pb-2.5 font-medium">Result</th>
+                      <th className="text-right pb-2.5 font-medium">תוצאה</th>
                       <th className="text-right pb-2.5 font-medium">צ'ארט</th>
                       <th className="text-right pb-2.5 font-medium">פעולות</th>
                     </tr>

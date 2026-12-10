@@ -17,7 +17,8 @@ import DashboardSkeleton from './DashboardSkeleton';
 import OpenPositionsSummary from './OpenPositionsSummary';
 import TradeAgentCard from './TradeAgentCard';
 import GettingStartedCard from './GettingStartedCard';
-import HomeNextStep, { HomeConnectNudge } from './HomeNextStep';
+import HomeNextStep from './HomeNextStep';
+import HomeExchangeRow from './HomeExchangeRow';
 import PortfolioHero from './PortfolioHero';
 import { HomePanel, HomeKpis, RecentTradesCard, ScoreCard, QuickLinks, MarketCard } from './HomeSections';
 import { NewsList } from './NewsList';
@@ -55,7 +56,7 @@ function JournalTile({ j, mask, onOpen }) {
   const pnlCls = j.pnl > 0 ? 'text-profit' : j.pnl < 0 ? 'text-loss' : 'text-text-secondary';
   let missingWhy = 'לא הוגדרה יתרה התחלתית ליומן';
   const venue = !isUnsetExchange(j.exchange);
-  if (j.problem) missingWhy = `${KEY_PROBLEM_TEXT[j.problem]} — עדכן בטאב בורסה`;
+  if (j.problem) missingWhy = `${KEY_PROBLEM_TEXT[j.problem]}. עדכן בטאב בורסה`;
   else if (venue && exchangeLabel(j.exchange)) missingWhy = `אין כרגע שווי חי מ-${exchangeLabel(j.exchange)}`;
   else if (venue) missingWhy = 'אין כרגע שווי חי מהבורסה';
   const venueName = exchangeLabel(j.exchange);
@@ -203,6 +204,13 @@ export default function Dashboard() {
     setMarketAttempt((n) => n + 1);
   }, []);
   const [latestNews, setLatestNews] = useState(() => readSessionCache('latestNews', 15 * 60 * 1000) || []);
+  const [newsFailed, setNewsFailed] = useState(false);
+  // Bumped by the news card's "נסה שוב" to run the load again from scratch.
+  const [newsAttempt, setNewsAttempt] = useState(0);
+  const retryNews = useCallback(() => {
+    setNewsFailed(false);
+    setNewsAttempt((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -236,23 +244,30 @@ export default function Dashboard() {
 
   useEffect(() => {
     const controller = new AbortController();
+    let retryTimer;
+    // Same shape as the market load: two retries, then the card shows an
+    // error with a retry instead of "loading" forever. An empty feed counts
+    // as a miss, since it would leave the card on "loading" too.
     const fetchNews = async (attempt = 0) => {
       try {
         const feed = await fetchNewsFeed('crypto', { signal: controller.signal });
+        const items = Array.isArray(feed) ? feed.slice(0, 6) : [];
+        if (!items.length) throw new Error('empty news feed');
         if (!controller.signal.aborted) {
-          const items = feed.slice(0, 6);
           setLatestNews(items);
+          setNewsFailed(false);
           writeSessionCache('latestNews', items);
         }
       } catch (e) {
-        if (e.name === 'AbortError') return;
-        if (attempt < 2) setTimeout(() => fetchNews(attempt + 1), 3000 * (attempt + 1));
+        if (e.name === 'AbortError' || controller.signal.aborted) return;
+        if (attempt < 2) retryTimer = setTimeout(() => fetchNews(attempt + 1), 3000 * (attempt + 1));
+        else setNewsFailed(true);
       }
     };
     fetchNews();
     const interval = setInterval(() => fetchNews(), 15 * 60 * 1000);
-    return () => { controller.abort(); clearInterval(interval); };
-  }, []);
+    return () => { controller.abort(); clearTimeout(retryTimer); clearInterval(interval); };
+  }, [newsAttempt]);
 
   // Fear & Greed index (alternative.me, CORS-open, daily value).
   const [fng, setFng] = useState(() => readSessionCache('fng', 60 * 60 * 1000));
@@ -392,7 +407,7 @@ export default function Dashboard() {
 
     const metrics = [
       { label: 'אחוז הצלחה', value: winRate },
-      { label: 'פקטור רווח', value: pfScore },
+      { label: 'מקדם רווח', value: pfScore },
       { label: 'יחס סיכון/סיכוי', value: rrScore },
       { label: 'עקביות', value: consistency },
       { label: 'ניהול סיכון', value: riskMgmt },
@@ -468,6 +483,13 @@ export default function Dashboard() {
   const exchangePending = exchangeConnected === null && kpi.tradeCount === 0;
   const stage = homeStage({ closedTrades: kpi.tradeCount, exchangeConnected: exchangeConnected === true });
   const showBook = !exchangePending && (stage === 'active' || stage === 'manual');
+  // One live balance per exchange: two journals on the same account share a wallet.
+  const liveByExchange = new Map();
+  for (const j of journalStats) if (j.live && !liveByExchange.has(j.exchange)) liveByExchange.set(j.exchange, j.balance);
+  const liveTotal = liveByExchange.size ? [...liveByExchange.values()].reduce((s, b) => s + b, 0) : null;
+  // The fresh home already leads with connecting, so the row starts once
+  // there is a book or a connection.
+  const showExchangeRow = !exchangePending && stage !== 'fresh';
 
   return (
     <m.div className="home-dash" variants={pageVariants} initial="initial" animate="animate" exit="exit" transition={pageTransition}>
@@ -480,7 +502,7 @@ export default function Dashboard() {
             <span>{todayLabel()}</span>
           </div>
           <h1>{greetingFor(profile?.displayName || user?.displayName)}</h1>
-          <p className="masthead__sub">התיק שלך במבט אחד — ומה שווה לבדוק עכשיו.</p>
+          <p className="masthead__sub">התיק שלך במבט אחד, ומה שווה לבדוק עכשיו.</p>
         </div>
         <div className="masthead__actions">
           <button
@@ -501,6 +523,16 @@ export default function Dashboard() {
 
       {exchangePending && <div className="home-pending" />}
 
+      {showExchangeRow && (
+        <HomeExchangeRow
+          connected={exchangeConnected}
+          venues={[...liveByExchange.keys()]}
+          total={liveTotal}
+          problem={journalStats.some((j) => j.problem)}
+          hidden={hideBalances}
+        />
+      )}
+
       {stage === 'awaiting' && <OpenPositionsSummary hidden={hideBalances} />}
 
       {!exchangePending && (stage === 'fresh' || stage === 'awaiting') && (
@@ -513,7 +545,6 @@ export default function Dashboard() {
         />
       )}
 
-      {stage === 'manual' && exchangeConnected === false && <HomeConnectNudge />}
 
       {showBook && <OpenPositionsSummary hidden={hideBalances} />}
 
@@ -616,7 +647,7 @@ export default function Dashboard() {
         <div className="split split--market">
           <MarketCard market={globalMarket} fng={fng} failed={marketFailed} onRetry={retryMarket} updatedAt={marketAt} refreshing={marketRefreshing} />
           <HomePanel title="חדשות" link="לכל החדשות" onLink={() => navigate('/news')} className="news" titleId="newsTitle">
-            <NewsList items={latestNews} max={3} />
+            <NewsList items={latestNews} max={3} failed={newsFailed} onRetry={retryNews} />
           </HomePanel>
         </div>
       </Reveal>

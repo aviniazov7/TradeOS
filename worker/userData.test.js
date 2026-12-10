@@ -25,8 +25,8 @@ describe('USER_SUBCOLLECTIONS', () => {
 });
 
 describe('userSingleKvKeys', () => {
-  it('covers schedule, plan cache and AI quota', () => {
-    expect(userSingleKvKeys('U1')).toEqual(expect.arrayContaining(['usettings:U1', 'planflag:U1', 'aiq:U1']));
+  it('covers schedule, plan cache, AI quota and the IBKR token', () => {
+    expect(userSingleKvKeys('U1')).toEqual(expect.arrayContaining(['usettings:U1', 'planflag:U1', 'aiq:U1', 'ibkrflex:U1']));
   });
 });
 

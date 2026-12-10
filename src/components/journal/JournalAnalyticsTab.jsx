@@ -1,16 +1,14 @@
 import { useMemo, Suspense } from 'react';
 import { lazyWithChunkReload as lazy } from '../../utils/chunkReload';
 import { m } from 'framer-motion';
-import {
-  Wallet, Target, Zap, BarChart3, DollarSign,
-} from 'lucide-react';
+import { BarChart3 } from 'lucide-react';
 import { isClosedTrade, saneBalance } from '../../utils/calculations';
 import { accountPeriodReturn } from '../../utils/accountReturn';
 import { filterTradesByPeriod, computeJournalAnalytics } from '../../utils/journalAnalytics';
 import { computeSetupStats } from '../../utils/setupStats';
 import SetupStatsTable from './SetupStatsTable';
 import TagMistakeStatsPanel from './TagMistakeStatsPanel';
-import StatCard from '../dashboard/StatCard';
+import CoinIcon from '../shared/CoinIcon';
 import StrategyPerformanceTable from '../dashboard/StrategyPerformanceTable';
 import MonthlyPerformanceTable from '../dashboard/MonthlyPerformanceTable';
 import TradeHeatmap from '../dashboard/TradeHeatmap';
@@ -19,7 +17,7 @@ import JournalRCard from './JournalRCard';
 import { formatCurrency, formatPercent, formatDuration } from '../../utils/formatters';
 import { profitFactorText } from '../../utils/homeStats';
 import { TAG_LABELS } from '../../utils/constants';
-import { staggerContainer } from '../../utils/animations';
+import { staggerContainer, staggerItem } from '../../utils/animations';
 
 // recharts is ~414 kB — the chart cards load on demand inside this (already
 // lazy) tab.
@@ -27,14 +25,43 @@ const JournalCharts = lazy(() => import('./JournalCharts'));
 const SessionAnalysisChart = lazy(() => import('../analytics/SessionAnalysisChart'));
 const DayOfWeekChart = lazy(() => import('../analytics/DayOfWeekChart'));
 
-const tooltipStyle = { background: 'var(--color-bg-overlay)', border: '1px solid var(--color-border-primary)', borderRadius: '8px', fontSize: '12px', color: 'var(--color-text-primary)' };
+const tooltipStyle = { background: 'var(--color-bg-overlay)', border: '1px solid var(--color-border-primary)', borderRadius: '12px', fontSize: '12px', color: 'var(--color-text-primary)' };
 // Keyed by slice name, not position: pieData drops empty slices, so an index
-// lookup painted losses green whenever there were no wins. Values match the
-// dark-theme --color-profit/loss/breakeven tokens (SVG fill attrs can't read
-// CSS variables).
-const PIE_COLORS = { 'רווח': '#22c55e', 'הפסד': '#ef4444', 'אפס': '#f59e0b' };
-const cardClass = 'bg-bg-secondary border border-border-primary rounded-xl p-4';
+// lookup painted losses green whenever there were no wins. The palette tokens
+// follow the theme (Chrome and Safari resolve var() in SVG fill).
+const PIE_COLORS = { 'רווח': 'var(--status-profit)', 'הפסד': 'var(--status-loss)', 'אפס': 'var(--status-warning)' };
+const cardClass = 'bg-bg-secondary border border-border-primary rounded-2xl p-4';
 const pnlColor = (v) => v >= 0 ? 'text-profit' : 'text-loss';
+
+// One headline number. The value is isolated LTR so "+$1,234" and "-12.0%"
+// keep their sign on the left in the RTL page. The hint stays RTL: it mixes
+// Hebrew with numbers that the formatters already isolate.
+function Tile({ label, value, hint, hintTone = 'text-text-muted', tone = '' }) {
+  return (
+    <m.div variants={staggerItem} className="bg-bg-secondary border border-border-primary rounded-2xl p-4 min-w-0">
+      <div className="text-xs text-text-muted truncate">{label}</div>
+      <div className={`mt-1 text-xl font-semibold tabular-nums truncate ${tone || 'text-text-primary'}`}><bdi dir="ltr">{value}</bdi></div>
+      {hint && <div className={`mt-0.5 text-[11px] truncate ${hintTone}`}>{hint}</div>}
+    </m.div>
+  );
+}
+
+// A titled list of label / value rows.
+function MetricList({ title, items }) {
+  return (
+    <div className="min-w-0">
+      <h4 className="text-[11px] font-medium text-text-muted mt-4 mb-1">{title}</h4>
+      <dl>
+        {items.map((item) => (
+          <div key={item.label} className="flex items-center justify-between gap-3 py-2 border-t border-border-primary text-sm">
+            <dt className="text-text-secondary truncate">{item.label}</dt>
+            <dd className={`tabular-nums font-medium whitespace-nowrap ${item.color || 'text-text-primary'}`}><bdi>{item.value}</bdi></dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
 
 // The journal's "אנליטיקה" tab. Lazy-loaded by TradeJournal so neither this
 // code nor the analytics computation runs while the user is on the trades tab.
@@ -73,7 +100,7 @@ export default function JournalAnalyticsTab({
           <EmptyState
             icon={BarChart3}
             title="אין עסקאות סגורות בתקופה שנבחרה"
-            description="טווח הזמן שבחרת לא כולל עסקאות סגורות — נסה תקופה רחבה יותר."
+            description="טווח הזמן שבחרת לא כולל עסקאות סגורות, נסה תקופה רחבה יותר."
             actionLabel="הצג את כל התקופות"
             onAction={() => onPeriodChange('all')}
           />
@@ -81,7 +108,7 @@ export default function JournalAnalyticsTab({
           <EmptyState
             icon={BarChart3}
             title="אין עדיין נתונים לאנליטיקה"
-            description="האנליטיקה נבנית מהעסקאות הסגורות שלך — ברגע שתסגור את העסקה הראשונה, הגרפים והמדדים יתעוררו כאן."
+            description="האנליטיקה נבנית מהעסקאות הסגורות שלך. ברגע שתסגור את העסקה הראשונה, הגרפים והמדדים יתעוררו כאן."
             actionLabel="הוסף עסקה ראשונה"
             onAction={onAddFirstTrade}
           />
@@ -90,127 +117,144 @@ export default function JournalAnalyticsTab({
 
       {analytics !== null && (
         <>
-          {/* Row 1: Main Stats */}
-          <m.div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 md:gap-3 mb-3 md:mb-4" variants={staggerContainer} initial="initial" animate="animate">
-            <StatCard label={balanceIsLive ? `יתרה נוכחית · ${activeJournal.exchange}` : 'יתרה נוכחית'}
+          {/* Headline numbers: one row of six on desktop. */}
+          <m.section className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-4" variants={staggerContainer} initial="initial" animate="animate" aria-label="סיכום" data-testid="stats-headline">
+            <Tile
+              label={balanceIsLive ? `יתרה נוכחית · ${activeJournal.exchange}` : 'יתרה נוכחית'}
               value={formatCurrency(displayedCurrentBalance).replace('+', '')}
-              subtitle={balanceIsLive ? 'מסונכרן עם הבורסה' : (saneBalance(activeJournal?.initialBalance) != null ? (accountReturnPct == null ? '—' : `${formatPercent(accountReturnPct)} מההתחלה`) : `${stats.totalTrades} עסקאות`)}
-              subtitleColor={balanceIsLive ? 'text-accent-primary' : (accountReturnPct == null ? 'text-text-muted' : (accountReturnPct >= 0 ? 'text-profit' : 'text-loss'))} icon={Wallet} color="text-accent-primary"
-              gradient={stats.totalPnL >= 0 ? 'profit' : 'loss'} />
+              hint={balanceIsLive ? 'מסונכרן עם הבורסה' : (saneBalance(activeJournal?.initialBalance) != null ? (accountReturnPct == null ? '—' : `${formatPercent(accountReturnPct)} מההתחלה`) : `${stats.totalTrades} עסקאות`)}
+              hintTone={balanceIsLive ? 'text-accent-primary' : (accountReturnPct == null ? 'text-text-muted' : (accountReturnPct >= 0 ? 'text-profit' : 'text-loss'))}
+            />
             {/* Realized legs of still-open partial positions are shown beside
                 the closed-trade total, not inside it (see partialRealizedPnl). */}
-            <StatCard label="רווח נקי" value={formatCurrency(stats.totalPnL)}
-              subtitle={stats.partialRealizedPnL ? `${stats.totalTrades} עסקאות · ${formatCurrency(stats.partialRealizedPnL)} ממומש בפוזיציות חלקיות` : `${stats.totalTrades} עסקאות`}
-              icon={DollarSign} color={stats.totalPnL >= 0 ? 'text-profit' : 'text-loss'} />
-            <StatCard label="אחוז הצלחה" value={`${stats.winRate.toFixed(1)}%`} subtitle={`${stats.winCount}W ${stats.lossCount}L`}
-              icon={Target} color="text-accent-primary" />
-            <StatCard label="תוחלת" value={formatCurrency(stats.expectancy)} subtitle={`R נטו ממוצע לרווחים ${stats.avgRR.toFixed(2)}`}
-              icon={Zap} color={stats.expectancy >= 0 ? 'text-profit' : 'text-loss'} />
-          </m.div>
+            <Tile label="רווח נקי" value={formatCurrency(stats.totalPnL)} tone={pnlColor(stats.totalPnL)}
+              hint={stats.partialRealizedPnL ? `${stats.totalTrades} עסקאות · ${formatCurrency(stats.partialRealizedPnL)} ממומש בפוזיציות חלקיות` : `${stats.totalTrades} עסקאות`} />
+            <Tile label="אחוז הצלחה" value={`${stats.winRate.toFixed(1)}%`} hint={`${stats.winCount}W ${stats.lossCount}L`} />
+            <Tile label="מקדם רווח" value={profitFactorText(stats.profitFactor, stats.winCount, stats.lossCount)}
+              tone={(stats.winCount + stats.lossCount) === 0 ? 'text-text-muted' : stats.profitFactor >= 1.5 ? 'text-profit' : stats.profitFactor < 1 ? 'text-loss' : ''}
+              hint="רווחים חלקי הפסדים" />
+            <Tile label="תוחלת" value={formatCurrency(stats.expectancy)} tone={pnlColor(stats.expectancy)}
+              hint={`R נטו ממוצע לרווחים ${stats.avgRR.toFixed(2)}`} />
+            {/* Percent only against real capital; otherwise the dollar drawdown. */}
+            <Tile label="ירידה מקס׳"
+              value={stats.maxDrawdown == null ? (stats.maxDrawdownAbsolute > 0 ? formatCurrency(-stats.maxDrawdownAbsolute) : '$0.00') : formatPercent(-Math.abs(stats.maxDrawdown), 1)}
+              tone="text-loss"
+              hint={stats.maxDrawdown != null && stats.maxDrawdownAbsolute > 0 ? formatCurrency(-stats.maxDrawdownAbsolute) : 'מהשיא'} />
+          </m.section>
 
-          {/* Combined Metrics Grid */}
-          <div className="bg-bg-secondary border border-border-primary rounded-xl mb-4 md:mb-6 p-3">
-            <div className="grid grid-cols-3 md:grid-cols-5 lg:grid-cols-10 gap-px">
-              {[
-                { label: 'רצף נוכחי', value: streakText, color: streakColor },
-                { label: 'מקדם רווח', value: profitFactorText(stats.profitFactor, stats.winCount, stats.lossCount), color: (stats.winCount + stats.lossCount) === 0 ? 'text-text-muted' : stats.profitFactor >= 1.5 ? 'text-profit' : 'text-loss' },
+          <Suspense fallback={(
+            <div className="space-y-4 mb-4">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <div className={`${cardClass} h-72 animate-pulse lg:col-span-2`} />
+                <div className={`${cardClass} h-72 animate-pulse`} />
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {[1, 2].map((i) => <div key={i} className={`${cardClass} h-64 animate-pulse`} />)}
+              </div>
+            </div>
+          )}>
+            <JournalCharts
+              analytics={analytics} stats={stats} periodTrades={periodTrades}
+              cardClass={cardClass} tooltipStyle={tooltipStyle} pieColors={PIE_COLORS}
+              formatCurrency={formatCurrency} onFilterJump={onFilterJump}
+            />
+          </Suspense>
+
+          {/* By asset beside long vs short, as on the public demo. */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
+            <div className={`${cardClass} p-5 lg:col-span-2 min-w-0`}>
+              <h3 className="text-sm font-semibold text-text-primary mb-3">ביצועים לפי נכס</h3>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead><tr className="text-xs text-text-muted text-right">
+                    <th className="pb-2 font-normal">נכס</th>
+                    <th className="pb-2 font-normal">עסקאות</th>
+                    <th className="pb-2 font-normal">% הצלחה</th>
+                    <th className="pb-2 font-normal text-left">רווח/הפסד</th>
+                  </tr></thead>
+                  <tbody>
+                    {analytics.byPair.map((p) => (
+                      <tr key={p.pair} onClick={() => onFilterJump({ search: p.pair })}
+                        className="border-t border-border-primary cursor-pointer hover:bg-bg-tertiary transition-colors">
+                        <td className="py-2.5">
+                          <span className="inline-flex items-center gap-2" dir="ltr">
+                            <CoinIcon pair={p.pair} className="w-5 h-5" />
+                            <span className="font-medium text-text-primary">{p.pair}</span>
+                          </span>
+                        </td>
+                        <td className="py-2.5 tabular-nums text-text-secondary">{p.wins + p.losses}</td>
+                        <td className="py-2.5 tabular-nums text-text-secondary">{p.winRate.toFixed(1)}%</td>
+                        <td className={`py-2.5 tabular-nums text-left font-medium ${pnlColor(p.pnl)}`}><bdi>{formatCurrency(p.pnl)}</bdi></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="text-[11px] text-text-muted mt-3">לחץ על שורה לסינון עסקאות לפי נכס</p>
+            </div>
+
+            {(analytics.longCount > 0 || analytics.shortCount > 0) ? (
+              <div className={`${cardClass} p-5 min-w-0`} data-testid="long-short-card">
+                <h3 className="text-sm font-semibold text-text-primary mb-1">לונג מול שורט</h3>
+                {[
+                  { side: 'long', label: 'לונג', count: analytics.longCount, wins: analytics.longWins, rate: analytics.longWinRate, pnl: analytics.longPnl },
+                  { side: 'short', label: 'שורט', count: analytics.shortCount, wins: analytics.shortWins, rate: analytics.shortWinRate, pnl: analytics.shortPnl },
+                ].map((d) => (
+                  <button key={d.side} type="button" onClick={() => onFilterJump({ direction: d.side })}
+                    className="block w-full text-right py-3 border-t border-border-primary first-of-type:border-t-0 hover:opacity-80 transition-opacity">
+                    <span className="flex items-center justify-between">
+                      <span className={`font-medium ${d.side === 'long' ? 'text-long' : 'text-short'}`}>{d.label}</span>
+                      <span className={`tabular-nums ${pnlColor(d.pnl)}`}><bdi>{formatCurrency(d.pnl)}</bdi></span>
+                    </span>
+                    <span className="block mt-2 h-1.5 rounded-full bg-bg-tertiary overflow-hidden">
+                      <span className="block h-full rounded-full bg-accent-primary transition-all duration-700" style={{ width: `${Math.max(0, Math.min(100, d.rate || 0))}%` }} />
+                    </span>
+                    <span className="block mt-1.5 text-xs text-text-muted">{d.count} עסקאות · {d.wins}W · {(d.rate || 0).toFixed(1)}% הצלחה</span>
+                  </button>
+                ))}
+              </div>
+            ) : <div className="hidden lg:block" />}
+          </div>
+
+          {/* Everything else, grouped like a settings list. */}
+          <section className={`${cardClass} p-5 mb-4`} aria-labelledby="more-metrics-title" data-testid="more-metrics">
+            <h3 id="more-metrics-title" className="text-sm font-semibold text-text-primary mb-1">מדדים נוספים</h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 md:gap-x-8">
+              <MetricList title="תשואה וסיכון" items={[
                 { label: 'תשואה/תנודתיות', value: stats.sharpeRatio.toFixed(2) },
                 // Calmar needs real capital — without a starting balance it is null.
-                { label: 'תשואה/נפילה', value: stats.calmarRatio == null ? '—' : stats.calmarRatio.toFixed(2) },
+                { label: 'תשואה/ירידה מקסימלית', value: stats.calmarRatio == null ? '—' : stats.calmarRatio.toFixed(2) },
                 { label: 'תשואה/הפסדים', value: stats.sortinoRatio === Infinity ? '∞' : stats.sortinoRatio.toFixed(2) },
                 { label: 'התאוששות', value: stats.recoveryFactor.toFixed(2), color: stats.recoveryFactor >= 1 ? 'text-profit' : 'text-loss' },
-                // Percent only against real capital; otherwise the dollar drawdown.
-                { label: 'ירידה מקס׳', value: stats.maxDrawdown == null ? (stats.maxDrawdownAbsolute > 0 ? formatCurrency(-stats.maxDrawdownAbsolute) : '$0.00') : formatPercent(-Math.abs(stats.maxDrawdown), 1), color: 'text-loss' },
                 { label: 'סיכון/סיכוי נטו', value: `1:${stats.avgRR.toFixed(2)}` },
+                { label: 'עמלות', value: formatCurrency(-stats.totalFees), color: 'text-loss' },
+              ]} />
+              <MetricList title="רווחים והפסדים" items={[
+                { label: 'ממוצע רווח', value: formatCurrency(analytics.avgWin), color: 'text-profit' },
+                { label: 'ממוצע הפסד', value: formatCurrency(-analytics.avgLoss), color: 'text-loss' },
+                { label: 'רווח מקס׳', value: formatCurrency(analytics.largestWin), color: 'text-profit' },
+                { label: 'הפסד מקס׳', value: formatCurrency(analytics.largestLoss), color: 'text-loss' },
+                { label: 'רצף רווחים', value: analytics.maxWin, color: 'text-profit' },
+                { label: 'רצף הפסדים', value: analytics.maxLoss, color: 'text-loss' },
+              ]} />
+              <MetricList title="פעילות" items={[
+                { label: 'רצף נוכחי', value: streakText, color: streakColor },
                 { label: 'ימי מסחר', value: stats.tradingDays },
                 { label: 'עסקאות/יום', value: stats.tradesPerDay.toFixed(1) },
                 { label: 'משך ממוצע', value: formatDuration(stats.avgDurationHours) },
-                { label: 'עמלות', value: formatCurrency(-stats.totalFees), color: 'text-loss' },
-                ...(analytics ? [
-                  { label: 'ממוצע רווח', value: formatCurrency(analytics.avgWin), color: 'text-profit' },
-                  { label: 'ממוצע הפסד', value: formatCurrency(-analytics.avgLoss), color: 'text-loss' },
-                  { label: 'רווח מקס׳', value: formatCurrency(analytics.largestWin), color: 'text-profit' },
-                  { label: 'הפסד מקס׳', value: formatCurrency(analytics.largestLoss), color: 'text-loss' },
-                  { label: 'רצף רווחים', value: analytics.maxWin, color: 'text-profit' },
-                  { label: 'רצף הפסדים', value: analytics.maxLoss, color: 'text-loss' },
-                  { label: `לונג (${analytics.longCount})`, value: `${analytics.longWinRate.toFixed(0)}%`, color: 'text-long' },
-                  { label: `שורט (${analytics.shortCount})`, value: `${analytics.shortWinRate.toFixed(0)}%`, color: 'text-short' },
-                ] : []),
-              ].map((item) => (
-                <div key={item.label} className="flex flex-col items-center py-3 px-2">
-                  <span className="text-[10px] text-text-muted whitespace-nowrap mb-1">{item.label}</span>
-                  <span className={`text-sm font-bold ${item.color || 'text-text-primary'} whitespace-nowrap`}>{item.value}</span>
-                </div>
-              ))}
+                { label: `לונג (${analytics.longCount})`, value: `${analytics.longWinRate.toFixed(0)}%`, color: 'text-long' },
+                { label: `שורט (${analytics.shortCount})`, value: `${analytics.shortWinRate.toFixed(0)}%`, color: 'text-short' },
+              ]} />
             </div>
-          </div>
+          </section>
 
           <JournalRCard trades={periodTrades} />
 
-          {analytics && (
-            <>
-
-              <Suspense fallback={(
-                <div className="space-y-4 mb-6">
-                  <div className={`${cardClass} h-72 animate-pulse`} />
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    {[1, 2, 3].map((i) => <div key={i} className={`${cardClass} h-64 animate-pulse`} />)}
-                  </div>
-                </div>
-              )}>
-                <JournalCharts
-                  analytics={analytics} stats={stats} periodTrades={periodTrades}
-                  cardClass={cardClass} tooltipStyle={tooltipStyle} pieColors={PIE_COLORS}
-                  formatCurrency={formatCurrency} onFilterJump={onFilterJump}
-                />
-              </Suspense>
-            </>
-          )}
-
-          {/* Long vs Short visual card */}
-          {analytics && (analytics.longCount > 0 || analytics.shortCount > 0) && (
-            <div className={`${cardClass} mb-4 p-5`}>
-              <h3 className="text-sm font-semibold text-text-primary mb-3">Long vs Short</h3>
-              <div className="grid grid-cols-2 gap-4">
-                {/* Long */}
-                <div onClick={() => onFilterJump({ direction: 'long' })}
-                  className="cursor-pointer rounded-lg p-2 hover:bg-accent-primary/5 transition-colors">
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-xs font-semibold text-profit">Long ↗</span>
-                    <span className="text-xs text-text-muted">{analytics.longCount} עסקאות · {analytics.longWins}W</span>
-                  </div>
-                  <div className="h-2 bg-bg-tertiary rounded-full overflow-hidden mb-1.5">
-                    <div className="h-full bg-profit rounded-full transition-all duration-700" style={{ width: `${analytics.longWinRate}%` }} />
-                  </div>
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-bold text-profit">{analytics.longWinRate.toFixed(1)}% הצלחה</span>
-                    <span dir="ltr" className={`num-ltr ${analytics.longPnl >= 0 ? 'text-profit' : 'text-loss'}`}>{formatCurrency(analytics.longPnl)}</span>
-                  </div>
-                </div>
-                {/* Short */}
-                <div onClick={() => onFilterJump({ direction: 'short' })}
-                  className="cursor-pointer rounded-lg p-2 hover:bg-accent-primary/5 transition-colors">
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-xs font-semibold text-loss">Short ↗</span>
-                    <span className="text-xs text-text-muted">{analytics.shortCount} עסקאות · {analytics.shortWins}W</span>
-                  </div>
-                  <div className="h-2 bg-bg-tertiary rounded-full overflow-hidden mb-1.5">
-                    <div className="h-full bg-loss rounded-full transition-all duration-700" style={{ width: `${analytics.shortWinRate}%` }} />
-                  </div>
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-bold text-loss">{analytics.shortWinRate.toFixed(1)}% הצלחה</span>
-                    <span dir="ltr" className={`num-ltr ${analytics.shortPnl >= 0 ? 'text-profit' : 'text-loss'}`}>{formatCurrency(analytics.shortPnl)}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          <div className="mb-6">
+          <div className="mb-4">
             <TradeHeatmap trades={periodTrades} />
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
             <Suspense fallback={<div className={`${cardClass} p-5 h-56 animate-pulse`} />}>
               <SessionAnalysisChart data={stats.sessionPerformance} />
             </Suspense>
@@ -221,21 +265,21 @@ export default function JournalAnalyticsTab({
               <div className={`${cardClass} p-5`}>
                 <h3 className="text-sm font-semibold text-text-primary mb-3">ביצועים לפי תגית</h3>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-xs sm:text-sm">
-                    <thead><tr className="text-xs text-text-muted border-b border-border-primary">
-                      <th className="text-right pb-2 font-medium">תגית</th>
-                      <th className="text-right pb-2 font-medium">עסקאות</th>
-                      <th className="text-right pb-2 font-medium">% הצלחה</th>
-                      <th className="text-right pb-2 font-medium">רווח/הפסד</th>
+                  <table className="w-full text-sm">
+                    <thead><tr className="text-xs text-text-muted text-right">
+                      <th className="pb-2 font-normal">תגית</th>
+                      <th className="pb-2 font-normal">עסקאות</th>
+                      <th className="pb-2 font-normal">% הצלחה</th>
+                      <th className="pb-2 font-normal">רווח/הפסד</th>
                     </tr></thead>
                     <tbody>
                       {analytics.byTag.map((t) => (
                         <tr key={t.tag} onClick={() => onFilterJump({ tag: t.tag })}
-                          className="border-b border-border-primary/50 cursor-pointer hover:bg-accent-primary/5 transition-colors">
-                          <td className="py-2 text-text-primary font-medium">{TAG_LABELS[t.tag] || t.tag} <span className="text-text-muted text-[10px] opacity-50">↗</span></td>
-                          <td className="py-2 text-text-secondary">{t.count}</td>
-                          <td className="py-2 text-text-secondary">{t.winRate.toFixed(1)}%</td>
-                          <td className={`py-2 font-medium ${pnlColor(t.pnl)}`}>{formatCurrency(t.pnl)}</td>
+                          className="border-t border-border-primary cursor-pointer hover:bg-bg-tertiary transition-colors">
+                          <td className="py-2.5 text-text-primary font-medium">{TAG_LABELS[t.tag] || t.tag} <span className="text-text-muted text-[10px] opacity-50">↗</span></td>
+                          <td className="py-2.5 tabular-nums text-text-secondary">{t.count}</td>
+                          <td className="py-2.5 tabular-nums text-text-secondary">{t.winRate.toFixed(1)}%</td>
+                          <td className={`py-2.5 tabular-nums font-medium ${pnlColor(t.pnl)}`}>{formatCurrency(t.pnl)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -249,66 +293,42 @@ export default function JournalAnalyticsTab({
 
           <SetupStatsTable stats={setupStats} onSetupClick={(name) => onFilterJump({ setup: name })} />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
             <StrategyPerformanceTable
               data={analytics?.byStrategy}
               onStrategyClick={(name) => onFilterJump({ strategy: name })}
             />
-            <MonthlyPerformanceTable data={stats.monthlyPerformance} />
-            {analytics && (
-              <div className={`${cardClass} p-5`}>
-                <h3 className="text-sm font-semibold text-text-primary mb-3">ביצועים לפי זוג</h3>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs sm:text-sm">
-                    <thead><tr className="text-xs text-text-muted border-b border-border-primary">
-                      <th className="text-right pb-2 font-medium">זוג</th>
-                      <th className="text-right pb-2 font-medium">עסקאות</th>
-                      <th className="text-right pb-2 font-medium">% הצלחה</th>
-                      <th className="text-right pb-2 font-medium">רווח/הפסד</th>
-                    </tr></thead>
-                    <tbody>
-                      {analytics.byPair.map((p) => (
-                        <tr key={p.pair} onClick={() => onFilterJump({ search: p.pair })}
-                          className="border-b border-border-primary/50 cursor-pointer hover:bg-accent-primary/5 transition-colors">
-                          <td className="py-2 text-text-primary font-medium">{p.pair} <span className="text-text-muted text-[10px] opacity-50">↗</span></td>
-                          <td className="py-2 text-text-secondary">{p.wins + p.losses}</td>
-                          <td className="py-2 text-text-secondary">{p.winRate.toFixed(1)}%</td>
-                          <td className={`py-2 font-medium ${pnlColor(p.pnl)}`}>{formatCurrency(p.pnl)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <p className="text-[10px] text-text-muted mt-2 text-center">לחץ על שורה לסינון עסקאות לפי זוג</p>
-              </div>
-            )}
             {analytics?.byTimeframe?.length > 0 && (
               <div className={`${cardClass} p-5`}>
                 <h3 className="text-sm font-semibold text-text-primary mb-3">ביצועים לפי טווח זמן</h3>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-xs sm:text-sm">
-                    <thead><tr className="text-xs text-text-muted border-b border-border-primary">
-                      <th className="text-right pb-2 font-medium">טווח זמן</th>
-                      <th className="text-right pb-2 font-medium">עסקאות</th>
-                      <th className="text-right pb-2 font-medium">% הצלחה</th>
-                      <th className="text-right pb-2 font-medium">רווח/הפסד</th>
+                  <table className="w-full text-sm">
+                    <thead><tr className="text-xs text-text-muted text-right">
+                      <th className="pb-2 font-normal">טווח זמן</th>
+                      <th className="pb-2 font-normal">עסקאות</th>
+                      <th className="pb-2 font-normal">% הצלחה</th>
+                      <th className="pb-2 font-normal">רווח/הפסד</th>
                     </tr></thead>
                     <tbody>
                       {analytics.byTimeframe.map((tf) => (
                         <tr key={tf.timeframe} onClick={() => onFilterJump({ timeframe: tf.timeframe })}
-                          className="border-b border-border-primary/50 cursor-pointer hover:bg-accent-primary/5 transition-colors">
-                          <td className="py-2 text-text-primary font-medium">{tf.timeframe} <span className="text-text-muted text-[10px] opacity-50">↗</span></td>
-                          <td className="py-2 text-text-secondary">{tf.total}</td>
-                          <td className="py-2 text-text-secondary">{tf.winRate.toFixed(1)}%</td>
-                          <td className={`py-2 font-medium ${pnlColor(tf.pnl)}`}>{formatCurrency(tf.pnl)}</td>
+                          className="border-t border-border-primary cursor-pointer hover:bg-bg-tertiary transition-colors">
+                          <td className="py-2.5 text-text-primary font-medium">{tf.timeframe} <span className="text-text-muted text-[10px] opacity-50">↗</span></td>
+                          <td className="py-2.5 tabular-nums text-text-secondary">{tf.total}</td>
+                          <td className="py-2.5 tabular-nums text-text-secondary">{tf.winRate.toFixed(1)}%</td>
+                          <td className={`py-2.5 tabular-nums font-medium ${pnlColor(tf.pnl)}`}>{formatCurrency(tf.pnl)}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
-                <p className="text-[10px] text-text-muted mt-2 text-center">לחץ על שורה לסינון עסקאות לפי טווח זמן</p>
+                <p className="text-[11px] text-text-muted mt-3">לחץ על שורה לסינון עסקאות לפי טווח זמן</p>
               </div>
             )}
+          </div>
+
+          <div className="mb-4">
+            <MonthlyPerformanceTable data={stats.monthlyPerformance} />
           </div>
         </>
       )}

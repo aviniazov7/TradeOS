@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { m } from 'framer-motion';
-import { Sparkles } from 'lucide-react';
 import { pageVariants, pageTransition } from '../../utils/animations';
 import { useJournalContext } from '../../contexts/JournalContext';
 import { useTrades } from '../../hooks/useTrades';
@@ -9,6 +8,7 @@ import { useDashboardStats } from '../../hooks/useDashboardStats';
 import { isClosedTrade } from '../../utils/calculations';
 import { LRM } from '../../utils/formatters';
 import PageHeader from '../shared/PageHeader';
+import AgentAvatar from '../shared/AgentAvatar';
 import TabStrip from '../shared/TabStrip';
 import AIChat from './AIChat';
 import ChartAnalyzer from './ChartAnalyzer';
@@ -48,7 +48,7 @@ export default function TradeAIPage() {
       הסוכן רואה את {closedCount} העסקאות הסגורות שלך
       {' · '}<span dir="ltr" className={pnl >= 0 ? 'text-profit' : 'text-loss'}>{fmtK(pnl)}</span>
       {' · '}<span dir="ltr">{(Number(stats?.winRate) || 0).toFixed(1)}%</span> הצלחה
-      {Number.isFinite(pf) && <>{' · '}פקטור רווח <span dir="ltr">{pf.toFixed(2)}</span></>}
+      {Number.isFinite(pf) && <>{' · '}מקדם רווח <span dir="ltr">{pf.toFixed(2)}</span></>}
     </>
   ) : 'הוסף עסקאות ליומן כדי שהסוכן יוכל לנתח את המסחר שלך.';
 
@@ -78,7 +78,7 @@ export default function TradeAIPage() {
   return (
     <m.div variants={pageVariants} initial="initial" animate="animate" exit="exit" transition={pageTransition} className="max-w-5xl mx-auto">
       <PageHeader
-        icon={Sparkles}
+        avatar={<AgentAvatar size="w-full h-full" />}
         title="TradeAI"
         subtitle={contextLine}
         actions={(

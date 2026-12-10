@@ -63,6 +63,9 @@ const CheckoutPage = lazy(loadCheckoutPage);
 const CouponLandingPage = lazy(loadCouponLanding);
 const JournalSharePage = lazy(() => import('./components/journal/JournalSharePage'));
 const RefundPolicyPage = lazy(loadRefundPolicy);
+// Public landing page and sample-data demo. Own chunks, no Firestore.
+const LandingPage = lazy(() => import('./components/landing/LandingPage'));
+const DemoPage = lazy(() => import('./components/landing/DemoPage'));
 const AccessibilityStatement = lazy(loadAccessibility);
 const WalletDetailPage = lazy(loadWalletDetailPage);
 const MarketDetailPage = lazy(loadMarketDetailPage);
@@ -127,6 +130,9 @@ function MainApp() {
               {/* Login stays outside MotionShell and the Firestore providers.
                   Those chunks download when a visitor leaves this page. */}
               <Route path="/login" element={<LoginPage />} />
+              {/* Public: logged-out visitors to "/" land on /welcome. */}
+              <Route path="/welcome" element={<LandingPage />} />
+              <Route path="/demo" element={<DemoPage />} />
               <Route element={<MotionShell />}>
               {/* Public coupon share landing — accessible without auth so a
                   shared link works for logged-out friends; redeeming itself
@@ -172,7 +178,7 @@ function MainApp() {
                 <Route path="market" element={<MarketOverview />} />
                 {/* Whales live in their own tab of Market Overview; keep the old
                     path so links/bookmarks land on that tab. */}
-                <Route path="whales" element={<Navigate to="/market?tab=whales" replace />} />
+                <Route path="whales" element={<Navigate to="/market?tab=money" replace />} />
                 {/* Polymarket is a tab of the Market page (locked teaser for
                     non-premium there); its detail pages keep their own routes
                     with their own boundary, since they stream live third-party data. */}

@@ -59,12 +59,15 @@ describe('computeMistakeStats', () => {
     expect(computeMistakeStats(undefined)).toEqual([]);
   });
 
-  it('ignores a non-array mistakes field', () => {
+  it('counts a string mistakes field and ignores null or a non-list', () => {
     expect(computeMistakeStats([
-      closed({ mistakes: 'fomo_entry', netPnl: -20, result: 'loss' }),
+      closed({ mistakes: 'fomo_entry, fomo_entry', netPnl: -20, result: 'loss' }),
       closed({ mistakes: { key: 'moved_sl' }, netPnl: -20, result: 'loss' }),
       closed({ mistakes: null }),
-    ])).toEqual([]);
+      closed({}),
+    ])).toEqual([
+      { id: 'fomo_entry', label: 'כניסה מפומו', count: 1, wins: 0, losses: 1, winRate: 0, pnl: -20 },
+    ]);
   });
 
   it('leaves open trades out and labels an unknown id as itself', () => {
@@ -91,9 +94,12 @@ describe('computeMistakeStats', () => {
     });
   });
 
-  it('matches a mistake id only when the field is a list', () => {
+  it('matches a mistake id on an array or a string', () => {
     expect(tradeHasMistake(closed({ mistakes: [' early_exit '] }), 'early_exit')).toBe(true);
-    expect(tradeHasMistake(closed({ mistakes: 'early_exit' }), 'early_exit')).toBe(false);
+    expect(tradeHasMistake(closed({ mistakes: 'early_exit' }), 'early_exit')).toBe(true);
+    expect(tradeHasMistake(closed({ mistakes: 'early_exit, moved_sl' }), 'moved_sl')).toBe(true);
+    expect(tradeHasMistake(closed({ mistakes: null }), 'early_exit')).toBe(false);
+    expect(tradeHasMistake(closed({}), 'early_exit')).toBe(false);
     expect(tradeHasMistake(closed({ mistakes: ['moved_sl'] }), 'early_exit')).toBe(false);
   });
 });

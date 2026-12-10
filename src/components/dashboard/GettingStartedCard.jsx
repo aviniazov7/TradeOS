@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { m } from 'framer-motion';
-import { Rocket, CheckCircle2, ChevronLeft, X, BookOpen, Link2, Wallet, Sunrise, FlaskConical } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, X, BookOpen, Link2, Wallet, Sunrise, FlaskConical } from 'lucide-react';
 import Card from '../shared/Card';
 import { useAuth } from '../../contexts/AuthContext';
 import { useDemoMode } from '../../hooks/useDemoMode';
@@ -64,7 +64,7 @@ export default function GettingStartedCard({ trades, journals, morningCount }) {
     balance: {
       icon: Wallet,
       label: 'הגדר יתרת פתיחה',
-      desc: 'בהגדרות היומן — כך האחוזים והדראודאון מדויקים',
+      desc: 'בהגדרות היומן: כך האחוזים והירידה המקסימלית מדויקים',
       go: () => navigate('/journal?settings=1'),
     },
     mind: {
@@ -94,12 +94,9 @@ export default function GettingStartedCard({ trades, journals, morningCount }) {
       <Card className="mb-4 p-4">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-accent-primary/12 flex items-center justify-center shrink-0">
-              <Rocket className="w-5 h-5 text-accent-primary" />
-            </div>
             <div>
               <h2 className="text-sm font-bold text-text-primary leading-tight">צעדים ראשונים</h2>
-              <p className="text-[11px] text-text-muted">{doneCount}/{steps.length} הושלמו — עוד קצת והדשבורד מתעורר</p>
+              <p className="text-[11px] text-text-muted">{doneCount}/{steps.length} הושלמו. עוד קצת והדשבורד מתעורר</p>
             </div>
           </div>
           <button

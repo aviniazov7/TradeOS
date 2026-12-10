@@ -1,9 +1,8 @@
 import { useMemo } from 'react';
-import { Target, ShieldAlert } from 'lucide-react';
+import { ShieldAlert } from 'lucide-react';
 import { computeRStats } from '../../utils/journalAnalytics';
 import { formatCurrency } from '../../utils/formatters';
 import { formatRText } from '../../utils/signedNumbers';
-import Card from '../shared/Card';
 import StatTile from '../shared/StatTile';
 
 const fmtR = (v, digits = 2) => (v === null || v === undefined ? '—' : (formatRText(v, digits) || '—'));
@@ -18,14 +17,12 @@ export default function JournalRCard({ trades }) {
   const maxCount = Math.max(1, ...r.buckets.map((b) => b.count));
 
   return (
-    <Card className="relative overflow-hidden p-4 md:p-5 mb-4 md:mb-6">
-      <div className="absolute inset-0 pointer-events-none"
-        style={{ background: 'radial-gradient(70% 120% at 100% 0%, rgba(37,99,235,0.10) 0%, transparent 60%)' }} />
+    <div className="relative overflow-hidden bg-bg-secondary border border-border-primary rounded-2xl p-4 md:p-5 mb-4">
 
       <div className="relative flex flex-wrap items-start justify-between gap-2 mb-4">
         <div>
-          <h3 className="text-sm font-semibold text-text-primary inline-flex items-center gap-1.5">
-            <Target className="w-4 h-4 text-accent-primary" />ניתוח לפי R
+          <h3 className="text-sm font-semibold text-text-primary">
+            ניתוח לפי R
           </h3>
           <p className="text-[11px] text-text-muted mt-0.5">כמה פעמים הסיכון הרווחת או הפסדת בכל עסקה</p>
         </div>
@@ -42,7 +39,7 @@ export default function JournalRCard({ trades }) {
         <div className="relative grid grid-cols-1 lg:grid-cols-5 gap-4">
           <div className="lg:col-span-2 grid grid-cols-2 gap-2 content-start">
             <StatTile inset label="תוחלת לעסקה" value={fmtR(r.expectancyR)} tone={rTone(r.expectancyR)}
-              title="הממוצע של R לכל עסקה — מעל 0 אומר שהשיטה מרוויחה לאורך זמן" />
+              title="הממוצע של R לכל עסקה, מעל 0 אומר שהשיטה מרוויחה לאורך זמן" />
             <StatTile inset label="סה״כ R בתקופה" value={fmtR(r.totalR, 1)} tone={rTone(r.totalR)} />
             <StatTile inset label="רווח ממוצע" value={fmtR(r.avgWinR)} tone={rTone(r.avgWinR)} />
             <StatTile inset label="הפסד ממוצע" value={fmtR(r.avgLossR)} tone={rTone(r.avgLossR)}
@@ -78,12 +75,12 @@ export default function JournalRCard({ trades }) {
           <ShieldAlert className="w-4 h-4 text-breakeven shrink-0 mt-0.5" />
           <p className="text-[12px] text-text-secondary leading-relaxed">
             <span className="font-semibold text-text-primary">{r.noStop.count} עסקאות בלי סטופ</span>
-            {' '}— סה״כ{' '}
+            {', '}סה״כ{' '}
             <span className={`num-mono font-semibold ${r.noStop.pnl >= 0 ? 'text-profit' : 'text-loss'}`} dir="ltr">{formatCurrency(r.noStop.pnl)}</span>.
             {' '}בלי סטופ הסיכון לא מוגדר, ועסקה אחת רעה יכולה למחוק שבועות של רווח.
           </p>
         </div>
       )}
-    </Card>
+    </div>
   );
 }

@@ -55,6 +55,23 @@ function isPrivateWorkerRequest(request) {
 }
 // END isPrivateWorkerRequest
 
+// Images, fonts, stylesheets and media from other sites go straight to the
+// browser. A respondWith() fetch from this worker is checked against the
+// worker's own connect-src, not the page's img-src / font-src / style-src, so
+// once the CSP is enforced a news thumbnail or coin logo from an unlisted
+// host would be blocked. Cross-origin no-cors responses are opaque and were
+// never cached here anyway (response.ok is false), so nothing is lost.
+const PASSTHROUGH_DESTINATIONS = ['image', 'font', 'style', 'video', 'audio', 'track'];
+function isCrossOriginAsset(request, scopeOrigin) {
+  if (!PASSTHROUGH_DESTINATIONS.includes(request.destination)) return false;
+  try {
+    return new URL(request.url).origin !== scopeOrigin;
+  } catch {
+    return false;
+  }
+}
+// END isCrossOriginAsset
+
 // Hashed build output is immutable. Everything else (the shell, sw.js, and
 // /logos) must skip the HTTP cache: Firebase keeps images for 7 days, and a
 // logo URL that once 200'd as index.html stayed that way until the filename
@@ -211,6 +228,8 @@ self.addEventListener('fetch', (event) => {
   // Do not respondWith: the browser performs the request and the worker
   // never cache.put's an authenticated body.
   if (isPrivateWorkerRequest(event.request)) return;
+  // Cross-origin images, fonts, styles and media: let the page's CSP decide.
+  if (isCrossOriginAsset(event.request, self.location.origin)) return;
   // Shell refetch: do not respondWith. Handling it as a document recurses
   // back into this worker and pins the visit to the cached shell.
   if (isShellRefetch(event.request)) return;

@@ -312,6 +312,36 @@ describe('planExpiresMs — premium expiry normalization', () => {
 });
 
 describe('computeTradeFields — the canonical trade P&L (journal + auto-close)', () => {
+  it('an open trade has no result yet, even with entry fees', () => {
+    const r = computeTradeFields({ direction: 'long', entryPrice: 100, exitPrice: 0, quantity: 2, fees: 1.5, status: 'open', pair: 'BTCUSDT' });
+    expect(r.result).toBeNull();
+  });
+  it('an open CFD (Vantage XAUUSD) trade has no result and no P&L', () => {
+    const r = computeTradeFields({
+      direction: 'short', entryPrice: 2650, exitPrice: 0, quantity: 0.1, fees: 0, status: 'open',
+      assetClass: 'futures_cme', pair: 'XAUUSD', exits: null,
+      contract: { symbol: 'XAUUSD', pointValue: 100, tickSize: 0.01, contracts: 0.1, kind: 'cfd' },
+    });
+    expect(r.result).toBeNull();
+    expect(r.pnl).toBe(0);
+    expect(isClosedTrade({ status: 'open', ...r })).toBe(false);
+  });
+  it('a partial (TP1 taken) trade still gets a result from its executed exits', () => {
+    const r = computeTradeFields({
+      direction: 'long', entryPrice: 100, quantity: 2, fees: 0, status: 'partial',
+      exits: [{ price: 110, percent: 50 }],
+    });
+    expect(r.result).toBe('win');
+  });
+  it('a closed CFD trade is classified as before', () => {
+    const r = computeTradeFields({
+      direction: 'long', entryPrice: 2650, exitPrice: 2660, quantity: 0.1, fees: 0, status: 'closed',
+      assetClass: 'futures_cme', pair: 'XAUUSD',
+      contract: { symbol: 'XAUUSD', pointValue: 100, tickSize: 0.01, contracts: 0.1, kind: 'cfd' },
+    });
+    expect(r.pnl).toBeCloseTo(100);
+    expect(r.result).toBe('win');
+  });
   it('simple long close: gross pnl, net after fees, result classified off NET', () => {
     const r = computeTradeFields({ direction: 'long', entryPrice: 100, exitPrice: 110, quantity: 2, fees: 5, status: 'closed' });
     expect(r.pnl).toBe(20);      // (110-100) * 2

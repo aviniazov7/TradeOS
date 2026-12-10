@@ -111,7 +111,7 @@ u + .body .gm-d{background:#000;mix-blend-mode:difference}
             </td>
             <td style="padding-right:12px;text-align:right;vertical-align:middle">
               <div style="font-size:18px;font-weight:bold;color:${TEXT};line-height:1.2" dir="ltr">${txt('TradeOS')}</div>
-              <div style="font-size:12px;color:${MUTED};line-height:1.4;margin-top:2px">${txt('מערכת ההפעלה למסחר')}</div>
+              <div style="font-size:12px;color:${MUTED};line-height:1.4;margin-top:2px">${txt('יומן מסחר')}</div>
             </td>
           </tr></table>
         </td></tr>

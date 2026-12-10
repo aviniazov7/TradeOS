@@ -92,6 +92,13 @@ describe('MCP streamable HTTP', () => {
     }
     expect(tools.result.tools.find((tool) => tool.name === 'add_trade').inputSchema.properties.custom.type).toBe('object');
     expect(tools.result.tools.find((tool) => tool.name === 'update_trade').inputSchema.properties.custom.type).toBe('object');
+    expect(tools.result.tools.find((tool) => tool.name === 'add_trade').inputSchema.properties.mistakes.type).toEqual(['string', 'array', 'null']);
+    expect(tools.result.tools.find((tool) => tool.name === 'update_trade').inputSchema.properties.mistakes.type).toEqual(['string', 'array', 'null']);
+    for (const name of ['add_trade', 'update_trade']) {
+      const props = tools.result.tools.find((tool) => tool.name === name).inputSchema.properties;
+      expect(props.trigger).toMatchObject({ type: ['string', 'null'], maxLength: 80 });
+      expect(props.setups).toBeUndefined();
+    }
     expect(tools.result.tools.find((tool) => tool.name === 'list_journals').inputSchema.properties.type.enum).toEqual(['live', 'backtest']);
     expect(tools.result.tools.find((tool) => tool.name === 'list_trades').inputSchema.properties.type.enum).toEqual(['live', 'backtest']);
     expect(opened.result.instructions).toContain('backtest');
@@ -151,11 +158,82 @@ describe('MCP streamable HTTP', () => {
     expect(badCustom.result.isError).toBe(true);
     expect(badCustom.result.content[0].text).toMatch(/custom\.f9/);
 
+    const withMistakes = await rpc(await mcp(db, {
+      method: 'tools/call',
+      params: { name: 'add_trade', arguments: { ...tradeArgs, mistakes: 'early_exit, moved_sl' } },
+    }));
+    expect(withMistakes.result.isError).toBe(false);
+    expect(withMistakes.result.structuredContent.trade.mistakes).toEqual(['early_exit', 'moved_sl']);
+    const mistakeId = withMistakes.result.structuredContent.id;
+    const replaced = await rpc(await mcp(db, {
+      method: 'tools/call',
+      params: { name: 'update_trade', arguments: { id: mistakeId, mistakes: ['fomo_entry'] } },
+    }));
+    expect(replaced.result.isError).toBe(false);
+    expect(replaced.result.structuredContent.trade.mistakes).toEqual(['fomo_entry']);
+    const clearedMistakes = await rpc(await mcp(db, {
+      method: 'tools/call',
+      params: { name: 'update_trade', arguments: { id: mistakeId, mistakes: null } },
+    }));
+    expect(clearedMistakes.result.structuredContent.trade.mistakes).toEqual([]);
+
     const invalid = await mcp(db, { method: 'tools/call', params: { name: 'add_trade', arguments: { journalId: 'j1' } } });
     expect(invalid.status).toBe(200);
     const failed = await rpc(invalid);
     expect(failed.result.isError).toBe(true);
     expect(failed.result.content[0].text).toMatch(/entryPrice/);
+  });
+
+  it('stores, replaces, and clears the entry trigger like the trade form', async () => {
+    const db = memoryDb();
+    db.put('users/user1/journals/j1', { initialBalance: { doubleValue: 1000 } });
+    const created = await rpc(await mcp(db, {
+      method: 'tools/call',
+      params: { name: 'add_trade', arguments: { ...tradeArgs, trigger: '  LPS ' } },
+    }));
+    expect(created.result.isError).toBe(false);
+    expect(created.result.structuredContent.trade.trigger).toBe('LPS');
+    const id = created.result.structuredContent.id;
+
+    const custom = await rpc(await mcp(db, {
+      method: 'tools/call',
+      params: { name: 'update_trade', arguments: { id, trigger: 'Retest of the range high' } },
+    }));
+    expect(custom.result.isError).toBe(false);
+    expect(custom.result.structuredContent.trade.trigger).toBe('Retest of the range high');
+
+    const untouched = await rpc(await mcp(db, {
+      method: 'tools/call',
+      params: { name: 'update_trade', arguments: { id, notes: 'note only' } },
+    }));
+    expect(untouched.result.structuredContent.trade.trigger).toBe('Retest of the range high');
+
+    const grouped = await rpc(await mcp(db, {
+      method: 'tools/call',
+      params: { name: 'get_stats', arguments: { journalId: 'j1', groupBy: 'setup' } },
+    }));
+    expect(grouped.result.isError).toBe(false);
+    expect(grouped.result.structuredContent.groups.map((g) => g.key)).toContain('Retest of the range high');
+
+    const tooLong = await rpc(await mcp(db, {
+      method: 'tools/call',
+      params: { name: 'update_trade', arguments: { id, trigger: 'x'.repeat(81) } },
+    }));
+    expect(tooLong.result.isError).toBe(true);
+    expect(tooLong.result.content[0].text).toMatch(/trigger/);
+
+    const cleared = await rpc(await mcp(db, {
+      method: 'tools/call',
+      params: { name: 'update_trade', arguments: { id, trigger: null } },
+    }));
+    expect(cleared.result.isError).toBe(false);
+    expect(cleared.result.structuredContent.trade.trigger ?? null).toBeNull();
+
+    const notText = await rpc(await mcp(db, {
+      method: 'tools/call',
+      params: { name: 'add_trade', arguments: { ...tradeArgs, trigger: 5 } },
+    }));
+    expect(notText.result.isError).toBe(true);
   });
 
   it('updates a trade through update_trade and rejects a derived field', async () => {

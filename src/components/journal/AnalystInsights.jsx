@@ -4,7 +4,8 @@ import { formatCurrency } from '../../utils/formatters';
 import { useAuth } from '../../contexts/AuthContext';
 import { useJournalContext } from '../../contexts/JournalContext';
 import { useLinkedExchangeBalance } from '../../hooks/useLinkedExchangeBalance';
-import { getUserCollectionDocs } from '../../services/firestoreService';
+import { getUserCollectionDocs, getUserSetting } from '../../services/firestoreService';
+import { MORNING_ROUTINE_SETTING, normalizeRoutineDoc } from '../../utils/morningRoutine';
 import { superviseRisk } from '../../utils/riskSupervisor';
 import { auditPlan } from '../../utils/planAudit';
 import { buildPsychologyStats } from '../../utils/coachPsychology';
@@ -51,16 +52,13 @@ function FindingRows({ rows }) {
   );
 }
 
-// icon comes in lowercase and is aliased in the body: eslint's jsx-uses-vars
-// does not see a capitalised destructured PROP as used, and this file must not
-// add a new lint error.
+// Titles carry no icon (Apple style). `icon` is still accepted from callers.
+// eslint-disable-next-line no-unused-vars
 function Section({ icon, title, sub, children }) {
-  const Icon = icon;
   return (
     <div>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mb-2.5">
-        <h3 className="flex items-center gap-2 text-sm font-bold text-text-primary">
-          {Icon && <Icon className="w-4 h-4 text-accent-hover shrink-0" />}
+        <h3 className="text-sm font-bold text-text-primary">
           {title}
         </h3>
         {sub && <span className="text-xs text-text-muted">{sub}</span>}
@@ -91,9 +89,17 @@ export default function AnalystInsights({ trades }) {
       getUserCollectionDocs(user.uid, 'tradingPlans'),
       getUserCollectionDocs(user.uid, 'morningJournals'),
       getUserCollectionDocs(user.uid, 'eveningJournals'),
+      getUserSetting(user.uid, MORNING_ROUTINE_SETTING),
     ])
-      .then(([plans, morning, evening]) => {
-        if (!cancelled) setSide({ plan: pickActivePlan(plans), journals: { morning, evening }, error: '' });
+      .then(([plans, morning, evening, routine]) => {
+        if (!cancelled) {
+          setSide({
+            plan: pickActivePlan(plans),
+            journals: { morning, evening },
+            routineItems: normalizeRoutineDoc(routine).items,
+            error: '',
+          });
+        }
       })
       .catch(() => {
         // Say what failed. Rendering "you have no plan" after a failed read
@@ -105,6 +111,7 @@ export default function AnalystInsights({ trades }) {
 
   const plan = side?.plan ?? null;
   const journals = side?.journals ?? null;
+  const routineItems = side?.routineItems;
   const loadError = side?.error || '';
   const loading = side === undefined;
   // A daily-loss cap is a percentage of what the trader HAS, not of what they
@@ -120,8 +127,8 @@ export default function AnalystInsights({ trades }) {
   const risk = useMemo(() => superviseRisk(trades, plan, { accountBalance }), [trades, plan, accountBalance]);
   const audit = useMemo(() => (plan ? auditPlan(plan, trades, { accountBalance }) : null), [plan, trades, accountBalance]);
   const psych = useMemo(
-    () => (journals ? buildPsychologyStats(trades, journals.morning, journals.evening) : null),
-    [journals, trades],
+    () => (journals ? buildPsychologyStats(trades, journals.morning, journals.evening, routineItems) : null),
+    [journals, trades, routineItems],
   );
 
   // Both sources measure dollars actually moved, so they rank on the same scale —
@@ -147,11 +154,11 @@ export default function AnalystInsights({ trades }) {
   const gaps = useMemo(() => {
     if (loading || loadError) return [];
     const rows = [...(audit?.notMeasurable || [])];
-    if (!plan) rows.push({ rule: 'תוכנית מסחר', reason: 'אין תוכנית פעילה — אין מול מה להשוות את העסקאות' });
+    if (!plan) rows.push({ rule: 'תוכנית מסחר', reason: 'אין תוכנית פעילה, אין מול מה להשוות את העסקאות' });
     if (!accountBalance) {
       rows.push({
         rule: 'יתרת החשבון',
-        reason: 'חבר את היומן לבורסה, או הזן יתרה התחלתית בהגדרות היומן — בלי אחד מהם אי אפשר לתרגם אחוזי סיכון לדולרים',
+        reason: 'חבר את היומן לבורסה, או הזן יתרה התחלתית בהגדרות היומן, בלי אחד מהם אי אפשר לתרגם אחוזי סיכון לדולרים',
       });
     }
     if (!psych) rows.push({ rule: 'יומן בוקר בימי מסחר', reason: 'בלי הצלבה של יומן ועסקאות אי אפשר למדוד את השפעת מצב הראש' });
@@ -170,7 +177,7 @@ export default function AnalystInsights({ trades }) {
         sub={balanceIsLive ? 'עכשיו · מול היתרה החיה בבורסה' : 'מצב הפוזיציות הפתוחות עכשיו'}
       >
         {loadError
-          ? <p className="text-[13px] text-text-secondary bg-bg-tertiary border border-border-primary rounded-2xl p-4">{loadError} רענן כדי לנסות שוב — עד אז אין כאן תשובה, לא &quot;הכול תקין&quot;.</p>
+          ? <p className="text-[13px] text-text-secondary bg-bg-tertiary border border-border-primary rounded-2xl p-4">{loadError} רענן כדי לנסות שוב. עד אז אין כאן תשובה, לא &quot;הכול תקין&quot;.</p>
           : <RiskSupervisor risk={risk} />}
       </Section>
 
@@ -212,7 +219,7 @@ export default function AnalystInsights({ trades }) {
             <ul className="px-4 pb-3 space-y-1.5">
               {gaps.map((g) => (
                 <li key={`${g.rule}-${g.reason}`} className="text-xs text-text-muted leading-relaxed">
-                  <span className="text-text-secondary font-semibold">{g.rule}</span> — {g.reason}
+                  <span className="text-text-secondary font-semibold">{g.rule}</span>: {g.reason}
                 </li>
               ))}
             </ul>

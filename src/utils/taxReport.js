@@ -252,10 +252,10 @@ export const CSV_HEADERS = ['תאריך סגירה', 'נכס', 'כיוון', 'ר
 export function taxCsvRows(report) {
   const rows = report.rows.map((r) => {
     const notes = [];
-    if (r.currency === 'ILS') notes.push('עסקה בשקלים (בורסת ת״א) — ללא המרה');
-    if (r.missingRate) notes.push('חסר שער — לא נכלל בסיכום');
+    if (r.currency === 'ILS') notes.push('עסקה בשקלים (בורסת ת״א): ללא המרה');
+    if (r.missingRate) notes.push('חסר שער: לא נכלל בסיכום');
     else if (r.currency === 'USD' && r.rateDay && r.rateDay !== r.day) notes.push(`שער מיום ${ddmmyyyy(r.rateDay)}`);
-    if (r.fallback && r.currency === 'USD') notes.push('שער חלופי (Yahoo) — לא שער יציג');
+    if (r.fallback && r.currency === 'USD') notes.push('שער חלופי (Yahoo): לא שער יציג');
     return [
       ddmmyyyy(r.day),
       r.symbol,

@@ -91,6 +91,23 @@ describe('prepareApiTrade', () => {
     expect(kept.trade.custom).toEqual({ f1: 'אסיה', f2: 2 });
   });
 
+  it('stores mistakes as an array from a string, a comma-separated string, an array, or null', () => {
+    expect(prepareApiTrade({ ...base, mistakes: 'early_exit' }).trade.mistakes).toEqual(['early_exit']);
+    expect(prepareApiTrade({ ...base, mistakes: ' early_exit, moved_sl\nearly_exit ' }).trade.mistakes).toEqual([
+      'early_exit',
+      'moved_sl',
+    ]);
+    expect(prepareApiTrade({ ...base, mistakes: [' moved_sl ', 'fomo_entry', 'moved_sl'] }).trade.mistakes).toEqual([
+      'moved_sl',
+      'fomo_entry',
+    ]);
+    expect(prepareApiTrade({ ...base, mistakes: null }).trade.mistakes).toEqual([]);
+    expect(prepareApiTrade({ ...base, mistakes: '' }).trade.mistakes).toEqual([]);
+    expect(prepareApiTrade(base).trade.mistakes).toBeUndefined();
+    expect(prepareApiTrade({ ...base, mistakes: { key: 'moved_sl' } }).error).toMatch(/mistakes/);
+    expect(prepareApiTrade({ ...base, mistakes: ['early_exit', 1] }).error).toMatch(/string/);
+  });
+
   it('ignores pnlFromExchange from a public API client', () => {
     const out = prepareApiTrade({ ...base, exitPrice: 110, pnlFromExchange: -999 });
     expect(out.ok).toBe(true);

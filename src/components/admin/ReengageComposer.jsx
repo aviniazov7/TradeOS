@@ -144,7 +144,7 @@ export default function ReengageComposer({ recipients, onSent }) {
           if (n > 0) anySent = true;
           lines.push(n > 0
             ? `התראה לטלפון נשלחה ל-${n === 1 ? 'משתמש אחד' : `${n} משתמשים`}`
-            : single ? 'התראה לטלפון לא נשלחה — המשתמש לא אישר התראות' : 'התראה לטלפון לא נשלחה — אף אחד מהנמענים לא אישר התראות');
+            : single ? 'התראה לטלפון לא נשלחה, המשתמש לא אישר התראות' : 'התראה לטלפון לא נשלחה, אף אחד מהנמענים לא אישר התראות');
         } catch (e) { failed = true; lines.push(`ההתראה לא נשלחה: ${e.message}`); }
       }
       const mailTargets = targets.filter((t) => t.email && t.marketing);
@@ -249,7 +249,7 @@ export default function ReengageComposer({ recipients, onSent }) {
               <span className="w-8 h-8 rounded-lg bg-[#111111] border border-[#333] text-white text-sm font-bold grid place-items-center">T</span>
               <span>
                 <span className="block text-sm font-bold text-[#f0f0f0]" dir="ltr">TradeOS</span>
-                <span className="block text-[10px] text-[#a0a0a0]">מערכת ההפעלה למסחר</span>
+                <span className="block text-[10px] text-[#a0a0a0]">יומן מסחר</span>
               </span>
             </div>
             <div className="text-lg font-bold text-[#f0f0f0]">{(title || '—').replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').trim() || '—'}</div>
@@ -266,7 +266,7 @@ export default function ReengageComposer({ recipients, onSent }) {
       <div className="flex gap-2">
         <button type="button" onClick={sendTest} disabled={!ready || !!sending}
           className="h-10 px-3 inline-flex items-center gap-1.5 rounded-lg border border-border-primary text-xs font-semibold text-text-secondary hover:bg-bg-tertiary transition-colors cursor-pointer disabled:opacity-40"
-          title="שולח קודם רק אליך — לבדוק איך זה נראה">
+          title="שולח קודם רק אליך, לבדוק איך זה נראה">
           {sending === 'test' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FlaskConical className="w-4 h-4" />}
           בדיקה אליי
         </button>

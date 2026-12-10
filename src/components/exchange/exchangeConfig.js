@@ -17,16 +17,16 @@ export function connectMode(exchange) {
 export function connectionGuideNotes(exchange) {
   if (!exchange) return [];
   if (exchange.authType === 'address') {
-    return ['הדבק כתובת ארנק ציבורית בלבד — לעולם לא מפתח פרטי או Seed.'];
+    return ['הדבק כתובת ארנק ציבורית בלבד, לעולם לא מפתח פרטי או Seed.'];
   }
   if (exchange.canSync === false) {
     return [
       'Binance לא מסנכרן עסקאות דרך API.',
-      'מייבאים קובץ CSV מהיסטוריית החוזים — בלי מפתח.',
+      'מייבאים קובץ CSV מהיסטוריית החוזים, בלי מפתח.',
     ];
   }
   const notes = [
-    'צור מפתח Read-Only בלבד — בלי הרשאות מסחר או משיכה.',
+    'צור מפתח Read-Only בלבד, בלי הרשאות מסחר או משיכה.',
     'בלי הגבלת IP. TradeOS מתחבר מכתובות משתנות.',
   ];
   if (exchange.keyLifetimeDays) {
@@ -137,7 +137,7 @@ export const EXCHANGES = [
     steps: [
       { text: 'פתח את Hyperliquid → Portfolio', n: '1' },
       { text: 'העתק את כתובת הארנק הראשי (0x…) מהפינה העליונה', n: '2' },
-      { text: 'לא צריך מפתח API ולא חתימה — הנתונים ציבוריים', n: '3', ok: true },
+      { text: 'לא צריך מפתח API ולא חתימה, הנתונים ציבוריים', n: '3', ok: true },
       { text: 'אל תזין מפתח פרטי או Seed Phrase לעולם', n: '!', warn: true },
       { text: 'ארנק משנה / Agent Wallet? השתמש בכתובת החשבון הראשי', n: '4' },
     ],
@@ -150,7 +150,7 @@ export const EXCHANGES = [
     steps: [
       { text: 'Binance → Futures → Order History', n: '1' },
       { text: 'Export → הורד את קובץ ה-CSV', n: '2' },
-      { text: 'ייבא את הקובץ כאן — העסקאות נכנסות ליומן', n: '3', ok: true },
+      { text: 'ייבא את הקובץ כאן, העסקאות נכנסות ליומן', n: '3', ok: true },
       { text: 'אין סנכרון API. מפתח קריאה לא מושך עסקאות', n: '!', warn: true },
     ],
   },

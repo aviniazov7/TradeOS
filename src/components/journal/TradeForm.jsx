@@ -14,8 +14,9 @@ import NumberStepper from '../shared/NumberStepper';
 import TimeframeSelector from '../shared/TimeframeSelector';
 import StrategySelector from '../shared/StrategySelector';
 import MultiSelector from '../shared/MultiSelector';
-import { MISTAKE_LABELS, TAG_LABELS, SESSIONS, getContractSpec, instrumentMenuOptions, DEFAULT_LEVERAGE } from '../../utils/constants';
-import { SETUP_LABELS, tradeSetups } from '../../utils/setupStats';
+import { MISTAKE_LABELS, TAG_LABELS, SESSIONS, getContractSpec, instrumentMenuOptions, DEFAULT_LEVERAGE, TRIGGER_LABELS } from '../../utils/constants';
+import { tradeSetups } from '../../utils/setupStats';
+import { asList, asStringList } from '../../utils/tradeLists';
 import { MAX_TRADE_CHART_LINKS, chartLinksForEditor, chartLinksToSave } from '../../utils/tradingViewLink';
 import { useUserStrategies } from '../../hooks/useUserStrategies';
 import { useUserTimeframes } from '../../hooks/useUserTimeframes';
@@ -32,7 +33,7 @@ import {
   buildChecklistRows, checklistAdherence, loadLastTradeChoices, saveLastTradeChoices,
   triggerFitsStrategy, triggersForStrategy, freshTradeChoices,
   parseInstrumentSize, defaultInstrumentChoice,
-  canMoveStopToBreakeven, breakevenStopValue, closeDateWithoutExitPrice,
+  canMoveStopToBreakeven, breakevenStopValue, closeDateWithoutExitPrice, dropAutoCloseDate,
   riskBudgetCheck, riskToStop, riskSizedNotional, stopDistancePct, rMultiple, plannedRewardRisk,
 } from '../../utils/tradeFormHelpers';
 import { calculatePnLPercent, calculateRR, calculateNetPnL, calculatePartialPnL, calculateWeightedExitPrice, calculateFuturesContractsPnL, calculateFuturesNotional, initialStopLoss, isStopOnRiskSide, isClosedTrade, safePnl, tradeShownPercent } from '../../utils/calculations';
@@ -263,11 +264,24 @@ function TradeForm({
   const { allTimeframes, addTimeframe, removeTimeframe } = useUserTimeframes();
   const { allTriggers, addTrigger, removeTrigger } = useUserTriggers();
   const { allTags, addTag, removeTag } = useUserTags();
-  const { allSetups, addSetup, removeSetup } = useUserSetups();
+  // Custom names the trader added on the old setup list. Presets now live on
+  // the trigger list, so only the extras are merged in.
+  const { customSetups = [] } = useUserSetups();
   const { allMistakes, addMistake, removeMistake } = useUserMistakes();
   const { plans } = useTradingPlans();
   const { activeJournal, activeJournalId } = useJournalContext();
   const [form, setForm] = useState(defaultForm);
+  const triggerChoices = useMemo(() => {
+    const merged = [];
+    const seen = new Set();
+    for (const name of [...(allTriggers || []), ...(customSetups || [])]) {
+      const trimmed = String(name || '').trim();
+      if (!trimmed || seen.has(trimmed)) continue;
+      seen.add(trimmed);
+      merged.push(trimmed);
+    }
+    return triggersForStrategy(form.strategy, merged, form.trigger);
+  }, [allTriggers, customSetups, form.strategy, form.trigger]);
   const [saving, setSaving] = useState(false);
   // Fees follow the journal's commission preset until the user types a fee.
   // New trades start in auto mode; an existing trade keeps its stored fees
@@ -375,7 +389,7 @@ function TradeForm({
       // carry a contract count so the editor shows contracts, not percent.
       const isFuturesTrade = trade.assetClass === 'futures_cme';
       const totalQty = parseFloat(trade.quantity) > 0 ? parseFloat(trade.quantity) : storedQty;
-      const fromExits = (trade.exits || []).map(e => {
+      const fromExits = asList(trade.exits).map(e => {
         const date = parseDate(e.date);
         return {
           price: String(e.price),
@@ -392,7 +406,7 @@ function TradeForm({
           kind: e.kind === 'stop' || e.kind === 'price' ? e.kind : '',
         };
       });
-      const fromTps = (trade.tps || []).map(p => ({ price: String(p), percent: '', contracts: '', quantity: '', date: null, dateEdited: false, kind: '' }));
+      const fromTps = asList(trade.tps).map(p => ({ price: String(p), percent: '', contracts: '', quantity: '', date: null, dateEdited: false, kind: '' }));
       let loadedAdditionalExits = fromExits.length || fromTps.length
         ? [...fromExits, ...fromTps]
         : parseFloat(trade.exitPrice) > 0
@@ -473,9 +487,9 @@ function TradeForm({
         // Trim float noise (e.g. an exchange-summed 5.07900000003) so the
         // input shows a clean 5.079 instead of a 12-digit number.
         fees: Number.isFinite(+trade.fees) && trade.fees !== '' ? +(+trade.fees).toPrecision(10) : '',
-        tags: trade.tags ?? [],
+        tags: asStringList(trade.tags),
         setups: tradeSetups(trade),
-        mistakes: trade.mistakes ?? [],
+        mistakes: asStringList(trade.mistakes),
         custom: customFormState(trade.custom, customFieldsRef.current),
         chartLinks: chartLinksForEditor(trade),
         entryDate: parseDate(trade.entryDate),
@@ -764,7 +778,7 @@ function TradeForm({
   // Scale-in aggregate: size-weighted average entry + total size. With no
   // scale-ins it is exactly the first fill, so single-entry trades are
   // computed and stored precisely as before.
-  const validScaleIns = useMemo(() => form.scaleIns
+  const validScaleIns = useMemo(() => asList(form.scaleIns)
     .map((a) => ({
       price: parseFloat(a.price),
       quantity: isFutures ? parseInstrumentSize(a.size, contractSpec) : (parseFloat(a.size) || 0),
@@ -784,10 +798,8 @@ function TradeForm({
     : (hasScaleIns ? fillsAgg.notional : effectivePositionSize);
   const sizeUnitLabel = isCfd ? 'לוטים' : isFutures ? 'חוזים' : isStocks ? 'מניות' : 'יח׳';
   const sizeDigits = isCfd ? 4 : isFutures ? 0 : 6;
-  const journalBroker = String(activeJournal?.exchange || '').trim().toLowerCase();
-  // A Vantage (or any CFD) ticket is a closed gold/index trade: exit is part
-  // of the short form. CME futures can still be saved open.
-  const exitRequired = isFutures && (isCfd || journalBroker === 'vantage');
+  // Exit price and close date are optional for every instrument, Vantage and
+  // other CFDs included: an empty exit saves the trade as open.
 
   // Calculated margin
   const calculatedMargin = useMemo(() => {
@@ -857,7 +869,7 @@ function TradeForm({
   // untouched used to flip it to 'open' and recompute its P&L to 0. While the
   // user hasn't recorded any exit, it stays closed with its stored P&L.
   const keepsImportedClose = !!trade && isClosedTrade(trade)
-    && !(trade.exits?.length) && !(parseFloat(trade.exitPrice) > 0)
+    && !asList(trade.exits).length && !(parseFloat(trade.exitPrice) > 0)
     && additionalExitsPercent === 0;
 
   const currentStatus = useMemo(() => {
@@ -1039,7 +1051,7 @@ function TradeForm({
   const riskHasContent = (parseFloat(form.stopLoss) > 0) || feesNum > 0 || form.scaleIns.length > 0;
   const riskOpen = riskOpenState ?? (!!trade && riskHasContent);
   const exitsOpen = exitsOpenState ?? (form.additionalExits.length > 0 || closeKind === 'stop');
-  const filledChartLinks = (form.chartLinks || []).map((link) => String(link || '').trim()).filter(Boolean).length;
+  const filledChartLinks = asList(form.chartLinks).map((link) => String(link || '').trim()).filter(Boolean).length;
   const customFilled = customFields.some((field) => String(form.custom?.[field.id] || '').trim());
   const journalHasContent = !!(form.entryReason?.trim() || form.notes?.trim() || form.tags?.length || form.mistakes?.length
     || filledChartLinks || customFilled || MENTAL_RATINGS.some((r) => form[r.key] !== 3));
@@ -1091,8 +1103,12 @@ function TradeForm({
       });
     } else if (closeKind === 'price') {
       setCloseKind('');
+      // Typing the exit filled the close date. Clearing it again means the
+      // trade is still running, so drop that date too or save would refuse
+      // a close date without an exit price.
+      setForm(dropAutoCloseDate);
     }
-    setFieldErrors((prev) => (prev.exitPrice ? { ...prev, exitPrice: undefined } : prev));
+    setFieldErrors((prev) => (prev.exitPrice || prev.exitDate ? { ...prev, exitPrice: undefined, exitDate: undefined } : prev));
   };
 
   const selectInstrument = (sym) => {
@@ -1200,7 +1216,6 @@ function TradeForm({
       if (sumContracts > totalContracts + 1e-8) {
         problem('exits', isCfd ? 'סך הלוטים ביציאות חורג מגודל העסקה' : 'סך החוזים ביציאות חורג ממספר החוזים בעסקה');
       }
-      if (exitRequired && !(sumContracts > 0)) problem('exitPrice', 'נא להזין מחיר יציאה');
     } else {
       validAdditional = liveExits
         .map((e) => storedExit(e))
@@ -1349,8 +1364,11 @@ function TradeForm({
           checklist: form.planId ? checklistRows : null,
           checklistAdherence: form.planId ? adherencePct : null,
         } : {}),
-        tags: form.tags || [],
-        setups: tradeSetups({ setups: form.setups }),
+        tags: asStringList(form.tags),
+        // The form no longer edits setups. An older trade keeps the list it
+        // already stored. A new trade stores an empty list; readers use
+        // `trigger` when that list is empty.
+        setups: trade ? tradeSetups(trade) : [],
         ...(customFieldsReady && (customFields.length || tradeHasCustom(trade))
           ? { custom: customPayload(form.custom, customFields) }
           : {}),
@@ -1360,7 +1378,7 @@ function TradeForm({
         notes: form.notes,
         emotionBefore: form.emotionBefore,
         emotionAfter: form.emotionAfter,
-        mistakes: form.mistakes,
+        mistakes: asStringList(form.mistakes),
         session: form.session || '',
         ...savedLinks.fields,
         // Preserve original source — don't overwrite exchange trades with 'manual'
@@ -1405,7 +1423,7 @@ function TradeForm({
       onClose();
     } catch (err) {
       console.error('Save failed:', err);
-      const msg = err.code === 'permission-denied' ? 'אין הרשאה לשמור' : 'שגיאה בשמירת העסקה — נסה שוב';
+      const msg = err.code === 'permission-denied' ? 'אין הרשאה לשמור' : 'שגיאה בשמירת העסקה. נסה שוב';
       formToast(msg);
     } finally {
       setSaving(false);
@@ -1441,7 +1459,7 @@ function TradeForm({
       <input id="tt-fees" type="number" step="any" min="0" value={feesValue}
         onChange={(e) => { setFeesAuto(false); update('fees', e.target.value); }}
         className={numInputClass} placeholder="0.00" inputMode="decimal"
-        title={feesFromPreset ? 'מחושב לפי פריסט העמלות של היומן — הקלדה תעבור למצב ידני' : undefined} />
+        title={feesFromPreset ? 'מחושב לפי פריסט העמלות של היומן, הקלדה תעבור למצב ידני' : undefined} />
     </Field>
   );
 
@@ -1486,7 +1504,7 @@ function TradeForm({
             </button>
           )
           : <span className="text-[10px] font-semibold text-text-muted shrink-0">אוטומטי</span>}
-        hint={manualQty ? 'כמות ידנית — גוברת על החישוב מהסיכון' : 'ריק = מחושב מהסיכון. הקלדה עוברת לכמות ידנית'}>
+        hint={manualQty ? 'כמות ידנית: גוברת על החישוב מהסיכון' : 'ריק = מחושב מהסיכון. הקלדה עוברת לכמות ידנית'}>
         <input id="tt-qty" type="number" step="any" min="0" value={manualQty}
           onChange={(e) => {
             const v = e.target.value;
@@ -1564,7 +1582,7 @@ function TradeForm({
           {riskInfo?.limitLabel && <Row label="מגבלה" value={riskInfo.limitLabel} tone="text-text-secondary" />}
           <Row label="מרחק לסטופ" value={stopDistance != null ? `${stopDistance.toFixed(2)}%` : '—'} tone="text-text-secondary" />
           {wrongStopMessage && (
-            <p role="alert" className="mt-2 text-[11px] leading-snug text-loss">{wrongStopMessage} — אין חישוב פוזיציה</p>
+            <p role="alert" className="mt-2 text-[11px] leading-snug text-loss">{wrongStopMessage}. אין חישוב פוזיציה</p>
           )}
           {riskInfo && riskInfo.severity !== 'info' && (
             <p role="alert" className={`mt-2 flex items-start gap-1.5 text-[11px] leading-snug ${riskInfo.severity === 'critical' ? 'text-loss' : 'text-breakeven'}`}>
@@ -1727,27 +1745,14 @@ function TradeForm({
                 <StrategySelector
                   value={form.trigger}
                   onChange={(t) => update('trigger', t)}
-                  strategies={triggersForStrategy(form.strategy, allTriggers, form.trigger)}
+                  strategies={triggerChoices}
                   onAdd={addTrigger}
                   onRemove={removeTrigger}
+                  labels={TRIGGER_LABELS}
                   addLabel="טריגר מותאם"
                   inputPlaceholder="שם טריגר..."
                   emptyText="אין טריגרים"
                   placeholder="בחר טריגר..."
-                />
-              </Field>
-              <Field label="סטאפ" pick className="col-span-2 md:col-span-12">
-                <MultiSelector
-                  values={form.setups || []}
-                  onChange={(arr) => update('setups', tradeSetups({ setups: arr }))}
-                  options={allSetups}
-                  labels={SETUP_LABELS}
-                  onAdd={addSetup}
-                  onRemove={removeSetup}
-                  addLabel="סטאפ מותאם"
-                  inputPlaceholder="שם סטאפ..."
-                  emptyText="אין סטאפים"
-                  placeholder="LPS, Spring, פריצה…"
                 />
               </Field>
               <Field label="סשן" className="col-span-2 md:col-span-12"
@@ -1781,7 +1786,7 @@ function TradeForm({
               </Field>
               {isFutures && (
                 <Field label="מחיר יציאה" htmlFor="tt-exit" anchor="tt-field-exitPrice" error={fieldErrors.exitPrice}
-                  hint={closeKind === 'stop' ? 'נסגר בסטופ' : exitRequired ? 'סוגר את כל הגודל' : 'ריק = עסקה פתוחה'}>
+                  hint={closeKind === 'stop' ? 'נסגר בסטופ' : 'ריק = עסקה פתוחה'}>
                   <input id="tt-exit" type="number" step="any" value={closeKind === 'stop' ? '' : closePrice}
                     onChange={(e) => setQuickExit(e.target.value)}
                     aria-invalid={fieldErrors.exitPrice ? true : undefined}
@@ -1937,7 +1942,7 @@ function TradeForm({
             aside={additionalExitsPercent > 0 ? (
               <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md shrink-0 ${exitedTone}`}>
                 {additionalExitsPercent > 100
-                  ? `${additionalExitsPercent.toFixed(0)}% — חורג מ-100%`
+                  ? `${additionalExitsPercent.toFixed(0)}%, חורג מ-100%`
                   : `${additionalExitsPercent.toFixed(0)}% נסגר`}
               </span>
             ) : null}>
@@ -2050,7 +2055,7 @@ function TradeForm({
                 <Plus className="w-3.5 h-3.5" /> הוסף יעד (TP)
               </button>
               <div className="border-t border-border-primary px-2.5 py-2.5 space-y-2">
-                <p className="text-[11px] text-text-muted">סגירת היתרה בלי יעד — הפסד בסטופ לא דורש TP</p>
+                <p className="text-[11px] text-text-muted">סגירת היתרה בלי יעד, הפסד בסטופ לא דורש TP</p>
                 <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="סוג סגירה">
                   {[{ id: 'stop', label: 'פגיעת סטופ' }, { id: 'price', label: 'מחיר יציאה' }].map((opt) => {
                     const on = closeKind === opt.id;
@@ -2106,7 +2111,7 @@ function TradeForm({
             {planOptions.length === 0 && !form.planId ? (
               <p className="flex items-center gap-2 text-[11px] text-text-muted">
                 <ClipboardCheck className="w-4 h-4 shrink-0" />
-                אין תוכניות מסחר פעילות — צור תוכנית עם צ׳קליסט בעמוד התוכניות כדי לבדוק כל עסקה מולה.
+                אין תוכניות מסחר פעילות. צור תוכנית עם צ׳קליסט בעמוד התוכניות כדי לבדוק כל עסקה מולה.
               </p>
             ) : (
               <div className="space-y-3">

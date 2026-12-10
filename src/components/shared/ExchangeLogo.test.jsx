@@ -49,6 +49,20 @@ describe('ExchangeLogo', () => {
     document.documentElement.classList.remove('light');
   });
 
+  it('follows a theme the page passes, over the app theme', async () => {
+    // The landing page sets its own day/night mode on a wrapper, not <html>.
+    document.documentElement.classList.remove('light');
+    const light = await render({ exchange: 'bybit', theme: 'light' });
+    expect(light.el.querySelector('img').getAttribute('src')).toBe('/logos/exchanges/bybit-on-light.png');
+    await light.unmount();
+
+    document.documentElement.classList.add('light');
+    const dark = await render({ exchange: 'okx', theme: 'dark' });
+    expect(dark.el.querySelector('img').getAttribute('src')).toBe('/logos/exchanges/okx.svg');
+    await dark.unmount();
+    document.documentElement.classList.remove('light');
+  });
+
   it('puts a favicon on a neutral chip instead of a white tile', async () => {
     document.documentElement.classList.remove('light');
     const view = await render({ exchange: 'icmarkets' });

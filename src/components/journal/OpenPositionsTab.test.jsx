@@ -3,6 +3,7 @@ import { act } from 'react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot } from 'react-dom/client';
 import OpenPositionsTab from './OpenPositionsTab';
+import { syncedBalanceFor } from '../../utils/terminal';
 import { JOURNAL_POLL_MS } from '../../hooks/useTerminalData';
 
 const terminal = {
@@ -56,11 +57,11 @@ vi.mock('../shared/ExchangeLogo', () => ({
   default: ({ exchange }) => <span data-testid="exchange-logo">{exchange}</span>,
 }));
 
-async function mount() {
+async function mount(props = {}) {
   const el = document.createElement('div');
   document.body.appendChild(el);
   const root = createRoot(el);
-  await act(async () => { root.render(<OpenPositionsTab />); });
+  await act(async () => { root.render(<OpenPositionsTab {...props} />); });
   return {
     html: () => el.innerHTML,
     click: async (label) => {
@@ -137,5 +138,59 @@ describe('בורסה tab', () => {
     await view.click('עדכון מפתחות');
     expect(view.html()).toContain('data-bare="1"');
     await view.unmount();
+  });
+
+  it('shows the synced Bybit wallet balance next to Bybit in the status row', async () => {
+    terminal.connected = ['bybit', 'mexc'];
+    terminal.loading = false;
+    terminal.snapshots = { bybit: { positions: [], orders: [] }, mexc: { positions: [], orders: [] } };
+    const view = await mount({ syncedBalance: { exchange: 'bybit', balance: 1000.12, equity: 1250.12 } });
+    const el = document.querySelector('[data-testid="synced-balance-bybit"]');
+    expect(el).toBeTruthy();
+    expect(el.textContent).toContain('$1,000.12');
+    expect(el.querySelector('[title]').getAttribute('title')).toContain('$1,250.12');
+    expect(document.querySelector('[data-testid="synced-balance-mexc"]')).toBeNull();
+    const header = document.querySelector('[data-testid="exchange-connection"]').textContent;
+    expect(header.indexOf('Bybit')).toBeLessThan(header.indexOf('$1,000.12'));
+    expect(header).toContain('מחובר');
+    await view.unmount();
+  });
+
+  it('puts logo, green balance, status and update time in one row', async () => {
+    terminal.connected = ['bybit'];
+    terminal.loading = false;
+    terminal.snapshots = { bybit: { positions: [], orders: [] } };
+    const view = await mount({ syncedBalance: { exchange: 'bybit', balance: 1448.16, equity: 1448.16 } });
+    const header = document.querySelector('[data-testid="exchange-connection"]');
+    const row = header.firstElementChild;
+    expect(row.children.length).toBe(4);
+    expect(row.querySelector('[data-testid="header-logo-bybit"]')).toBeTruthy();
+    const balance = row.querySelector('[data-testid="synced-balance-bybit"] [title]');
+    expect(balance.className).toContain('text-profit');
+    expect(balance.className).toContain('font-bold');
+    expect(row.textContent).toContain('$1,448.16');
+    expect(row.textContent).toContain('מחובר');
+    expect(row.textContent).toMatch(/עודכן|טוען/);
+    expect(row.querySelector('[data-testid="manage-connection"]').textContent).toContain('ניהול חיבור');
+    await view.unmount();
+  });
+
+  it('shows no balance before it is synced', async () => {
+    terminal.connected = ['bybit'];
+    terminal.loading = false;
+    terminal.snapshots = { bybit: { positions: [], orders: [] } };
+    const view = await mount();
+    expect(document.querySelector('[data-testid="synced-balance-bybit"]')).toBeNull();
+    await view.unmount();
+  });
+});
+
+describe('syncedBalanceFor', () => {
+  it('matches only the synced exchange and a finite balance', () => {
+    expect(syncedBalanceFor('bybit', { exchange: 'bybit', balance: 10, equity: 12 })).toEqual({ balance: 10, equity: 12 });
+    expect(syncedBalanceFor('bybit', { exchange: 'bybit', balance: 0 })).toEqual({ balance: 0, equity: null });
+    expect(syncedBalanceFor('mexc', { exchange: 'bybit', balance: 10 })).toBeNull();
+    expect(syncedBalanceFor('bybit', { exchange: 'bybit', balance: null })).toBeNull();
+    expect(syncedBalanceFor('bybit', null)).toBeNull();
   });
 });

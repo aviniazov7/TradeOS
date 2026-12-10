@@ -237,7 +237,7 @@ function renderLine(line, i) {
       const title = stripInlineMarkers(`${numbered[1]}. ${bodySplit[1]}`);
       return (
         <p key={i} className="mt-3 mb-1 text-[13px] leading-relaxed border-r-2 border-accent-primary/40 pr-2">
-          <span className="font-bold text-accent-primary">{title} — </span>
+          <span className="font-bold text-accent-primary">{title}: </span>
           <span className="text-text-secondary" dangerouslySetInnerHTML={{ __html: safeHtml(buildLineHtml(bodySplit[2])) }} />
         </p>
       );

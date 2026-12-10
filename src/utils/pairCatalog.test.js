@@ -14,7 +14,18 @@ import {
   uniqueSymbols,
 } from './pairCatalog';
 
-const FOREX = ['XAUUSD', 'XAGUSD', 'EURUSD', 'GBPUSD', 'USDJPY', 'AUDUSD', 'USDCAD', 'USDCHF', 'NZDUSD', 'US30', 'NAS100', 'US500'];
+const CROSSES = [
+  'EURGBP', 'EURJPY', 'EURCHF', 'EURAUD', 'EURCAD', 'EURNZD',
+  'GBPJPY', 'GBPCHF', 'GBPAUD', 'GBPCAD', 'GBPNZD',
+  'AUDJPY', 'AUDCHF', 'AUDCAD', 'AUDNZD',
+  'NZDJPY', 'NZDCHF', 'NZDCAD',
+  'CADJPY', 'CADCHF', 'CHFJPY',
+];
+const FOREX = [
+  'XAUUSD', 'XAGUSD', 'EURUSD', 'GBPUSD', 'USDJPY', 'AUDUSD', 'USDCAD', 'USDCHF', 'NZDUSD',
+  ...CROSSES,
+  'US30', 'NAS100', 'US500', 'GER40', 'UK100',
+];
 
 describe('backtest CFD/forex catalog', () => {
   it('keeps the four sector shortcuts and the crypto gold pair', () => {
@@ -39,6 +50,8 @@ describe('backtest CFD/forex catalog', () => {
     expect(xauRows.find((r) => r.pair === 'XAUUSDT').category).toBe('Crypto');
     expect(categoryForSymbol('EURUSD')).toBe('Forex');
     expect(categoryForSymbol('NAS100')).toBe('Indices');
+    expect(categoryForSymbol('GBPJPY')).toBe('Forex');
+    expect(categoryForSymbol('GER40')).toBe('Indices');
     expect(categoryForSymbol('BTCUSDT')).toBe('');
     expect(formatQuoteAmount(1000, 'JPY', { signed: true })).toBe('+1,000.00 JPY');
     expect(formatQuoteAmount(1000, 'USD', { signed: true })).toBeNull();

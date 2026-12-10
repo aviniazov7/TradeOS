@@ -129,7 +129,7 @@ export default function JournalSwitcher({ compact }) {
         navigate('/premium');
         return;
       }
-      toast.error(err.code === 'permission-denied' ? 'אין הרשאה ליצור יומן' : 'שגיאה ביצירת היומן — נסה שוב');
+      toast.error(err.code === 'permission-denied' ? 'אין הרשאה ליצור יומן' : 'שגיאה ביצירת היומן. נסה שוב');
     }
   };
 
@@ -138,7 +138,7 @@ export default function JournalSwitcher({ compact }) {
       await unarchiveJournal(journalId);
       toast.success('היומן שוחזר');
     } catch (err) {
-      toast.error(err.code === 'permission-denied' ? 'אין הרשאה לשחזר יומן' : 'שגיאה בשחזור — נסה שוב');
+      toast.error(err.code === 'permission-denied' ? 'אין הרשאה לשחזר יומן' : 'שגיאה בשחזור. נסה שוב');
     }
   };
 
@@ -150,7 +150,7 @@ export default function JournalSwitcher({ compact }) {
       setDeleteTarget(null);
       if (archivedJournals.length <= 1) setArchiveOpen(false);
     } catch (err) {
-      toast.error(err.code === 'permission-denied' ? 'אין הרשאה למחוק יומן' : 'שגיאה במחיקה — נסה שוב');
+      toast.error(err.code === 'permission-denied' ? 'אין הרשאה למחוק יומן' : 'שגיאה במחיקה. נסה שוב');
     }
   };
 

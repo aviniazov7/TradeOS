@@ -62,7 +62,7 @@ export function usePolymarketWatch() {
     } catch (e) {
       const denied = e?.code === 'permission-denied';
       toast.error(denied
-        ? 'אין הרשאה לשמור — יש לפרוס את חוקי ה-Firestore (firebase deploy --only firestore:rules)'
+        ? 'אין הרשאה לשמור: יש לפרוס את חוקי ה-Firestore (firebase deploy --only firestore:rules)'
         : 'שמירת המעקב נכשלה');
       console.error('polymarketWatch toggle failed:', e);
     } finally {

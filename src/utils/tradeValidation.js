@@ -1,5 +1,6 @@
 import { sanitizeCustomMap, validateApiCustom } from './customTradeFields';
 import { tradeSetups } from './setupStats';
+import { asStringList } from './tradeLists';
 import { TRADINGVIEW_URL_RE } from './tradingViewLink';
 
 // Mirrors firestore.rules isValidTrade / isValidTradeCommon. The Worker
@@ -14,6 +15,7 @@ const MAX_EXITS = 20;
 const MAX_TPS = 8;
 const MAX_ENTRIES = 20;
 const MAX_CHECKLIST = 30;
+const MAX_MISTAKES = 30;
 
 const ALLOWED_FIELDS = [
   'journalId', 'pair', 'direction', 'orderType', 'marketType', 'strategy',
@@ -179,11 +181,17 @@ export function prepareApiTrade(body, { customFields, previousCustom, customSent
     if (text === undefined) return { ok: false, error: `${key} must be a string of at most ${max} characters` };
     src[key] = text;
   }
-  for (const key of ['notes', 'entryReason', 'mistakes', 'emotionBefore', 'emotionAfter']) {
+  for (const key of ['notes', 'entryReason', 'emotionBefore', 'emotionAfter']) {
     if (src[key] == null) continue;
     const text = shortText(src[key], TEXT_MAX);
     if (text === undefined) return { ok: false, error: `${key} must be a string of at most ${TEXT_MAX} characters` };
     src[key] = text;
+  }
+
+  if ('mistakes' in src) {
+    const mistakes = normalizeMistakes(src.mistakes);
+    if (!mistakes.ok) return mistakes;
+    src.mistakes = mistakes.mistakes;
   }
 
   if ('tags' in src) {
@@ -289,6 +297,37 @@ export function storedTradeInput(data) {
     if (Object.prototype.hasOwnProperty.call(data, key) && data[key] !== undefined) src[key] = data[key];
   }
   return src;
+}
+
+/**
+ * mistakes is a list of labels. A string (including a comma-separated or
+ * newline-separated string) and an array are both accepted and stored as an
+ * array, so older clients that sent one string keep working.
+ */
+function normalizeMistakes(value) {
+  if (value == null || value === '') return { ok: true, mistakes: [] };
+  if (typeof value !== 'string' && !Array.isArray(value)) {
+    return { ok: false, error: 'mistakes must be a string or a list of strings' };
+  }
+  if (typeof value === 'string' && value.length > TEXT_MAX) {
+    return { ok: false, error: `mistakes must be a string of at most ${TEXT_MAX} characters or a list of strings` };
+  }
+  if (Array.isArray(value)) {
+    if (value.length > MAX_MISTAKES) {
+      return { ok: false, error: `mistakes must be a list of at most ${MAX_MISTAKES} strings` };
+    }
+    for (const item of value) {
+      if (typeof item !== 'string') return { ok: false, error: 'each mistake must be a string' };
+      if (item.trim().length > TEXT_MAX) {
+        return { ok: false, error: `each mistake must be a string of at most ${TEXT_MAX} characters` };
+      }
+    }
+  }
+  const mistakes = asStringList(value);
+  if (mistakes.length > MAX_MISTAKES) {
+    return { ok: false, error: `mistakes must be a list of at most ${MAX_MISTAKES} strings` };
+  }
+  return { ok: true, mistakes };
 }
 
 function normalizeExits(src) {

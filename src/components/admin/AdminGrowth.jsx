@@ -95,7 +95,7 @@ export default function AdminGrowth({ users, funnel, analytics, revenueSeries, c
                 <Plug className="w-[18px] h-[18px] text-amber-400 shrink-0" />
                 <span>
                   <b className="text-text-primary">הנפילה הגדולה: {worst.label}.</b>{' '}
-                  <span className="text-text-secondary">{worst.prev - worst.count} מתוך {worst.prev} עצרו כאן — שם כדאי להשקיע.</span>
+                  <span className="text-text-secondary">{worst.prev - worst.count} מתוך {worst.prev} עצרו כאן. שם כדאי להשקיע.</span>
                 </span>
               </div>
             )}

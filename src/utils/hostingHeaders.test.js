@@ -21,8 +21,8 @@ function directives(policy) {
   return out;
 }
 
-describe('hosting CSP (report-only)', () => {
-  const policy = header('Content-Security-Policy-Report-Only');
+describe('hosting CSP (enforced)', () => {
+  const policy = header('Content-Security-Policy');
   const d = policy ? directives(policy) : {};
 
   it('is present', () => {
@@ -89,15 +89,20 @@ describe('hosting CSP (report-only)', () => {
   });
 });
 
-describe('hosting CSP (enforced)', () => {
-  it('still enforces the framing lockdown while the full policy is report-only', () => {
-    // The full script/connect policy stays report-only until a week of
-    // /csp-report logs is clean. Enforcing it in the same change as dropping
-    // the proxies would blank production if any origin is still missing.
+describe('hosting CSP mode', () => {
+  it('sends one enforced policy and no report-only copy', () => {
+    // Report-only ran for weeks with report-uri set; violations stay logged
+    // at /csp-report now that the policy blocks.
+    expect(header('Content-Security-Policy-Report-Only')).toBeUndefined();
+    expect(globalHeaders.filter((h) => h.key === 'Content-Security-Policy')).toHaveLength(1);
     const enforced = directives(header('Content-Security-Policy'));
-    expect(enforced['frame-ancestors']).toEqual(["'self'"]);
-    expect(enforced['object-src']).toEqual(["'none'"]);
-    expect(enforced['script-src']).toBeUndefined();
+    expect(enforced['default-src']).toEqual(["'self'"]);
+    expect(enforced['script-src']).toContain("'self'");
+  });
+
+  it('lets images load from any https host (news thumbnails, coin logos)', () => {
+    const enforced = directives(header('Content-Security-Policy'));
+    expect(enforced['img-src']).toEqual(["'self'", 'data:', 'blob:', 'https:']);
   });
 });
 
@@ -230,7 +235,7 @@ describe('auth domain and public site URL', () => {
 });
 
 describe('dev channel origin in CSP', () => {
-  const d = directives(header('Content-Security-Policy-Report-Only'));
+  const d = directives(header('Content-Security-Policy'));
 
   function httpsHostAllowed(sources, url) {
     const host = new URL(url).hostname;

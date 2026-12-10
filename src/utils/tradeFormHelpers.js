@@ -5,7 +5,7 @@
  * itself stays in calculations.js — these only shape the INPUTS fed to it.
  */
 import { initialStopLoss, isStopOnRiskSide } from './calculations';
-import { getContractSpec, TRIGGERS } from './constants';
+import { getContractSpec, WYCKOFF_TRIGGER_NAMES } from './constants';
 
 const num = (v) => {
   const n = parseFloat(v);
@@ -152,6 +152,19 @@ export function closeDateWithoutExitPrice({ exitDate, pricedExit, keepsImportedC
   if (pricedExit) return null;
   if (keepsImportedClose) return null;
   return 'כדי לשמור תאריך סגירה צריך מחיר יציאה';
+}
+
+/**
+ * Form updater for a cleared exit price. Typing the exit fills the close date
+ * on its own; clearing it again means the trade is still open, so that date
+ * goes too. A close date the user picked, or one that a priced partial exit
+ * still needs, is kept.
+ */
+export function dropAutoCloseDate(form) {
+  if (!form?.exitDate || form.exitDateEdited) return form;
+  const rows = Array.isArray(form.additionalExits) ? form.additionalExits : [];
+  if (rows.some((row) => parseFloat(row?.price) > 0)) return form;
+  return { ...form, exitDate: null };
 }
 
 /** sessionStorage key for the calculator → new-trade handoff. */
@@ -321,7 +334,7 @@ export function loadLastTradeChoices(journalId, storage = globalThis.localStorag
   }
 }
 
-const WYCKOFF_TRIGGERS = new Set(TRIGGERS);
+const WYCKOFF_TRIGGERS = new Set(WYCKOFF_TRIGGER_NAMES);
 
 function isWyckoffStrategy(strategy) {
   const name = String(strategy || '').trim().toLowerCase();
@@ -460,7 +473,7 @@ export function riskBudgetCheck(risk, { riskType, riskValue, currentBalance, bal
         missingBalance: true,
         limitLabel,
         severity: r > limit * 2 ? 'critical' : 'warning',
-        message: `סיכון $${r.toFixed(2)} — חורג מהמגבלה ($${riskValue})`,
+        message: `סיכון $${r.toFixed(2)}, חורג מהמגבלה ($${riskValue})`,
       };
     }
     return {
@@ -482,7 +495,7 @@ export function riskBudgetCheck(risk, { riskType, riskValue, currentBalance, bal
       limitLabel,
       severity: critical ? 'critical' : exceeds ? 'warning' : 'info',
       message: exceeds
-        ? `סיכון ${percent.toFixed(1)}% מהתיק — חורג מהמגבלה (${riskValue}%)`
+        ? `סיכון ${percent.toFixed(1)}% מהתיק: חורג מהמגבלה (${riskValue}%)`
         : `סיכון ${percent.toFixed(1)}% מהתיק`,
     };
   }
@@ -492,7 +505,7 @@ export function riskBudgetCheck(risk, { riskType, riskValue, currentBalance, bal
       exceeds: true,
       limitLabel,
       severity: r > limit * 2 ? 'critical' : 'warning',
-      message: `סיכון $${r.toFixed(2)} — חורג מהמגבלה ($${riskValue})`,
+      message: `סיכון $${r.toFixed(2)}, חורג מהמגבלה ($${riskValue})`,
     };
   }
   return null;

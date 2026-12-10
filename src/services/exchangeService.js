@@ -95,7 +95,7 @@ export async function getHyperliquidAddress() {
 
 async function hlGet(path, params) {
   const address = await getHyperliquidAddress();
-  if (!address) throw new Error('חבר מחדש את Hyperliquid — כתובת הארנק חסרה');
+  if (!address) throw new Error('חבר מחדש את Hyperliquid, כתובת הארנק חסרה');
   const qs = new URLSearchParams({ address, ...params }).toString();
   const res = await authedFetch(`${path}?${qs}`, undefined, 'GET');
   const data = await res.json().catch(() => ({}));
@@ -153,7 +153,7 @@ export async function fetchOpenOrders(exchange) {
   let qs = `exchange=${encodeURIComponent(exchange)}`;
   if (exchange === 'hyperliquid') {
     const address = await getHyperliquidAddress();
-    if (!address) throw new Error('חבר מחדש את Hyperliquid — כתובת הארנק חסרה');
+    if (!address) throw new Error('חבר מחדש את Hyperliquid, כתובת הארנק חסרה');
     qs += `&address=${address}`;
   }
   const res = await authedFetch(`/exchange/open-orders?${qs}`, undefined, 'GET');
@@ -197,7 +197,14 @@ export async function fetchExchangeBalance(exchange) {
   const res = await authedFetch('/exchange/balance', { exchange });
   const data = await res.json();
   if (!data.ok) throw exchangeError(data.error || 'שגיאה בטעינת היתרה', data.reason);
-  return { balance: data.balance || 0, currency: data.currency || 'USD' };
+  // Bybit: `balance` is the wallet balance (no unrealized P&L) and `equity`
+  // adds the open positions. Other exchanges send no equity.
+  const equity = Number(data.equity);
+  return {
+    balance: data.balance || 0,
+    equity: data.equity != null && Number.isFinite(equity) ? equity : null,
+    currency: data.currency || 'USD',
+  };
 }
 
 // ── Price candles (MAE/MFE) ─────────────────────────────────────────────────

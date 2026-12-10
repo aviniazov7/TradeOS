@@ -94,7 +94,7 @@ export default function WatchedWalletsModal({ isOpen, onClose, rows, onOpen, onR
             <Star className="w-8 h-8 text-text-muted opacity-50" />
             <p className="text-sm font-medium text-text-primary">עוד לא עוקב אחרי אף ארנק</p>
             <p className="text-[11px] text-text-muted max-w-xs leading-relaxed">
-              לחץ על ⭐ ליד כל ארנק בדירוג כדי להוסיף אותו לכאן — ואז תוכל לעקוב אחריו, לראות את המהלכים שלו, ולקבל עליו תדרוך מהאנליסט.
+              לחץ על ⭐ ליד כל ארנק בדירוג כדי להוסיף אותו לכאן, ואז תוכל לעקוב אחריו, לראות את המהלכים שלו, ולקבל עליו תדרוך מהאנליסט.
             </p>
           </div>
         ) : (

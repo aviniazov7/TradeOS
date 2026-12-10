@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Sparkles, ArrowLeft, ArrowUpRight, ArrowDownRight, CalendarDays, Target } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, ArrowDownRight, CalendarDays, Target } from 'lucide-react';
 import { buildCoachStats } from '../../utils/coachStats';
 import { conclusionsReady, NOT_ENOUGH_DATA_NOTE } from '../../utils/coachCopy';
 import CoinIcon from '../shared/CoinIcon';
@@ -40,7 +40,7 @@ function analyze(stats) {
   } else if (s.pnl >= 0) {
     headline = `אתה במסלול טוב: ${s.winRate}% הצלחה ורווח כולל של $${s.pnl}. שמור על המשמעת ואל תגדיל סיכון אחרי רצף מנצח.`;
   } else {
-    headline = `${s.total} עסקאות נותחו, ${s.winRate}% הצלחה. המשך לתעד — ככל שיש יותר נתונים, הניתוח חד יותר.`;
+    headline = `${s.total} עסקאות נותחו, ${s.winRate}% הצלחה. המשך לתעד: ככל שיש יותר נתונים, הניתוח חד יותר.`;
   }
 
   const rows = [];
@@ -88,7 +88,6 @@ export default function TradeAgentCard({ trades }) {
     return (
       <section className="panel agent" aria-labelledby="agentTitle">
         <div className="agent__head">
-          <span className="agent__mark" aria-hidden><Sparkles className="w-5 h-5" /></span>
           <div>
             <div className="agent__title-row">
               <h2 className="agent__title" id="agentTitle">הסוכן שלך</h2>
@@ -98,7 +97,7 @@ export default function TradeAgentCard({ trades }) {
           </div>
         </div>
         <p className="agent__headline">
-          הסוכן קורא את היומן שלך ומסמן איפה הכסף נכנס ואיפה הוא יוצא. ברגע שתסגור את העסקה הראשונה יופיעו כאן הממצאים — הזוג הכי רווחי, הזוג הכי יקר, ולונג מול שורט.
+          הסוכן קורא את היומן שלך ומסמן איפה הכסף נכנס ואיפה הוא יוצא. ברגע שתסגור את העסקה הראשונה יופיעו כאן הממצאים: הזוג הכי רווחי, הזוג הכי יקר, ולונג מול שורט.
         </p>
         <button type="button" onClick={() => navigate('/journal?new=1')} className="btn btn--outline agent__cta">
           הוסף עסקה ראשונה <ArrowLeft className="w-4 h-4" />
@@ -110,7 +109,6 @@ export default function TradeAgentCard({ trades }) {
   return (
     <section className="panel agent" aria-labelledby="agentTitle">
       <div className="agent__head">
-        <span className="agent__mark" aria-hidden><Sparkles className="w-5 h-5" /></span>
         <div>
           <div className="agent__title-row">
             <h2 className="agent__title" id="agentTitle">הסוכן שלך</h2>

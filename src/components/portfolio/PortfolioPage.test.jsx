@@ -93,7 +93,7 @@ describe('holdings screen', () => {
     );
 
     expect(document.querySelector('h1').textContent).toBe('החזקות');
-    expect(document.body.textContent).toContain('ההחזקות שלך לטווח ארוך — ארנקים ותוכניות DCA');
+    expect(document.body.textContent).toContain('ההחזקות שלך לטווח ארוך: ארנקים ותוכניות DCA');
     expect(document.body.textContent).not.toContain('>תיק<');
     expect(document.title).toBe('החזקות · TradeOS');
 

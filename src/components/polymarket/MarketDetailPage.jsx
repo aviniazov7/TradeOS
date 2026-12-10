@@ -71,7 +71,7 @@ function SmartHolders({ conditionId, outcomes, prices }) {
       <div className="flex items-center gap-1.5 mb-2">
         <Gem className="w-3.5 h-3.5 text-accent-primary" />
         <h2 className="text-sm font-bold text-text-primary">כסף חכם שמחזיק כאן</h2>
-        <span className="text-[11px] text-text-muted">— מחזיקים גדולים שמופיעים בטופ-200 או במעקב שלך</span>
+        <span className="text-[11px] text-text-muted">· מחזיקים גדולים שמופיעים בטופ-200 או במעקב שלך</span>
       </div>
       {loading ? (
         <div className="space-y-2">{[1, 2].map((i) => <div key={i} className="h-12 rounded-xl bg-bg-secondary animate-pulse" />)}</div>

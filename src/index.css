@@ -70,7 +70,14 @@ body {
 }
 
 @theme {
-  --font-sans: "Heebo", "Inter", "Assistant", "Rubik", -apple-system, "Segoe UI", "Arial Hebrew", Arial, sans-serif;
+  /* Uniform corners: rounded-sm/md = chips, lg/xl = controls, 2xl/3xl = surfaces. */
+  --radius-sm: var(--radius-xs);
+  --radius-md: var(--radius-xs);
+  --radius-lg: var(--radius-control);
+  --radius-xl: var(--radius-control);
+  --radius-2xl: var(--radius-card);
+  --radius-3xl: var(--radius-card);
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Heebo", "Inter", "Assistant", "Rubik", "Segoe UI", "Arial Hebrew", Arial, sans-serif;
 }
 
 /* Colour utilities point at the semantic tokens. @theme inline keeps
@@ -105,9 +112,9 @@ body {
   /* Black glass (21st.dev vibe): the SURFACE stays dark/near-black — the
      "glass" reads from the bright hairline edge + top specular highlight +
      the backdrop frost, NOT from a lighter grey fill. */
-  --glass-bg: rgba(10, 10, 12, 0.66);
-  --glass-border: rgba(255, 255, 255, 0.12);
-  --glass-header: rgba(16, 16, 18, 0.6);
+  --glass-bg: var(--lg-fill-strong);
+  --glass-border: var(--lg-edge);
+  --glass-header: var(--lg-fill);
   /* Fully opaque sticky-header fill: a translucent one let scrolled modal
      content read through and collide with the title. */
   --modal-header-solid: #101012;
@@ -119,24 +126,24 @@ body {
   --pm-hero-fg-faint: rgba(255, 255, 255, 0.5);
   --pm-hero-tile: rgba(255, 255, 255, 0.04);
   --pm-hero-line: rgba(255, 255, 255, 0.10);
-  --glass-shadow: 0 32px 80px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.1) inset;
-  --glass-shadow-sm: 0 28px 70px rgba(0, 0, 0, 0.6);
+  --glass-shadow: var(--lg-shadow), var(--lg-highlight);
+  --glass-shadow-sm: var(--lg-shadow), var(--lg-highlight);
 }
 
 /* Light Theme */
 .light {
-  --glass-bg: rgba(255, 255, 255, 0.72);
-  --glass-border: rgba(15, 23, 42, 0.08);
-  --glass-header: rgba(255, 255, 255, 0.55);
-  --modal-header-solid: #f8fafd;
+  --glass-bg: var(--lg-fill-strong);
+  --glass-border: var(--lg-edge);
+  --glass-header: var(--lg-fill);
+  --modal-header-solid: #ffffff;
   --pm-hero-bg: #ffffff;
   --pm-hero-fg: #0f172a;
   --pm-hero-fg-soft: #475569;
   --pm-hero-fg-faint: #64748b;
   --pm-hero-tile: rgba(15, 23, 42, 0.04);
   --pm-hero-line: rgba(15, 23, 42, 0.10);
-  --glass-shadow: 0 32px 80px rgba(31, 41, 79, 0.18), 0 0 0 1px rgba(255, 255, 255, 0.5) inset;
-  --glass-shadow-sm: 0 28px 70px rgba(31, 41, 79, 0.16);
+  --glass-shadow: var(--lg-shadow), var(--lg-highlight);
+  --glass-shadow-sm: var(--lg-shadow), var(--lg-highlight);
 }
 
 /* Cards (always-present, sit over the pure-black body): NO backdrop-filter.
@@ -147,17 +154,27 @@ body {
    Real frost stays only where there's content behind it — modals, dropdowns,
    the header — via their own backdrop-filter. */
 :where([class~="bg-bg-secondary"], [class^="bg-bg-secondary/"], [class*=" bg-bg-secondary/"]) {
-  box-shadow:
-    0 8px 32px rgba(0, 0, 0, 0.25),
-    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  /* Black glass card: top sheen + bright top edge (no blur, see above). */
+  background-image: var(--card-sheen);
+  box-shadow: var(--elev-1);
+}
+/* Switch tracks (rounded-full + bg-border-primary when off) stay visible now
+   that the hairline is very soft. */
+.rounded-full.bg-border-primary {
+  background-color: var(--switch-off);
+}
+/* Tiles inside cards get a faint top edge, like glass on glass. */
+:where([class~="bg-bg-tertiary"]) {
+  box-shadow: var(--tile-edge);
 }
 
 /* Dropdowns/overlays float over page content → keep the frost (transient, so
    no hover-repaint flicker like the always-present cards). */
 [class*="bg-bg-overlay"] {
-  -webkit-backdrop-filter: blur(32px);
-  backdrop-filter: blur(32px);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+  /* Liquid Glass menus and popovers. */
+  -webkit-backdrop-filter: var(--lg-blur);
+  backdrop-filter: var(--lg-blur);
+  box-shadow: var(--lg-shadow), var(--lg-highlight);
 }
 
 /* Make every SOLID accent fill render as the signature violet→cyan gradient —
@@ -174,7 +191,6 @@ body {
      buttons used, so every accent button reads the same in both themes. The
      text-shadow lifts legibility over the lighter cyan end of the gradient. */
   color: #fff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
 }
 [class~="bg-accent-primary"]:hover {
   filter: brightness(1.08);
@@ -188,7 +204,8 @@ body {
   /* Cyan-dominant (more turquoise than violet) per request — violet only as a
      hint at the very end, so short labels read mostly cyan. Buttons keep the
      balanced --accent-gradient; this is the TEXT-only variant. */
-  background: linear-gradient(120deg, #2563eb 0%, #38bdf8 45%, #60a5fa 115%);
+  /* Apple style: one solid accent, no gradient. */
+  background: var(--gradient-text);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -197,13 +214,8 @@ body {
 
 /* Glassmorphism — light mode overrides */
 .light :where([class~="bg-bg-secondary"], [class^="bg-bg-secondary/"], [class*=" bg-bg-secondary/"]) {
-  box-shadow:
-    0 8px 32px rgba(0, 0, 0, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 0.6);
-}
-
-.light [class*="bg-bg-tertiary"] {
-  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0.05) 100%);
+  /* Apple style: flat white cards on parchment, a hairline instead of a shadow. */
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
 /* Smooth theme transition */
@@ -248,8 +260,8 @@ body {
   backdrop-filter: blur(24px) !important;
   -webkit-backdrop-filter: blur(24px) !important;
   border: 1px solid rgba(255, 255, 255, 0.1) !important;
-  border-radius: 16px !important;
-  font-family: 'Heebo', 'Inter', sans-serif !important;
+  border-radius: var(--radius-card) !important;
+  font-family: var(--font-sans) !important;
   direction: rtl;
   box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5) !important;
   overflow: hidden !important;
@@ -325,7 +337,7 @@ body {
 }
 .react-datepicker__time {
   background-color: rgba(10, 12, 18, 0.95) !important;
-  border-radius: 0 0 16px 0 !important;
+  border-radius: 0 0 var(--radius-card) 0 !important;
 }
 .react-datepicker-time__header {
   font-size: 13px !important;
@@ -513,6 +525,74 @@ input[type="range"]::-moz-range-thumb {
   animation-play-state: paused;
 }
 
+/* Landing TradeAI preview: a chat bubble rises into place. */
+@keyframes coach-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+/* TradeAI avatar (shared/AgentAvatar.jsx): breathes, blinks, a light sweeps
+   the visor and the halo pulses. While the demo thinks or types, the eyes
+   look side to side and the halo glows. Still when motion is reduced. */
+.agent-avatar__body { animation: agent-float 4s ease-in-out infinite; }
+.agent-avatar__halo { animation: agent-halo 3.2s ease-in-out infinite; }
+.agent-avatar__ring { transform-box: view-box; transform-origin: center; animation: agent-ring 9s linear infinite; }
+.agent-avatar__eyes { transform-box: fill-box; transform-origin: center; animation: agent-blink 5.2s ease-in-out infinite; }
+.agent-avatar__scan { animation: agent-scan 7s ease-in-out infinite; }
+.agent-avatar__signal { animation: agent-signal 2.6s ease-in-out infinite; }
+.agent-avatar[data-thinking="true"] .agent-avatar__look { animation: agent-look 1.2s ease-in-out infinite; }
+.agent-avatar[data-thinking="true"] .agent-avatar__halo { animation-duration: 1.2s; }
+.agent-avatar[data-thinking="true"] .agent-avatar__scan { animation-duration: 1.4s; }
+.agent-avatar[data-thinking="true"] .agent-avatar__ring { animation-duration: 2.4s; }
+[data-theme="light"] .agent-avatar__halo-wrap,
+.light .agent-avatar__halo-wrap { opacity: 0.6; }
+
+@keyframes agent-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.5px); }
+}
+@keyframes agent-halo {
+  0%, 100% { transform: scale(0.92); opacity: 0.55; }
+  50% { transform: scale(1.12); opacity: 1; }
+}
+@keyframes agent-ring { to { transform: rotate(360deg); } }
+@keyframes agent-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.15); }
+}
+@keyframes agent-scan {
+  0%, 60% { transform: translateX(0); opacity: 0; }
+  65% { opacity: 1; }
+  85% { transform: translateX(24px); opacity: 1; }
+  86%, 100% { transform: translateX(24px); opacity: 0; }
+}
+@keyframes agent-signal {
+  0%, 70%, 100% { opacity: 0.45; }
+  80% { opacity: 1; }
+}
+@keyframes agent-look {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-2px); }
+  75% { transform: translateX(2px); }
+}
+
+.agent-avatar--still *,
+.agent-avatar--still .agent-avatar__body,
+.a11y-stop-motion .agent-avatar * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .agent-avatar * { animation: none !important; }
+}
+
+/* Shadow under the landing device frames: deep on dark, soft on day mode. */
+:root,
+[data-theme="dark"] {
+  --frame-shadow: rgba(0, 0, 0, 0.9);
+}
+[data-theme="light"],
+.light {
+  --frame-shadow: rgba(15, 23, 42, 0.28);
+}
+
 /* Hide native number-input spinner arrows app-wide. They render inconsistently
    across browsers and clash with the dark UI; where stepping is useful we
    provide our own NumberStepper (−/+) control instead. */
@@ -545,13 +625,14 @@ input[type="number"] {
   /* Neutral theme surface (was a blue-tinted rgba(16,16,24)) so it reads black
      like the rest of the app and adapts to light mode automatically. */
   background: var(--color-bg-secondary);
+  background-image: var(--card-sheen);
   border: 1px solid var(--color-border-primary);
-  border-radius: 0.875rem;
+  border-radius: var(--radius-card);
   /* No backdrop-filter: over the near-black body the blur is invisible, but as a
      raised blur layer it re-rasterized on hover and painted a 1px "seam" onto the
      neighbouring card. Dropping it removes that artifact (same fix as the top
      toolbars) with no visual change. */
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--elev-1);
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 /* 21st.dev border beam — a light travels around the border of a highlighted
@@ -637,8 +718,7 @@ input[type="number"] {
      which read as a faint vertical "פס" (band) on the column next door. Hover
      feedback now comes only from the brighter border + a self-contained inset
      highlight, so nothing is painted outside the card's own box. */
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+  box-shadow: var(--elev-1);
 }
 /* Kill backdrop-filter on every inner surface of a bento card.
    The global [class*="bg-bg-tertiary/secondary/overlay"] rules apply a 20–32px
@@ -692,7 +772,7 @@ input[type="number"] {
   height: 2.5rem;
   padding-top: 0;
   padding-bottom: 0;
-  border-radius: 0.75rem;
+  border-radius: var(--radius-control);
 }
 /* Light theme: solid card */
 :root.light .bento-card,
@@ -725,12 +805,6 @@ input[type="number"] {
   html[data-push-nudge='open'] .a11y-fab,
   html[data-push-nudge='open'] .a11y-panel {
     bottom: calc(env(safe-area-inset-bottom, 0px) + 80px + var(--push-nudge-clearance, 4.75rem));
-  }
-
-  /* The "connect exchange" chip hangs off the tab bar and shares the banner's
-     band. -2.75rem is its resting -top-11; the extra 0.5rem is air. */
-  html[data-push-nudge='open'] .mobile-connect-chip {
-    top: calc(-2.75rem - var(--push-nudge-clearance, 4.75rem) - 0.5rem);
   }
 
   /* react-hot-toast sets an inline bottom on its container, so toasts landed

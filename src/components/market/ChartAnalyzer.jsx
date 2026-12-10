@@ -5,6 +5,7 @@ import {
   Sparkles, Brain, TrendingUp, Target, ImagePlus, RefreshCw, X,
   Copy, Check, Crown, Eye, Activity, Layers, Lightbulb, BarChart3, GitBranch,
 } from 'lucide-react';
+import AgentAvatar from '../shared/AgentAvatar';
 import { sendMessageStream } from '../../services/groqApi';
 import { useAiUsage } from '../../hooks/useAiUsage';
 import { useAuth } from '../../contexts/AuthContext';
@@ -32,7 +33,7 @@ const THINK_STEPS = [
 // One complete, professional read (the server-side Wyckoff prompt owns the
 // structure and forbids entry/exit advice). Tight sections keep the request
 // well under the vision model's per-minute token cap.
-const ANALYSIS_PROMPT = 'נתח את הגרף שבתמונה ניתוח מקצועי ומלא לפי המבנה הקבוע (הטיה טכנית + 6 הסעיפים הממוספרים): מגמה ומבנה שוק, שלב במחזור ויקוף ואירועים (Spring/UTAD/LPS/LPSY), תבניות מחיר, אזורי תמיכה והתנגדות מרכזיים, נפח מול תנועת מחיר, ושני תרחישים (שורי ודובי) עם הרמה שמאשרת כל אחד והרמה שמבטלת אותו. כל סעיף 2–4 שורות, חד, בלי חזרות ובלי מילוי. כותרות נקיות בלי כוכביות, למשל "1. מבנה כללי".';
+const ANALYSIS_PROMPT = 'נתח את הגרף שבתמונה ניתוח מקצועי ומלא לפי המבנה הקבוע (הטיה טכנית + 6 הסעיפים הממוספרים): מגמה ומבנה שוק, שלב במחזור ויקוף ואירועים (Spring/UTAD/LPS/LPSY), תבניות מחיר, אזורי תמיכה והתנגדות מרכזיים, נפח מול תנועת מחיר, ושני תרחישים (שורי ודובי) עם הרמה שמאשרת כל אחד והרמה שמבטלת אותו. כל סעיף 2-4 שורות, חד, בלי חזרות ובלי מילוי. כותרות נקיות בלי כוכביות, למשל "1. מבנה כללי".';
 
 function ThinkingTimeline() {
   const [step, setStep] = useState(0);
@@ -282,7 +283,7 @@ export default function ChartAnalyzer({ heightClass = '', initialImage = null })
                 </span>
                 {premiumLocked ? (
                   <div className="text-center">
-                    <p className="text-base font-bold text-text-primary">ניתוח גרפים מתמונה — למנויי Premium</p>
+                    <p className="text-base font-bold text-text-primary">ניתוח גרפים מתמונה למנויי Premium</p>
                     <p className="text-sm text-text-secondary mt-1">שדרג כדי להעלות צילום גרף ולקבל ניתוח מקצועי מלא</p>
                     <span className="inline-flex items-center gap-1.5 mt-4 h-10 px-4 rounded-xl bg-accent-muted text-white text-sm font-bold">
                       <Crown className="w-4 h-4" /> שדרוג ל-Premium
@@ -372,7 +373,7 @@ export default function ChartAnalyzer({ heightClass = '', initialImage = null })
                   </m.div>
                 ) : !analyzing && (
                   <div className="hidden lg:flex h-full min-h-[14rem] flex-col items-center justify-center text-center gap-2 rounded-2xl border border-dashed border-border-primary px-6">
-                    <Sparkles className="w-6 h-6 text-accent-hover" />
+                    <AgentAvatar size="w-12 h-12" />
                     <p className="text-sm text-text-secondary">הניתוח יופיע כאן: מגמה, שלב ויקוף, אזורי מפתח ותרחישים.</p>
                   </div>
                 )}

@@ -1,6 +1,5 @@
-import { createElement } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Link2, PenLine, FlaskConical, LineChart, Target, Activity, ShieldCheck } from 'lucide-react';
+import { Link2, PenLine, FlaskConical, ShieldCheck } from 'lucide-react';
 import Card from '../shared/Card';
 import ExchangeLogo from '../shared/ExchangeLogo';
 import { TERMINAL_EXCHANGES, EXCHANGE_LABELS } from '../../utils/terminal';
@@ -8,9 +7,9 @@ import { TERMINAL_EXCHANGES, EXCHANGE_LABELS } from '../../utils/terminal';
 // What a new account is here for. Shown in place of an empty chart and a row
 // of dashes, so the next action is the page — not a footnote under it.
 const OUTCOMES = [
-  { Icon: LineChart, title: 'רווח והפסד', text: 'נקי, לפי שבוע, חודש או הכל' },
-  { Icon: Target, title: 'אחוז הצלחה', text: 'יחד עם פקטור רווח ורצף' },
-  { Icon: Activity, title: 'פוזיציות פתוחות', text: 'רווח לא ממומש, בלי לפתוח את הבורסה' },
+  { title: 'רווח והפסד', text: 'נקי, לפי שבוע, חודש או הכל' },
+  { title: 'אחוז הצלחה', text: 'יחד עם מקדם רווח ורצף' },
+  { title: 'פוזיציות פתוחות', text: 'רווח לא ממומש, בלי לפתוח את הבורסה' },
 ];
 
 const PREVIEW = [
@@ -142,11 +141,8 @@ export default function HomeNextStep({ stage = 'fresh', showDemo = false, onDemo
 
         <div className="lg:col-span-2 min-w-0 flex flex-col gap-3">
           <ul className="flex flex-col gap-2">
-            {OUTCOMES.map(({ Icon, title, text }) => (
+            {OUTCOMES.map(({ title, text }) => (
               <li key={title} className="flex items-center gap-3 rounded-xl border border-border-primary bg-bg-tertiary/50 px-3 py-2.5">
-                <span className="w-9 h-9 rounded-lg bg-accent-primary/12 text-accent-primary grid place-items-center shrink-0">
-                  {createElement(Icon, { className: 'w-4 h-4' })}
-                </span>
                 <span className="min-w-0">
                   <span className="block text-sm font-bold text-text-primary">{title}</span>
                   <span className="block text-xs text-text-secondary">{text}</span>
@@ -161,27 +157,3 @@ export default function HomeNextStep({ stage = 'fresh', showDemo = false, onDemo
   );
 }
 
-// One line above the overview when the journal already has trades but no sync.
-export function HomeConnectNudge() {
-  const navigate = useNavigate();
-  return (
-    <Card data-testid="home-connect-nudge" className="rounded-2xl p-3.5 md:px-4 md:py-3.5 mb-4 flex flex-col sm:flex-row sm:items-center gap-3">
-      <div className="flex items-center gap-3 min-w-0 flex-1">
-        <span className="w-10 h-10 rounded-xl bg-accent-primary/12 border border-accent-primary/20 grid place-items-center shrink-0">
-          <Link2 className="w-5 h-5 text-accent-primary" />
-        </span>
-        <div className="min-w-0">
-          <p className="text-sm font-bold text-text-primary">חבר בורסה כדי שהעסקאות ייכנסו לבד</p>
-          <p className="text-xs text-text-secondary mt-0.5">היומן כבר מציג ביצועים. חיבור לקריאה בלבד יוסיף יתרה ופוזיציות פתוחות.</p>
-        </div>
-      </div>
-      <button
-        type="button"
-        onClick={() => navigate('/journal?tab=exchange')}
-        className="h-10 px-4 rounded-xl bg-accent-primary text-sm font-bold shrink-0 cursor-pointer"
-      >
-        חבר בורסה
-      </button>
-    </Card>
-  );
-}

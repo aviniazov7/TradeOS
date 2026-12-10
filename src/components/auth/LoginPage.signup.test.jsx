@@ -56,6 +56,22 @@ describe('signup value line', () => {
     el.remove();
   });
 
+  it('calls TradeOS a trading journal, with no credit-card line and no long dashes', async () => {
+    const { cleanup } = await mount();
+    // Login mode keeps its subtitle.
+    expect(document.body.textContent).toContain('התחבר כדי להמשיך ליומן המסחר שלך');
+    const register = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'הרשמה');
+    await act(async () => { register.click(); });
+    const body = document.body.textContent;
+    expect(body).toContain('פתיחת חשבון');
+    expect(body).toContain('יומן מסחר');
+    expect(body).not.toContain('מערכת ההפעלה');
+    expect(body).not.toContain('כרטיס אשראי');
+    expect(body).not.toContain('לוקח פחות מדקה');
+    expect(body).not.toMatch(/[\u2013\u2014]/);
+    await cleanup();
+  });
+
   async function mount() {
     const el = document.createElement('div');
     document.body.appendChild(el);
@@ -122,5 +138,31 @@ describe('signup value line', () => {
     await act(async () => { google.click(); });
     expect(sessionStorage.getItem('tradeos.signupMarketingEmails')).toBeNull();
     await view.cleanup();
+  });
+
+  it('opens straight on sign-up when the landing page links with ?mode=register', async () => {
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    await act(async () => {
+      root.render(<MemoryRouter initialEntries={['/login?mode=register']}><LoginPage /></MemoryRouter>);
+    });
+    expect(document.querySelector('[data-testid="signup-value"]')).toBeTruthy();
+    expect(document.getElementById('lp-name')).toBeTruthy();
+    await act(async () => { root.unmount(); });
+    el.remove();
+  });
+
+  it('keeps the login form for any other mode value', async () => {
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    await act(async () => {
+      root.render(<MemoryRouter initialEntries={['/login?mode=admin']}><LoginPage /></MemoryRouter>);
+    });
+    expect(document.querySelector('[data-testid="signup-value"]')).toBeNull();
+    expect(document.getElementById('lp-name')).toBeNull();
+    await act(async () => { root.unmount(); });
+    el.remove();
   });
 });

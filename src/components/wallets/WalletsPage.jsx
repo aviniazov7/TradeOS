@@ -194,7 +194,7 @@ export default function WalletsPage({ embedded = false }) {
                 className="relative overflow-hidden"
               >
                 <p className="text-sm text-text-secondary mt-3 leading-relaxed">
-                  עקוב אחר שווי הארנקים שלך בכל הרשתות — <span className="font-semibold text-text-primary">EVM, Solana ו-Bitcoin</span> במקום אחד. מזין כתובת ציבורית ורואה יתרות, אחזקות ושווי מעודכן.
+                  עקוב אחר שווי הארנקים שלך בכל הרשתות, <span className="font-semibold text-text-primary">EVM, Solana ו-Bitcoin</span> במקום אחד. מזין כתובת ציבורית ורואה יתרות, אחזקות ושווי מעודכן.
                 </p>
                 <div className="flex items-center gap-1.5 mt-2 text-[11px] text-text-muted">
                   <ShieldCheck className="w-3.5 h-3.5 text-profit shrink-0" />
@@ -238,9 +238,9 @@ export default function WalletsPage({ embedded = false }) {
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="כתובת ארנק — EVM / Solana / Bitcoin" dir="rtl"
+            <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="כתובת ארנק: EVM / Solana / Bitcoin" dir="rtl"
               className="w-full bg-bg-tertiary border border-border-primary rounded-lg px-3 py-2.5 text-sm text-text-primary outline-none focus:border-accent-primary transition-colors font-mono text-right" />
-            <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="כינוי (לא חובה) — לדוגמה: ארנק קר" dir="rtl"
+            <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="כינוי (לא חובה), לדוגמה: ארנק קר" dir="rtl"
               className="w-full bg-bg-tertiary border border-border-primary rounded-lg px-3 py-2.5 text-sm text-text-primary outline-none focus:border-accent-primary transition-colors text-right" />
             <button onClick={addWallet}
               className="w-full py-2.5 rounded-lg bg-accent-primary text-bg-primary text-sm font-bold hover:bg-accent-hover transition-colors cursor-pointer">

@@ -73,7 +73,7 @@ export function useSmartConsensus({ enabled = true } = {}) {
         // Most of the cohort failing means we know nothing — say so instead of
         // rendering an empty list as "no consensus in the market right now".
         if (data.failed > data.total / 2) {
-          setError('טעינת התיקים נכשלה — לא ניתן לחשב קונסנזוס כרגע.');
+          setError('טעינת התיקים נכשלה: לא ניתן לחשב קונסנזוס כרגע.');
           setRaw(null);
         } else {
           cache = { at: Date.now(), data };

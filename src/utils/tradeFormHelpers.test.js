@@ -34,6 +34,7 @@ import {
   rMultiple,
   plannedRewardRisk,
   closeDateWithoutExitPrice,
+  dropAutoCloseDate,
 } from './tradeFormHelpers';
 import { computeTradeFields } from './calculations';
 import { getContractSpec, instrumentMenuOptions } from './constants';
@@ -399,6 +400,10 @@ describe('fresh trade choices', () => {
     expect(triggerFitsStrategy('Wyckoff', 'Spring')).toBe(true);
     expect(triggerFitsStrategy('ויקוף', 'SOS')).toBe(true);
     expect(triggerFitsStrategy('Order Block', 'BOS')).toBe(true);
+    expect(triggerFitsStrategy('Order Block', 'breakout')).toBe(true);
+    expect(triggerFitsStrategy('Order Block', 'LPS')).toBe(false);
+    expect(triggerFitsStrategy('Order Block', 'UTAD')).toBe(false);
+    expect(triggerFitsStrategy('Wyckoff', 'UTAD/LPSY short')).toBe(true);
     expect(triggerFitsStrategy('Order Block', '')).toBe(true);
   });
 
@@ -596,5 +601,28 @@ describe('partial exit default datetime', () => {
   it('injects the close minute so the partial-exit list is not stuck at 00:00', () => {
     const times = exitPickerInjectTimes(close, entry, close, close);
     expect(times.map((t) => `${t.getHours()}:${t.getMinutes()}`)).toEqual(['22:7', '22:9']);
+  });
+});
+
+describe('dropAutoCloseDate', () => {
+  const close = new Date(2026, 11, 8, 10, 0);
+
+  it('clears a close date the form filled on its own', () => {
+    const next = dropAutoCloseDate({ exitDate: close, exitDateEdited: false, additionalExits: [] });
+    expect(next.exitDate).toBeNull();
+  });
+  it('keeps a close date the trader picked', () => {
+    const form = { exitDate: close, exitDateEdited: true, additionalExits: [] };
+    expect(dropAutoCloseDate(form)).toBe(form);
+  });
+  it('keeps the close date while a priced partial exit still needs it', () => {
+    const form = { exitDate: close, additionalExits: [{ price: '2660', contracts: '0.05' }] };
+    expect(dropAutoCloseDate(form)).toBe(form);
+  });
+  it('leaves a form with no close date alone, and survives junk exits', () => {
+    const empty = { exitDate: null, additionalExits: [] };
+    expect(dropAutoCloseDate(empty)).toBe(empty);
+    expect(dropAutoCloseDate({ exitDate: close, additionalExits: 'oops' }).exitDate).toBeNull();
+    expect(dropAutoCloseDate(undefined)).toBeUndefined();
   });
 });

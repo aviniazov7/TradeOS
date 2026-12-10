@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { m } from 'framer-motion';
 import { Check, RefreshCw, Download, X } from 'lucide-react';
 import { tradeExternalIds } from '../../utils/tradeIds';
-import { formatCurrency } from '../../utils/formatters';
+import { formatCurrency, formatDate } from '../../utils/formatters';
 
 // ── Sync modal ────────────────────────────────────────────────────────────────
 function fmtPnl(v) {
@@ -10,8 +10,7 @@ function fmtPnl(v) {
   return formatCurrency(v);
 }
 function fmtDate(iso) {
-  if (!iso) return '—';
-  return new Date(iso).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: '2-digit' });
+  return formatDate(iso);
 }
 function fmtPrice(p) {
   if (!p) return '—';
@@ -63,7 +62,7 @@ export function SyncModal({ exchange, trades, onClose, onImport, existingExterna
           <div className="flex items-center gap-3 min-w-0">
             <div className="text-right shrink-0">
               <p className="text-sm font-bold text-text-primary">עסקאות מ-{exchange}</p>
-              <p className="text-xs text-text-muted">{trades.length} נמצאו — בחר מה לייבא</p>
+              <p className="text-xs text-text-muted">{trades.length} נמצאו: בחר מה לייבא</p>
             </div>
             <div className="flex items-center gap-1.5 shrink-0" dir="ltr">
               <span className="text-xs text-text-muted">{selected.size}/{trades.length}</span>

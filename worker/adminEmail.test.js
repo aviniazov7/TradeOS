@@ -57,7 +57,8 @@ describe('buildCampaignEmails', () => {
     expect(m.html).not.toContain('#070b12');
     expect(m.html).toContain('TradeOS');
     expect(m.html).toContain('role="presentation"');
-    expect(m.html).toContain('מערכת ההפעלה למסחר');
+    expect(m.html).toContain('יומן מסחר');
+    expect(m.html).not.toContain('מערכת ההפעלה');
     expect(m.html).toContain('>כניסה<');
     expect(m.html).toContain('u + .body .gm-d');
     expect(m.text).toContain(`${APP_URL}/journal`);

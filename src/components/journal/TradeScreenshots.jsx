@@ -70,7 +70,7 @@ function Lightbox({ images, index, pair, onIndex, onClose }) {
       <div className="relative flex-1 min-h-0 flex items-center justify-center px-2 pb-4">
         <img
           src={image.src}
-          alt={image.caption || `צילום גרף — ${pair}`}
+          alt={image.caption || `צילום גרף: ${pair}`}
           className="max-w-full max-h-full object-contain select-none"
           onClick={(e) => e.stopPropagation()}
           draggable={false}
@@ -180,7 +180,7 @@ export default function TradeScreenshots({ tradeId, pair = '' }) {
                 >
                   <img
                     src={img.src}
-                    alt={img.caption || `צילום גרף ${i + 1} — ${pair}`}
+                    alt={img.caption || `צילום גרף ${i + 1}: ${pair}`}
                     loading="lazy"
                     className="w-full aspect-video object-cover bg-black/40"
                   />

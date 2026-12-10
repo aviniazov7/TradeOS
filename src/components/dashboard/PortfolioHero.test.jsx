@@ -46,7 +46,7 @@ describe('portfolio hero return', () => {
       declaredStart: 2589.34,
       series: [{ t: Date.now() - 40 * DAY, pnl: -20, value: -20 }],
     });
-    expect(plain(view.badge())).toBe('-0.8%');
+    expect(plain(view.badge())).toBe('-0.77%');
     expect(plain(view.badge())).not.toContain('84.8');
     await view.unmount();
   });
@@ -61,10 +61,10 @@ describe('portfolio hero return', () => {
         { t: now - 2 * DAY, pnl: 10, value: -190 },
       ],
     });
-    expect(plain(view.badge())).toBe('-19.0%');
+    expect(plain(view.badge())).toBe('-19.00%');
     await view.click('השבוע');
-    // +$10 on 1000 + (−200) already booked → +1.25% → +1.3%
-    expect(plain(view.badge())).toBe('+1.3%');
+    // +$10 on 1000 + (−200) already booked → +1.25%, two decimals like the journal
+    expect(plain(view.badge())).toBe('+1.25%');
     expect(view.badge().className).toContain('text-profit');
     await view.unmount();
   });
@@ -76,7 +76,7 @@ describe('portfolio hero return', () => {
       series: [{ t: Date.now() - 40 * DAY, pnl: -20, value: -20 }],
     });
     // −20 / (393.58 − (−20)) = −4.8%, not −84.8%.
-    expect(plain(view.badge())).toBe('-4.8%');
+    expect(plain(view.badge())).toBe('-4.84%');
     await view.unmount();
   });
 
@@ -117,7 +117,7 @@ describe('portfolio hero return', () => {
         { t: Date.parse('2026-01-02T00:00:00Z'), pnl: 50, value: -1450 },
       ],
     });
-    expect(plain(view.badge())).toBe('-150.0%');
+    expect(plain(view.badge())).toBe('-150.00%');
     expect(plain(view.badge())).not.toContain('145');
     await view.unmount();
   });

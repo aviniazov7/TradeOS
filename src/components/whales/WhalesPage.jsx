@@ -5,7 +5,9 @@ import {
   Radio, Scale, CircleDollarSign,
 } from 'lucide-react';
 import { openWhaleStream, fetchRecentBigTrades } from '../../services/whaleStream';
-import { getCachedImage, prefetchCoinImages } from '../../services/coinImageCache';
+import { formatDateShort } from '../../utils/formatters';
+import { prefetchCoinImages } from '../../services/coinImageCache';
+import useCoinImage from '../../hooks/useCoinImage';
 import { pageVariants, pageTransition } from '../../utils/animations';
 
 // Perps we track. Liquidations are rare events; trades are heavy on BTC/ETH
@@ -47,7 +49,7 @@ const fmtWhen = (t) => {
   const d = new Date(t);
   const time = d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
   return Date.now() - t >= DAY_MS
-    ? `${d.toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit' })} ${time}`
+    ? `${formatDateShort(d)} ${time}`
     : time;
 };
 const coinOf = (sym) => sym.replace(/USDT$/, '');
@@ -72,9 +74,8 @@ function saveStoredLiqs(list) {
 // Coin logo (CoinGecko CDN via the shared cache) with a gradient-letter
 // fallback so unknown symbols still look intentional.
 function CoinIcon({ sym, className = 'w-5 h-5' }) {
-  const [err, setErr] = useState(false);
-  const url = getCachedImage(sym);
-  if (!url || err) {
+  const { url, onError } = useCoinImage(sym);
+  if (!url) {
     return (
       <span
         className={`${className} rounded-full grid place-items-center text-[8px] font-black text-white shrink-0`}
@@ -84,7 +85,7 @@ function CoinIcon({ sym, className = 'w-5 h-5' }) {
       </span>
     );
   }
-  return <img src={url} alt={sym} loading="lazy" onError={() => setErr(true)} className={`${className} rounded-full shrink-0 object-cover`} />;
+  return <img key={url} src={url} alt={sym} loading="lazy" onError={onError} className={`${className} rounded-full shrink-0 object-cover`} />;
 }
 
 function LiveDot({ status }) {
@@ -266,8 +267,8 @@ export default function WhalesPage({ embedded = false }) {
   const net = flow.buys - flow.sells;
   const liqTotal = liqStats.long + liqStats.short;
   const liqLead = liqTotal === 0 ? null : liqStats.long >= liqStats.short
-    ? 'בעיקר לונגים — לחץ מכירה'
-    : 'בעיקר שורטים — דלק לעליות';
+    ? 'בעיקר לונגים: לחץ מכירה'
+    : 'בעיקר שורטים: דלק לעליות';
 
   return (
     <m.div
@@ -278,7 +279,7 @@ export default function WhalesPage({ embedded = false }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <LiveDot status={paused ? 'connecting' : status} />
-          <span className="text-sm text-text-secondary">עסקאות ענק, זרימת כסף גדול וחיסולים — ישירות מהשוק</span>
+          <span className="text-sm text-text-secondary">עסקאות ענק, זרימת כסף גדול וחיסולים, ישירות מהשוק</span>
         </div>
         <button
           onClick={() => setShowInfo((v) => !v)}
@@ -399,7 +400,7 @@ export default function WhalesPage({ embedded = false }) {
               !backfilled ? (
                 <div className="space-y-1.5 px-2 py-1">{[...Array(6)].map((_, i) => <div key={i} className="h-9 rounded-lg bg-bg-tertiary animate-pulse" />)}</div>
               ) : (
-                <div className="text-sm text-text-secondary py-10 text-center">אין כרגע עסקאות מעל {fmtUsd(threshold)} — נסה סף נמוך יותר.</div>
+                <div className="text-sm text-text-secondary py-10 text-center">אין כרגע עסקאות מעל {fmtUsd(threshold)}. נסה סף נמוך יותר.</div>
               )
             ) : visibleTrades.map((tr) => (
               <FeedRow

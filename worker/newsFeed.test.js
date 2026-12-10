@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from './index.js';
 import {
+  DIGEST_MARKETS,
+  NEWS_FEEDS,
   NEWS_LIST_SOURCES,
+  normalizeNewsMarket,
+  normalizePubDate,
+  pickDigestHeadlines,
+  storyAssets,
   handleNewsFeed,
   mergeNewsArticles,
   parseFeedArticles,
@@ -10,7 +16,7 @@ import {
 } from './newsFeed.js';
 
 const cors = { 'Access-Control-Allow-Origin': 'https://tradeoslive.web.app' };
-const SOURCE = { key: 'cointelegraph', label: 'CoinTelegraph', rss: 'https://cointelegraph.com/rss' };
+const SOURCE = { key: 'cointelegraph', label: 'CoinTelegraph', rss: 'https://cointelegraph.com/rss', asset: 'crypto' };
 const FEED_URL = 'https://trade-os.example/news/feed?market=crypto';
 
 const RSS = `<?xml version="1.0"?><rss><channel>
@@ -67,6 +73,7 @@ describe('parseRssItems / parseFeedArticles', () => {
       pubDate: 'Sun, 25 Oct 2026 15:11:00 +0000',
       sourceKey: 'cointelegraph',
       sourceLabel: 'CoinTelegraph',
+      assets: ['crypto'],
     });
     expect(items[1].title).toBe('Pump.fun’s gap');
     expect(items.some((item) => item.link.startsWith('javascript:'))).toBe(false);
@@ -92,6 +99,7 @@ describe('parseRssItems / parseFeedArticles', () => {
       link: 'https://example.com/a?x=1&y=2',
       pubDate: '2026-10-25T12:00:00Z',
       sourceKey: 'cointelegraph',
+      assets: ['crypto'],
       sourceLabel: 'CoinTelegraph',
     }]);
   });
@@ -197,6 +205,150 @@ describe('handleNewsFeed', () => {
       expect(body.items.length).toBeGreaterThan(0);
       expect(body.items.every((item) => item.link.startsWith('https://'))).toBe(true);
       expect(fetchMock.mock.calls.every(([url]) => !String(url).includes('rss2json'))).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+// ---- Whole-market feed -------------------------------------------------------
+
+const INVESTING_RSS = `<?xml version="1.0"?><rss><channel>
+<item>
+  <enclosure url="https://content-media.investing.com/a.jpg" length="1" type="image/jpeg"/>
+  <title>Gold prices inch higher as investors await Fed decision</title>
+  <pubDate>2026-12-09 11:48:26</pubDate>
+  <author>Reuters</author>
+  <link>https://www.investing.com/news/commodities-news/gold-1</link>
+</item>
+</channel></rss>`;
+
+describe('whole-market feed', () => {
+  beforeEach(() => resetNewsFeedGate());
+
+  it('reads every desk for market=all and tags each item with its asset classes', async () => {
+    const fetchImpl = vi.fn(async (url) => new Response(
+      String(url).includes('investing.com/rss/news_11') ? INVESTING_RSS : RSS,
+      { status: 200 },
+    ));
+    const res = await handleNewsFeed('https://trade-os.example/news/feed?market=all', cors, { fetchImpl, cache: memoryCache() });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.market).toBe('all');
+    expect(fetchImpl).toHaveBeenCalledTimes(NEWS_LIST_SOURCES.all.length);
+    const urls = fetchImpl.mock.calls.map(([url]) => String(url));
+    for (const desk of ['news_11', 'news_1.rss', 'news_14', 'news_25', 'cointelegraph', 'marketwatch']) {
+      expect(urls.some((url) => url.includes(desk))).toBe(true);
+    }
+    const gold = body.items.find((item) => item.link.endsWith('/gold-1'));
+    expect(gold.assets).toEqual(['commodities', 'bonds']);
+    expect(gold.pubDate).toBe('2026-12-09T11:48:26.000Z');
+    // The same article read from a crypto outlet stays crypto.
+    const ecb = body.items.find((item) => item.sourceKey === 'cointelegraph');
+    expect(ecb.assets).toEqual(['crypto']);
+    expect(body.items.every((item) => Array.isArray(item.assets) && item.assets.length > 0)).toBe(true);
+  });
+
+  it('keeps market=crypto and market=stocks on their own desks, and treats junk as crypto', async () => {
+    const fetchImpl = vi.fn(async () => new Response(RSS, { status: 200 }));
+    const stocks = await handleNewsFeed('https://trade-os.example/news/feed?market=stocks', cors, { fetchImpl, cache: memoryCache() });
+    expect((await stocks.json()).market).toBe('stocks');
+    expect(fetchImpl).toHaveBeenCalledTimes(NEWS_LIST_SOURCES.stocks.length);
+    resetNewsFeedGate();
+    const junk = await handleNewsFeed('https://trade-os.example/news/feed?market=<script>', cors, { fetchImpl, cache: memoryCache() });
+    expect((await junk.json()).market).toBe('crypto');
+    expect(normalizeNewsMarket('all')).toBe('all');
+    expect(normalizeNewsMarket('__proto__')).toBe('crypto');
+  });
+
+  it('builds one digest for the whole market from every desk', () => {
+    expect(DIGEST_MARKETS).toEqual(['all']);
+    const keys = NEWS_FEEDS.all.map((source) => source.key);
+    expect(keys).toEqual(expect.arrayContaining([
+      ...NEWS_FEEDS.crypto.map((source) => source.key),
+      ...NEWS_FEEDS.stocks.map((source) => source.key),
+      'investing-commodities', 'investing-forex', 'investing-economy',
+    ]));
+    expect(NEWS_FEEDS.all.every((source) => source.asset)).toBe(true);
+  });
+});
+
+describe('normalizePubDate', () => {
+  it('reads a zone-less timestamp as UTC and leaves RFC dates alone', () => {
+    expect(normalizePubDate('2026-12-09 11:48:26')).toBe('2026-12-09T11:48:26.000Z');
+    expect(normalizePubDate('2026-12-09T11:48')).toBe('2026-12-09T11:48:00.000Z');
+    expect(normalizePubDate('Sun, 25 Oct 2026 15:11:00 +0000')).toBe('Sun, 25 Oct 2026 15:11:00 +0000');
+    expect(normalizePubDate('2026-13-45 99:99:99')).toBe('2026-13-45 99:99:99');
+    expect(normalizePubDate('')).toBe('');
+  });
+});
+
+describe('digest input', () => {
+  const at = (hoursAgo) => new Date(Date.UTC(2026, 11, 9, 12) - hoursAgo * 3600_000).toISOString();
+  const cutoff = Date.UTC(2026, 11, 8, 12);
+
+  it('takes the newest few per desk so a busy crypto outlet cannot fill the input', () => {
+    const crypto = Array.from({ length: 20 }, (_, i) => ({ title: `c${i}`, pubDate: at(i * 0.1), sourceKey: 'cointelegraph' }));
+    const forex = [{ title: 'fx', pubDate: at(5), sourceKey: 'investing-forex' }];
+    const old = [{ title: 'old', pubDate: at(30), sourceKey: 'nasdaq' }];
+    const picked = pickDigestHeadlines([crypto, forex, old], { cutoff, perSource: 5, max: 60 });
+    expect(picked.map((h) => h.title)).toEqual(['c0', 'c1', 'c2', 'c3', 'c4', 'fx']);
+  });
+
+  it('keeps undated items and stops at the overall cap', () => {
+    const group = [{ title: 'undated', pubDate: 'n/a' }, { title: 'new', pubDate: at(1) }];
+    expect(pickDigestHeadlines([group], { cutoff }).map((h) => h.title)).toEqual(['new', 'undated']);
+    const many = Array.from({ length: 10 }, (_, g) => [{ title: `g${g}`, pubDate: at(g) }]);
+    expect(pickDigestHeadlines(many, { cutoff, max: 3 }).map((h) => h.title)).toEqual(['g0', 'g1', 'g2']);
+  });
+
+  it('derives a story\'s asset classes from its source headlines', () => {
+    const headlines = [
+      { assets: ['crypto'] },
+      { assets: ['forex', 'bonds'] },
+      { assets: ['not-an-asset'] },
+    ];
+    expect(storyAssets(headlines, [1, 0])).toEqual(['crypto', 'bonds', 'forex']);
+    expect(storyAssets(headlines, [2, 9])).toEqual([]);
+  });
+});
+
+describe('GET /news/digest', () => {
+  it('serves the whole-market digest for market=all and falls back to tagged headlines', async () => {
+    const cache = memoryCache();
+    vi.stubGlobal('caches', { default: { ...cache, delete: async () => true } });
+    const digest = { market: 'all', updatedAt: 1, stories: [{ headline: 'זהב עולה', why: 'למה', impact: 'high', category: 'סחורות', assets: ['commodities'], sources: [] }] };
+    const kv = new Map([['news:digest:all', JSON.stringify(digest)]]);
+    const env = {
+      ALERTS_KV: {
+        get: async (key, type) => {
+          const value = kv.get(key);
+          if (value == null) return null;
+          return type === 'json' ? JSON.parse(value) : value;
+        },
+        put: async (key, value) => { kv.set(key, value); },
+      },
+    };
+    try {
+      const res = await worker.fetch(new Request('https://trade-os.example/news/digest?market=all'), env);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual(digest);
+
+      // Cold key (staging): headlines from the feed, still tagged for the filter.
+      kv.clear();
+      resetNewsFeedGate();
+      vi.stubGlobal('fetch', vi.fn(async (url) => new Response(
+        String(url).includes('investing.com/rss/news_11') ? INVESTING_RSS : RSS,
+        { status: 200 },
+      )));
+      vi.stubGlobal('caches', { default: { ...memoryCache(), delete: async () => true } });
+      const cold = await worker.fetch(new Request('https://trade-os.example/news/digest?market=all'), env);
+      expect(cold.status).toBe(200);
+      const body = await cold.json();
+      expect(body.market).toBe('all');
+      expect(body.source).toBe('headlines');
+      expect(body.stories.length).toBeGreaterThan(0);
+      expect(body.stories.every((story) => Array.isArray(story.assets) && story.assets.length > 0)).toBe(true);
     } finally {
       vi.unstubAllGlobals();
     }

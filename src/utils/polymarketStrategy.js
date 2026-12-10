@@ -19,9 +19,9 @@ export const STRATEGY_DEFAULTS = {
 
 // Bands the UI offers — each is a real, teachable strategy stance.
 export const PRICE_PRESETS = [
-  { key: 'longshot', label: 'לונגשוט (5–25¢)', min: 0.05, max: 0.25, hint: 'סיכוי נמוך, תשואה גבוהה — צריך דיוק' },
-  { key: 'balanced', label: 'מאוזן (35–65¢)', min: 0.35, max: 0.65, hint: 'השוק מתלבט — שם נמצא היתרון האינפורמטיבי' },
-  { key: 'favorite', label: 'פייבוריט (70–95¢)', min: 0.70, max: 0.95, hint: 'סיכוי גבוה, רווח קטן — עבודה על נפח' },
+  { key: 'longshot', label: 'לונגשוט (5-25¢)', min: 0.05, max: 0.25, hint: 'סיכוי נמוך, תשואה גבוהה, צריך דיוק' },
+  { key: 'balanced', label: 'מאוזן (35-65¢)', min: 0.35, max: 0.65, hint: 'השוק מתלבט: שם נמצא היתרון האינפורמטיבי' },
+  { key: 'favorite', label: 'פייבוריט (70-95¢)', min: 0.70, max: 0.95, hint: 'סיכוי גבוה, רווח קטן, עבודה על נפח' },
   { key: 'custom', label: 'טווח חופשי', min: null, max: null, hint: '' },
 ];
 
@@ -90,7 +90,7 @@ export function describeStrategy(raw) {
   const s = { ...STRATEGY_DEFAULTS, ...raw };
   const liq = s.minLiquidity >= 1000 ? `${Math.round(s.minLiquidity / 1000)}K` : String(s.minLiquidity);
   const parts = [
-    `${Math.round(s.priceMin * 100)}–${Math.round(s.priceMax * 100)}¢`,
+    `${Math.round(s.priceMin * 100)}-${Math.round(s.priceMax * 100)}¢`,
     ...(s.keyword ? [`"${s.keyword}"`] : []),
     `נזילות $${liq}+`,
     `עד ${s.maxDaysToClose} ימים`,

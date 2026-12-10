@@ -91,11 +91,11 @@ describe('custom fields on the trade form', () => {
     const onSave = vi.fn(async (next) => next);
     const view = await mount({ onSave });
     expect(view.el.textContent).toContain('+ שדה משלך');
-    expect(view.el.textContent).not.toContain('למשל: סטאפ — Breakout / Pullback');
+    expect(view.el.textContent).not.toContain('למשל: סטאפ (Breakout / Pullback)');
     expect(view.el.querySelector('[role="alert"]')).toBeNull();
 
     await act(async () => { buttonNamed('+ שדה משלך').click(); });
-    expect(view.el.textContent).toContain('למשל: סטאפ — Breakout / Pullback');
+    expect(view.el.textContent).toContain('למשל: סטאפ (Breakout / Pullback)');
     expect(view.el.querySelector('[role="alert"]')).toBeNull();
 
     const add = () => buttonNamed('הוספת שדה');
@@ -172,7 +172,7 @@ describe('custom fields on the trade form', () => {
     expect(view.el.querySelector('[aria-label="מחיקת סשן"]')).toBeTruthy();
 
     await act(async () => { view.el.querySelector('[aria-label="עריכת סשן"]').click(); });
-    expect(view.el.textContent).toContain('למשל: סטאפ — Breakout / Pullback');
+    expect(view.el.textContent).toContain('למשל: סטאפ (Breakout / Pullback)');
     const name = view.el.querySelector('[aria-label="שם השדה"]');
     expect(name.value).toBe('סשן');
     await act(async () => { typeInto(name, 'סטאפ'); });

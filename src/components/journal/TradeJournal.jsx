@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect, useRef, useCallback, Suspense } from 'rea
 import { lazyWithChunkReload as lazy } from '../../utils/chunkReload';
 import { useSearchParams } from 'react-router-dom';
 import { m } from 'framer-motion';
-import { Plus, BookOpen, Settings, Undo2, BrainCircuit, ListChecks, Trash2, AlertTriangle, Sparkles, Briefcase, Loader2, Link2, FlaskConical } from 'lucide-react';
+import { Plus, BookOpen, Settings, Undo2, ListChecks, Trash2, AlertTriangle, Sparkles, Briefcase, Loader2, Link2, FlaskConical } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useTrades } from '../../hooks/useTrades';
 import { useDemoMode } from '../../hooks/useDemoMode';
@@ -42,11 +42,12 @@ import JournalSkeleton from './JournalSkeleton';
 import JournalFormModal from './JournalFormModal';
 import { downloadCsv } from '../../utils/csv';
 import { journalCsvHeaders, journalCsvRow } from '../../utils/tradeExport';
-import { TAG_LABELS } from '../../utils/constants';
+import { MISTAKE_LABELS, TAG_LABELS } from '../../utils/constants';
+import { asStringList } from '../../utils/tradeLists';
 import { tradeHasMistake } from '../../utils/tagMistakeStats';
 import { tradeMatchesCustom } from '../../utils/customTradeFields';
 import { useCustomTradeFields } from '../../hooks/useCustomTradeFields';
-import { setupLabel, tradeSetups } from '../../utils/setupStats';
+import { effectiveSetups, setupLabel } from '../../utils/setupStats';
 import { pageVariants, pageTransition } from '../../utils/animations';
 import { TRADE_PREFILL_KEY } from '../../utils/tradeFormHelpers';
 import { evaluateJournalRisk } from '../../utils/journalRiskRules';
@@ -58,9 +59,9 @@ import {
 } from '../../utils/journalRiskNotice';
 import { CRYPTO_JOURNAL_TABS, OTHER_JOURNAL_TABS, resolveJournalTab } from '../../utils/journalTabs';
 
-const TAB_LABELS = { trades: 'עסקאות', exchange: 'בורסה', analytics: 'אנליטיקה', calendar: 'יומן חודשי' };
+const TAB_LABELS = { trades: 'עסקאות', exchange: 'בורסה', analytics: 'אנליטיקה', calendar: 'לוח שנה' };
 // Phone row: short labels. Four tabs (crypto) or three (stocks/futures) sit on one row.
-const TAB_MOBILE = { trades: 'עסקאות', exchange: 'בורסה', analytics: 'אנליטיקה', calendar: 'יומן' };
+const TAB_MOBILE = { trades: 'עסקאות', exchange: 'בורסה', analytics: 'אנליטיקה', calendar: 'לוח שנה' };
 const defaultFilters = {
   search: '', direction: '', result: '', status: '', strategy: '', setup: '', tag: '', mistake: '',
   timeframe: '', month: '', from: '', to: '', customField: '', customValue: '', customLabel: '',
@@ -74,8 +75,8 @@ const SORT_OPTIONS = [
   { value: 'pnl:asc', label: 'הפסד גבוה קודם' },
   { value: 'r:desc', label: 'R גבוה קודם' },
   { value: 'r:asc', label: 'R נמוך קודם' },
-  { value: 'pair:asc', label: 'זוג A–Z' },
-  { value: 'pair:desc', label: 'זוג Z–A' },
+  { value: 'pair:asc', label: 'זוג A-Z' },
+  { value: 'pair:desc', label: 'זוג Z-A' },
 ];
 
 const getCoinFromPair = (pair = '') => pair.replace(/USDT$|BUSD$|USDC$|USD$/, '').toUpperCase();
@@ -205,7 +206,7 @@ export default function TradeJournal() {
       await addJournal(data);
       toast.success('היומן נוצר');
     } catch (err) {
-      toast.error(err.code === 'permission-denied' ? 'אין הרשאה ליצור יומן' : 'שגיאה ביצירת היומן — נסה שוב');
+      toast.error(err.code === 'permission-denied' ? 'אין הרשאה ליצור יומן' : 'שגיאה ביצירת היומן. נסה שוב');
       // Rethrow so JournalFormModal's own catch keeps it OPEN — otherwise its
       // `await onSave(); onClose()` closes the modal and wipes the typed form
       // on a failed write.
@@ -318,7 +319,7 @@ export default function TradeJournal() {
   // so stats.currentBalance = effectiveInitial + totalPnL = liveBalance.
   // Return % is not this number. It uses the saved opening balance, and the
   // live wallet only when that opening was never set.
-  const { balance: liveExchangeBalance, keyProblem } = useLinkedExchange(activeJournal?.exchange);
+  const { balance: liveExchangeBalance, equity: liveExchangeEquity, keyProblem } = useLinkedExchange(activeJournal?.exchange);
   const balanceIsLive = liveExchangeBalance != null;
   // Must use the SAME closed-trade predicate as useDashboardStats (which counts
   // 'partial' rows too), otherwise effectiveInitial is calibrated against a
@@ -424,8 +425,10 @@ export default function TradeJournal() {
     // entry reason, tags) — "breakout" finds every trade tagged or noted so.
     const matchesSearch = (t) => [
       t.pair, t.strategy, t.notes, t.entryReason,
-      ...(Array.isArray(t.tags) ? t.tags.map((tag) => `${tag} ${TAG_LABELS[tag] || ''}`) : []),
-      ...tradeSetups(t).map((name) => `${name} ${setupLabel(name)}`),
+      ...asStringList(t.tags).map((tag) => `${tag} ${TAG_LABELS[tag] || ''}`),
+      ...asStringList(t.mistakes).map((id) => `${id} ${MISTAKE_LABELS[id] || ''}`),
+      t.trigger,
+      ...effectiveSetups(t).map((name) => `${name} ${setupLabel(name)}`),
     ].some((v) => typeof v === 'string' && v.toLowerCase().includes(q));
     return trades.filter((t) => {
       if (pendingDeletes.has(t.id)) return false;
@@ -440,9 +443,9 @@ export default function TradeJournal() {
         if (!day || (filters.from && day < filters.from) || (filters.to && day > filters.to)) return false;
       }
       if (filters.strategy && t.strategy !== filters.strategy) return false;
-      if (filters.setup && !tradeSetups(t).includes(filters.setup)) return false;
+      if (filters.setup && !effectiveSetups(t).includes(filters.setup)) return false;
       if (filters.timeframe && (filters.timeframe === 'N/A' ? !!t.timeframe : t.timeframe !== filters.timeframe)) return false;
-      if (filters.tag && !(Array.isArray(t.tags) ? t.tags : []).some((tag) => typeof tag === 'string' && tag.trim() === String(filters.tag).trim())) return false;
+      if (filters.tag && !asStringList(t.tags).some((tag) => tag === String(filters.tag).trim())) return false;
       if (filters.mistake && !tradeHasMistake(t, filters.mistake)) return false;
       if (filters.customField && !tradeMatchesCustom(t, filters.customField, filters.customValue)) return false;
       if (filters.month && monthKey(t) !== filters.month) return false;
@@ -507,14 +510,14 @@ export default function TradeJournal() {
           return Math.abs(tMs - entryMs) < 10 * 60 * 1000;
         });
         if (isDuplicate) {
-          toast('עסקה דומה כבר קיימת — בדוק שאין כפל', { icon: '⚠️', duration: 4000 });
+          toast('עסקה דומה כבר קיימת, בדוק שאין כפל', { icon: '⚠️', duration: 4000 });
         }
         await addTrade(data);
         toast.success('העסקה נוספה');
       }
     } catch (error) {
       console.error('Save trade failed:', error);
-      const msg = error.code === 'permission-denied' ? 'אין הרשאה לשמור' : 'שגיאה בשמירת העסקה — נסה שוב';
+      const msg = error.code === 'permission-denied' ? 'אין הרשאה לשמור' : 'שגיאה בשמירת העסקה. נסה שוב';
       toast.error(msg);
       return false;
     }
@@ -773,7 +776,7 @@ export default function TradeJournal() {
                 icon={isCryptoJournal ? Link2 : BookOpen}
                 title="אין עסקאות עדיין"
                 description={isCryptoJournal
-                  ? 'חבר בורסה והעסקאות ייכנסו לבד — או תעד ידנית, או סייר עם נתוני דמו.'
+                  ? 'חבר בורסה והעסקאות ייכנסו לבד, או תעד ידנית, או סייר עם נתוני דמו.'
                   : 'התחל לתעד את העסקאות שלך למעקב ביצועים'}
                 action={isCryptoJournal ? (
                   <div className="flex flex-col items-center gap-2 w-full max-w-xs">
@@ -890,7 +893,9 @@ export default function TradeJournal() {
 
       {tab === 'exchange' && (
         <Suspense fallback={<TabFallback />}>
-          <OpenPositionsTab />
+          <OpenPositionsTab
+            syncedBalance={balanceIsLive ? { exchange: activeJournal?.exchange, balance: liveExchangeBalance, equity: liveExchangeEquity } : null}
+          />
         </Suspense>
       )}
 
@@ -922,10 +927,7 @@ export default function TradeJournal() {
         onClose={() => setAiModalOpen(false)}
         maxWidth="max-w-2xl"
         title={(
-          <span className="inline-flex items-center gap-2">
-            <BrainCircuit className="w-4 h-4" style={{ stroke: 'url(#ai-grad)' }} />
-            <span className="text-gradient font-bold">{GUIDANCE_FEATURE_NAME}</span>
-          </span>
+          <span className="text-gradient font-bold">{GUIDANCE_FEATURE_NAME}</span>
         )}
       >
         <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-bg-tertiary" />}>

@@ -1,6 +1,6 @@
 import { Suspense, useMemo, useState } from 'react';
 import { lazyWithChunkReload as lazy } from '../../utils/chunkReload';
-import { ListOrdered, Layers, RefreshCw, TriangleAlert } from 'lucide-react';
+import { ListOrdered, Layers, RefreshCw, Settings2, TriangleAlert } from 'lucide-react';
 import Card from '../shared/Card';
 import Skeleton from '../shared/Skeleton';
 import EmptyState from '../shared/EmptyState';
@@ -13,7 +13,7 @@ import { JOURNAL_POLL_MS, useTerminalData } from '../../hooks/useTerminalData';
 import { useJournalContext } from '../../contexts/JournalContext';
 import {
   EXCHANGE_LABELS, positionMetrics, positionTotals, journalTradeForPosition, saneLiveMark,
-  fmtUsd, fmtPct, agoLabel, pnlTone,
+  fmtUsd, fmtPct, agoLabel, pnlTone, syncedBalanceFor,
 } from '../../utils/terminal';
 
 const ExchangeSettings = lazy(() => import('../exchange/ExchangeSettings'));
@@ -29,30 +29,60 @@ function UpdatedLabel({ at, refreshing }) {
   );
 }
 
-export function ConnectionHeader({ exchanges, healthy, lastUpdated, refreshing, onRefresh, manage, onManage }) {
-  const names = exchanges.map((ex) => EXCHANGE_LABELS[ex] || ex).join(' · ');
+function balanceTitle({ balance, equity }) {
+  const base = `יתרת ארנק ${fmtUsd(balance)}, בלי רווח/הפסד לא ממומש`;
+  return equity != null && Math.abs(equity - balance) >= 0.005
+    ? `${base}. כולל פוזיציות פתוחות: ${fmtUsd(equity)}`
+    : base;
+}
+
+// Exchange marks are mostly wordmarks (Bybit, OKX). A wide tile keeps them
+// readable instead of squeezing them into a 28px circle.
+function HeaderLogo({ exchange }) {
   return (
-    <Card data-testid="exchange-connection" className="rounded-2xl px-3 py-2.5">
-      <div className="flex items-center gap-2 min-w-0">
-        <div className="flex items-center -space-x-1.5 rtl:space-x-reverse shrink-0">
-          {exchanges.slice(0, 3).map((ex) => (
-            <ExchangeLogo key={ex} exchange={ex} size="w-7 h-7" />
-          ))}
+    <span className="h-8 sm:h-9 px-1.5 sm:px-2 rounded-xl border border-border-primary bg-bg-tertiary inline-flex items-center justify-center shrink-0" data-testid={`header-logo-${exchange}`}>
+      <ExchangeLogo exchange={exchange} size="h-4 w-10 sm:h-5 sm:w-12" />
+    </span>
+  );
+}
+
+// One row: each exchange with its synced balance (green, the number you look
+// for), then the status and when it was last updated, then the actions.
+export function ConnectionHeader({ exchanges, healthy, lastUpdated, refreshing, onRefresh, manage, onManage, syncedBalance = null }) {
+  return (
+    <Card data-testid="exchange-connection" className="rounded-2xl px-3 py-2.5 sm:px-4 sm:py-3">
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 overflow-hidden">
+          {exchanges.map((ex) => {
+            const synced = syncedBalanceFor(ex, syncedBalance);
+            return (
+              <span key={ex} className="inline-flex items-center gap-2 min-w-0 shrink-0">
+                <HeaderLogo exchange={ex} />
+                <span className="hidden sm:inline text-sm font-bold text-text-primary truncate">{EXCHANGE_LABELS[ex] || ex}</span>
+                {synced && (
+                  <span data-testid={`synced-balance-${ex}`} className="shrink-0">
+                    <Num title={balanceTitle(synced)} className="text-base sm:text-lg font-bold text-profit leading-none">
+                      {fmtUsd(synced.balance)}
+                    </Num>
+                  </span>
+                )}
+              </span>
+            );
+          })}
         </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="text-sm font-bold text-text-primary truncate">{names}</span>
-            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${healthy ? 'bg-profit' : 'bg-breakeven'}`} title={healthy ? 'מחובר' : 'דורש טיפול'} />
-            <span className="hidden sm:inline text-[11px] font-semibold text-profit shrink-0">מחובר</span>
-          </div>
-          <UpdatedLabel at={lastUpdated} refreshing={refreshing} />
+        <div className="flex items-center gap-1.5 min-w-0 flex-1">
+          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${healthy ? 'bg-profit' : 'bg-breakeven'}`} title={healthy ? 'מחובר' : 'דורש טיפול'} />
+          <span className={`hidden sm:inline text-[11px] font-semibold shrink-0 ${healthy ? 'text-profit' : 'text-breakeven'}`}>{healthy ? 'מחובר' : 'דורש טיפול'}</span>
+          <span className="hidden sm:inline text-text-muted text-[11px]" aria-hidden="true">·</span>
+          <span className="min-w-0 truncate"><UpdatedLabel at={lastUpdated} refreshing={refreshing} /></span>
         </div>
         <button type="button" onClick={onRefresh} disabled={refreshing} className="w-8 h-8 shrink-0 rounded-lg border border-border-primary bg-bg-tertiary text-text-secondary hover:text-text-primary grid place-items-center cursor-pointer disabled:opacity-50" title="רענון" aria-label="רענון">
           <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
         </button>
         <button type="button" data-testid="manage-connection" aria-expanded={manage} onClick={onManage}
-          className={`h-8 shrink-0 px-2.5 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${manage ? 'border-accent-primary/40 bg-accent-primary/15 text-accent-primary' : 'border-border-primary bg-bg-tertiary text-text-secondary hover:text-text-primary'}`}>
-          ניהול חיבור
+          className={`h-8 min-w-8 shrink-0 px-2 sm:px-2.5 inline-flex items-center justify-center rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${manage ? 'border-accent-primary/40 bg-accent-primary/15 text-accent-primary' : 'border-border-primary bg-bg-tertiary text-text-secondary hover:text-text-primary'}`}>
+          <Settings2 className="w-3.5 h-3.5 sm:hidden" aria-hidden="true" />
+          <span className="sr-only sm:not-sr-only">ניהול חיבור</span>
         </button>
       </div>
     </Card>
@@ -118,7 +148,7 @@ function SectionTitle({ children }) {
 // The journal's בורסה tab: connection status, then open positions, then
 // resting orders. Read-only. Polls every 15s while this tab is mounted.
 // With no exchange connected, the connect UI is the whole tab.
-export default function OpenPositionsTab() {
+export default function OpenPositionsTab({ syncedBalance = null } = {}) {
   const { journals, activeJournalId } = useJournalContext();
   const { connected, snapshots, marks, openTrades, loading, refreshing, lastUpdated, refresh } = useTerminalData({ pollMs: JOURNAL_POLL_MS });
   const [manage, setManage] = useState(false);
@@ -194,6 +224,7 @@ export default function OpenPositionsTab() {
         onRefresh={refresh}
         manage={manage}
         onManage={() => setManage((v) => !v)}
+        syncedBalance={syncedBalance}
       />
 
       {manage && (
