@@ -17,7 +17,8 @@ import DashboardSkeleton from './DashboardSkeleton';
 import OpenPositionsSummary from './OpenPositionsSummary';
 import TradeAgentCard from './TradeAgentCard';
 import GettingStartedCard from './GettingStartedCard';
-import HomeNextStep, { HomeConnectNudge } from './HomeNextStep';
+import HomeNextStep from './HomeNextStep';
+import HomeExchangeRow from './HomeExchangeRow';
 import PortfolioHero from './PortfolioHero';
 import { HomePanel, HomeKpis, RecentTradesCard, ScoreCard, QuickLinks, MarketCard } from './HomeSections';
 import { NewsList } from './NewsList';
@@ -468,6 +469,13 @@ export default function Dashboard() {
   const exchangePending = exchangeConnected === null && kpi.tradeCount === 0;
   const stage = homeStage({ closedTrades: kpi.tradeCount, exchangeConnected: exchangeConnected === true });
   const showBook = !exchangePending && (stage === 'active' || stage === 'manual');
+  // One live balance per exchange: two journals on the same account share a wallet.
+  const liveByExchange = new Map();
+  for (const j of journalStats) if (j.live && !liveByExchange.has(j.exchange)) liveByExchange.set(j.exchange, j.balance);
+  const liveTotal = liveByExchange.size ? [...liveByExchange.values()].reduce((s, b) => s + b, 0) : null;
+  // The fresh home already leads with connecting, so the row starts once
+  // there is a book or a connection.
+  const showExchangeRow = !exchangePending && stage !== 'fresh';
 
   return (
     <m.div className="home-dash" variants={pageVariants} initial="initial" animate="animate" exit="exit" transition={pageTransition}>
@@ -501,6 +509,16 @@ export default function Dashboard() {
 
       {exchangePending && <div className="home-pending" />}
 
+      {showExchangeRow && (
+        <HomeExchangeRow
+          connected={exchangeConnected}
+          venues={[...liveByExchange.keys()]}
+          total={liveTotal}
+          problem={journalStats.some((j) => j.problem)}
+          hidden={hideBalances}
+        />
+      )}
+
       {stage === 'awaiting' && <OpenPositionsSummary hidden={hideBalances} />}
 
       {!exchangePending && (stage === 'fresh' || stage === 'awaiting') && (
@@ -513,7 +531,6 @@ export default function Dashboard() {
         />
       )}
 
-      {stage === 'manual' && exchangeConnected === false && <HomeConnectNudge />}
 
       {showBook && <OpenPositionsSummary hidden={hideBalances} />}
 

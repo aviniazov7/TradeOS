@@ -193,4 +193,23 @@ describe('home dashboard', () => {
     expect(view.el.querySelector('[data-testid="loc"]').textContent).toBe('/journal?new=1');
     await view.unmount();
   });
+
+  it('shows the exchange connection near the top, with the live balance in green', async () => {
+    localStorage.setItem('tradeos_hideBalances', 'false');
+    const view = await mount();
+    const row = view.el.querySelector('[data-testid="home-exchange-row"]');
+    expect(row).toBeTruthy();
+    expect(row.getAttribute('data-state')).toBe('connected');
+    expect(row.querySelector('[data-testid="home-exchange-logo-binance"]')).toBeTruthy();
+    const balance = row.querySelector('[data-testid="home-exchange-balance"]');
+    expect(balance.textContent).toContain('$9,000.00');
+    expect(balance.className).toContain('text-profit');
+    expect(row.textContent).toContain('מחובר');
+    const header = view.el.querySelector('.masthead');
+    expect(header.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const manage = [...row.querySelectorAll('button')].find((b) => b.textContent.includes('ניהול חיבור'));
+    await act(async () => { manage.click(); });
+    expect(view.el.querySelector('[data-testid="loc"]').textContent).toBe('/journal?tab=exchange');
+    await view.unmount();
+  });
 });
