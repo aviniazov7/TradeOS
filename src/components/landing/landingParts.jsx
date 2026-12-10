@@ -76,7 +76,7 @@ export function PublicFooter() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 grid grid-cols-2 md:grid-cols-4 gap-8">
         <div className="col-span-2 md:col-span-1">
           <BrandMark size="sm" />
-          <p className="mt-3 text-sm text-text-muted">יומן מסחר בעברית. ברור, מדויק, שלך.</p>
+          <p className="mt-3 text-sm text-text-muted">יומן מסחר בעברית לקריפטו, פורקס, זהב ומדדים.</p>
         </div>
         <div className={col}>
           <div className={head}>המוצר</div>

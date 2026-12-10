@@ -61,7 +61,7 @@ afterEach(async () => {
 describe('landing page', () => {
   it('shows the pitch, the features and both calls to action', async () => {
     await render(null, '/welcome');
-    expect(el.querySelector('h1').textContent).toContain('כל עסקה');
+    expect(el.querySelector('h1').textContent).toContain('יומן מסחר');
     for (const f of LANDING_FEATURES) expect(text()).toContain(f.title);
     for (const s of LANDING_STEPS) expect(text()).toContain(s.title);
     expect(hrefs()).toContain('/login?mode=register');
@@ -317,14 +317,56 @@ describe('landing page', () => {
     expect(chips.at(-1).textContent).toContain('CSV');
   });
 
-  it('shows Interactive Brokers as a sync, not a file import', async () => {
+  it('shows Interactive Brokers as a connection, not a file import', async () => {
     await render(null, '/welcome');
     const ibkr = [...el.querySelectorAll('[data-testid="connection-chip"]')]
       .find((chip) => chip.textContent.includes('Interactive Brokers'));
-    expect(ibkr.textContent).toContain('סנכרון');
+    expect(ibkr.textContent).toContain('חיבור Flex');
     expect(ibkr.textContent).not.toContain('XML');
     expect(text()).not.toContain('מקובץ של MetaTrader או Interactive Brokers');
-    expect(text()).toContain('לחיצה על סנכרון מביאה את השנה האחרונה');
+    expect(text()).toContain('הסנכרון מביא את השנה האחרונה');
+  });
+
+  it('labels every way in as a connection or a file, the same words everywhere', async () => {
+    await render(null, '/welcome');
+    const chips = [...el.querySelectorAll('[data-testid="connection-chip"]')];
+    for (const chip of chips) expect(chip.textContent).toMatch(/חיבור (API|ארנק|Flex)|קובץ (CSV|HTML)/);
+    // Exchanges import up to 90 days on connect, then propose new trades.
+    expect(text()).toContain('עד 90 ימים אחורה');
+    expect(text()).toContain('מוצעות לייבוא');
+    expect(text()).not.toContain('נכנסות ליומן לבד');
+    // One word for the traded instrument across the page.
+    expect(text()).not.toContain('לפי צמד');
+    expect(text()).toContain('לפי נכס');
+  });
+
+  it('names the metrics the way the stats screen does, with one breakdown order', () => {
+    const metrics = LANDING_FEATURES.find((f) => f.title === 'מדדים ונתונים');
+    expect(metrics).toBeTruthy();
+    expect(LANDING_FEATURES.some((f) => f.title === 'מדדים ופילוחים')).toBe(false);
+    // Same labels as the stats screen shown in the first showcase.
+    expect(metrics.text).toContain('מקדם רווח');
+    expect(metrics.text).toContain('ירידה מקסימלית');
+    expect(LANDING_SHOWCASE[0].text).toContain('מקדם רווח');
+    expect(LANDING_SHOWCASE[0].text).toContain('ירידה מקסימלית');
+    const all = [...LANDING_FEATURES, ...LANDING_STEPS, ...LANDING_SHOWCASE].map((x) => x.text).join(' ');
+    for (const word of ['פקטור רווח', 'דראודאון', 'פילוח']) expect(all).not.toContain(word);
+    // Every breakdown list uses the same order.
+    const order = 'לפי נכס, אסטרטגיה, סשן וכיוון';
+    expect(metrics.text).toContain(order);
+    expect(LANDING_STEPS[2].text).toContain(order);
+  });
+
+  it('drops the slogan headlines and the motivational closer', async () => {
+    await render(null, '/welcome');
+    for (const old of [
+      'כל עסקה. כל החלטה.', 'מבט עמוק יותר', 'כל המספרים. במבט אחד.', 'כבר שם.', 'בלי הרעש',
+      'שאלות טובות', 'ברור יותר', 'הזדמנות ללמוד', 'שאפשר לסמוך עליה', 'שמחבר בין העסקאות', 'ומשדרגים רק אם',
+    ]) expect(text()).not.toContain(old);
+    expect(el.querySelector('h1').textContent).toContain('לקריפטו, פורקס, זהב ומדדים');
+    expect(text()).toContain('שמרכז את העסקאות שלך ומראה מה באמת עובד');
+    expect(text()).toContain('לא ייעוץ השקעות');
+    expect(document.title).toBe('TradeOS - יומן מסחר בעברית');
   });
 
   it('has an FAQ with the first answer open', async () => {
@@ -435,7 +477,7 @@ describe('public demo', () => {
 describe('logged-out home', () => {
   it('sends a logged-out visit to "/" to the landing page', async () => {
     await render(<ProtectedRoute><div data-testid="app-home" /></ProtectedRoute>, '/');
-    expect(el.querySelector('h1').textContent).toContain('כל עסקה');
+    expect(el.querySelector('h1').textContent).toContain('יומן מסחר');
     expect(el.querySelector('[data-testid="app-home"]')).toBeNull();
   });
 

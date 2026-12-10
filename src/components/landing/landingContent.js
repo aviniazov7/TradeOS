@@ -3,17 +3,17 @@
 
 export const LANDING_FEATURES = [
   { title: 'יומן מסחר', text: 'רישום עסקה בחצי דקה: כניסה, סטופ, סיכון, R, הערות ותמונות. הכל במקום אחד.' },
-  { title: 'סטטיסטיקה שאפשר לסמוך עליה', text: 'אחוז הצלחה, פקטור רווח, תוחלת ודראודאון, עם פילוח לפי צמד, אסטרטגיה, סשן וכיוון.' },
-  { title: 'סנכרון עם הבורסה', text: 'חיבור במפתח לקריאה בלבד, והעסקאות שנסגרו נכנסות ליומן לבד.' },
+  { title: 'מדדים ונתונים', text: 'אחוז הצלחה, מקדם רווח, תוחלת וירידה מקסימלית. הכל לפי נכס, אסטרטגיה, סשן וכיוון.' },
+  { title: 'חיבור לבורסה', text: 'מפתח API לקריאה בלבד או כתובת ארנק. עסקאות של עד 90 ימים אחורה נכנסות מיד, ועסקאות חדשות מוצעות לייבוא.' },
   { title: 'ייבוא מ-‏MetaTrader', text: 'דוח מ-‏MT4 או MT5 הופך ליומן מלא, כולל פורקס, זהב ומדדים.' },
-  { title: 'סוכן AI אישי', text: 'עובר על ההיסטוריה שלך ומראה איפה אתה מרוויח, איפה אתה מפסיד ומה כדאי לשנות.' },
+  { title: 'TradeAI', text: 'שואלים שאלה על העסקאות שלך ומקבלים תשובה עם המספרים מהיומן.' },
   { title: 'יומן מנטלי', text: 'בוקר וערב, כדי לראות איך מצב הרוח והמשמעת משפיעים על התוצאות.' },
 ];
 
 export const LANDING_STEPS = [
   { title: 'פותחים חשבון', text: 'בחינם, עם Google או מייל. לוקח פחות מדקה.' },
   { title: 'מכניסים עסקאות', text: 'ידנית, מחיבור לבורסה או ל-‏Interactive Brokers, או מקובץ של MetaTrader.' },
-  { title: 'רואים מה עובד', text: 'המספרים מראים מה להמשיך לעשות, וממה כדאי להפסיק.' },
+  { title: 'רואים את המספרים', text: 'אחוז הצלחה, תוחלת ורווח לפי נכס, אסטרטגיה, סשן וכיוון.' },
 ];
 
 // The "inside the journal" tabs. Each shot is a real screen rendered with the
@@ -22,37 +22,39 @@ export const LANDING_SHOWCASE = [
   {
     id: 'stats',
     tab: 'סטטיסטיקה',
-    title: 'כל המספרים. במבט אחד.',
+    title: 'כל המדדים במסך אחד',
     text: 'יתרה, רווח נקי, אחוז הצלחה, מקדם רווח, תוחלת וירידה מקסימלית, ולידם עקומת ההון והרווח היומי.',
     src: '/landing/stats-desktop.webp',
   },
   {
     id: 'journal',
     tab: 'יומן עסקאות',
-    title: 'כל עסקה. עם ההקשר שלה.',
+    title: 'כל עסקה עם הכניסה, הסטופ וה-R שלה',
     text: 'כניסה, יציאה, סטופ, R ותשואה על היתרה, מקובצים לפי חודש עם הסיכום שלו.',
     src: '/landing/journal-desktop.webp',
   },
   {
     id: 'calendar',
     tab: 'לוח שנה',
-    title: 'החודש שלך. יום אחרי יום.',
+    title: 'רווח והפסד לפי יום בחודש',
     text: 'ימי רווח והפסד בצבע, היום הטוב והגרוע, וסך הכל לחודש.',
     src: '/landing/calendar-desktop.webp',
   },
 ];
 
 // What can bring trades in today. `id` is the app's exchange or broker id
-// (for its logo); MetaTrader and CSV have no logo.
+// (for its logo); MetaTrader has no logo. Two kinds only, so the page uses
+// the same words everywhere: a read-only connection ("חיבור") or a file
+// import ("קובץ").
 export const LANDING_CONNECTIONS = [
-  { id: 'bybit', name: 'Bybit', how: 'API' },
-  { id: 'okx', name: 'OKX', how: 'API' },
-  { id: 'mexc', name: 'MEXC', how: 'API' },
-  { id: 'bitget', name: 'Bitget', how: 'API' },
-  { id: 'hyperliquid', name: 'Hyperliquid', how: 'ארנק' },
-  { id: 'binance', name: 'Binance', how: 'CSV' },
-  { id: null, name: 'MetaTrader 4/5', how: 'HTML' },
-  { id: 'interactivebrokers', name: 'Interactive Brokers', how: 'סנכרון' },
+  { id: 'bybit', name: 'Bybit', how: 'חיבור API' },
+  { id: 'okx', name: 'OKX', how: 'חיבור API' },
+  { id: 'mexc', name: 'MEXC', how: 'חיבור API' },
+  { id: 'bitget', name: 'Bitget', how: 'חיבור API' },
+  { id: 'hyperliquid', name: 'Hyperliquid', how: 'חיבור ארנק' },
+  { id: 'interactivebrokers', name: 'Interactive Brokers', how: 'חיבור Flex' },
+  { id: 'binance', name: 'Binance', how: 'קובץ CSV' },
+  { id: null, name: 'MetaTrader 4/5', how: 'קובץ HTML' },
 ];
 
 export const LANDING_FAQ = [
@@ -62,15 +64,15 @@ export const LANDING_FAQ = [
   },
   {
     q: 'כמה זה עולה?',
-    a: 'מתחילים בחינם. יש מסלול פרימיום עם יותר חיבורים, אנליטיקה מתקדמת וניתוח AI על כל ההיסטוריה, ומשדרגים רק אם זה שווה לך.',
+    a: 'מתחילים בחינם. מסלול הפרימיום מוסיף עוד חיבורים, אנליטיקה מתקדמת וניתוח AI על כל ההיסטוריה.',
   },
   {
     q: 'החיבור לבורסה בטוח?',
-    a: 'החיבור הוא במפתח API לקריאה בלבד. TradeOS בודק מול הבורסה שהמפתח לא יכול לסחור או למשוך לפני שהוא נשמר, ושומר אותו מוצפן בשרת.',
+    a: 'כן. בבורסה מתחברים במפתח API לקריאה בלבד, ו-TradeOS בודק מול הבורסה שהמפתח לא יכול לסחור או למשוך לפני שהוא נשמר. ב-‏Hyperliquid מספיקה כתובת הארנק הציבורית, וב-‏Interactive Brokers ה-Flex Token מאפשר רק להוריד דוחות. מפתחות ו-Token נשמרים מוצפנים בשרת.',
   },
   {
     q: 'אפשר להביא עסקאות מלפני ההרשמה?',
-    a: 'כן. אפשר לייבא קובץ CSV או דוח מ-‏MetaTrader 4 ו-5. בבורסה מחוברת העסקאות שנסגרו נכנסות ליומן לבד, וב-‏Interactive Brokers מחובר לחיצה על סנכרון מביאה את השנה האחרונה.',
+    a: 'כן. בחיבור לבורסה נכנסות עסקאות של עד 90 ימים אחורה, וב-‏Interactive Brokers הסנכרון מביא את השנה האחרונה. מקובץ CSV או מדוח של MetaTrader 4 ו-5 נכנס כל מה שיש בקובץ.',
   },
   {
     q: 'צריך להתקין משהו?',
