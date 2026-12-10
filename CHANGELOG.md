@@ -6,13 +6,55 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ### Added
 
-- The morning journal routine list can be renamed, reordered, extended, and deleted per account. A new account starts from the existing six items. Daily checks keep their ids, and a removed item still has a label on older entries.
+- #715 The morning journal routine list can be renamed, reordered, extended, and deleted per account. A new account starts from the existing six items. Daily checks keep their ids, and a removed item still has a label on older entries.
+- #725 The morning journal's trading rules can be edited per account: add, reword, reorder, and remove, up to 12 rules. Without a saved list the journal still shows the active plan's rules.
+- #727 MCP `add_trade` and `update_trade` accept the entry `trigger`, the same field the REST API already validates.
+- #737 Import closed trades from MetaTrader 4 and 5 HTML statements, including MT5 reports saved as UTF-16, with contract specs for more CFD crosses.
+- #739 A public landing page at `/welcome` and a demo with sample data, for visitors who are not signed in.
+- #741 #743 The landing page shows the real app in device frames and adds a TradeAI section, a day mode, a scroll animation, and an FAQ on pricing, safety, and supported brokers.
+- #742 Import Interactive Brokers Flex Query reports. Executions are grouped into round-trip trades.
+- #744 Interactive Brokers syncs through the Flex Web Service with a report-only token and a saved Flex Query.
+- #749 Israeli brokers in the broker picker (Colmex Pro, Meitav, IBI, and others), searchable in Hebrew and English.
+- #750 The home page shows the exchange connection: the connected venue and its balance, or a connect card with venue logos.
+- #752 TradeAI has a live agent avatar across the site. It stays still when reduced motion is on.
 
 ### Changed
 
-- The new-trade form keeps Entry trigger and no longer asks for Setup. The trigger list includes the names that used to be only on Setup (LPS, breakout, UTAD, UTAD/LPSY short), and a custom trigger is still added from the same menu. Stored setup tags on older trades are left as they are and still show on the trade, in filters, in stats, and in the CSV. A trade with no stored setups is grouped and exported by its entry trigger. `POST` and `PATCH /api/v1/trades` still accept `setups` and `trigger`. MCP `add_trade` and `update_trade` are unchanged and still do not accept those fields.
-- The prop-firm challenge card shows the balance, P&L, profit target, and remaining amount in two compact rows.
-- The income and expenses page uses a compact monthly summary (income, expenses, net per currency) and a dense entry list. Calculations are unchanged.
+- #716 The new-trade form keeps Entry trigger and no longer asks for Setup. The trigger list includes the names that used to be only on Setup (LPS, breakout, UTAD, UTAD/LPSY short), and a custom trigger is still added from the same menu. Stored setup tags on older trades are left as they are and still show on the trade, in filters, in stats, and in the CSV. A trade with no stored setups is grouped and exported by its entry trigger. `POST` and `PATCH /api/v1/trades` still accept `setups` and `trigger`.
+- #713 The prop-firm challenge card shows the balance, P&L, profit target, and remaining amount in two compact rows.
+- #714 The income and expenses page uses a compact monthly summary (income, expenses, net per currency) and a dense entry list. Calculations are unchanged.
+- #722 The desktop journal filters open as an inline row instead of taking a full row all the time.
+- #723 The home page uses the full desktop width, like the other pages.
+- #724 Backtest trade details open wider on desktop, with the charts beside the details.
+- #728 News is one whole-market feed (crypto, stocks, commodities, rates, and forex) with an asset-class filter in place of the crypto and stocks tabs.
+- #729 The market overview covers stocks, bonds and rates, commodities, and forex next to crypto. Index and Treasury yield quotes now load, and the daily change is measured against the previous session.
+- #730 The coin analysis tab was removed from the market page.
+- #731 The whales tab became a whole-market big money tab that keeps the crypto whale feed.
+- #738 Apple-style palette, the system font, and Liquid Glass surfaces. Decorative title icons were removed.
+- #740 The journal stats tab uses the demo's layout: six headline tiles, cleaner charts, and dd/mm labels.
+- #745 Hebrew copy no longer uses long dashes. A test keeps them out.
+- #746 The landing page shows Interactive Brokers as a sync, not a file import.
+- #747 The exchange strip in the journal's exchange tab sits on one row, with the venue logo and the balance in green.
+- #748 Interactive Brokers uses the same tile as the exchanges on the exchange settings page.
+- #751 The welcome page copy was rewritten in plain trader Hebrew.
+- #753 One Hebrew name per metric across the app: מקדם רווח, ירידה מקסימלית, and אחוז הצלחה.
+- #754 The floating "חיבור בורסה" chip above the phone tab bar was removed, since it covered content. Home, the next-step card, and the journal's exchange tab still lead to the connection.
+- #756 Screen names: "ביצועים לפי נכס", "תשואה/ירידה מקסימלית", a "לוח שנה" calendar tab, and TradeAI on the Premium card. The exchange copy now says that connecting imports recent trades and new ones wait for approval.
+- #757 Numeric dates read dd/mm/yyyy outside the admin panel, a Latin profile name is cut at its end, and the home return shows two decimals like the journal.
+
+### Fixed
+
+- #717 A `mistakes` or `tags` value stored as text (through the API or MCP) no longer crashes the journal.
+- #718 Vantage and CFD journals can save an open trade without an exit price.
+- #720 Bybit journals use the wallet balance, without open P&L, and the exchange status shows it.
+- #721 Users stay signed in in the iOS home-screen app.
+- #726 The Polymarket tab and wallet pages use Data API v2, since v1 was retired.
+- #732 The big money tab hides insider totals when the SEC feed is unavailable, instead of showing $0.
+- #733 Updated vulnerable production dependencies (`npm audit fix`, no major bumps).
+- #734 Exchange alert checks are spread over the minutes of each 10-minute cron block, so alerts keep working as connected accounts grow. This takes effect when `tradeos-alerts` is deployed, which a push to `main` does.
+- #735 The Content-Security-Policy is enforced instead of report-only. Violations are logged at `/csp-report`.
+- #736 Coin logos load without depending on the CoinGecko markets API.
+- #755 The home news card shows an error with a retry instead of loading forever.
 
 ## 2.4.1 - 2026-11-19
 
