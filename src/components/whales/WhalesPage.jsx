@@ -5,6 +5,7 @@ import {
   Radio, Scale, CircleDollarSign,
 } from 'lucide-react';
 import { openWhaleStream, fetchRecentBigTrades } from '../../services/whaleStream';
+import { formatDateShort } from '../../utils/formatters';
 import { prefetchCoinImages } from '../../services/coinImageCache';
 import useCoinImage from '../../hooks/useCoinImage';
 import { pageVariants, pageTransition } from '../../utils/animations';
@@ -48,7 +49,7 @@ const fmtWhen = (t) => {
   const d = new Date(t);
   const time = d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
   return Date.now() - t >= DAY_MS
-    ? `${d.toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit' })} ${time}`
+    ? `${formatDateShort(d)} ${time}`
     : time;
 };
 const coinOf = (sym) => sym.replace(/USDT$/, '');

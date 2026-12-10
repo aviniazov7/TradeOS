@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { m } from 'framer-motion';
 import { Check, RefreshCw, Download, X } from 'lucide-react';
 import { tradeExternalIds } from '../../utils/tradeIds';
-import { formatCurrency } from '../../utils/formatters';
+import { formatCurrency, formatDate } from '../../utils/formatters';
 
 // ── Sync modal ────────────────────────────────────────────────────────────────
 function fmtPnl(v) {
@@ -10,8 +10,7 @@ function fmtPnl(v) {
   return formatCurrency(v);
 }
 function fmtDate(iso) {
-  if (!iso) return '—';
-  return new Date(iso).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: '2-digit' });
+  return formatDate(iso);
 }
 function fmtPrice(p) {
   if (!p) return '—';
