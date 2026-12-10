@@ -76,6 +76,23 @@ export function autoMapColumns(headers = []) {
  * exports use `;`). Blank lines are dropped.
  */
 export function parseCSV(text) {
+  const nonBlank = csvRecords(text);
+  if (nonBlank.length < 2) return { headers: [], rows: [] };
+  const headers = nonBlank[0].map((h) => h.trim());
+  const rows = nonBlank.slice(1).map((values) => {
+    const out = {};
+    headers.forEach((h, i) => { out[h] = (values[i] ?? '').trim(); });
+    return out;
+  });
+  return { headers, rows };
+}
+
+/**
+ * CSV text → its non-blank records (arrays of raw cells), with the delimiter
+ * (comma, semicolon or tab) taken from the first line. For files whose first
+ * line is not the header, such as IBKR Flex reports with section markers.
+ */
+export function csvRecords(text) {
   const src = String(text ?? '').replace(/^\uFEFF/, '');
   const firstLine = src.split(/\r?\n/, 1)[0] || '';
   const counts = { ',': 0, ';': 0, '\t': 0 };
@@ -107,15 +124,7 @@ export function parseCSV(text) {
   }
   if (cell !== '' || row.length) { row.push(cell); records.push(row); }
 
-  const nonBlank = records.filter((r) => r.some((c) => c.trim() !== ''));
-  if (nonBlank.length < 2) return { headers: [], rows: [] };
-  const headers = nonBlank[0].map((h) => h.trim());
-  const rows = nonBlank.slice(1).map((values) => {
-    const out = {};
-    headers.forEach((h, i) => { out[h] = (values[i] ?? '').trim(); });
-    return out;
-  });
-  return { headers, rows };
+  return records.filter((r) => r.some((c) => c.trim() !== ''));
 }
 
 // Numeric cell → number, surviving thousands separators and a European
