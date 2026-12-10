@@ -75,11 +75,23 @@ function useHeTitles(list) {
   return heMap;
 }
 
-// A short list of the latest headlines (home page).
-export function NewsList({ items = [], max = 3 }) {
+// A short list of the latest headlines (home page). With nothing to show it
+// says "loading", or, once the feed has failed for good, says so with a retry
+// instead of "loading" forever. Headlines already on screen stay on a failure.
+export function NewsList({ items = [], max = 3, failed = false, onRetry = null }) {
   const list = useMemo(() => items.slice(0, max), [items, max]);
   const heMap = useHeTitles(list);
-  if (!list.length) return <p className="market-status">טוען חדשות…</p>;
+  if (!list.length) {
+    if (!failed) return <p className="market-status">טוען חדשות…</p>;
+    return (
+      <div className="market-status" role="status">
+        <p>החדשות לא זמינות כרגע</p>
+        {onRetry ? (
+          <button type="button" className="btn btn--outline" onClick={onRetry}>נסה שוב</button>
+        ) : null}
+      </div>
+    );
+  }
   return (
     <div>
       {list.map((a, i) => {

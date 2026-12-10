@@ -54,3 +54,46 @@ describe('NewsList Hebrew cache', () => {
     el.remove();
   });
 });
+
+describe('NewsList empty states', () => {
+  beforeAll(() => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  });
+
+  async function render(node) {
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    await act(async () => { root.render(node); });
+    return { el, done: async () => { await act(async () => { root.unmount(); }); el.remove(); } };
+  }
+
+  it('says loading while there is nothing yet and the feed has not failed', async () => {
+    const view = await render(<NewsList items={[]} />);
+    expect(view.el.textContent).toContain('טוען חדשות');
+    expect(view.el.querySelector('button')).toBeNull();
+    await view.done();
+  });
+
+  it('says the news is unavailable and offers a retry once the feed failed', async () => {
+    const onRetry = vi.fn();
+    const view = await render(<NewsList items={[]} failed onRetry={onRetry} />);
+    expect(view.el.textContent).toContain('החדשות לא זמינות כרגע');
+    expect(view.el.textContent).not.toContain('טוען');
+    expect(view.el.querySelector('[role="status"]')).toBeTruthy();
+    const button = view.el.querySelector('button');
+    expect(button.textContent).toBe('נסה שוב');
+    await act(async () => { button.click(); });
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    await view.done();
+  });
+
+  it('keeps headlines already on screen when a later refresh fails', async () => {
+    const view = await render(
+      <NewsList failed onRetry={() => {}} items={[{ link: 'https://example.com/k', title: 'Kept headline', pubDate: new Date().toISOString() }]} />,
+    );
+    expect(view.el.textContent).toContain('Kept headline');
+    expect(view.el.textContent).not.toContain('החדשות לא זמינות כרגע');
+    await view.done();
+  });
+});

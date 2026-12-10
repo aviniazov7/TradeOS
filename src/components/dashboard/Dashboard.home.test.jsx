@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { LazyMotion, domAnimation } from 'framer-motion';
+import { fetchNewsFeed } from '../../services/newsService';
 
 const DAY = 86400000;
 
@@ -211,5 +212,54 @@ describe('home dashboard', () => {
     await act(async () => { manage.click(); });
     expect(view.el.querySelector('[data-testid="loc"]').textContent).toBe('/journal?tab=exchange');
     await view.unmount();
+  });
+  describe('news card', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      fetchNewsFeed.mockReset();
+      fetchNewsFeed.mockImplementation(async () => ([
+        { title: 'כותרת בדיקה', link: 'https://example.com/n', pubDate: new Date().toISOString(), sourceLabel: 'Example' },
+      ]));
+    });
+
+    function newsPanel(view) {
+      return view.el.querySelector('[aria-labelledby="newsTitle"]');
+    }
+
+    it('shows an error with a retry, not "loading" forever, once the feed keeps failing', async () => {
+      sessionStorage.clear();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+      fetchNewsFeed.mockReset();
+      fetchNewsFeed.mockRejectedValue(new Error('offline'));
+      const view = await mount();
+      expect(newsPanel(view).textContent).toContain('טוען חדשות');
+      // First try plus two retries (3s, then 6s later).
+      await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+      expect(fetchNewsFeed).toHaveBeenCalledTimes(3);
+      const panel = newsPanel(view);
+      expect(panel.textContent).toContain('החדשות לא זמינות כרגע');
+      expect(panel.textContent).not.toContain('טוען חדשות');
+
+      fetchNewsFeed.mockResolvedValue([
+        { title: 'כותרת אחרי ניסיון חוזר', link: 'https://example.com/r', pubDate: new Date().toISOString(), sourceLabel: 'Example' },
+      ]);
+      const retry = [...panel.querySelectorAll('button')].find((b) => b.textContent === 'נסה שוב');
+      await act(async () => { retry.click(); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(newsPanel(view).textContent).toContain('כותרת אחרי ניסיון חוזר');
+      expect(newsPanel(view).textContent).not.toContain('החדשות לא זמינות כרגע');
+      await view.unmount();
+    });
+
+    it('treats an empty feed as a miss instead of loading forever', async () => {
+      sessionStorage.clear();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+      fetchNewsFeed.mockReset();
+      fetchNewsFeed.mockResolvedValue([]);
+      const view = await mount();
+      await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+      expect(newsPanel(view).textContent).toContain('החדשות לא זמינות כרגע');
+      await view.unmount();
+    });
   });
 });
