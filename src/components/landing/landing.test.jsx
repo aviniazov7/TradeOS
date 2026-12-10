@@ -198,6 +198,14 @@ describe('landing page', () => {
     for (const img of el.querySelectorAll('img')) expect(img.getAttribute('alt')).not.toBeNull();
   });
 
+  it('draws the laptop with a thin bezel, under 1% of its width at the sides', async () => {
+    await render(null, '/welcome');
+    const bezel = el.querySelector('[data-testid="laptop-bezel"]').className.split(' ');
+    const pct = (prefix) => Number(bezel.find((c) => c.startsWith(prefix))?.match(/\[([\d.]+)%\]/)?.[1]);
+    expect(pct('p-[')).toBeLessThan(1);
+    expect(pct('pb-[')).toBeLessThan(1.5);
+  });
+
   it('pins the laptop on scroll, starting tilted back and small', async () => {
     await render(null, '/welcome');
     const stage = el.querySelector('[data-testid="hero-stage"]');

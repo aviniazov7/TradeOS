@@ -103,14 +103,14 @@ export function PublicFooter() {
   );
 }
 
-// A laptop drawn in CSS around a screenshot: dark bezel with a camera notch,
-// then a thin aluminium base.
+// A laptop drawn in CSS around a screenshot: a thin dark bezel with a camera
+// notch, then a thin aluminium base.
 export function LaptopFrame({ src, alt, className = '' }) {
   return (
     <div className={`relative ${className}`} data-testid="laptop-frame">
-      <div className="relative mx-auto rounded-t-[18px] sm:rounded-t-[22px] bg-[#0b0b0d] p-[1.6%] pb-[2.2%] border border-white/10 shadow-[0_40px_80px_-30px_var(--frame-shadow)]">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 h-[2.2%] w-[11%] rounded-b-lg bg-[#0b0b0d] z-10" aria-hidden="true" />
-        <div className="overflow-hidden rounded-[6px] bg-black aspect-[16/10]">
+      <div className="relative mx-auto rounded-t-[9px] sm:rounded-t-[16px] bg-[#0b0b0d] p-[0.8%] pb-[1.1%] border border-white/10 shadow-[0_40px_80px_-30px_var(--frame-shadow)]" data-testid="laptop-bezel">
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 h-[1.7%] w-[9%] rounded-b-md bg-[#0b0b0d] z-10" aria-hidden="true" />
+        <div className="overflow-hidden rounded-t-[6px] sm:rounded-t-[9px] bg-black aspect-[16/10]">
           <img src={src} alt={alt} className="w-full h-full object-cover object-top" loading="eager" decoding="async" />
         </div>
       </div>
