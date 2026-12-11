@@ -63,7 +63,9 @@ describe('ExchangeSearch Vantage', () => {
     expect(view.el.textContent).toContain('ברוקרים');
     const option = [...view.el.querySelectorAll('button')].find((b) => b.textContent.includes(label));
     expect(option).toBeTruthy();
-    expect(option.querySelector('img').getAttribute('src')).toContain('favicons?domain=');
+    // Bundled icon where we have one; Interactive Israel still uses its favicon.
+    const src = option.querySelector('img').getAttribute('src');
+    expect(src).toEqual(value === 'interisrael' ? expect.stringContaining('favicons?domain=') : `/logos/exchanges/${value}.png`);
     await act(async () => { option.click(); });
     expect(picked.at(-1)).toBe(value);
     await view.unmount();

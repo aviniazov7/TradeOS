@@ -421,7 +421,7 @@ export const EXCHANGES = [
   { value: 'meitav', label: 'מיטב טרייד', domain: 'meitav.co.il', type: 'broker', aliases: ['Meitav'] },
   { value: 'ibi', label: 'IBI טרייד', domain: 'ibi.co.il', type: 'broker', aliases: ['אי בי אי'] },
   { value: 'psagot', label: 'פסגות טרייד', domain: 'psagot.co.il', type: 'broker', aliases: ['Psagot'] },
-  { value: 'excellence', label: 'אקסלנס טרייד', domain: 'excellence.co.il', type: 'broker', aliases: ['Excellence'] },
+  { value: 'excellence', label: 'אקסלנס טרייד', domain: 'xnes.co.il', type: 'broker', aliases: ['Excellence'] },
   { value: 'interisrael', label: 'אינטראקטיב ישראל', domain: 'inter-il.com', type: 'broker', aliases: ['Interactive Israel'] },
   // תיקים ממומנים
   { value: 'apex', label: 'Apex Trader Funding', domain: 'apextraderfunding.com', type: 'prop' },
@@ -461,7 +461,38 @@ const LOCAL_EXCHANGE_LOGOS = {
   // Symbol from the official Vantage header logo. Teal is lifted to white
   // so the mark reads on the black UI; orange stays #e35728.
   vantage: '/logos/exchanges/vantage.svg',
+  // Square app icons (128px), saved from each broker's own site icon so they
+  // load without a third-party favicon service.
+  interactivebrokers: '/logos/exchanges/interactivebrokers.png',
+  colmexpro: '/logos/exchanges/colmexpro.png',
+  meitav: '/logos/exchanges/meitav.png',
+  ibi: '/logos/exchanges/ibi.png',
+  psagot: '/logos/exchanges/psagot.png',
+  excellence: '/logos/exchanges/excellence.png',
 };
+
+// Logos that are square icons, not wide wordmarks: callers give them a square
+// box. Site favicons (any remote logo) are square too.
+export const SQUARE_EXCHANGE_LOGOS = new Set(['interactivebrokers', 'colmexpro', 'meitav', 'ibi', 'psagot', 'excellence']);
+// Square app icons for compact chips (icon + name). The exchange marks above
+// are wordmarks; these are the same brands' app icons. Brokers reuse their
+// square logo. Anything else falls back to getExchangeLogo().
+const EXCHANGE_ICONS = {
+  bybit: '/logos/exchanges/bybit-icon.png',
+  okx: '/logos/exchanges/okx-icon.png',
+  mexc: '/logos/exchanges/mexc-icon.png',
+  bitget: '/logos/exchanges/bitget-icon.png',
+  hyperliquid: '/logos/exchanges/hyperliquid-icon.png',
+};
+export function getExchangeIcon(exchange) {
+  if (Object.prototype.hasOwnProperty.call(EXCHANGE_ICONS, exchange)) return EXCHANGE_ICONS[exchange];
+  return getExchangeLogo(exchange);
+}
+
+export function isSquareExchangeLogo(exchange) {
+  if (SQUARE_EXCHANGE_LOGOS.has(exchange)) return true;
+  return /^https?:/i.test(getExchangeLogo(exchange) || '');
+}
 
 const LOCAL_EXCHANGE_LOGOS_ON_LIGHT = {
   okx: '/logos/exchanges/okx-on-light.svg',

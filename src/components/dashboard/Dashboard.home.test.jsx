@@ -90,6 +90,7 @@ vi.mock('../../hooks/useDemoMode', () => ({
 
 vi.mock('../../hooks/useExchangeConnected', () => ({
   useExchangeConnected: () => true,
+  useConnectedExchanges: () => ['binance'],
 }));
 
 vi.mock('../../hooks/useTerminalData', () => ({
