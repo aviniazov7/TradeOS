@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  CHUNK_RELOAD_CLEAR_MS,
   CHUNK_RELOAD_KEY,
   CHUNK_RELOAD_QUERY,
   hardReload,
@@ -274,5 +275,72 @@ describe('vite:preloadError and window errors', () => {
       history,
     });
     expect(history.replaceState).toHaveBeenCalledWith({ a: 1 }, '', '/');
+  });
+});
+
+describe('guard reset after a healthy reload', () => {
+  let uninstall = () => {};
+  beforeEach(() => {
+    resetChunkReloadForTests();
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    uninstall();
+    uninstall = () => {};
+    vi.useRealTimers();
+  });
+
+  function boot(storage, href = 'https://tradeoslive.web.app/journal') {
+    const target = new EventTarget();
+    const reload = vi.fn();
+    uninstall = installChunkLoadRecovery({
+      target, reload, storage, location: { href }, history: { state: null, replaceState: vi.fn() },
+    });
+    return { target, reload };
+  }
+  const staleChunk = () => {
+    const e = new Event('vite:preloadError', { cancelable: true });
+    e.payload = new Error('Importing a module script failed.');
+    return e;
+  };
+
+  it('lets the next deploy in the same tab reload again once the reload has run a while', () => {
+    const storage = memoryStorage({ [CHUNK_RELOAD_KEY]: '1' });
+    const { target, reload } = boot(storage);
+    vi.advanceTimersByTime(CHUNK_RELOAD_CLEAR_MS);
+    expect(storage.getItem(CHUNK_RELOAD_KEY)).toBeNull();
+    target.dispatchEvent(staleChunk());
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the guard when the fresh build fails right away, so it does not loop', () => {
+    const storage = memoryStorage({ [CHUNK_RELOAD_KEY]: '1' });
+    const { target, reload } = boot(storage);
+    vi.advanceTimersByTime(CHUNK_RELOAD_CLEAR_MS - 1000);
+    target.dispatchEvent(staleChunk());
+    expect(reload).not.toHaveBeenCalled();
+    expect(storage.getItem(CHUNK_RELOAD_KEY)).toBe('1');
+  });
+
+  it('arms the window from the ?__reload= query too', () => {
+    const storage = memoryStorage();
+    boot(storage, 'https://tradeoslive.web.app/journal?__reload=123');
+    expect(storage.getItem(CHUNK_RELOAD_KEY)).toBe('1');
+    vi.advanceTimersByTime(CHUNK_RELOAD_CLEAR_MS);
+    expect(storage.getItem(CHUNK_RELOAD_KEY)).toBeNull();
+  });
+
+  it('starts no timer on a normal boot and stops it on uninstall', () => {
+    const fresh = memoryStorage();
+    boot(fresh);
+    expect(vi.getTimerCount()).toBe(0);
+    uninstall();
+    const storage = memoryStorage({ [CHUNK_RELOAD_KEY]: '1' });
+    boot(storage);
+    expect(vi.getTimerCount()).toBe(1);
+    uninstall();
+    uninstall = () => {};
+    expect(vi.getTimerCount()).toBe(0);
+    expect(storage.getItem(CHUNK_RELOAD_KEY)).toBe('1');
   });
 });
