@@ -8,9 +8,11 @@ import GlobalSearch from './GlobalSearch';
 
 export default function Header({ onToggleSidebar, sidebarOpen }) {
   return (
+    // No bottom border or edge ring: the glass fill alone sets the header off
+    // from the page, so it does not read as a separate strip.
     <header
-      className="border-b border-border-primary fixed top-0 left-0 right-0 z-[60]"
-      style={{ background: 'var(--lg-fill-strong)', backdropFilter: 'var(--lg-blur)', WebkitBackdropFilter: 'var(--lg-blur)', boxShadow: 'var(--lg-highlight)' }}
+      className="fixed top-0 left-0 right-0 z-[60]"
+      style={{ background: 'var(--lg-fill-strong)', backdropFilter: 'var(--lg-blur)', WebkitBackdropFilter: 'var(--lg-blur)' }}
     >
       <div className="relative h-14 md:h-16 flex items-center px-4 md:px-6 gap-3">
       {/* Burger - rightmost in RTL. z-20 keeps it above the centered wordmark. */}
