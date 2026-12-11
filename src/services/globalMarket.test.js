@@ -15,7 +15,19 @@ describe('fromPaprika', () => {
       market_cap_change_percentage_24h_usd: -1.2,
       market_cap_percentage: { btc: 56.8 },
       active_cryptocurrencies: null,
+      volume_24h_change_pct: null,
     });
+  });
+  it('passes the 24h volume change through for the "שינוי נפח" tile', () => {
+    expect(fromPaprika({ ...paprika, volume_24h_change_24h: 9.47 }).volume_24h_change_pct).toBe(9.47);
+    expect(fromPaprika({ ...paprika, volume_24h_change_24h: -3.2 }).volume_24h_change_pct).toBe(-3.2);
+    expect(fromPaprika({ ...paprika, volume_24h_change_24h: null }).volume_24h_change_pct).toBeNull();
+  });
+  it('fills the field the market page tile reads', async () => {
+    const { readFileSync } = await import('node:fs');
+    const page = readFileSync(new URL('../components/market/MarketOverview.jsx', import.meta.url), 'utf8');
+    expect(page).toContain('global?.volume_24h_change_pct');
+    expect(fromPaprika({ ...paprika, volume_24h_change_24h: 1 })).toHaveProperty('volume_24h_change_pct', 1);
   });
   it('rejects empty / zero payloads', () => {
     expect(fromPaprika(null)).toBeNull();
