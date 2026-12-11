@@ -122,3 +122,27 @@ describe('portfolio hero return', () => {
     await view.unmount();
   });
 });
+
+describe('portfolio hero layout', () => {
+  beforeAll(() => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  });
+
+  it('puts the period tabs in the head row next to the total, and the note below it', async () => {
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    await act(async () => {
+      root.render(<PortfolioHero balance={1200} declaredStart={1000} series={[{ t: Date.now() - DAY, pnl: 200, value: 200 }]} />);
+    });
+    const head = el.querySelector('.hero__head');
+    const tabs = el.querySelector('[role="group"][aria-label="תקופה"]');
+    expect(tabs.parentElement).toBe(head);
+    expect(head.querySelector('#heroTitle')).not.toBeNull();
+    const note = el.querySelector('.hero__note');
+    expect(head.contains(note)).toBe(false);
+    expect(note.previousElementSibling).toBe(head);
+    await act(async () => { root.unmount(); });
+    el.remove();
+  });
+});

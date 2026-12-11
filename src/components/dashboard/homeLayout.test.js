@@ -25,3 +25,19 @@ describe('home layout width', () => {
     expect(css).toMatch(/@media \(max-width: 680px\)[\s\S]*?\.journal-grid \{ grid-template-columns: minmax\(0, 1fr\)/);
   });
 });
+
+describe('home hero period tabs on a phone', () => {
+  const phone = css.match(/@media \(max-width: 680px\)\s*\{([\s\S]*?)\n\}/)?.[1] || '';
+
+  it('keeps the tabs beside the total instead of on their own row', () => {
+    expect(phone).not.toBe('');
+    expect(phone).toMatch(/\.hero__head \{ flex-wrap: nowrap;/);
+    expect(phone).not.toMatch(/\.hero__head \{ flex-direction: column/);
+    expect(phone).not.toMatch(/\.tabs \{ width: 100%; \}/);
+    expect(phone).toMatch(/\.hero__head \.tabs \{ flex: 0 0 auto; \}/);
+  });
+
+  it('stacks them again only on very narrow phones', () => {
+    expect(css).toMatch(/@media \(max-width: 340px\)[\s\S]*?\.hero__head \{ flex-direction: column;/);
+  });
+});
