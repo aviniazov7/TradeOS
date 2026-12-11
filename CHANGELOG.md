@@ -6,6 +6,17 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 None.
 
+## 2.5.0 production update 2 - 2026-12-11
+
+`APP_VERSION` stays `2.5.0`, and this update has no tag. Includes #769 to #772. No Firestore rules, Worker or secret changes.
+
+### Changed
+
+- #769 The top header has no bottom line. Its glass fill alone sets it off from the page.
+- #770 On a phone, the home page period tabs (השבוע, החודש, הכל) sit beside the portfolio total instead of on their own row. Very narrow phones still stack them.
+- #771 The home page "הסוכן שלך" card shows the TradeAI avatar next to its title instead of an "AI" chip.
+- #772 The TradeAI page shows the agent avatar once, in the page header. The empty chat no longer repeats it.
+
 ## 2.5.0 production update - 2026-12-11
 
 `APP_VERSION` stays `2.5.0`, and this update has no tag. Includes #762 to #765. No Firestore rules, Worker or secret changes.

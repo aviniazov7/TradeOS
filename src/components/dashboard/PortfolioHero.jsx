@@ -219,12 +219,9 @@ export default function PortfolioHero({ balance, declaredStart = 0, series, trad
               </span>
             )}
           </div>
-          <div className="hero__note">
-            {s.def.id === 'all' ? 'מתחילת הדרך' : s.def.label}
-            {journalCount > 0 ? ` · ${journalCount} יומנים` : ''}
-            {` · ${s.count} עסקאות סגורות`}
-          </div>
         </div>
+        {/* On a phone the period tabs stay beside the total (the space to its
+            left was empty); the note below takes the full width. */}
         <div className="tabs" role="group" aria-label="תקופה">
           {PERIODS.map((p) => (
             <button key={p.id} type="button" onClick={() => pick(p.id)} aria-pressed={period === p.id}>
@@ -232,6 +229,11 @@ export default function PortfolioHero({ balance, declaredStart = 0, series, trad
             </button>
           ))}
         </div>
+      </div>
+      <div className="hero__note">
+        {s.def.id === 'all' ? 'מתחילת הדרך' : s.def.label}
+        {journalCount > 0 ? ` · ${journalCount} יומנים` : ''}
+        {` · ${s.count} עסקאות סגורות`}
       </div>
 
       <div className="hero__stats">
