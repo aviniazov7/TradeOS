@@ -70,7 +70,9 @@
   --bg-surface-2: rgba(255, 255, 255, 0.055);
   --bg-surface-3: rgba(255, 255, 255, 0.085);
   --bg-elevated: #0b0b0c;
-  --bg-overlay: rgba(16, 16, 18, 0.58);
+  /* Menus and dropdowns stay nearly solid: the blur does not run inside a
+     modal in Safari, and a see-through menu shows the form text under it. */
+  --bg-overlay: rgba(16, 16, 18, 0.97);
   --bg-inverse: var(--p-apple-parchment);
   --scrim: rgba(0, 0, 0, 0.62);
   --canvas-glow: none;
@@ -159,7 +161,7 @@
   --bg-surface-2: var(--p-apple-parchment);
   --bg-surface-3: #e8e8ed;
   --bg-elevated: #ffffff;
-  --bg-overlay: rgba(255, 255, 255, 0.80);
+  --bg-overlay: rgba(255, 255, 255, 0.97);
   --bg-inverse: var(--p-apple-ink);
   --scrim: rgba(0, 0, 0, 0.32);
   --canvas-glow: none;
