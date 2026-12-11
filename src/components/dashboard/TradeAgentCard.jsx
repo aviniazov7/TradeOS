@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowUpRight, ArrowDownRight, CalendarDays, Target } from 'l
 import { buildCoachStats } from '../../utils/coachStats';
 import { conclusionsReady, NOT_ENOUGH_DATA_NOTE } from '../../utils/coachCopy';
 import CoinIcon from '../shared/CoinIcon';
+import AgentAvatar from '../shared/AgentAvatar';
 import { LRM } from '../../utils/formatters';
 
 // ── Trade Agent card ────────────────────────────────────────────────────────
@@ -91,7 +92,7 @@ export default function TradeAgentCard({ trades }) {
           <div>
             <div className="agent__title-row">
               <h2 className="agent__title" id="agentTitle">הסוכן שלך</h2>
-              <span className="chip chip--accent">AI</span>
+              <AgentAvatar size="w-8 h-8" />
             </div>
             <div className="agent__sub">ממתין לעסקאות סגורות</div>
           </div>
@@ -112,7 +113,7 @@ export default function TradeAgentCard({ trades }) {
         <div>
           <div className="agent__title-row">
             <h2 className="agent__title" id="agentTitle">הסוכן שלך</h2>
-            <span className="chip chip--accent">AI</span>
+            <AgentAvatar size="w-8 h-8" />
           </div>
           <div className="agent__sub">ניתוח {a.total} העסקאות שלך</div>
         </div>
