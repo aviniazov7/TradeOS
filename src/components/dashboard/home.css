@@ -775,9 +775,11 @@
   .home-dash .masthead__actions .btn--primary { flex: 1; }
   .home-dash .masthead h1 { font-size: 28px; }
   .home-dash .hero { padding: 18px 16px; }
-  .home-dash .hero__head { flex-direction: column; gap: 12px; }
-  .home-dash .tabs { width: 100%; }
-  .home-dash .tabs button { flex: 1; padding-inline: 8px; }
+  /* Period tabs sit beside the total instead of on their own row. */
+  .home-dash .hero__head { flex-wrap: nowrap; gap: 10px; }
+  .home-dash .hero__head > :first-child { flex: 1 1 auto; }
+  .home-dash .hero__head .tabs { flex: 0 0 auto; }
+  .home-dash .hero__head .tabs button { height: 38px; min-height: 38px; padding-inline: 9px; font-size: 12px; }
   .home-dash .hero__value { font-size: clamp(30px, 8vw, 38px); }
   .home-dash .hero__stats { gap: 6px; }
   .home-dash .hero-stat { padding: 9px 10px; }
@@ -811,4 +813,12 @@
 @media (prefers-reduced-motion: reduce) {
   .home-dash .icon-btn.is-spinning svg,
   .home-dash .home-pending { animation: none; }
+}
+
+/* Very narrow phones: not enough room beside the total, stack the tabs. */
+@media (max-width: 340px) {
+  .home-dash .hero__head { flex-direction: column; flex-wrap: wrap; gap: 12px; }
+  .home-dash .hero__head > :first-child { width: 100%; }
+  .home-dash .hero__head .tabs { width: 100%; }
+  .home-dash .hero__head .tabs button { flex: 1; }
 }
