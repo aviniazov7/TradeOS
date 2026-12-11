@@ -83,7 +83,8 @@ revert של merge commit <sha> על main, ו-rollback של Hosting ל-release ה
 
 | תאריך (ישראל) | מיזוג | מה נכנס, לפי היסטוריית git | תג | APP_VERSION |
 |--|--|--|--|--|
-| 2026-12-10 | ממתין למיזוג `dev` → `main` | #713 עד #758 (בלי #719), `f3c639a` עד `e4f076b` | v2.5.0 אחרי המיזוג ל-`main` | 2.5.0 |
+| 2026-12-11 | יעודכן אחרי המיזוג | #762 עד #765, `36b8ceb` עד `430fdb0` | אין | 2.5.0 |
+| 2026-12-10 | [#760](https://github.com/aviniazov7/TradeOS/pull/760) `6bbaa53` | #713 עד #759 (בלי #719), `f3c639a` עד `a639b33` | [v2.5.0](https://github.com/aviniazov7/TradeOS/releases/tag/v2.5.0) | 2.5.0 |
 | 2026-11-19 | [#712](https://github.com/aviniazov7/TradeOS/pull/712) `535697c` | #710 `2725443` | [v2.4.1](https://github.com/aviniazov7/TradeOS/releases/tag/v2.4.1) | 2.4.1 |
 | 2026-11-11 | [#709](https://github.com/aviniazov7/TradeOS/pull/709) `298570f` | #704 `9174dcd`, #705 `0360ec9`, #707 `4561f48` | [v2.4.0](https://github.com/aviniazov7/TradeOS/releases/tag/v2.4.0) | 2.4.0 |
 | 2026-11-10 | [#703](https://github.com/aviniazov7/TradeOS/pull/703) `74f0a2e` | #701 `571e4e4` | [v2.3.1](https://github.com/aviniazov7/TradeOS/releases/tag/v2.3.1) | 2.3.1 |

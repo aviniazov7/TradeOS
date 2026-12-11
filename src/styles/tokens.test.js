@@ -82,6 +82,16 @@ describe('design tokens', () => {
     expect(nav).toContain("background: 'var(--lg-fill)'");
   });
 
+  it('keeps menus and dropdowns nearly solid in both themes', () => {
+    const dark = tokens.slice(tokens.indexOf(':root,\n[data-theme="dark"]'), tokens.indexOf('[data-theme="light"],'));
+    const light = tokens.slice(tokens.indexOf('[data-theme="light"],'));
+    for (const block of [dark, light]) {
+      const m = block.match(/--bg-overlay:\s*rgba\([^)]*,\s*([\d.]+)\)/);
+      expect(m).not.toBeNull();
+      expect(Number(m[1])).toBeGreaterThanOrEqual(0.95);
+    }
+  });
+
   it('keeps dark cards black glass, not solid gray', () => {
     const dark = tokens.slice(tokens.indexOf(':root,\n[data-theme="dark"]'), tokens.indexOf('[data-theme="light"],'));
     expect(dark).toMatch(/--bg-surface-1:\s*rgba\(255, 255, 255, 0\.03\)/);

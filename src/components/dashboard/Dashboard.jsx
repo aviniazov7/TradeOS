@@ -30,7 +30,7 @@ import { useDemoMode } from '../../hooks/useDemoMode';
 import { overlayDemo } from '../../utils/demoData';
 import { winLossRatio } from '../../utils/homeStats';
 import { homeStage } from '../../utils/homeStage';
-import { useExchangeConnected } from '../../hooks/useExchangeConnected';
+import { useConnectedExchanges } from '../../hooks/useExchangeConnected';
 import { reopenOnboarding } from '../../utils/onboardingGate';
 import { accountTradeTime } from '../../utils/accountReturn';
 import { declaredStartCapital } from '../../utils/portfolioPerformance';
@@ -108,7 +108,8 @@ export default function Dashboard() {
   const { user, profile } = useAuth();
   const { journals, activeJournalId, setActiveJournalId, loading: journalsLoading = false } = useJournalContext();
   const demo = useDemoMode();
-  const exchangeConnected = useExchangeConnected();
+  const linkedExchanges = useConnectedExchanges();
+  const exchangeConnected = linkedExchanges === null ? null : linkedExchanges.length > 0;
   const [showAllJournals, setShowAllJournals] = useState(false);
   const [hideBalances, setHideBalances] = useState(() => localStorage.getItem('tradeos_hideBalances') === 'true');
 
@@ -526,6 +527,7 @@ export default function Dashboard() {
       {showExchangeRow && (
         <HomeExchangeRow
           connected={exchangeConnected}
+          linked={linkedExchanges || []}
           venues={[...liveByExchange.keys()]}
           total={liveTotal}
           problem={journalStats.some((j) => j.problem)}

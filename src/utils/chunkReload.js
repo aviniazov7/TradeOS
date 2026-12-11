@@ -7,6 +7,11 @@ import { lazy } from 'react';
 // error screen instead of looping.
 export const CHUNK_RELOAD_KEY = 'tradeos-chunk-reload';
 export const CHUNK_RELOAD_QUERY = '__reload';
+// Once the reloaded document has run this long without a chunk failure, the
+// one-shot guard is cleared, so the NEXT deploy in the same tab can reload
+// again. Without this, a tab that recovered once showed "Importing a module
+// script failed" on every later deploy.
+export const CHUNK_RELOAD_CLEAR_MS = 15000;
 
 const CHUNK_MESSAGE_SNIPPETS = [
   'Importing a module script failed',
@@ -221,6 +226,21 @@ export function installChunkLoadRecovery(options = {}) {
   noteChunkReloadQuery(options.location, options.storage);
   stripChunkReloadQuery(options.location, options.history);
 
+  // This document booted with the guard set: it is the reload. If it keeps
+  // running without another chunk failure, the new build is good, so clear
+  // the guard. A failure inside the window still leaves the error screen up
+  // (no loop).
+  let clearTimer = null;
+  const store = storageOf(options);
+  if (store && hasChunkReloadGuard(store)) {
+    const ms = options.clearAfterMs ?? CHUNK_RELOAD_CLEAR_MS;
+    clearTimer = setTimeout(() => {
+      clearTimer = null;
+      if (reloadingNow) return;
+      try { store.removeItem(CHUNK_RELOAD_KEY); } catch { /* storage gone */ }
+    }, ms);
+  }
+
   const onPreloadError = (event) => {
     if (!shouldReloadForPreloadError(event)) return;
     if (reloadOnceForChunkError(options)) event.preventDefault();
@@ -239,6 +259,7 @@ export function installChunkLoadRecovery(options = {}) {
   target.addEventListener('error', onError);
 
   return () => {
+    if (clearTimer) clearTimeout(clearTimer);
     target.removeEventListener('vite:preloadError', onPreloadError);
     target.removeEventListener('unhandledrejection', onRejection);
     target.removeEventListener('error', onError);
