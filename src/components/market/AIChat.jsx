@@ -457,8 +457,8 @@ export default function AIChat({ heightClass = 'h-[calc(100dvh-13.5rem)] md:h-[c
         {/* Messages / welcome */}
         <div className={`flex-1 overflow-y-auto overscroll-contain px-3 sm:px-5 py-5 space-y-5 relative ${isEmpty ? 'flex flex-col' : ''}`} onScroll={onMessagesScroll}>
           {isEmpty ? (
+            // No avatar here: the TradeAI page header above already shows it.
             <div className="flex-1 flex flex-col items-center justify-center text-center gap-5">
-              <AgentAvatar size="w-16 h-16" />
               <div className="space-y-1.5">
                 <h2 className="text-xl md:text-2xl font-bold text-text-primary">הסוכן מכיר כל עסקה שלך</h2>
                 <p className="text-sm text-text-secondary max-w-md mx-auto leading-relaxed">
