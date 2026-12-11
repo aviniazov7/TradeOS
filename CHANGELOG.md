@@ -6,6 +6,20 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 None.
 
+## 2.5.0 production update - 2026-12-11
+
+`APP_VERSION` stays `2.5.0`, and this update has no tag. Includes #762 to #765. No Firestore rules, Worker or secret changes.
+
+### Changed
+
+- #764 The home page exchange row shows, in one line, every exchange and broker that can be added, each as an icon with its name. Bybit, MEXC, OKX, Bitget, Hyperliquid and Interactive Brokers open the connection tab. Colmex Pro, מיטב, IBI, פסגות, אקסלנס and אינטראקטיב ישראל open the CSV import in the journal settings. A connected account still sees what it can add. The broker icons are bundled in the app.
+
+### Fixed
+
+- #762 Dropdown menus (broker, stock, coin, pair, date and other pickers) are nearly opaque, so text under them no longer shows through inside a modal in Safari.
+- #763 The market page "שינוי נפח" tile shows the 24h volume change from CoinPaprika instead of always staying empty.
+- #765 After a deploy, an open tab reloads onto the new build every time, not only the first time. Before, the second deploy showed "Importing a module script failed".
+
 ## 2.5.0 - 2026-12-10
 
 MINOR. `APP_VERSION` moves to `2.5.0`. The market page covers the whole capital market, Interactive Brokers and MetaTrader trades come into the journal, and there is a public landing page with a demo. Includes #713 to #758. Worker secrets: the optional `SEC_CONTACT_EMAIL` is new (see README). No Firestore rules change.
