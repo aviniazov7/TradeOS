@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import {
   subscribeToUserCollection,
   seedUserCollection,
@@ -12,6 +12,7 @@ import {
 } from '../services/firestoreService';
 import { deleteTradeImages } from '../services/tradeImageService';
 import { useAuth } from '../contexts/AuthContext';
+import { useKeyedState } from './useKeyedState';
 import { computeTradeFields, calculateFuturesNotional, usesContractMath } from '../utils/calculations';
 import { buildStoredTrade } from '../utils/tradeDoc';
 import { sanitizeCustomMap } from '../utils/customTradeFields';
@@ -19,39 +20,26 @@ import { sanitizeCustomMap } from '../utils/customTradeFields';
 export function useTrades(journalId = null) {
   const { user } = useAuth();
   const uid = user?.uid;
-  const [allTrades, setAllTrades] = useState(() => seedUserCollection(uid, 'trades').data);
-  const [loading, setLoading] = useState(() => seedUserCollection(uid, 'trades').loading);
+  // Keyed by user: a sign-out or account switch starts from that user's
+  // cached rows (or empty and loading) in the same render.
+  const [snap, setSnap] = useKeyedState(uid, (id) => seedUserCollection(id, 'trades'));
+  const allTrades = snap.data;
+  const { loading } = snap;
 
   // Subscribe to ALL trades once, filter client-side by journalId
   useEffect(() => {
-    if (!uid) {
-      setAllTrades([]);
-      setLoading(false);
-      return undefined;
-    }
-
-    const cached = seedUserCollection(uid, 'trades');
-    if (!cached.loading) {
-      setAllTrades(cached.data);
-      setLoading(false);
-    } else {
-      setLoading(true);
-    }
-
+    if (!uid) return undefined;
     return subscribeToUserCollection(
       uid,
       'trades',
       {},
-      (data) => {
-        setAllTrades(data);
-        setLoading(false);
-      },
+      (data) => setSnap({ data, loading: false }),
       (error) => {
         console.error('Firestore trades listener error:', error);
-        setLoading(false);
+        setSnap((s) => ({ ...s, loading: false }));
       }
     );
-  }, [uid]);
+  }, [uid, setSnap]);
 
   // Client-side filter by journalId — instant switching, no re-subscription
   const trades = useMemo(() => {

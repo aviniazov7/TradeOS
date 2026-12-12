@@ -1,28 +1,29 @@
-import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
 import { fetchPositions } from '../services/polymarketService';
 import { withConviction } from '../utils/polymarketScore';
+import { useKeyedState } from './useKeyedState';
 
 // Fetch a single wallet's positions on demand. Sorted by size with a conviction
 // share attached. Passing a falsy wallet resets to idle.
 export function useWalletPositions(wallet, limit = 100) {
-  const [positions, setPositions] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  // A new wallet or limit starts loading in the same render. The previous
+  // rows stay on screen until the new ones arrive; no wallet resets to idle.
+  const key = wallet ? `${wallet}|${limit}` : null;
+  const [snap, setSnap] = useKeyedState(key, (k, prev) => (k
+    ? { positions: prev?.positions || [], loading: true, error: '' }
+    : { positions: [], loading: false, error: '' }));
 
   useEffect(() => {
-    if (!wallet) { setPositions([]); setError(''); setLoading(false); return undefined; }
+    if (!wallet) return undefined;
     const controller = new AbortController();
-    setLoading(true);
-    setError('');
     fetchPositions(wallet, { limit, signal: controller.signal })
-      .then((rows) => { setPositions(withConviction(rows)); setLoading(false); })
+      .then((rows) => setSnap({ positions: withConviction(rows), loading: false, error: '' }))
       .catch((e) => {
         if (e.name === 'AbortError') return;
-        setError('טעינת הפוזיציות נכשלה.');
-        setLoading(false);
+        setSnap((s) => ({ ...s, loading: false, error: 'טעינת הפוזיציות נכשלה.' }));
       });
     return () => controller.abort();
-  }, [wallet, limit]);
+  }, [wallet, limit, setSnap]);
 
-  return { positions, loading, error };
+  return snap;
 }
