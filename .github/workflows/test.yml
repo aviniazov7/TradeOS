@@ -1,0 +1,38 @@
+name: Test
+
+# Runs the unit test suite (`npm test`, Vitest) on every pull request into dev
+# or main and on every push to dev, so a change that breaks a test shows a red
+# check on the PR. It needs no secrets and deploys nothing. The deploy
+# workflows stay as they are; this check does not block them by itself
+# (make it a required status check in the branch protection settings to do so).
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev]
+  workflow_dispatch: {}
+
+# A newer push to the same PR or branch cancels the older run.
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: Unit tests
+        run: npm test

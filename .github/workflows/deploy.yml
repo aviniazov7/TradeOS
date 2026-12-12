@@ -138,13 +138,20 @@ jobs:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
           CHANNEL: ${{ steps.target.outputs.channel }}
         run: |
+          # pipefail: without it the `| tee` hid a failed deploy (for example
+          # HTTP 429 "channel quota reached") and the step still passed.
+          set -o pipefail
           echo "Deploying to preview channel: $CHANNEL"
           npx firebase-tools hosting:channel:deploy "$CHANNEL" \
             --only app \
             --project tradeos-91a58 --expires 7d --non-interactive 2>&1 | tee deploy.log
           # Pluck the preview URL out of the CLI output for the PR comment.
           # Preview channels deploy only the app target (site tradeoslive).
-          URL=$(grep -oE 'https://tradeoslive--[^[:space:]]+\.web\.app' deploy.log | head -1)
+          URL=$(grep -oE 'https://tradeoslive--[^[:space:]]+\.web\.app' deploy.log | head -1 || true)
+          if [ -z "$URL" ]; then
+            echo "::error::Preview deploy printed no channel URL. If the log says 'channel quota reached', delete old preview channels on site tradeoslive."
+            exit 1
+          fi
           echo "url=$URL" >> $GITHUB_OUTPUT
 
       # ─── Cloudflare Worker ───────────────────────────────────────────────
