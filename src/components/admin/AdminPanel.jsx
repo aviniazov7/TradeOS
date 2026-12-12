@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useKeyedState } from '../../hooks/useKeyedState';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { UserPlus, ShieldCheck, CheckCircle2, RefreshCw, Calendar, Coins, BookOpen, FlaskConical, Activity, FileText, Crown, Send, X, Ticket, Plus, Minus, Trash2, Copy, ScrollText, Share2, Link2, AlertTriangle, Clock, DollarSign, Loader2, Ban, ChevronDown, Bell } from 'lucide-react';
 import { m } from 'framer-motion';
@@ -1651,12 +1652,14 @@ function fmtRelativeTime(ts) {
   return months === 1 ? 'לפני חודש' : `לפני ${months} חודשים`;
 }
 
-function CustomerTimeline({ user }) {
-  const [events, setEvents] = useState(null);
+export function CustomerTimeline({ user }) {
+  // Keyed by customer: another customer (or none) starts from "loading" in
+  // the same render instead of showing the previous customer's timeline.
+  const [events, setEvents] = useKeyedState(user?.id ?? null, () => null);
   const [showAll, setShowAll] = useState(false);
 
   useEffect(() => {
-    if (!user) { setEvents(null); return; }
+    if (!user) return undefined;
     let cancelled = false;
 
     // Audit log + payments are admin-only collections; both calls degrade to
@@ -1752,7 +1755,7 @@ function CustomerTimeline({ user }) {
     });
 
     return () => { cancelled = true; };
-  }, [user]);
+  }, [user, setEvents]);
 
   const shown = events && !showAll ? events.slice(0, 5) : events;
   return (
