@@ -30,7 +30,9 @@ export default defineConfig([
       // Counts `<m.div>` as a use of `m` (framer-motion), which
       // no-unused-vars does not see on its own.
       'local/jsx-uses-vars': 'error',
-      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      // ignoreRestSiblings: `const { chart, ...rest } = msg` drops `chart` on
+      // purpose; that is not an unused variable.
+      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]', ignoreRestSiblings: true }],
     },
   },
   {

@@ -129,7 +129,6 @@ export default function StrategyView({ isOpen, onClose, journal }) {
   const cardBg = isDark
     ? `linear-gradient(135deg, rgba(${rgb}, 0.25) 0%, #0a0a0f 60%)`
     : `linear-gradient(135deg, rgba(${rgb}, 0.18) 0%, #e8ecf4 60%)`;
-  const textMain = isDark ? 'text-white' : 'text-gray-900';
   const textSub = isDark ? 'text-white/60' : 'text-gray-600';
   const textBody = isDark ? 'text-white/70' : 'text-gray-700';
   const textMuted = isDark ? 'text-white/40' : 'text-gray-400';
