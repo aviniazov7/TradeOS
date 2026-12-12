@@ -60,3 +60,20 @@ describe('eslint.config.js', () => {
     expect(app.plugins.local.rules['jsx-uses-vars']).toBe(jsxUsesVars);
   });
 });
+
+describe('no-unused-vars in eslint.config.js', () => {
+  async function appErrors(code) {
+    const { default: config } = await import('../eslint.config.js');
+    return linter.verify(code, config, { filename: 'src/sample.jsx' })
+      .filter((msg) => msg.ruleId === 'no-unused-vars')
+      .map((msg) => msg.message.split("'")[1]);
+  }
+
+  it('does not flag a field dropped next to a rest element', async () => {
+    expect(await appErrors('export const strip = (list) => list.map(({ chart, ...rest }) => rest);\n')).toEqual([]);
+  });
+
+  it('still flags a plain unused variable', async () => {
+    expect(await appErrors('const chart = 1;\nexport const x = 2;\n')).toEqual(['chart']);
+  });
+});

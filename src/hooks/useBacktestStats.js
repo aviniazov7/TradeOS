@@ -113,7 +113,7 @@ export function useBacktestStats(backtests, period = 'all') {
     let cumulativeR = 0;
     const monthlyPerformance = Object.entries(monthMap)
       .sort(([a], [b]) => a.localeCompare(b))
-      .map(([month, d]) => {
+      .map(([, d]) => {
         cumulativeR += d.totalR;
         return { ...d, winRate: winRateOf(d.wins, d.losses), cumulativeR };
       });
