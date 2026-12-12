@@ -26,7 +26,8 @@ describe('test workflow', () => {
     expect(on).toMatch(/push:\s*\n\s*branches:\s*\[dev\]/);
   });
 
-  it('installs and runs the unit tests', () => {
+  it('installs and runs the unit tests on Node 22', () => {
+    expect(testWf).toMatch(/node-version: 22\b/);
     expect(testWf).toMatch(/- run: npm ci/);
     expect(testWf).toMatch(/run: npm test\b/);
   });
