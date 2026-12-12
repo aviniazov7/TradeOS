@@ -1,24 +1,32 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { m, AnimatePresence } from 'framer-motion';
 import { Archive } from 'lucide-react';
 
 export default function ArchiveAnimation({ isOpen, journalName, onComplete }) {
-  const [phase, setPhase] = useState('idle');
+  const [phase, setPhase] = useState(isOpen ? 'opening' : 'idle');
+
+  // Start over when the overlay opens or closes, in the same render.
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  if (wasOpen !== isOpen) {
+    setWasOpen(isOpen);
+    setPhase(isOpen ? 'opening' : 'idle');
+  }
+
+  // Callers pass an inline onComplete. Reading it through a ref keeps the
+  // timers below running across parent re-renders instead of restarting them.
+  const onCompleteRef = useRef(onComplete);
+  useEffect(() => { onCompleteRef.current = onComplete; }, [onComplete]);
 
   useEffect(() => {
-    if (isOpen) {
-      setPhase('opening');
-      const t1 = setTimeout(() => setPhase('closing'), 800);
-      const t2 = setTimeout(() => {
-        setPhase('done');
-        onComplete?.();
-      }, 1600);
-      return () => { clearTimeout(t1); clearTimeout(t2); };
-    } else {
-      setPhase('idle');
-    }
-  }, [isOpen, onComplete]);
+    if (!isOpen) return undefined;
+    const t1 = setTimeout(() => setPhase('closing'), 800);
+    const t2 = setTimeout(() => {
+      setPhase('done');
+      onCompleteRef.current?.();
+    }, 1600);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, [isOpen]);
 
   return createPortal(
     <AnimatePresence>

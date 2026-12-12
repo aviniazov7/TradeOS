@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import Modal from './Modal';
 
 const COLOR_CLASSES = {
@@ -18,9 +18,12 @@ export default function ConfirmDialog({
 }) {
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
+  // Each time the dialog opens, start with the confirm button enabled.
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  if (wasOpen !== isOpen) {
+    setWasOpen(isOpen);
     if (isOpen) setLoading(false);
-  }, [isOpen]);
+  }
 
   const handleConfirm = async () => {
     setLoading(true);
