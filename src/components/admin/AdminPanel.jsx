@@ -773,7 +773,7 @@ function UserDetailModal({ user, onClose, onUserChanged, startWith = null }) {
         : null;
       const body = lifetime
         ? '🎉 קיבלת Premium ללא הגבלה. כל הפיצ\'רים פתוחים. בהצלחה במסחר!'
-        : `🎉 קיבלת Premium עד ${expiryStr}. כל הפיצ\'רים פתוחים. בהצלחה במסחר!`;
+        : `🎉 קיבלת Premium עד ${expiryStr}. כל הפיצ'רים פתוחים. בהצלחה במסחר!`;
       adminSendNotification({
         uid: user.id,
         title: '🎁 שודרגת ל-TradeOS Premium',
