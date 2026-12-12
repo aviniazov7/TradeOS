@@ -25,6 +25,9 @@ export default function PullToRefresh({ children }) {
   const [refreshing, setRefreshing] = useState(false);
   const startY = useRef(0);
   const pulling = useRef(false);
+  // Mirrors pulling.current for render: the content follows the finger with no
+  // transition while pulling, and eases back once released.
+  const [isPulling, setIsPulling] = useState(false);
   const contentRef = useRef(null);
   const reloadTimerRef = useRef(null);
 
@@ -38,6 +41,7 @@ export default function PullToRefresh({ children }) {
     if (!isAtTop() || refreshing || document.body.style.overflow === 'hidden') return;
     startY.current = e.touches[0].clientY;
     pulling.current = true;
+    setIsPulling(true);
   }, [refreshing]);
 
   const handleTouchMove = useCallback((e) => {
@@ -45,6 +49,7 @@ export default function PullToRefresh({ children }) {
     const diff = e.touches[0].clientY - startY.current;
     if (diff < 0) {
       pulling.current = false;
+      setIsPulling(false);
       setPullDistance(0);
       return;
     }
@@ -59,6 +64,7 @@ export default function PullToRefresh({ children }) {
   const handleTouchEnd = useCallback(() => {
     if (!pulling.current) return;
     pulling.current = false;
+    setIsPulling(false);
     if (pullDistance >= THRESHOLD) {
       setRefreshing(true);
       setPullDistance(THRESHOLD * 0.5);
@@ -107,7 +113,7 @@ export default function PullToRefresh({ children }) {
       {/* Content with pull offset */}
       <div
         ref={contentRef}
-        style={{ transform: pullDistance > 0 ? `translateY(${pullDistance * 0.3}px)` : undefined, transition: pulling.current ? 'none' : 'transform 0.3s ease' }}
+        style={{ transform: pullDistance > 0 ? `translateY(${pullDistance * 0.3}px)` : undefined, transition: isPulling ? 'none' : 'transform 0.3s ease' }}
       >
         {children}
       </div>

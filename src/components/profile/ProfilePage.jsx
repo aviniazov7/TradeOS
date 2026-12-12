@@ -43,6 +43,8 @@ const BUILD_LABEL = (() => {
 })();
 
 const APP_URL = 'https://tradeoslive.web.app';
+// The leaderboard opt-in row is hidden for now. Flip to true to show it again.
+const SHOW_LEADERBOARD_OPT_IN = false;
 
 // What the user trades. Drives the new-trade form's default + which symbol
 // catalog it shows. Multi-select (Premium): crypto, futures, stocks.
@@ -642,7 +644,7 @@ export default function ProfilePage() {
         )}
 
         {/* Leaderboard Opt-in - hidden temporarily */}
-        {false && (
+        {SHOW_LEADERBOARD_OPT_IN && (
         <div>
           <button onClick={handleLeaderboardToggle}
             disabled={leaderboardLoading}
@@ -791,8 +793,10 @@ const PREMIUM_BULLETS = [
 function PlanCard({ profile, isAdmin, isPremium, onUpgrade }) {
   const planExpires = profile?.planExpires || null;
   const expMs = planExpiresMs(planExpires);
+  // Read the clock once per mount; calling Date.now() during render is impure.
+  const [nowMs] = useState(() => Date.now());
   const daysLeft = expMs != null
-    ? Math.ceil((expMs - Date.now()) / 86400000)
+    ? Math.ceil((expMs - nowMs) / 86400000)
     : null;
   const isExpiringSoon = isPremium && !isAdmin && daysLeft != null && daysLeft >= 0 && daysLeft <= EXPIRY_WARN_DAYS;
   const expiryStr = expMs != null
