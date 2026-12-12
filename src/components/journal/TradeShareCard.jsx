@@ -4,7 +4,7 @@ import { formatCurrency, formatPercent, formatPrice, formatSignedR, formatDate }
 import { tradeEntryDate, tradeExitDate } from '../../utils/tradeDates';
 import { signedTradeR, tradeShownPercent } from '../../utils/calculations';
 import { tradeExitPrice } from '../../utils/excursion';
-import { getCoinIcon } from '../shared/CoinIcon';
+import { getCoinIcon } from '../../services/coinImageCache';
 
 const TradeShareCard = forwardRef(function TradeShareCard({ trade, options = {}, accountBalance = 0, strictAccount = false }, ref) {
   const {

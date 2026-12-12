@@ -27,8 +27,8 @@ describe('plan builder demo gate', () => {
     expect(app).toContain("import.meta.env.DEV || import.meta.env.VITE_PLAN_BUILDER_DEMO === '1'");
     expect(main).not.toContain('path="/plan-builder-demo"');
     expect(outer).toContain('path="/plan-builder-demo"');
-    const auth = readFileSync(new URL('../contexts/AuthContext.jsx', import.meta.url), 'utf8');
-    const stub = auth.slice(auth.indexOf('const LOGGED_OUT_AUTH'), auth.indexOf('export function useAuth'));
+    const auth = readFileSync(new URL('../contexts/AuthProvider.jsx', import.meta.url), 'utf8');
+    const stub = auth.slice(auth.indexOf('const LOGGED_OUT_AUTH'), auth.indexOf('export function LoggedOutAuth'));
     expect(stub).toContain('user: null');
     expect(stub).not.toContain('onAuthChange');
   });

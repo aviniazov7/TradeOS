@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Outlet } from 'react-router-dom';
-import { JournalProvider } from '../../contexts/JournalContext';
-import { BacktestProvider } from '../../contexts/BacktestContext';
+import { JournalProvider } from '../../contexts/JournalProvider';
+import { BacktestProvider } from '../../contexts/BacktestProvider';
 import { useAuth } from '../../contexts/AuthContext';
 import { subscribeToUserCollection } from '../../services/firestoreService';
 

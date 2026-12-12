@@ -1,4 +1,5 @@
-import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { JournalContext } from './JournalContext';
 import {
   subscribeToUserCollection,
   seedUserCollection,
@@ -16,7 +17,6 @@ import { deleteImagesForTrades } from '../services/tradeImageService';
 import { useAuth } from './AuthContext';
 import { FREE_LIMITS } from '../utils/constants';
 
-const JournalContext = createContext(null);
 
 const JOURNAL_QUERY = { orderDir: 'asc' };
 
@@ -279,10 +279,4 @@ export function JournalProvider({ children }) {
       {children}
     </JournalContext.Provider>
   );
-}
-
-export function useJournalContext() {
-  const ctx = useContext(JournalContext);
-  if (!ctx) throw new Error('useJournalContext must be inside JournalProvider');
-  return ctx;
 }

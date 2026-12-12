@@ -120,4 +120,4 @@
 - דפים `/terms` ו-`/privacy` וקישור אליהם בטופס ההרשמה (עם תיבת "קראתי ואני מסכים").
 - אם יוחלט: כפתור "הורד את כל המידע שלי", ופרטי המפעיל בתחתית מיילי הדיוור.
 
-**מקורות בקוד לבדיקה:** `firestore.rules`, `src/services/firestoreService.js`, `worker/index.js` (מפתחות KV, הצפנה, מחיקת חשבון, AI, מיילים), `worker/userData.js`, `src/contexts/AuthContext.jsx`, `src/components/exchange/ExchangeSettings.jsx`, `src/components/profile/ProfilePage.jsx`.
+**מקורות בקוד לבדיקה:** `firestore.rules`, `src/services/firestoreService.js`, `worker/index.js` (מפתחות KV, הצפנה, מחיקת חשבון, AI, מיילים), `worker/userData.js`, `src/contexts/AuthProvider.jsx`, `src/components/exchange/ExchangeSettings.jsx`, `src/components/profile/ProfilePage.jsx`.
