@@ -33,9 +33,12 @@ export default function TimeframeSelector({ value, onChange, timeframes, onAdd, 
 
   const hasValue = multi ? selected.length > 0 : !!selected;
 
-  useEffect(() => {
+  // Closing the menu drops the add/manage sub-views, in the same render.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
     if (!open) { setManaging(false); setAdding(false); setCustom(''); }
-  }, [open]);
+  }
 
   useEffect(() => {
     if (!open) return;
