@@ -1,4 +1,3 @@
-import { getCachedImage } from '../../services/coinImageCache';
 import useCoinImage from '../../hooks/useCoinImage';
 import { inlineFlagSrc } from '../../utils/inlineFlags';
 import { tickerCoinKey } from '../../utils/tickerMarks';
@@ -14,10 +13,6 @@ const SYMBOL_COLORS = {
 
 function getSymbolColor(symbol) {
   return SYMBOL_COLORS[symbol] || '#6366f1';
-}
-
-export function getCoinIcon(pair) {
-  return getCachedImage(tickerCoinKey(pair));
 }
 
 // A trade's icon: the company logo for a stock trade, the coin image otherwise.

@@ -56,7 +56,8 @@ vi.mock('../services/firestoreService', () => ({
   timestamp: () => 'ts',
 }));
 
-import { BacktestProvider, useBacktestContext } from './BacktestContext';
+import { BacktestProvider } from './BacktestProvider';
+import { useBacktestContext } from './BacktestContext';
 import { useBacktests } from '../hooks/useBacktests';
 
 const A_JOURNALS = [

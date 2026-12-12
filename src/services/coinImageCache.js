@@ -313,3 +313,9 @@ export async function prefetchCoinImages() {
   await loadCoinLogoSnapshot();
   return snapshot || {};
 }
+
+// Cached image URL for a trading pair's coin (e.g. "BTCUSDT" -> BTC's image),
+// or undefined when it has not been fetched yet.
+export function getCoinIcon(pair) {
+  return getCachedImage(tickerCoinKey(pair));
+}
