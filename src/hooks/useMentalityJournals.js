@@ -10,49 +10,39 @@ import {
   timestamp,
 } from '../services/firestoreService';
 import { useAuth } from '../contexts/AuthContext';
+import { useKeyedState } from './useKeyedState';
+
+function seedBoth(uid) {
+  const morning = seedUserCollection(uid, 'morningJournals');
+  const evening = seedUserCollection(uid, 'eveningJournals');
+  return {
+    morning: morning.data,
+    evening: evening.data,
+    morningDone: !morning.loading,
+    eveningDone: !evening.loading,
+  };
+}
 
 export function useMentalityJournals() {
   const { user } = useAuth();
   const uid = user?.uid;
-  const [morningEntries, setMorningEntries] = useState(() => seedUserCollection(uid, 'morningJournals').data);
-  const [eveningEntries, setEveningEntries] = useState(() => seedUserCollection(uid, 'eveningJournals').data);
-  const [loading, setLoading] = useState(() => (
-    seedUserCollection(uid, 'morningJournals').loading || seedUserCollection(uid, 'eveningJournals').loading
-  ));
+  // Loading ends once both collections have answered (data or error).
+  const [snap, setSnap] = useKeyedState(uid, seedBoth);
+  const morningEntries = snap.morning;
+  const eveningEntries = snap.evening;
+  const loading = !(snap.morningDone && snap.eveningDone);
 
   useEffect(() => {
-    if (!uid) {
-      setMorningEntries([]);
-      setEveningEntries([]);
-      setLoading(false);
-      return undefined;
-    }
-
-    const morningSeed = seedUserCollection(uid, 'morningJournals');
-    const eveningSeed = seedUserCollection(uid, 'eveningJournals');
-    if (!morningSeed.loading) setMorningEntries(morningSeed.data);
-    if (!eveningSeed.loading) setEveningEntries(eveningSeed.data);
-    let morningDone = !morningSeed.loading;
-    let eveningDone = !eveningSeed.loading;
-    setLoading(!(morningDone && eveningDone));
-
-    const checkDone = () => {
-      if (morningDone && eveningDone) setLoading(false);
-    };
+    if (!uid) return undefined;
 
     const unsubMorning = subscribeToUserCollection(
       uid,
       'morningJournals',
       {},
-      (data) => {
-        setMorningEntries(data);
-        morningDone = true;
-        checkDone();
-      },
+      (data) => setSnap((s) => ({ ...s, morning: data, morningDone: true })),
       (error) => {
         console.error('Morning journals listener error:', error);
-        morningDone = true;
-        checkDone();
+        setSnap((s) => ({ ...s, morningDone: true }));
       }
     );
 
@@ -60,15 +50,10 @@ export function useMentalityJournals() {
       uid,
       'eveningJournals',
       {},
-      (data) => {
-        setEveningEntries(data);
-        eveningDone = true;
-        checkDone();
-      },
+      (data) => setSnap((s) => ({ ...s, evening: data, eveningDone: true })),
       (error) => {
         console.error('Evening journals listener error:', error);
-        eveningDone = true;
-        checkDone();
+        setSnap((s) => ({ ...s, eveningDone: true }));
       }
     );
 
@@ -76,7 +61,7 @@ export function useMentalityJournals() {
       unsubMorning();
       unsubEvening();
     };
-  }, [uid]);
+  }, [uid, setSnap]);
 
   const [todayStr, setTodayStr] = useState(() => localDayKey());
 

@@ -1,27 +1,29 @@
-import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
 import { fetchActivity } from '../services/polymarketService';
+import { useKeyedState } from './useKeyedState';
 
 // A wallet's trade history, fetched on demand. Falsy wallet resets to idle.
 // `enabled=false` skips fetching (so the history tab only loads when opened).
 export function useWalletActivity(wallet, { limit = 100, enabled = true } = {}) {
-  const [activity, setActivity] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  // Same shape as useWalletPositions: the previous rows stay until the new
+  // ones arrive, and no wallet (or disabled) resets to idle.
+  const active = !!wallet && enabled;
+  const key = active ? `${wallet}|${limit}` : null;
+  const [snap, setSnap] = useKeyedState(key, (k, prev) => (k
+    ? { activity: prev?.activity || [], loading: true, error: '' }
+    : { activity: [], loading: false, error: '' }));
 
   useEffect(() => {
-    if (!wallet || !enabled) { setActivity([]); setError(''); setLoading(false); return undefined; }
+    if (!active) return undefined;
     const controller = new AbortController();
-    setLoading(true);
-    setError('');
     fetchActivity(wallet, { limit, signal: controller.signal })
-      .then((rows) => { setActivity(rows); setLoading(false); })
+      .then((rows) => setSnap({ activity: rows, loading: false, error: '' }))
       .catch((e) => {
         if (e.name === 'AbortError') return;
-        setError('טעינת ההיסטוריה נכשלה.');
-        setLoading(false);
+        setSnap((s) => ({ ...s, loading: false, error: 'טעינת ההיסטוריה נכשלה.' }));
       });
     return () => controller.abort();
-  }, [wallet, limit, enabled]);
+  }, [active, wallet, limit, setSnap]);
 
-  return { activity, loading, error };
+  return snap;
 }
