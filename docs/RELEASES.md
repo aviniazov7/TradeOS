@@ -83,7 +83,7 @@ revert של merge commit <sha> על main, ו-rollback של Hosting ל-release ה
 
 | תאריך (ישראל) | מיזוג | מה נכנס, לפי היסטוריית git | תג | APP_VERSION |
 |--|--|--|--|--|
-| 2026-12-12 | יעודכן אחרי המיזוג | #775 עד #778, `e93bbcd` עד `da82c07` | אין | 2.5.0 |
+| 2026-12-12 | [#780](https://github.com/aviniazov7/TradeOS/pull/780) `f00850e` | #775 עד #779, `e93bbcd` עד `fafff6f` | אין | 2.5.0 |
 | 2026-12-11 | [#774](https://github.com/aviniazov7/TradeOS/pull/774) `201724b` | #769 עד #773, `e0787e0` עד `2e492a2` | אין | 2.5.0 |
 | 2026-12-11 | [#767](https://github.com/aviniazov7/TradeOS/pull/767) `d57b69d` | #762 עד #766, `36b8ceb` עד `c296e29` | אין | 2.5.0 |
 | 2026-12-10 | [#760](https://github.com/aviniazov7/TradeOS/pull/760) `6bbaa53` | #713 עד #759 (בלי #719), `f3c639a` עד `a639b33` | [v2.5.0](https://github.com/aviniazov7/TradeOS/releases/tag/v2.5.0) | 2.5.0 |
