@@ -59,9 +59,9 @@ before releasing. Summary:
 ## Build & lint
 
 - `npm run build` must pass on every PR.
-- The repo has ~160 pre-existing lint errors (duplicate keys in coin lists,
-  `worker/index.js`, motion/JSX-uses-vars false positives). These are
-  NOT deploy blockers. Just don't add NEW lint errors in files you change.
+- `npm run lint` must report 0 errors. The "Test" workflow runs it on every
+  PR into dev and main, and a lint error fails the check. Warnings are
+  allowed but don't add new ones in files you change.
 - Keep all Firebase SDK access inside `src/services/`. Hooks/components must
   use service functions, never import `firebase/*` directly.
 
