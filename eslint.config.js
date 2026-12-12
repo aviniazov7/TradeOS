@@ -3,6 +3,7 @@ import globals from 'globals'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
+import jsxUsesVars from './eslint-rules/jsx-uses-vars.js'
 
 export default defineConfig([
   globalIgnores(['dist']),
@@ -22,7 +23,13 @@ export default defineConfig([
         sourceType: 'module',
       },
     },
+    plugins: {
+      local: { rules: { 'jsx-uses-vars': jsxUsesVars } },
+    },
     rules: {
+      // Counts `<m.div>` as a use of `m` (framer-motion), which
+      // no-unused-vars does not see on its own.
+      'local/jsx-uses-vars': 'error',
       'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
     },
   },
