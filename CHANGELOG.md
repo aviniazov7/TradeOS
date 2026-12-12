@@ -6,6 +6,20 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 None.
 
+## 2.5.0 production update 3 - 2026-12-12
+
+`APP_VERSION` stays `2.5.0`, and this update has no tag. Includes #775 to #778. No user-facing changes. No Firestore rules, Worker or secret changes. The workflow changes touch only pull-request checks and preview channels; the production deploy steps are unchanged.
+
+### Changed
+
+- #777 CI runs the unit tests (`npm test`, Node 22) on every pull request into `dev` and `main` and on every push to `dev`, as the new "test" check. A preview deploy that fails (for example "channel quota reached") now fails the "deploy" check instead of passing without a preview.
+- #776 The README matches the app after the 2.5.0 releases: Interactive Brokers, the Israeli brokers, the capital-market views, the landing page and demo, and the version line in the profile.
+- #775 The RELEASES row for the second 2.5.0 production update links its merge.
+
+### Fixed
+
+- #778 The notebook and income/expenses page tests wait for the page to finish loading and clean up after a failure, so they no longer fail at random on a cold run.
+
 ## 2.5.0 production update 2 - 2026-12-11
 
 `APP_VERSION` stays `2.5.0`, and this update has no tag. Includes #769 to #772. No Firestore rules, Worker or secret changes.
