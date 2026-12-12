@@ -37,6 +37,8 @@ A trading journal and analytics platform for crypto, stocks and futures traders:
 
 ### Exchange sync (read-only)
 - Direct API sync from **Bybit, MEXC, OKX, Bitget** and **Hyperliquid** (wallet address only, public data); **Binance** is CSV-only (its API needs a static IP).
+- **Interactive Brokers** syncs through the Flex Web Service with a report-only token and a saved Flex Query, or imports a Flex Query report file. Executions are grouped into round-trip trades.
+- **Israeli brokers** (Colmex Pro, מיטב טרייד, IBI, פסגות, אקסלנס, אינטראקטיב ישראל and others) are in the broker picker, searchable in Hebrew and English. Their trades come in through the CSV import, which auto-maps common English and Hebrew column names.
 - Keys are stored **encrypted on the server** and the app tells users to create **read-only** keys. See [Security](#security--privacy).
 - Re-sync upserts existing trades; OKX/Bitget passphrases supported; accurate entry/exit timestamps.
 
@@ -45,7 +47,8 @@ A trading journal and analytics platform for crypto, stocks and futures traders:
 - `/terminal` redirects there. Chart screenshots are not uploaded; a trade can carry a TradingView link with a snapshot or embed preview.
 
 ### Dashboard
-- Portfolio value and equity curve, an AI "agent" read of your trades, win rate, win/loss ratio, profit factor, streaks, performance score, recent trades, per-journal cards, market snapshot and news.
+- Portfolio value and equity curve (week / month / all), an AI "agent" read of your trades with the TradeAI avatar, win rate, win/loss ratio, profit factor, streaks, performance score, recent trades, per-journal cards, market snapshot and news.
+- An exchange row: the connected venues and their balance, plus one line of every exchange and broker that can still be added (API venues open the connection tab, Israeli brokers open the CSV import).
 - Small samples are shown honestly: no score before 5 closed trades, no win/loss ratio until there is a loss.
 
 ### Analytics & backtesting
@@ -58,13 +61,16 @@ A trading journal and analytics platform for crypto, stocks and futures traders:
 - **Tax report**: realised gains in ILS using Bank of Israel exchange rates (linked from the profile).
 
 ### Mentality zone
-- Morning and evening journals (emotions, sleep, lessons). **They are private to the user — admins cannot read them.**
+- Morning and evening journals (emotions, sleep, lessons). The morning routine list and plan rules can be edited per account. **They are private to the user: admins cannot read them.**
 - A **development map**: a stage assessment built from the user's own trades, plans and journals, with an animated journey path, strengths/blockers and an AI read.
 
 ### Market, news and AI
-- **Market**: global stats, Fear & Greed, altcoin season, gainers/losers, heatmap, funding / open interest / long-short ratios, a live liquidation stream, coin analysis, whale tracking and Polymarket (Premium). Every panel shows an error state with retry when a source fails.
-- **News**: crypto and stocks feeds and an **economic calendar** with a switch for the "high-impact USD event in an hour" push. Headlines are translated to Hebrew through the shared TradeAI quota. When that quota is spent the feed stays in the original English, with no error.
+- **Market**: crypto and the capital market. An asset-class filter (`?asset=`) opens indices (S&P 500 sector map, large-cap movers), commodities, a US Treasury yield curve with the 10Y-2Y and 10Y-3M spreads, and forex. Crypto keeps global stats (including 24h volume change), Fear & Greed, altcoin season, gainers/losers, heatmap, funding / open interest / long-short ratios and a live liquidation stream. **"כסף גדול"** (`?tab=money`) shows SEC Form 4 insider buys and sells for stocks and whale tracking for crypto. Polymarket is Premium. Every panel shows an error state with retry when a source fails.
+- **News**: one feed for the whole market with an asset-class filter, and an **economic calendar** with a switch for the "high-impact USD event in an hour" push. Headlines are translated to Hebrew through the shared TradeAI quota. When that quota is spent the feed stays in the original English, with no error.
 - **TradeAI**: chat, a chart analyzer and the AI coach, plus news translation and the coin-page project description. Every one of those model calls draws from one daily quota (the `AI_QUOTA` Durable Object): 20/day on the free plan, 200/day on Premium. The quota is checked before the provider is called, and a failed call is refunded. A spent quota hides the coin-page AI description. The separate free coach allowance of 5 runs/month is gone — coach uses this same quota. Numbers in AI answers stay left-to-right inside Hebrew text; all AI HTML is sanitized.
+
+### Landing page and demo
+- A logged-out visit to `/` opens the public landing page (`/welcome`). `/demo` is a sample-data journal built in the browser from a fixed seed, with no sign-in and no Firestore.
 
 ### Accounts, plans and accessibility
 - Google or email sign-in; password policy (8+ chars, an uppercase letter and a digit); an unverified-email reminder; profile photo; complete **account deletion** (see Security).
@@ -253,7 +259,9 @@ npm run build        # must pass on every PR
 | Bitget | ✅ | ✅ | needs passphrase |
 | Hyperliquid | ✅ | — | public wallet address, no keys |
 | Binance | ❌ | ✅ | API requires a static IP |
+| Interactive Brokers | ✅ Flex Web Service | Flex Query report | report-only token and a saved Flex Query; executions grouped into round trips |
 | MetaTrader 4 / 5 | ❌ | HTML report | closed trades only; times in broker server time; unsupported symbols are skipped and listed |
+| Israeli brokers (Colmex Pro, מיטב, IBI, פסגות, אקסלנס, אינטראקטיב ישראל) | ❌ | ✅ | generic CSV import with English and Hebrew column names; no broker-specific parser yet |
 
 ---
 
@@ -287,9 +295,11 @@ Notes from experience:
 | Marketing version `APP_VERSION` (currently `2.5.0`) | `src/utils/constants.js` | **by hand**, only for a user-visible milestone — see [`docs/VERSIONING.md`](docs/VERSIONING.md) |
 | Cache version `CACHE_NAME` (`tradeos-vN`) | `public/sw.js` | **automatically** on every push to `main` (`scripts/bump-version.mjs`) — never edit it |
 
+The profile page footer shows both, for example `TradeOS v2.5.0 · build 363 · 11/12/2026`: the marketing version, the build number (the `N` of `CACHE_NAME`) and the build date.
+
 ### Silent updates
 
-There is no update banner. The service worker `skipWaiting()`s and `clients.claim()`s, so a new build takes over immediately and the fresh assets are served the next time the app is opened or reloaded; the page is never reloaded mid-session.
+There is no update banner. The service worker `skipWaiting()`s and `clients.claim()`s, so a new build takes over immediately and the fresh assets are served the next time the app is opened or reloaded; the page is never reloaded mid-session. If an open tab still asks for a chunk from the previous build, it hard-reloads once onto the new build (`src/utils/chunkReload.js`); the guard resets after a healthy reload, so this works on every deploy.
 
 ### Rollback
 

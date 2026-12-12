@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRoot } from 'react-dom/client';
 import { LazyMotion, domAnimation } from 'framer-motion';
 import { MemoryRouter } from 'react-router-dom';
@@ -43,19 +43,39 @@ function shell(node) {
   );
 }
 
+// Roots still mounted when a test ends (it failed before its cleanup).
+const mounted = new Set();
+
 async function mount(node) {
   const el = document.createElement('div');
   document.body.appendChild(el);
   const root = createRoot(el);
+  const entry = { root, el };
+  mounted.add(entry);
   await act(async () => { root.render(shell(node)); });
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+  // The account store loads Firebase with dynamic imports. On a cold run that
+  // takes longer than one tick, so wait until the page has left "טוען…".
+  await vi.waitFor(async () => {
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    if (el.textContent.includes('טוען…')) throw new Error('still loading');
+  }, { timeout: 10000, interval: 20 });
   return {
     cleanup: async () => {
+      mounted.delete(entry);
       await act(async () => { root.unmount(); });
       el.remove();
     },
   };
 }
+
+// A failed test must not leave its page in the DOM for the next test to find.
+afterEach(async () => {
+  for (const { root, el } of mounted) {
+    await act(async () => { root.unmount(); });
+    el.remove();
+  }
+  mounted.clear();
+});
 
 function text() {
   return document.body.textContent.replace(/\s+/g, ' ');
