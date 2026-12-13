@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import LoadingSpinner from '../shared/LoadingSpinner';
+import { useKeyedState } from '../../hooks/useKeyedState';
 import OfflineScreen from '../shared/OfflineScreen';
 
 export default function ProtectedRoute({ children }) {
@@ -9,7 +10,6 @@ export default function ProtectedRoute({ children }) {
   const location = useLocation();
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
   const [showSplash, setShowSplash] = useState(true);
-  const [offlineTimedOut, setOfflineTimedOut] = useState(false);
 
   useEffect(() => {
     const goOffline = () => setIsOffline(true);
@@ -33,13 +33,16 @@ export default function ProtectedRoute({ children }) {
   // Don't get stuck on the offline screen: Firebase auth restores this tab's
   // session and Firestore serves cached data offline, so after a short grace
   // period fall through to the cached app instead of blocking.
+  // Each offline-while-loading spell gets its own grace period: the flag is
+  // keyed by that condition, so it starts false again in the render where the
+  // condition changes.
+  const waitingOffline = isOffline && loading;
+  const [offlineTimedOut, setOfflineTimedOut] = useKeyedState(waitingOffline, () => false);
   useEffect(() => {
-    if (isOffline && loading) {
-      const t = setTimeout(() => setOfflineTimedOut(true), 2500);
-      return () => clearTimeout(t);
-    }
-    setOfflineTimedOut(false);
-  }, [isOffline, loading]);
+    if (!waitingOffline) return undefined;
+    const t = setTimeout(() => setOfflineTimedOut(true), 2500);
+    return () => clearTimeout(t);
+  }, [waitingOffline, setOfflineTimedOut]);
 
   if (isOffline && loading && !offlineTimedOut) return <OfflineScreen />;
 

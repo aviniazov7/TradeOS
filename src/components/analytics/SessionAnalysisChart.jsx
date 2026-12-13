@@ -26,7 +26,7 @@ export default function SessionAnalysisChart({ data }) {
             labelStyle={{ color: 'var(--color-text-secondary)', fontSize: '12px' }}
             itemStyle={{ color: 'var(--color-text-primary)' }}
             cursor={{ fill: 'var(--color-bg-tertiary)' }}
-            formatter={(val, name) => [formatCurrency(val), 'רווח/הפסד']}
+            formatter={(val) => [formatCurrency(val), 'רווח/הפסד']}
             labelFormatter={(label) => label}
           />
           <Bar dataKey="pnl" radius={[4, 4, 0, 0]} animationDuration={800}>

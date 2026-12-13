@@ -19,7 +19,7 @@ function journalLetter(name) {
 
 // Manual books (no venue, or nothing connected yet) must not wear an exchange
 // brand. "היומן שלי" next to a Binance mark read as "Binance היומן שלי".
-export function journalDisplayName(journal, { connected } = {}) {
+function journalDisplayName(journal, { connected } = {}) {
   const name = String(journal?.name || '').trim();
   const manual = isUnsetExchange(journal?.exchange) || connected === false;
   if (!manual) return name || exchangeLabel(journal?.exchange) || 'יומן';

@@ -3,7 +3,7 @@ import { act } from 'react';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { LoggedOutAuth } from '../../contexts/AuthContext';
+import { LoggedOutAuth } from '../../contexts/AuthProvider';
 import JournalSharePage from './JournalSharePage';
 import { SHARE_VIEW_MISSING, SHARE_VIEW_UNAVAILABLE } from '../../services/journalShareService';
 

@@ -29,9 +29,11 @@ export default function AuthGooglePopup() {
   const btnRef = useRef(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  // A missing client id is a build setting, known before the first render.
+  const shownError = error || (GOOGLE_CLIENT_ID ? '' : 'GOOGLE_CLIENT_ID חסר');
 
   useEffect(() => {
-    if (!GOOGLE_CLIENT_ID) { setError('GOOGLE_CLIENT_ID חסר'); return; }
+    if (!GOOGLE_CLIENT_ID) return undefined;
     let cancelled = false;
 
     (async () => {
@@ -102,10 +104,10 @@ export default function AuthGooglePopup() {
           }} />
           <p style={{ margin: 0, fontSize: 14 }}>מתחבר...</p>
         </>
-      ) : error ? (
+      ) : shownError ? (
         <div style={{ textAlign: 'center', maxWidth: 300, padding: '0 16px' }}>
           <p style={{ color: '#f87171', marginBottom: 8, fontWeight: 600 }}>שגיאה</p>
-          <p style={{ fontSize: 12, opacity: 0.8, wordBreak: 'break-word' }}>{error}</p>
+          <p style={{ fontSize: 12, opacity: 0.8, wordBreak: 'break-word' }}>{shownError}</p>
           <button onClick={() => window.close()} style={{
             marginTop: 16, padding: '8px 20px', background: '#374151',
             border: 'none', borderRadius: 8, color: 'white', cursor: 'pointer',

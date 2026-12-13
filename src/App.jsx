@@ -1,7 +1,8 @@
 import { Suspense, useEffect } from 'react';
 import { lazyWithChunkReload as lazy } from './utils/chunkReload';
 import { BrowserRouter, Routes, Route, Navigate, useSearchParams } from 'react-router-dom';
-import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { AuthProvider } from './contexts/AuthProvider';
+import { useAuth } from './contexts/AuthContext';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 import PremiumRoute from './components/auth/PremiumRoute';
 import LoginPage from './components/auth/LoginPage';

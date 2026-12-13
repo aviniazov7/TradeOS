@@ -20,7 +20,7 @@ describe('buildXlsx', () => {
       name: 'עסקאות',
       rows: [['הערות', 'P&L'], ['=HYPERLINK("https://evil.example","open")', -12.5]],
     }]);
-    const xml = Buffer.from(bytes).toString('utf8');
+    const xml = new TextDecoder().decode(bytes);
     expect(xml).toContain('t="inlineStr"');
     expect(xml).toContain("'=HYPERLINK");
     expect(xml).not.toContain('<f>');

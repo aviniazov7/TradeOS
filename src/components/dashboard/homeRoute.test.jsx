@@ -144,6 +144,11 @@ const LAZY_ROUTES = [
   ['StrategyTab', () => import('../../components/polymarket/StrategyTab')],
 ];
 
+// The two tests that load whole pages (the dashboard tree and all 31 lazy
+// routes) transform dozens of modules on a cold run. That is real work, not a
+// hang, and under CI or full-suite load it can pass Vitest's 5s default.
+const HEAVY_TEST_TIMEOUT = 30000;
+
 describe('signed-in home renders', () => {
   beforeAll(() => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -183,7 +188,7 @@ describe('signed-in home renders', () => {
     expect(html).toContain('כל המסחר שלך במקום אחד, מתחילים בחיבור בורסה');
     expect(html).not.toContain('הבית מתמלא לבד');
     expect(html).toMatch(/בוקר טוב|צהריים טובים|ערב טוב|לילה טוב/);
-  });
+  }, HEAVY_TEST_TIMEOUT);
 
   it('renders a loaded polymarket detail without an undefined element', async () => {
     const { default: MarketDetailPage } = await import('../../components/polymarket/MarketDetailPage');
@@ -223,8 +228,10 @@ describe('signed-in home renders', () => {
   });
 
   it('every lazy route is a component and does not render an undefined type', async () => {
-    for (const [name, load] of LAZY_ROUTES) {
-      const mod = await load();
+    // Load all 31 pages at once, then render them one by one.
+    const mods = await Promise.all(LAZY_ROUTES.map(([, load]) => load()));
+    for (const [index, [name]] of LAZY_ROUTES.entries()) {
+      const mod = mods[index];
       expect(typeof mod.default, name).toBe('function');
       const Page = mod.default;
       try {
@@ -239,5 +246,5 @@ describe('signed-in home renders', () => {
         if (isUndefinedElement(err)) throw new Error(`${name} rendered an undefined component: ${err.message}`);
       }
     }
-  });
+  }, HEAVY_TEST_TIMEOUT);
 });

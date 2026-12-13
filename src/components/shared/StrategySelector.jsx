@@ -79,8 +79,15 @@ export default function StrategySelector({
     setOpen((o) => !o);
   };
 
+  // Closing the menu drops the add/manage sub-views, in the same render.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (!open) { setManaging(false); setAdding(false); setCustom(''); }
+  }
+
   useEffect(() => {
-    if (!open) { setManaging(false); setAdding(false); setCustom(''); return; }
+    if (!open) return undefined;
     const reposition = () => computeCoords();
     window.addEventListener('resize', reposition);
     // capture: also catch the modal's internal scroll container

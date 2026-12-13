@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
 import {
   subscribeToUserCollection,
   addToUserCollection,
@@ -7,23 +7,26 @@ import {
   timestamp,
 } from '../services/firestoreService';
 import { useAuth } from '../contexts/AuthContext';
+import { useKeyedState } from './useKeyedState';
 
 // Per-user Polymarket strategies — a saved rule-set (probability band,
 // liquidity/volume floors, runway, smart-money requirement) that the scan tab
 // runs against the live market board.
 export function usePolymarketStrategies() {
   const { user } = useAuth();
-  const [strategies, setStrategies] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const uid = user?.uid;
+  const [snap, setSnap] = useKeyedState(uid, (id) => ({ data: [], loading: !!id }));
+  const strategies = snap.data;
+  const { loading } = snap;
 
   useEffect(() => {
-    if (!user) { setStrategies([]); setLoading(false); return undefined; }
+    if (!uid) return undefined;
     return subscribeToUserCollection(
-      user.uid, 'polymarketStrategies', {},
-      (data) => { setStrategies(data); setLoading(false); },
-      (e) => { console.error('polymarketStrategies listener error:', e); setLoading(false); },
+      uid, 'polymarketStrategies', {},
+      (data) => setSnap({ data, loading: false }),
+      (e) => { console.error('polymarketStrategies listener error:', e); setSnap((s) => ({ ...s, loading: false })); },
     );
-  }, [user]);
+  }, [uid, setSnap]);
 
   const addStrategy = async (data) => {
     if (!user) return;

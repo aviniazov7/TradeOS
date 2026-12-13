@@ -32,6 +32,14 @@ describe('test workflow', () => {
     expect(testWf).toMatch(/run: npm test\b/);
   });
 
+  it('runs the linter after install and before the unit tests', () => {
+    expect(testWf).toMatch(/- name: Lint\s*\n\s*run: npm run lint\b/);
+    expect(testWf.indexOf('run: npm run lint')).toBeGreaterThan(testWf.indexOf('- run: npm ci'));
+    expect(testWf.indexOf('run: npm run lint')).toBeLessThan(testWf.indexOf('run: npm test'));
+    // Warnings stay advisory: no --max-warnings on the lint step.
+    expect(testWf).not.toMatch(/max-warnings/);
+  });
+
   it('needs no secrets, only reads the repo, and deploys nothing', () => {
     expect(testWf).not.toMatch(/secrets\./);
     expect(testWf).toMatch(/permissions:\s*\n\s*contents: read/);

@@ -21,10 +21,9 @@ export default function TradeHeatmap({ trades }) {
   const [tooltip, setTooltip] = useState(null); // { label, val, x, y }
   const containerRef = useRef(null);
 
-  const { grid, maxVal, totalByDay, totalByHour } = useMemo(() => {
+  const { grid, maxVal, totalByDay } = useMemo(() => {
     const g = {};
     const byDay = {};
-    const byHour = {};
     let max = 0;
 
     DAYS.forEach((_, d) => {
@@ -32,7 +31,6 @@ export default function TradeHeatmap({ trades }) {
       byDay[d] = 0;
       HOURS.forEach((h) => { g[d][h] = 0; });
     });
-    HOURS.forEach((h) => { byHour[h] = 0; });
 
     trades.forEach((t) => {
       if (!t.exitDate || !t.exitPrice) return;
@@ -43,11 +41,10 @@ export default function TradeHeatmap({ trades }) {
 
       g[day][hour] += pnl;
       byDay[day] += pnl;
-      byHour[hour] += pnl;
       max = Math.max(max, Math.abs(g[day][hour]));
     });
 
-    return { grid: g, maxVal: max, totalByDay: byDay, totalByHour: byHour };
+    return { grid: g, maxVal: max, totalByDay: byDay };
   }, [trades]);
 
   const hasData = trades.some((t) => t.exitDate && t.exitPrice);

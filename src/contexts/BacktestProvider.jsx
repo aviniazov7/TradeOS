@@ -1,4 +1,5 @@
-import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { BacktestContext } from './BacktestContext';
 import {
   subscribeToUserCollection,
   addToUserCollection,
@@ -17,7 +18,6 @@ import {
   resolveBacktestJournalId,
 } from '../utils/backtestSelection';
 
-const BacktestContext = createContext(null);
 
 export function BacktestProvider({ children }) {
   const { user } = useAuth();
@@ -249,10 +249,4 @@ export function BacktestProvider({ children }) {
       {children}
     </BacktestContext.Provider>
   );
-}
-
-export function useBacktestContext() {
-  const ctx = useContext(BacktestContext);
-  if (!ctx) throw new Error('useBacktestContext must be inside BacktestProvider');
-  return ctx;
 }

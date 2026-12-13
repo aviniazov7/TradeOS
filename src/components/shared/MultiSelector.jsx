@@ -55,9 +55,12 @@ export default function MultiSelector({
     ...selected.filter((v) => !options.includes(v)),
   ];
 
-  useEffect(() => {
+  // Closing the menu drops the add/manage sub-views, in the same render.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
     if (!open) { setAdding(false); setManaging(false); setCustom(''); }
-  }, [open]);
+  }
 
   const place = () => {
     const r = btnRef.current?.getBoundingClientRect();
@@ -73,9 +76,10 @@ export default function MultiSelector({
     });
   };
 
+  // The first position is measured in the click that opens the menu (see the
+  // button below); this only follows resizes and scrolls while it is open.
   useLayoutEffect(() => {
     if (!open) return undefined;
-    place();
     const onReflow = () => place();
     window.addEventListener('resize', onReflow);
     window.addEventListener('scroll', onReflow, true);
@@ -126,7 +130,7 @@ export default function MultiSelector({
       <button
         ref={btnRef}
         type="button"
-        onClick={() => setOpen(!open)}
+        onClick={() => { if (!open) place(); setOpen(!open); }}
         className={`${inputClass} flex items-center justify-between gap-2 cursor-pointer min-h-[40px]`}
       >
         {hasSelection ? (

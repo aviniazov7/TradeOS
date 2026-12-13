@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
 import {
   subscribeToUserCollection,
   seedUserCollection,
@@ -9,44 +9,30 @@ import {
   timestamp,
 } from '../services/firestoreService';
 import { useAuth } from '../contexts/AuthContext';
+import { useKeyedState } from './useKeyedState';
 
 export function useDCA() {
   const { user } = useAuth();
   const uid = user?.uid;
-  const [dcaPlans, setDcaPlans] = useState(() => seedUserCollection(uid, 'dca').data);
-  const [loading, setLoading] = useState(() => seedUserCollection(uid, 'dca').loading);
+  const [snap, setSnap] = useKeyedState(uid, (id) => seedUserCollection(id, 'dca'));
+  const dcaPlans = snap.data;
+  const { loading } = snap;
 
   useEffect(() => {
-    if (!uid) {
-      setDcaPlans([]);
-      setLoading(false);
-      return undefined;
-    }
-
-    const cached = seedUserCollection(uid, 'dca');
-    if (!cached.loading) {
-      setDcaPlans(cached.data);
-      setLoading(false);
-    } else {
-      setLoading(true);
-    }
-
+    if (!uid) return undefined;
     return subscribeToUserCollection(
       uid,
       'dca',
       {},
-      (data) => {
-        setDcaPlans(data);
-        setLoading(false);
-      },
+      (data) => setSnap({ data, loading: false }),
       (error) => {
         // Without this, a listener error (permissions/offline) would leave
         // `loading` stuck true and spin the DCA screen forever.
         console.error('DCA listener error:', error);
-        setLoading(false);
+        setSnap((s) => ({ ...s, loading: false }));
       }
     );
-  }, [uid]);
+  }, [uid, setSnap]);
 
   const addPlan = async (data) => {
     if (!user) return;

@@ -1814,7 +1814,7 @@ async function resolveExchangeCreds(env, uid, exchange) {
   return loadExchangeCreds(env, uid, exchange);
 }
 
-async function fetchEconomicCalendar(env) {
+async function fetchEconomicCalendar() {
   // Cache API replaces the KV-backed cache (saves ~24 KV writes/day). Cron
   // always runs from one DC, so the per-colo cache is stable across ticks.
   const calCacheKey = new Request('https://internal.tradeos/kv-cache/calendar');
@@ -2092,7 +2092,7 @@ async function checkEconomicCalendar(env, settingsMap) {
     .filter(([, s]) => s?.calendar?.enabled)
     .map(([uid]) => uid);
   if (!users.length) return;
-  const events = await fetchEconomicCalendar(env);
+  const events = await fetchEconomicCalendar();
   if (!events.length) return;
   // Group upcoming events (55–65 min out) by their exact time. Simultaneous
   // high-impact releases — e.g. "FOMC Statement" + "Federal Funds Rate" at

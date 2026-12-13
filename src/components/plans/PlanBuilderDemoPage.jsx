@@ -5,7 +5,7 @@ import PlanBuilderDemoBanner from './PlanBuilderDemoBanner';
 import PlanBuilderWizard from './PlanBuilderWizard';
 import PlanForm from './PlanForm';
 import { headerAiBtn } from '../shared/headerStyles';
-import { LoggedOutAuth } from '../../contexts/AuthContext';
+import { LoggedOutAuth } from '../../contexts/AuthProvider';
 import { planBuilderDemoEnabled, saveBuiltPlan } from '../../utils/planBuilderDemo';
 
 // Public walkthrough for a preview or local dev build. It does not mount the

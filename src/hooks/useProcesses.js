@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
 import {
   subscribeToUserCollection,
   addToUserCollection,
@@ -7,33 +7,28 @@ import {
   timestamp,
 } from '../services/firestoreService';
 import { useAuth } from '../contexts/AuthContext';
+import { useKeyedState } from './useKeyedState';
 
 export function useProcesses() {
   const { user } = useAuth();
-  const [processes, setProcesses] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const uid = user?.uid;
+  const [snap, setSnap] = useKeyedState(uid, (id) => ({ data: [], loading: !!id }));
+  const processes = snap.data;
+  const { loading } = snap;
 
   useEffect(() => {
-    if (!user) {
-      setProcesses([]);
-      setLoading(false);
-      return;
-    }
-
+    if (!uid) return undefined;
     return subscribeToUserCollection(
-      user.uid,
+      uid,
       'processes',
       {},
-      (data) => {
-        setProcesses(data);
-        setLoading(false);
-      },
+      (data) => setSnap({ data, loading: false }),
       (error) => {
         console.error('Firestore processes listener error:', error);
-        setLoading(false);
+        setSnap((s) => ({ ...s, loading: false }));
       }
     );
-  }, [user]);
+  }, [uid, setSnap]);
 
   const addProcess = async (data) => {
     if (!user) return;

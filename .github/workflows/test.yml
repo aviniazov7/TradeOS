@@ -1,8 +1,9 @@
 name: Test
 
-# Runs the unit test suite (`npm test`, Vitest) on every pull request into dev
-# or main and on every push to dev, so a change that breaks a test shows a red
-# check on the PR. It needs no secrets and deploys nothing. The deploy
+# Runs the linter (`npm run lint`, ESLint) and the unit test suite (`npm test`,
+# Vitest) on every pull request into dev or main and on every push to dev, so a
+# change that adds a lint error or breaks a test shows a red check on the PR.
+# Lint warnings do not fail the check; errors do. It needs no secrets and deploys nothing. The deploy
 # workflows stay as they are; this check does not block them by itself
 # (make it a required status check in the branch protection settings to do so).
 on:
@@ -34,6 +35,10 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      # Runs first: it takes seconds, and a lint error fails the check early.
+      - name: Lint
+        run: npm run lint
 
       - name: Unit tests
         run: npm test

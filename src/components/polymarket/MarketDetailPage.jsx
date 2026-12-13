@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useEffect } from 'react';
 import { m } from 'framer-motion';
 import { useParams, useLocation, useNavigate, Navigate } from 'react-router-dom';
 import { ArrowRight, ExternalLink, Gem, Star, CalendarClock, AlertCircle } from 'lucide-react';
@@ -6,6 +6,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { usePolymarketLeaderboard } from '../../hooks/usePolymarketLeaderboard';
 import { usePolymarketWatch } from '../../hooks/usePolymarketWatch';
 import { useMarketHolders } from '../../hooks/usePolymarkets';
+import { useKeyedState } from '../../hooks/useKeyedState';
 import { fmtUsd, shortWallet } from '../../utils/polymarketScore';
 import { marketUrl, fetchMarketByCondition } from '../../services/polymarketService';
 import ScoreRing from './ScoreRing';
@@ -120,18 +121,19 @@ export default function MarketDetailPage() {
   // Arriving from the board carries the market in router state; a refresh or a
   // shared link doesn't, so fetch it by id instead of bouncing the user back.
   const passed = state?.market?.conditionId === conditionId ? state.market : null;
-  const [fetched, setFetched] = useState(null);
-  const [loadErr, setLoadErr] = useState(false);
+  // Keyed by market id: opening another market starts empty in the same
+  // render, so the previous market never shows under the new id.
+  const [load, setLoad] = useKeyedState(conditionId ?? null, () => ({ fetched: null, loadErr: false }));
+  const { fetched, loadErr } = load;
 
   useEffect(() => {
     if (passed || !conditionId) return undefined;
     const controller = new AbortController();
-    setLoadErr(false);
     fetchMarketByCondition(conditionId, { signal: controller.signal })
-      .then((row) => { if (row) setFetched(row); else setLoadErr(true); })
-      .catch((e) => { if (e.name !== 'AbortError') setLoadErr(true); });
+      .then((row) => setLoad(row ? { fetched: row, loadErr: false } : { fetched: null, loadErr: true }))
+      .catch((e) => { if (e.name !== 'AbortError') setLoad({ fetched: null, loadErr: true }); });
     return () => controller.abort();
-  }, [conditionId, passed]);
+  }, [conditionId, passed, setLoad]);
 
   const market = passed || fetched;
 

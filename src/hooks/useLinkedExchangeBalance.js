@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { getUserSetting } from '../services/firestoreService';
 import { fetchExchangeBalance } from '../services/exchangeService';
 import { isUnsetExchange } from '../utils/constants';
+import { useKeyedState } from './useKeyedState';
 
 const REFRESH_MS = 60_000; // refetch every minute
 
@@ -12,54 +13,48 @@ const REFRESH_MS = 60_000; // refetch every minute
 // (`keyProblem`: key_expired / key_invalid / ip_blocked / no_permission).
 // balance is null while loading or when the journal has no exchange / the
 // exchange isn't connected.
+const EMPTY_LINKED = { balance: null, equity: null, keyProblem: null };
+const EMPTY_JOURNALS = { balances: {}, problems: {} };
+
 export function useLinkedExchange(exchangeId) {
   const { user } = useAuth();
+  const uid = user?.uid;
   const wanted = !isUnsetExchange(exchangeId) ? exchangeId : null;
-  const [state, setState] = useState({ exchangeId: null, balance: null, equity: null, keyProblem: null });
-
-  // Drop the previous venue's wallet in the same render that the journal
-  // switches. Otherwise one frame (and any effect that reads it) still shows
-  // MEXC's balance after the user picked Bybit.
-  if (state.exchangeId !== wanted) {
-    setState({ exchangeId: wanted, balance: null, equity: null, keyProblem: null });
-  }
+  // Keyed by user and venue: the previous venue's (or user's) wallet is
+  // dropped in the same render that the journal or account switches.
+  // Otherwise one frame (and any effect that reads it) still shows MEXC's
+  // balance after the user picked Bybit.
+  const key = uid && wanted ? `${uid}|${wanted}` : null;
+  const [state, setState] = useKeyedState(key, () => EMPTY_LINKED);
 
   useEffect(() => {
-    if (!user || !wanted) {
-      setState((s) => (
-        s.exchangeId === wanted && s.balance == null && s.keyProblem == null
-          ? s
-          : { exchangeId: wanted, balance: null, equity: null, keyProblem: null }
-      ));
-      return undefined;
-    }
+    if (!uid || !wanted) return undefined;
     let cancelled = false;
     let timer = null;
 
     const tick = async () => {
       try {
-        const exchanges = await getUserSetting(user.uid, 'exchanges');
+        const exchanges = await getUserSetting(uid, 'exchanges');
         const conf = exchanges?.[wanted];
         // `connected` is the new non-secret marker; the apiKey check keeps
         // legacy (pre-migration) entries working until they migrate.
         if (!conf?.connected && !(conf?.apiKey && conf?.apiSecret)) {
-          if (!cancelled) setState({ exchangeId: wanted, balance: null, equity: null, keyProblem: null });
+          if (!cancelled) setState(EMPTY_LINKED);
           return;
         }
         const res = await fetchExchangeBalance(wanted);
-        if (!cancelled) setState({ exchangeId: wanted, balance: res.balance, equity: res.equity ?? null, keyProblem: null });
+        if (!cancelled) setState({ balance: res.balance, equity: res.equity ?? null, keyProblem: null });
       } catch (err) {
-        if (!cancelled) setState({ exchangeId: wanted, balance: null, equity: null, keyProblem: err?.reason || null });
+        if (!cancelled) setState({ balance: null, equity: null, keyProblem: err?.reason || null });
       }
     };
 
     tick();
     timer = setInterval(tick, REFRESH_MS);
     return () => { cancelled = true; if (timer) clearInterval(timer); };
-  }, [user, wanted]);
+  }, [uid, wanted, setState]);
 
-  if (state.exchangeId !== wanted) return { balance: null, equity: null, keyProblem: null };
-  return { balance: state.balance, equity: state.equity, keyProblem: state.keyProblem };
+  return state;
 }
 
 // Balance only — the shape most callers want.
@@ -74,7 +69,7 @@ export function useLinkedExchangeBalance(exchangeId) {
 // problem (key_expired / key_invalid / ip_blocked / no_permission).
 export function useLinkedJournals(journals) {
   const { user } = useAuth();
-  const [state, setState] = useState({ balances: {}, problems: {} });
+  const uid = user?.uid;
 
   // Distinct exchange ids referenced by the journals (string for stable key).
   const exchangeIdsKey = useMemo(() => {
@@ -89,18 +84,21 @@ export function useLinkedJournals(journals) {
     [journals]
   );
 
+  // Empty without a user or a linked journal, and again for a new user. A
+  // change in which journals are linked keeps the last figures until the next
+  // tick, as before.
+  const active = !!uid && !!exchangeIdsKey;
+  const [state, setState] = useKeyedState(active ? uid : null, () => EMPTY_JOURNALS);
+
   useEffect(() => {
-    if (!user || !exchangeIdsKey) {
-      setState((s) => (Object.keys(s.balances).length === 0 && Object.keys(s.problems).length === 0 ? s : { balances: {}, problems: {} }));
-      return undefined;
-    }
+    if (!active) return undefined;
     const exchangeIds = exchangeIdsKey.split(',').filter(Boolean);
     let cancelled = false;
     let timer = null;
 
     const tick = async () => {
       try {
-        const allCreds = (await getUserSetting(user.uid, 'exchanges')) || {};
+        const allCreds = (await getUserSetting(uid, 'exchanges')) || {};
         const balances = {};
         const reasons = {};
         await Promise.all(exchangeIds.map(async (exId) => {
@@ -127,7 +125,7 @@ export function useLinkedJournals(journals) {
     tick();
     timer = setInterval(tick, REFRESH_MS);
     return () => { cancelled = true; if (timer) clearInterval(timer); };
-  }, [user, exchangeIdsKey, journalsKey]);
+  }, [active, uid, exchangeIdsKey, journalsKey, setState]);
 
   return state;
 }

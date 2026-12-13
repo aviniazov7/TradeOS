@@ -6,6 +6,27 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 None.
 
+## 2.5.0 production update 4 - 2026-12-13
+
+`APP_VERSION` stays `2.5.0`, and this update has no tag. Includes #781 to #794. No Firestore rules or secret changes. The Worker code is unchanged, but it is now deployed with wrangler 4.171 on Node 22 (#792, #793).
+
+### Fixed
+
+- #789 A Polymarket market page no longer shows the previous market for a moment after you open another market. The admin customer timeline no longer shows the previous customer, and the Google sign-in popup shows its error from the first paint.
+- #788 The archive animation no longer restarts its timers when the page re-renders. After an account switch, the theme is no longer briefly saved under the wrong account. With reduced motion on, the counters show their final value at once instead of flashing 0.
+- #787 After a sign-out or an account switch, the previous user's trades and other lists no longer stay on screen for a frame. A late answer for a previous wallet, market or account can no longer overwrite the current one.
+- #786 The trade journal resets its paging and selection in the same render when the filters, sort, journal or tab change.
+- #783 The home route test stays inside its time limit under load.
+
+### Changed
+
+- #792 Dependencies get the non-breaking security fixes from `npm audit fix` (vite 7.3.8, wrangler 4.171, postcss, undici, ws and others). Advisories drop from 29 to 8. The 8 left need major upgrades of vitest and firebase. firebase stays at 12.10.0, so the app bundle is unchanged.
+- #793 All deploy and preview workflows run on Node 22, which the new wrangler requires.
+- #791 The "test" check runs `npm run lint` before the unit tests, and a lint error fails the check.
+- #782, #784, #785, #790 ESLint reports 0 errors: JSX tags count as variable uses, unused variables are removed, and files that exported both components and helpers are split so fast refresh works.
+- #781 The RELEASES row for the third 2.5.0 production update links its merge.
+- #794 This changelog entry and its RELEASES row.
+
 ## 2.5.0 production update 3 - 2026-12-12
 
 `APP_VERSION` stays `2.5.0`, and this update has no tag. Includes #775 to #778. No user-facing changes. No Firestore rules, Worker or secret changes. The workflow changes touch only pull-request checks and preview channels; the production deploy steps are unchanged.

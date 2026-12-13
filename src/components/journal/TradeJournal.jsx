@@ -140,17 +140,18 @@ export default function TradeJournal() {
     [trades],
   );
   const { quotes: stockQuotes } = useStockQuotes(openStockSymbols, { enabled: openStockSymbols.length > 0 });
-  const livePriceOf = (trade) => (trade.assetClass === 'stocks'
+  // Stable between price ticks so the memoized live P&L below can depend on them.
+  const livePriceOf = useCallback((trade) => (trade.assetClass === 'stocks'
     ? stockQuotes[stockSymbol(trade.pair)]?.price
-    : prices[getCoinFromPair(trade.pair)]?.price);
-  const isLimitPending = (trade) => {
+    : prices[getCoinFromPair(trade.pair)]?.price), [prices, stockQuotes]);
+  const isLimitPending = useCallback((trade) => {
     if (trade.orderType !== 'limit' || trade.exitPrice > 0) return false;
     if (trade.limitTriggered) return false; // triggered → active, not pending
     const currentPrice = livePriceOf(trade);
     if (!currentPrice || !trade.entryPrice) return true; // no price data → assume pending
     const entry = parseFloat(trade.entryPrice);
     return trade.direction === 'long' ? currentPrice > entry : currentPrice < entry;
-  };
+  }, [livePriceOf]);
   const [searchParams, setSearchParams] = useSearchParams();
   const [formOpen, setFormOpen] = useState(false);
   const [editingTrade, setEditingTrade] = useState(null);
@@ -243,9 +244,9 @@ export default function TradeJournal() {
 
   // Live ref to deleteTrade so the unmount/pagehide flush below always calls the
   // current version (its effect runs with [] deps and would otherwise capture a
-  // stale closure).
+  // stale closure). Synced in an effect: refs must not be written during render.
   const deleteTradeRef = useRef(deleteTrade);
-  deleteTradeRef.current = deleteTrade;
+  useEffect(() => { deleteTradeRef.current = deleteTrade; }, [deleteTrade]);
 
   // Helper: filter trades and jump to trades tab
   const filterAndJump = (partialFilter) => {
@@ -286,12 +287,16 @@ export default function TradeJournal() {
   // Only on a REAL switch (one journal id → another): this effect also runs on
   // mount and when the journal list loads (null → id), and resetting there
   // wiped the filters just restored from localStorage ('tj_filters').
-  const prevJournalIdRef = useRef(activeJournalId);
-  useEffect(() => {
-    const prev = prevJournalIdRef.current;
-    prevJournalIdRef.current = activeJournalId;
-    if (prev && activeJournalId && prev !== activeJournalId) setFilters(defaultFilters);
-  }, [activeJournalId]);
+  //
+  // These resets adjust state while rendering, when an input changed since the
+  // last render, instead of in an effect. React re-renders right away with the
+  // new state, so there is no extra paint with the stale values.
+  // https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes
+  const [seenJournalId, setSeenJournalId] = useState(activeJournalId);
+  if (seenJournalId !== activeJournalId) {
+    setSeenJournalId(activeJournalId);
+    if (seenJournalId && activeJournalId) setFilters(defaultFilters);
+  }
 
   // Persist filters to localStorage
   useEffect(() => {
@@ -302,16 +307,19 @@ export default function TradeJournal() {
     try { localStorage.setItem('tj_sort', JSON.stringify(sort)); } catch { /* storage unavailable */ }
   }, [sort]);
 
-  // Reset the rendered window when the visible set changes
-  useEffect(() => {
-    setVisibleCount(50);
-  }, [filters, sort, activeJournalId]);
-
-  // A selection only makes sense for the list it was made on.
-  useEffect(() => {
-    setSelectMode(false);
-    setSelectedIds(new Set());
-  }, [filters, activeJournalId, tab]);
+  // Reset the rendered window when the visible set changes, and drop a
+  // selection when the list it was made on changes.
+  const [seenView, setSeenView] = useState({ filters, sort, activeJournalId, tab });
+  if (seenView.filters !== filters || seenView.sort !== sort
+    || seenView.activeJournalId !== activeJournalId || seenView.tab !== tab) {
+    setSeenView({ filters, sort, activeJournalId, tab });
+    const listChanged = seenView.filters !== filters || seenView.activeJournalId !== activeJournalId;
+    if (listChanged || seenView.sort !== sort) setVisibleCount(50);
+    if (listChanged || seenView.tab !== tab) {
+      setSelectMode(false);
+      setSelectedIds(new Set());
+    }
+  }
 
   // When the journal is linked to a connected exchange, derive the starting
   // balance so the headline balance and the drawdown curve match the wallet:
@@ -391,12 +399,17 @@ export default function TradeJournal() {
         if (raw) seed = JSON.parse(raw);
       } catch { seed = null; }
       try { sessionStorage.removeItem(TRADE_PREFILL_KEY); } catch { /* private mode */ }
+      // Opening a modal from a one-shot URL flag is a response to an outside
+      // input (the link), and the flag must then be stripped from the URL,
+      // which cannot happen during render. So this stays an effect.
+      /* eslint-disable react-hooks/set-state-in-effect */
       setEditingTrade(null);
       setTradePrefill(seed);
       setFormOpen(true);
     }
     if (isSettings) setSettingsOpen(true);
     if (isAi) setAiModalOpen(true);
+    /* eslint-enable react-hooks/set-state-in-effect */
     // One-shot flags: strip them so switching tabs (which also writes the URL)
     // doesn't re-open the modal every time.
     setSearchParams((prev) => {
@@ -464,7 +477,7 @@ export default function TradeJournal() {
       if (live) map[t.id] = live;
     });
     return map;
-  }, [filteredTrades, prices, stockQuotes]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [filteredTrades, isLimitPending, livePriceOf]);
 
   const sortedTrades = useMemo(() => sortJournalTrades(filteredTrades, sort, liveById), [filteredTrades, sort, liveById]);
   const changeSort = (key) => setSort((cur) => (

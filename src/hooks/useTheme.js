@@ -1,23 +1,17 @@
-import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
+import { useKeyedState } from './useKeyedState';
+
+const storedTheme = (uid) => (uid ? localStorage.getItem(`tradeos_theme_${uid}`) || 'dark' : 'dark');
 
 export function useTheme() {
   const { user } = useAuth();
   const uid = user?.uid;
 
-  const getStoredTheme = () => {
-    if (uid) {
-      return localStorage.getItem(`tradeos_theme_${uid}`) || 'dark';
-    }
-    return 'dark';
-  };
-
-  const [theme, setTheme] = useState(getStoredTheme);
-
-  // Update theme when user changes (login/logout/switch account)
-  useEffect(() => {
-    setTheme(getStoredTheme());
-  }, [uid]);
+  // Each account has its own saved theme. On login, logout or an account
+  // switch the theme is read for the new user in the same render, so the
+  // save below never writes the previous user's theme under the new id.
+  const [theme, setTheme] = useKeyedState(uid, storedTheme);
 
   useEffect(() => {
     const root = document.documentElement;

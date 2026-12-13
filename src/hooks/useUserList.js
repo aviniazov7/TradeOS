@@ -1,6 +1,7 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useEffect, useMemo, useCallback } from 'react';
 import { subscribeToUserSetting, setUserSetting } from '../services/firestoreService';
 import { useAuth } from '../contexts/AuthContext';
+import { useKeyedState } from './useKeyedState';
 
 // Factory for the "default presets + user custom additions, with hideable
 // defaults" list hooks — tags, mistakes, timeframes, triggers, process
@@ -13,26 +14,22 @@ import { useAuth } from '../contexts/AuthContext';
 // strategies). Returns the raw `custom` array too — some wrappers expose it.
 export function useUserList(defaults, docId) {
   const { user } = useAuth();
-  const [custom, setCustom] = useState([]);
-  const [removedDefaults, setRemovedDefaults] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const uid = user?.uid;
+  // Keyed by user only: a docId change keeps the current list until the new
+  // document answers, as before.
+  const [snap, setSnap] = useKeyedState(uid, (id) => ({ custom: [], removedDefaults: [], loading: !!id }));
+  const { custom, removedDefaults, loading } = snap;
 
   useEffect(() => {
-    if (!user) { setCustom([]); setRemovedDefaults([]); setLoading(false); return; }
-
-    const unsub = subscribeToUserSetting(user.uid, docId, (data) => {
-      if (data) {
-        setCustom(data.custom || []);
-        setRemovedDefaults(data.removedDefaults || []);
-      } else {
-        setCustom([]);
-        setRemovedDefaults([]);
-      }
-      setLoading(false);
+    if (!uid) return undefined;
+    return subscribeToUserSetting(uid, docId, (data) => {
+      setSnap({
+        custom: data?.custom || [],
+        removedDefaults: data?.removedDefaults || [],
+        loading: false,
+      });
     });
-
-    return unsub;
-  }, [user, docId]);
+  }, [uid, docId, setSnap]);
 
   const all = useMemo(
     () => [

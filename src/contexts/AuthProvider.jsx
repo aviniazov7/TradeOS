@@ -1,4 +1,5 @@
-import { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { AuthContext } from './AuthContext';
 import { planExpiresMs } from '../utils/premium';
 import { APP_VERSION } from '../utils/constants';
 // Firebase Auth operations (login/logout/register/reset…).
@@ -43,7 +44,6 @@ function toMillis(v) {
   return isNaN(t) ? 0 : t;
 }
 
-const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -307,12 +307,4 @@ const LOGGED_OUT_AUTH = {
 
 export function LoggedOutAuth({ children }) {
   return <AuthContext.Provider value={LOGGED_OUT_AUTH}>{children}</AuthContext.Provider>;
-}
-
-export function useAuth() {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
 }
