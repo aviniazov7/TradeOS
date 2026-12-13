@@ -4,8 +4,9 @@
 // GET /candles?symbol=BTCUSDT&asset=crypto|stocks|futures&from=<ms>&to=<ms>
 //   → { symbol, source, interval (minutes), from, to, candles: [{ t, o, h, l, c }] }
 //
-//   crypto  → Bybit v5 kline (api.bybit.com is reachable from Workers; Binance
-//             isn't), linear perp first, spot as fallback.
+//   crypto  → Bybit v5 kline, linear perp first, spot as fallback. Bybit can
+//             answer 403 to Worker egress, so a miss falls back to Yahoo's
+//             crypto pair (BTC-USD).
 //   stocks  → Yahoo chart API (same host as /stk/quotes).
 //   futures → Yahoo continuous contract (ES → ES=F, same map as /fut/quotes).
 //
@@ -101,6 +102,12 @@ export function futuresTicker(symbol) {
   return m && YAHOO_FUT[m[1]] ? YAHOO_FUT[m[1]] : null;
 }
 
+/** Yahoo crypto ticker for a journal pair: BTCUSDT, BTC/USDT, BTC → BTC-USD. */
+export function yahooCryptoTicker(symbol) {
+  const base = String(symbol).toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/(USDT|USDC|BUSD|PERP|USD)$/, '');
+  return /^[A-Z0-9]{1,15}$/.test(base) ? `${base}-USD` : null;
+}
+
 const toNum = (v) => {
   const n = typeof v === 'number' ? v : parseFloat(v);
   return Number.isFinite(n) ? n : null;
@@ -171,34 +178,54 @@ export async function handleCandlesRoute(request, url, cors, { fetchImpl = fetch
     ticker = q.symbol.replace(/USDT$/, '');
     if (!/^[A-Z0-9][A-Z0-9.\-^=]{0,14}$/.test(ticker)) return json({ error: 'invalid symbol' }, 400);
   }
-  const source = q.asset === 'crypto' ? 'bybit' : 'yahoo';
-  const iv = pickInterval(q.from, q.to, source, now);
-  if (!iv) return json({ error: 'range not available at this resolution' }, 400);
-  const [minutes, code] = iv;
-  const step = minutes * MIN;
-  const from = Math.floor(q.from / step) * step;
-  const to = Math.floor(q.to / step) * step;
+  // Crypto tries Bybit first. Bybit can answer 403 to Worker egress, so a
+  // miss falls back to Yahoo's crypto pair (BTCUSDT → BTC-USD). Each source
+  // picks its own interval, because Yahoo keeps less intraday history.
+  const attempts = q.asset === 'crypto'
+    ? [{ source: 'bybit', ticker }, { source: 'yahoo', ticker: yahooCryptoTicker(q.symbol) }].filter((a) => a.ticker)
+    : [{ source: 'yahoo', ticker }];
 
-  const cacheKey = new Request(`https://cache.tradeos.internal/candles/${q.asset}/${encodeURIComponent(ticker)}/${code}/${from}/${to}`);
   try {
-    const hit = cache ? await cache.match(cacheKey) : null;
-    if (hit) return json(await hit.text(), 200, { 'X-Cache': 'HIT' });
+    let tried = 0;
+    let lastError = null;
+    for (const attempt of attempts) {
+      const iv = pickInterval(q.from, q.to, attempt.source, now);
+      if (!iv) continue;
+      tried += 1;
+      const [minutes, code] = iv;
+      const step = minutes * MIN;
+      const from = Math.floor(q.from / step) * step;
+      const to = Math.floor(q.to / step) * step;
+      const cacheKey = new Request(`https://cache.tradeos.internal/candles/${q.asset}/${encodeURIComponent(attempt.ticker)}/${code}/${from}/${to}`);
 
-    const got = source === 'bybit'
-      ? await fetchBybit(ticker, from, to + step - 1, code, fetchImpl)
-      : await fetchYahoo(ticker, from, to, code, step, fetchImpl);
-    if (!got) return json({ error: 'no data' }, 404);
+      const hit = cache ? await cache.match(cacheKey) : null;
+      if (hit) return json(await hit.text(), 200, { 'X-Cache': 'HIT' });
 
-    const body = JSON.stringify({ symbol: got.symbol, source, interval: minutes, from, to, candles: got.candles });
-    // Immutable once the window's last candle has closed.
-    const settled = to + 2 * step < now;
-    const ttl = settled ? 7 * 24 * 3600 : 60;
-    if (cache) {
+      let got = null;
       try {
-        await cache.put(cacheKey, new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${ttl}` } }));
-      } catch { /* cache is best-effort */ }
+        got = attempt.source === 'bybit'
+          ? await fetchBybit(attempt.ticker, from, to + step - 1, code, fetchImpl)
+          : await fetchYahoo(attempt.ticker, from, to, code, step, fetchImpl);
+      } catch (err) {
+        // A thrown upstream must not skip the next source.
+        lastError = err;
+      }
+      if (!got) continue;
+
+      const body = JSON.stringify({ symbol: got.symbol, source: attempt.source, interval: minutes, from, to, candles: got.candles });
+      // Immutable once the window's last candle has closed.
+      const settled = to + 2 * step < now;
+      const ttl = settled ? 7 * 24 * 3600 : 60;
+      if (cache) {
+        try {
+          await cache.put(cacheKey, new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${ttl}` } }));
+        } catch { /* cache is best-effort */ }
+      }
+      return json(body, 200, { 'X-Cache': 'MISS', 'Cache-Control': `public, max-age=${settled ? 3600 : 60}` });
     }
-    return json(body, 200, { 'X-Cache': 'MISS', 'Cache-Control': `public, max-age=${settled ? 3600 : 60}` });
+    if (!tried) return json({ error: 'range not available at this resolution' }, 400);
+    if (lastError) return json({ error: lastError?.message || 'upstream failed' }, 502);
+    return json({ error: 'no data' }, 404);
   } catch (err) {
     return json({ error: err?.message || 'upstream failed' }, 502);
   }
