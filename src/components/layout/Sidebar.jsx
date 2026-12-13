@@ -154,7 +154,9 @@ export default function Sidebar({ mobileOpen, onClose }) {
             exit={{ x: '100%' }}
             transition={{ type: 'tween', duration: 0.25 }}
             className="fixed right-0 top-[5.5rem] md:top-16 h-[calc(100dvh-5.5rem)] md:h-[calc(100dvh-4rem)] w-64 border-l border-border-primary z-50 flex flex-col"
-            style={{ background: 'var(--lg-fill-strong)', backdropFilter: 'var(--lg-blur)', WebkitBackdropFilter: 'var(--lg-blur)', boxShadow: 'var(--lg-shadow), var(--lg-highlight)' }}
+            // No glass edge ring (the highlight token): its inset top line drew a
+            // strip between the header and the open menu. Same as the header (#769).
+            style={{ background: 'var(--lg-fill-strong)', backdropFilter: 'var(--lg-blur)', WebkitBackdropFilter: 'var(--lg-blur)', boxShadow: 'var(--lg-shadow)' }}
           >
 
             {/* Navigation */}
