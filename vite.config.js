@@ -18,7 +18,10 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
-    cloudflare(),
+    // The Workers plugin sets up a dev runtime that Vitest 5 cannot start
+    // ("depsOptimizer is required in dev mode"). Tests stub
+    // cloudflare:workers below, so they do not need it.
+    ...(process.env.VITEST ? [] : [cloudflare()]),
     { name: 'guidance-meta', transformIndexHtml: applyGuidanceMeta },
   ],
   define: {
