@@ -303,9 +303,13 @@ export async function searchCoins(query) {
 }
 
 // ── Coin chart: Binance klines first, CoinGecko fallback ─────────────────────
-async function fetchBinanceKlines(symbol, days) {
+// Binance's public market-data mirror. CORS-enabled, so the browser can ask it
+// directly when the Worker's /bnb proxy is blocked (403).
+const BINANCE_VISION_BASE = 'https://data-api.binance.vision/api/v3';
+
+async function fetchBinanceKlines(symbol, days, base = BINANCE_BASE) {
   const limit = Math.min(days + 2, 1000);
-  const res = await fetch(`${BINANCE_BASE}/klines?symbol=${symbol}USDT&interval=1d&limit=${limit}`, { signal: AbortSignal.timeout(6000) });
+  const res = await fetch(`${base}/klines?symbol=${symbol}USDT&interval=1d&limit=${limit}`, { signal: AbortSignal.timeout(6000) });
   if (!res.ok) throw new Error(`Binance klines: ${res.status}`);
   const klines = await res.json();
   return {
@@ -339,7 +343,7 @@ export async function fetchKlinesRange(pair, interval, startMs, endMs, limit = 5
 
   // 2) Binance public data mirror (CORS-enabled, honours startTime/endTime).
   try {
-    const r = await fetch(`https://data-api.binance.vision/api/v3/klines?${qs}`);
+    const r = await fetch(`${BINANCE_VISION_BASE}/klines?${qs}`);
     if (r.ok) {
       const d = await r.json();
       if (Array.isArray(d) && d.length) return d;
@@ -354,13 +358,17 @@ export async function fetchCoinChart(coinId, days = 30, symbol = null) {
   const cached = getCached(key);
   if (cached) return cached;
 
-  // Try Binance klines first (no rate limits)
+  // Try Binance klines first (no rate limits): the Worker proxy, then the
+  // public mirror straight from the browser.
   if (symbol && symbol !== 'XAU') {
-    try {
-      const data = await fetchBinanceKlines(symbol, days);
-      setCache(key, data);
-      return data;
-    } catch { /* fall through */ }
+    for (const base of [BINANCE_BASE, BINANCE_VISION_BASE]) {
+      try {
+        const data = await fetchBinanceKlines(symbol, days, base);
+        if (!data.prices.length) continue;
+        setCache(key, data);
+        return data;
+      } catch { /* try the next source */ }
+    }
   }
 
   // Fallback: CoinGecko proxy

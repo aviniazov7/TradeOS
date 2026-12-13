@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchPrices, fetchSimplePrices, resetSimplePriceCache, SIMPLE_PRICE_TTL_MS } from './coingeckoApi';
+import { fetchCoinChart, fetchPrices, fetchSimplePrices, resetSimplePriceCache, SIMPLE_PRICE_TTL_MS } from './coingeckoApi';
 
 function priceResponse(body, status = 200, headers = {}) {
   return new Response(JSON.stringify(body), { status, headers });
@@ -173,5 +173,42 @@ describe('fetchPrices /cx/quotes fallback', () => {
     await fetchPrices([{ symbol: 'BAD-SYM', coingeckoId: 'bad' }, GOLD]);
     const symbols = new URL(String(callsTo(fetchImpl, '/cx/quotes')[0][0])).searchParams.get('symbols');
     expect(symbols).toBe('PAXG');
+  });
+});
+
+describe('fetchCoinChart sources', () => {
+  // [openTime, open, high, low, close, volume, ...] as Binance returns them.
+  const KLINES = [[1000, '1', '2', '0.5', '1.5', '10'], [2000, '1.5', '3', '1', '2.5', '20']];
+
+  it('uses the Binance mirror when the Worker proxy is blocked', async () => {
+    const urls = [];
+    vi.stubGlobal('fetch', vi.fn(async (url) => {
+      urls.push(String(url));
+      if (String(url).includes('/bnb/')) return priceResponse({ error: 403 }, 403);
+      if (String(url).startsWith('https://data-api.binance.vision/')) return priceResponse(KLINES);
+      return new Response('no', { status: 404 });
+    }));
+    const data = await fetchCoinChart('chart-test-a', 30, 'SOL');
+    expect(data.prices).toEqual([[1000, 1.5], [2000, 2.5]]);
+    expect(data.total_volumes).toEqual([[1000, 10], [2000, 20]]);
+    expect(urls.some((u) => u.includes('/cg/'))).toBe(false);
+    expect(urls.find((u) => u.startsWith('https://data-api.binance.vision/'))).toContain('symbol=SOLUSDT&interval=1d&limit=32');
+  });
+
+  it('falls back to CoinGecko when both Binance sources fail', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url) => {
+      if (String(url).includes('/cg/coins/chart-test-b/market_chart')) return priceResponse({ prices: [[1, 7]], total_volumes: [], market_caps: [] });
+      return priceResponse({ error: 403 }, 403);
+    }));
+    const data = await fetchCoinChart('chart-test-b', 30, 'ADA');
+    expect(data.prices).toEqual([[1, 7]]);
+  });
+
+  it('does not call the mirror when the Worker proxy answers', async () => {
+    const urls = [];
+    vi.stubGlobal('fetch', vi.fn(async (url) => { urls.push(String(url)); return priceResponse(KLINES); }));
+    await fetchCoinChart('chart-test-c', 7, 'DOT');
+    expect(urls).toHaveLength(1);
+    expect(urls[0]).toContain('/bnb/klines?symbol=DOTUSDT');
   });
 });
