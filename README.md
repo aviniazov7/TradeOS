@@ -209,7 +209,7 @@ Values are not in this repository. Set Worker secrets in the Cloudflare dashboar
 
 ## Getting started
 
-**Prerequisites:** Node.js 20+; for the rules tests also the Firebase CLI and Java (the Firestore emulator).
+**Prerequisites:** Node.js 22.12+ (wrangler requires it); for the rules tests also the Firebase CLI and Java (the Firestore emulator).
 
 ```bash
 npm install
