@@ -32,7 +32,7 @@ Never push directly to `main`. Always work on a feature branch and open a PR.
 | Pull request to `dev` | Same as feature push + posts the preview URL as a PR comment |
 | Pull request to `main` (same repo, opened/synchronize/reopened) | `.github/workflows/preview-hosting.yml` builds and deploys a Hosting preview channel on target `app` (site `tradeoslive`) for 7 days, and comments the URL. No Workers, rules, or functions |
 
-Feature and pull-request preview channels live 7 days then auto-delete. The `dev` channel is renewed to 30 days on every push to `dev` (Firebase's maximum for a preview channel).
+Feature and pull-request preview channels live 7 days then auto-delete. When a PR into `dev` or `main` closes, `.github/workflows/cleanup-preview.yml` deletes its `pr-N` channel and its branch channel right away, so the site's preview-channel quota does not fill up. It never deletes `live` or `dev`. The `dev` channel is renewed to 30 days on every push to `dev` (Firebase's maximum for a preview channel).
 
 ### Identity
 

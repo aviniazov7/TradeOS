@@ -1,0 +1,61 @@
+name: Clean up preview channels
+
+# When a pull request into dev or main is closed (merged or not), delete the
+# Hosting preview channels it created on site tradeoslive:
+#   pr-NUMBER     from deploy.yml (PRs into dev) or preview-hosting.yml (PRs into main)
+#   BRANCH-NAME   from deploy.yml on a push to feature/**, fix/** or hotfix/**
+# Firebase caps the number of preview channels per site. Channels used to
+# wait 7 days to expire, so a busy week hit "channel quota reached" and new
+# previews failed.
+#
+# Hosting preview channels only. The live channel and the fixed dev channel
+# are never deleted. Nothing else is deployed or removed.
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cleanup-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Write Firebase service account
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-sa.json"
+
+      - name: Delete this PR's preview channels
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          # Same naming as deploy.yml's preview channel step.
+          name() { echo "$1" | tr '/' '-' | tr -cd '[:alnum:]-' | cut -c1-30; }
+          for CHANNEL in "$(name "pr-$PR_NUMBER")" "$(name "$HEAD_REF")"; do
+            case "$CHANNEL" in
+              ''|live|dev) echo "Skipping protected channel '$CHANNEL'"; continue ;;
+            esac
+            echo "Deleting preview channel: $CHANNEL"
+            # A channel that never existed (or already expired) is fine.
+            npx --yes firebase-tools hosting:channel:delete "$CHANNEL" \
+              --site tradeoslive --project tradeos-91a58 --force --non-interactive \
+              || echo "Channel $CHANNEL was not deleted (it may not exist)."
+          done
+
+      - name: Remove the service account file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/firebase-sa.json"
