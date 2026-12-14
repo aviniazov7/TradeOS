@@ -32,10 +32,17 @@ function runDelete({ pr, ref }) {
   const dir = mkdtempSync(join(tmpdir(), 'cleanup-preview-'));
   try {
     const log = join(dir, 'calls.log');
-    writeFileSync(join(dir, 'npx'), `#!/bin/sh\necho "$@" >> "${log}"\n`);
+    // firebase-tools exits with "could not locate firebase.json" when the
+    // working directory has none, so the fake fails the same way.
+    writeFileSync(
+      join(dir, 'npx'),
+      `#!/bin/sh\n[ -f firebase.json ] || { echo "no firebase.json" >&2; exit 1; }\necho "$@" >> "${log}"\n`,
+    );
     chmodSync(join(dir, 'npx'), 0o755);
     execFileSync('bash', ['-e', '-c', stepScript(cleanup, "Delete this PR's preview channels")], {
       env: { PATH: `${dir}:${process.env.PATH}`, PR_NUMBER: String(pr), HEAD_REF: ref },
+      // Like the CI job, which has no checkout: no firebase.json here.
+      cwd: dir,
       stdio: 'pipe',
     });
     let calls = '';
@@ -69,6 +76,12 @@ describe('preview channel cleanup workflow', () => {
     expect(cleanup).toContain("tr '/' '-' | tr -cd '[:alnum:]-' | cut -c1-30");
     const calls = runDelete({ pr: 9, ref: 'feature/a-very-long-branch-name-that-goes-on' });
     expect(calls[1]).toContain('hosting:channel:delete feature-a-very-long-branch-nam ');
+  });
+
+  it('runs firebase-tools from a folder with a firebase.json, since the job has no checkout', () => {
+    expect(cleanup).not.toContain('actions/checkout');
+    expect(cleanup).toContain(`echo '{}' > "$WORK/firebase.json"`);
+    expect(runDelete({ pr: 12, ref: 'fix/y' })).toHaveLength(2);
   });
 
   it('never deletes the live or dev channel', () => {

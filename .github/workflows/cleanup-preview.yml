@@ -43,6 +43,12 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
+          # firebase-tools refuses to run without a firebase.json, and this job
+          # has no checkout. An empty one is enough: --site and --project say
+          # which channel to delete.
+          WORK="$(mktemp -d)"
+          echo '{}' > "$WORK/firebase.json"
+          cd "$WORK"
           # Same naming as deploy.yml's preview channel step.
           name() { echo "$1" | tr '/' '-' | tr -cd '[:alnum:]-' | cut -c1-30; }
           for CHANNEL in "$(name "pr-$PR_NUMBER")" "$(name "$HEAD_REF")"; do
