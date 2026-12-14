@@ -128,6 +128,19 @@ describe('בורסה tab', () => {
     await view.unmount();
   });
 
+  it('starts with the connection panel open when asked (home page link)', async () => {
+    terminal.connected = ['mexc'];
+    terminal.loading = false;
+    terminal.snapshots = { mexc: { positions: [], orders: [] } };
+    const view = await mount({ openManage: true });
+    expect(view.html()).toContain('data-testid="exchange-settings"');
+    expect(view.html()).toContain('data-bare="1"');
+    expect(view.html()).toContain('aria-expanded="true"');
+    await view.click('ניהול חיבור');
+    expect(view.html()).not.toContain('data-testid="exchange-settings"');
+    await view.unmount();
+  });
+
   it('opens connection management from a key problem', async () => {
     terminal.connected = ['mexc'];
     terminal.loading = false;

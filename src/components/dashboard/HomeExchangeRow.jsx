@@ -11,6 +11,9 @@ import { EXCHANGES, getExchangeIcon } from '../../utils/constants';
 // with its name, that opens the right place.
 
 const EXCHANGE_TAB = '/journal?tab=exchange';
+// Connected: open the tab with its connection panel, which lists the connected
+// exchanges and the ones still to connect.
+const EXCHANGE_MANAGE = '/journal?tab=exchange&manage=1';
 // What can connect today by API.
 const SUPPORTED = [...TERMINAL_EXCHANGES, 'interactivebrokers'];
 // Israeli brokers have no API: their trades come in by CSV import, which
@@ -146,9 +149,8 @@ function ConnectRow({ onOpen }) {
 // or without a balance.
 export default function HomeExchangeRow({ connected, linked = [], venues = [], total = null, problem = false, hidden = false }) {
   const navigate = useNavigate();
-  const onOpen = () => navigate(EXCHANGE_TAB);
   if (connected === null || connected === undefined) return null;
   return connected
-    ? <ConnectedRow linked={linked} venues={venues} total={total} problem={problem} hidden={hidden} onOpen={onOpen} />
-    : <ConnectRow onOpen={onOpen} />;
+    ? <ConnectedRow linked={linked} venues={venues} total={total} problem={problem} hidden={hidden} onOpen={() => navigate(EXCHANGE_MANAGE)} />
+    : <ConnectRow onOpen={() => navigate(EXCHANGE_TAB)} />;
 }

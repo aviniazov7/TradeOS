@@ -86,19 +86,19 @@ describe('HomeExchangeRow', () => {
     expect(row.textContent).not.toContain('חבר בורסה או ברוקר');
   });
 
-  it('opens the exchange tab from "+ חבר עוד"', async () => {
+  it('opens the exchange tab with its connection panel from "+ חבר עוד"', async () => {
     await render({ connected: true, venues: ['bybit'], total: 100 });
     const more = el.querySelector('[data-testid="home-connect-more"]');
     expect(more.textContent).toContain('חבר עוד');
     expect(more.getAttribute('aria-label')).toBe('חבר עוד בורסה או ברוקר');
     await act(async () => { more.click(); });
-    expect(el.querySelector('[data-testid="loc"]').textContent).toBe('/journal?tab=exchange');
+    expect(el.querySelector('[data-testid="loc"]').textContent).toBe('/journal?tab=exchange&manage=1');
   });
 
-  it('opens the exchange tab from "ניהול חיבור"', async () => {
+  it('opens the exchange tab with its connection panel from "ניהול חיבור"', async () => {
     await render({ connected: true, venues: ['bybit'], total: 100 });
     await act(async () => { button('ניהול חיבור').click(); });
-    expect(el.querySelector('[data-testid="loc"]').textContent).toBe('/journal?tab=exchange');
+    expect(el.querySelector('[data-testid="loc"]').textContent).toBe('/journal?tab=exchange&manage=1');
   });
 
   it('shows a linked exchange even before its balance answers', async () => {
