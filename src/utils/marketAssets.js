@@ -124,13 +124,18 @@ export function quoteChange(instrument, quote) {
   if (typeof price !== 'number' || typeof prev !== 'number' || !Number.isFinite(price) || !Number.isFinite(prev)) {
     return null;
   }
-  if (instrument.kind === 'yield') {
-    const bp = (price - prev) * 100;
-    return { value: bp, text: `${bp >= 0 ? '+' : ''}${bp.toFixed(1)} bp` };
-  }
+  if (instrument.kind === 'yield') return signedChange((price - prev) * 100, 1, ' bp');
   if (prev <= 0) return null;
-  const pct = ((price - prev) / prev) * 100;
-  return { value: pct, text: `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%` };
+  return signedChange(((price - prev) / prev) * 100, 2, '%');
+}
+
+// A move that rounds to zero at the shown precision is flat: no sign and no
+// color. Otherwise -0.02 bp printed as "-0.0 bp" in red.
+function signedChange(raw, decimals, unit) {
+  const factor = 10 ** decimals;
+  const shown = Math.round(raw * factor) / factor;
+  if (shown === 0) return { value: 0, text: `${(0).toFixed(decimals)}${unit}` };
+  return { value: raw, text: `${shown > 0 ? '+' : ''}${shown.toFixed(decimals)}${unit}` };
 }
 
 // Spread between two yields, in basis points. Negative = inverted.

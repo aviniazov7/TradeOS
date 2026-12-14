@@ -83,6 +83,16 @@ describe('quoteChange', () => {
     expect(quoteChange(spx, { price: 98, prevClose: 100 }).text).toBe('-2.00%');
   });
 
+  it('shows a move that rounds to zero as flat, without a sign', () => {
+    // 4.8200 -> 4.8198 is -0.02 bp: it used to print "-0.0 bp" in red.
+    expect(quoteChange(tenYear, { price: 4.8198, prevClose: 4.82 })).toEqual({ value: 0, text: '0.0 bp' });
+    expect(quoteChange(tenYear, { price: 4.8202, prevClose: 4.82 })).toEqual({ value: 0, text: '0.0 bp' });
+    expect(quoteChange(tenYear, { price: 4.82, prevClose: 4.82 })).toEqual({ value: 0, text: '0.0 bp' });
+    expect(quoteChange(spx, { price: 99.999, prevClose: 100 })).toEqual({ value: 0, text: '0.00%' });
+    // Just above the rounding edge keeps its sign.
+    expect(quoteChange(tenYear, { price: 4.8194, prevClose: 4.82 }).text).toBe('-0.1 bp');
+  });
+
   it('returns null when the quote is incomplete', () => {
     expect(quoteChange(spx, undefined)).toBeNull();
     expect(quoteChange(spx, { price: 100 })).toBeNull();
