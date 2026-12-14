@@ -564,6 +564,10 @@ function TradeForm({
     sessionManuallySet.current = !!(trade && trade.session);
     // Snapshot on the next layout, once these setStates have committed.
     armBaselineRef.current = true;
+  // Reset only when the ticket opens or its trade/prefill changes. The journal
+  // defaults (activeJournalId, newTradeAssetClass) are read at that moment;
+  // a journal switch mid-edit must not wipe the form.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trade, isOpen, prefill]); // allStrategies intentionally excluded — it only affects dropdown options, not form state; including it caused form resets mid-edit
 
   // Field definitions can arrive after the ticket opens. Fill answers that
@@ -607,8 +611,8 @@ function TradeForm({
   useEffect(() => {
     if (form.entryDate && !sessionManuallySet.current) {
       const detected = getSessionFromDate(form.entryDate);
-      if (detected && detected !== form.session) {
-        setForm((f) => ({ ...f, session: detected }));
+      if (detected) {
+        setForm((f) => (f.session === detected ? f : { ...f, session: detected }));
       }
     }
   }, [form.entryDate]);

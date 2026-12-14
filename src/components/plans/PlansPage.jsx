@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-// <m.div> is the LazyMotion factory. Core no-unused-vars does not count JSX members.
-import { m } from 'framer-motion'; // eslint-disable-line no-unused-vars
+// <m.div> is the LazyMotion factory.
+import { m } from 'framer-motion';
 import { Plus, ClipboardList, Pencil, Trash2, ExternalLink, FileImage, Search } from 'lucide-react';
 import CoinIcon from '../shared/CoinIcon';
 import PairSearch from '../journal/PairSearch';

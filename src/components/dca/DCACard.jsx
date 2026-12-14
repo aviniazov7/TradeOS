@@ -31,7 +31,7 @@ export default function DCACard({ plan, onAddEntry, onEdit, onDelete, currentPri
   const [saving, setSaving] = useState(false);
 
   const coinInfo = COINS.find((c) => c.symbol === plan.coin) || { symbol: plan.coin, name: plan.coin };
-  const entries = plan.entries || [];
+  const entries = useMemo(() => plan.entries || [], [plan.entries]);
   const entryCount = entries.length;
 
   const coinsPreview = entryForm.amount && entryForm.price && parseFloat(entryForm.price) > 0
@@ -42,7 +42,7 @@ export default function DCACard({ plan, onAddEntry, onEdit, onDelete, currentPri
     if (!coinsPreview || !entryForm.amount) return null;
     const newEntry = { amount: parseFloat(entryForm.amount), coins: coinsPreview };
     return calculateDCAAvgPrice([...entries, newEntry]);
-  }, [entryForm.amount, entryForm.price, entries, coinsPreview]);
+  }, [entryForm.amount, entries, coinsPreview]);
 
   const handleAddEntry = async (e) => {
     e.preventDefault();

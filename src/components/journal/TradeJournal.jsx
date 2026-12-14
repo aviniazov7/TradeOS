@@ -237,7 +237,6 @@ export default function TradeJournal() {
   const [visibleCount, setVisibleCount] = useState(50);
   const [archiveAnimating, setArchiveAnimating] = useState(false);
   const [archiveTargetName, setArchiveTargetName] = useState('');
-  const deleteTimersRef = useRef({});
   const deleteBatchRef = useRef(new Set());
   const deleteBatchTimerRef = useRef(null);
   const mountedRef = useRef(true);
@@ -275,7 +274,6 @@ export default function TradeJournal() {
     window.addEventListener('pagehide', flushPendingDeletes);
     return () => {
       mountedRef.current = false;
-      Object.values(deleteTimersRef.current).forEach(clearTimeout);
       window.removeEventListener('pagehide', flushPendingDeletes);
       // Commit, don't cancel, any pending deletes (clears the batch timer too).
       flushPendingDeletes();
