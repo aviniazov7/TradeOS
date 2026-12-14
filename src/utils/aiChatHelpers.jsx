@@ -118,6 +118,8 @@ function headerIsLtr(cell, kind) {
   return !/[\u0590-\u05FF]/.test(String(cell || ''));
 }
 
+const DATE_CELL_RE = /^(?:\d{4}-\d{2}-\d{2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{4})$/;
+
 const TONE_CLASS = { profit: 'text-profit font-medium', loss: 'text-loss font-medium' };
 
 function cellHtml(raw) {
@@ -169,9 +171,10 @@ function takeTable(lines, start) {
               <tr key={r} className={r % 2 === 1 ? 'bg-bg-tertiary/40' : undefined}>
                 {row.map((cell, col) => {
                   const alignClass = kinds[col] !== 'text' ? 'text-right' : (align[col] || 'text-right');
-                  // ISO dates are not numbers, but a hyphen in the middle is a
-                  // bidi dash. Keep the whole token LTR so "2026-10-16" stays put.
-                  if (/^\d{4}-\d{2}-\d{2}$/.test(String(cell).trim())) {
+                  // Dates are not numbers, but a hyphen in the middle is a bidi
+                  // dash. Keep the whole token LTR so "2026-10-16" and
+                  // "31-07-2026" stay put.
+                  if (DATE_CELL_RE.test(String(cell).trim())) {
                     return (
                       <td
                         key={col}
@@ -212,6 +215,19 @@ function takeTable(lines, start) {
 
 function renderLine(line, i) {
   if (!line.trim()) return <br key={i} />;
+
+  // Markdown quote ("> note") → a muted note box, not a literal ">".
+  const quote = line.match(/^\s*>\s?(.*)$/);
+  if (quote) {
+    if (!quote[1].trim()) return <br key={i} />;
+    return (
+      <p
+        key={i}
+        className="my-1.5 rounded-md border-r-2 border-accent-primary/40 bg-bg-tertiary/40 px-2.5 py-1.5 text-[12px] leading-relaxed text-text-muted"
+        dangerouslySetInnerHTML={{ __html: safeHtml(buildLineHtml(quote[1])) }}
+      />
+    );
+  }
 
   // Markdown "### Title" — a short standalone header → full accent.
   if (/^#{1,3}\s/.test(line)) {
@@ -264,12 +280,25 @@ function renderLine(line, i) {
   return <p key={i} className="mb-1 leading-relaxed text-text-secondary" dangerouslySetInnerHTML={{ __html: safeHtml(formatted) }} />;
 }
 
+// Safety net: the journal snapshot's field names are internal. If a model
+// still quotes one, show the user a plain Hebrew phrase instead.
+const INTERNAL_FIELDS = {
+  recentTrades: 'העסקאות ביומן שלך',
+  recentQuery: 'הסינון שביקשת',
+  closedTotal: 'מספר העסקאות הסגורות',
+};
+const INTERNAL_FIELD_RE = /`?\b(recentTrades|recentQuery|closedTotal)\b`?/g;
+
+export function hideInternalFieldNames(text) {
+  return String(text).replace(INTERNAL_FIELD_RE, (_, name) => INTERNAL_FIELDS[name]);
+}
+
 export function formatAIText(text) {
   // Safety net for reasoning models (Qwen vision): strip any <think>…</think>
   // monologue — and a stray unclosed <think> while streaming — so the chart read
   // never shows the model's internal thinking, even if a provider somehow ignores
   // the worker's reasoning_effort:'none'.
-  const clean = String(text)
+  const clean = hideInternalFieldNames(text)
     .replace(/<think>[\s\S]*?<\/think>/gi, '')
     .replace(/<think>[\s\S]*$/i, '')
     .replace(/^\s+/, '');
