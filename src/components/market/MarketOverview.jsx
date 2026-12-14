@@ -125,6 +125,19 @@ function MarketStatCard({ accentKey, Icon, label, children }) {
     </m.div>
   );
 }
+// "84/100": the score and its scale are two inline pieces. In the RTL page
+// they were laid out right to left and read "100/84". The LTR isolate keeps
+// them in reading order while the tile stays right-aligned.
+export function AltSeasonValue({ index }) {
+  return (
+    <p className="text-2xl font-bold leading-none num-mono text-text-primary">
+      <span dir="ltr" className="inline-block" data-testid="alt-season-value">
+        <RollingNumber value={String(index)} /><span className="text-sm font-normal text-text-muted">/100</span>
+      </span>
+    </p>
+  );
+}
+
 const FUTURES_SYMBOLS = [
   'BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'BNBUSDT',
   'DOGEUSDT', 'ADAUSDT', 'AVAXUSDT', 'DOTUSDT', 'LINKUSDT',
@@ -1128,9 +1141,7 @@ export default function MarketOverview() {
         <MarketStatCard accentKey="alt" Icon={ArrowUpRight} label="Alt Season">
           {altSeasonData ? (
             <>
-              <p className="text-2xl font-bold leading-none num-mono text-text-primary">
-                <RollingNumber value={String(altSeasonData.index)} /><span className="text-sm font-normal text-text-muted">/100</span>
-              </p>
+              <AltSeasonValue index={altSeasonData.index} />
               <div className="mt-2">
                 <div className="relative h-1.5 rounded-full bg-bg-tertiary overflow-hidden">
                   <div className="absolute inset-y-0 left-0 w-[40%] rounded-full" style={{ background: 'linear-gradient(to right, #f7931a, #c47818)' }} />
