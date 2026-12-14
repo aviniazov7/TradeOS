@@ -85,9 +85,16 @@ vi.mock('./ExchangeProposals', () => ({ default: () => null }));
 vi.mock('./JournalFormModal', () => ({ default: () => null }));
 vi.mock('../stocks/StockMarketPanel', () => ({ default: () => null }));
 vi.mock('../propfirm/PropFirmPanel', () => ({ default: () => null }));
-vi.mock('./OpenPositionsTab', () => ({
-  default: ({ openManage }) => <div data-testid="exchange-tab" data-manage={String(openManage)} />,
-}));
+// Like the real tab, it keeps the first openManage it is drawn with.
+vi.mock('./OpenPositionsTab', async () => {
+  const { useState } = await vi.importActual('react');
+  return {
+    default: function ExchangeTab({ openManage }) {
+      const [first] = useState(openManage);
+      return <div data-testid="exchange-tab" data-manage={String(openManage)} data-first={String(first)} />;
+    },
+  };
+});
 
 function Loc() {
   const { search } = useLocation();
@@ -220,5 +227,15 @@ describe('TradeJournal view resets', () => {
     await mount('/journal?tab=exchange');
     await act(async () => { await new Promise((r) => { setTimeout(r, 0); }); });
     expect($('exchange-tab').dataset.manage).toBe('false');
+  });
+
+  it('draws the בורסה tab open from ?manage=1 even when its code is already loaded', async () => {
+    await mount('/journal?tab=exchange');
+    await act(async () => { await new Promise((r) => { setTimeout(r, 0); }); });
+    expect($('exchange-tab')).toBeTruthy();
+    await act(async () => { root.unmount(); });
+    host.remove();
+    await mount('/journal?tab=exchange&manage=1');
+    expect($('exchange-tab').dataset.first).toBe('true');
   });
 });
