@@ -73,36 +73,43 @@ describe('HomeExchangeRow', () => {
     expect(el.querySelector('[data-testid="home-exchange-balance"]').textContent).toBe('••••');
   });
 
-  it('tells a connected account it can add more exchanges and brokers', async () => {
+  it('keeps a connected account to one line, without the venue list', async () => {
+    await render({ connected: true, venues: ['bybit'], total: 100 });
+    const row = el.querySelector('[data-testid="home-exchange-row"]');
+    expect(row.querySelector('[aria-label="בורסות וברוקרים"]')).toBeNull();
+    expect(row.querySelector('[data-testid="home-israeli-brokers"]')).toBeNull();
+    expect(row.querySelector('[data-testid="home-api-venues"]')).toBeNull();
+    for (const ex of ['okx', 'mexc', 'bitget', 'hyperliquid', 'interactivebrokers', 'colmexpro']) {
+      expect(row.querySelector(`[data-testid="home-exchange-logo-${ex}"]`)).toBeNull();
+    }
+    expect(row.querySelector('[data-testid="home-exchange-logo-bybit"]')).toBeTruthy();
+    expect(row.textContent).not.toContain('חבר בורסה או ברוקר');
+  });
+
+  it('opens the exchange tab from "+ חבר עוד"', async () => {
     await render({ connected: true, venues: ['bybit'], total: 100 });
     const more = el.querySelector('[data-testid="home-connect-more"]');
-    expect(more).toBeTruthy();
     expect(more.textContent).toContain('חבר עוד');
-    expect(more.querySelector('[data-testid="home-exchange-logo-bybit"]')).toBeNull();
-    for (const ex of ['okx', 'mexc', 'bitget', 'hyperliquid', 'interactivebrokers']) {
-      expect(more.querySelector(`[data-testid="home-exchange-logo-${ex}"]`)).toBeTruthy();
-    }
-    await act(async () => { more.querySelector('[data-testid="home-exchange-logo-okx"]').click(); });
+    expect(more.getAttribute('aria-label')).toBe('חבר עוד בורסה או ברוקר');
+    await act(async () => { more.click(); });
     expect(el.querySelector('[data-testid="loc"]').textContent).toBe('/journal?tab=exchange');
   });
 
-  it('opens the exchange tab from the connect-more button', async () => {
+  it('opens the exchange tab from "ניהול חיבור"', async () => {
     await render({ connected: true, venues: ['bybit'], total: 100 });
-    await act(async () => { button('חבר בורסה או ברוקר').click(); });
+    await act(async () => { button('ניהול חיבור').click(); });
     expect(el.querySelector('[data-testid="loc"]').textContent).toBe('/journal?tab=exchange');
   });
 
-  it('leaves a linked exchange out of the offer even before its balance answers', async () => {
+  it('shows a linked exchange even before its balance answers', async () => {
     await render({ connected: true, linked: ['bybit'], venues: [], total: null });
     const row = el.querySelector('[data-testid="home-exchange-row"]');
-    const more = el.querySelector('[data-testid="home-connect-more"]');
-    expect(more.querySelector('[data-testid="home-exchange-logo-bybit"]')).toBeNull();
     expect(row.querySelector('[data-testid="home-exchange-logo-bybit"]')).toBeTruthy();
     expect(row.textContent).toContain('Bybit');
   });
 
-  it('lists the Israeli brokers with logos and sends them to the CSV import', async () => {
-    await render({ connected: true, venues: ['bybit'], total: 100 });
+  it('lists the Israeli brokers with logos for a new account and sends them to the CSV import', async () => {
+    await render({ connected: false });
     const il = el.querySelector('[data-testid="home-israeli-brokers"]');
     for (const [ex, name] of [['colmexpro', 'Colmex Pro'], ['meitav', 'מיטב טרייד'], ['ibi', 'IBI טרייד'], ['psagot', 'פסגות טרייד'], ['excellence', 'אקסלנס טרייד'], ['interisrael', 'אינטראקטיב ישראל']]) {
       const tile = il.querySelector(`[data-testid="home-exchange-logo-${ex}"]`);
