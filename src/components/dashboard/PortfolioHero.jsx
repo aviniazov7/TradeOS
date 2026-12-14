@@ -3,6 +3,7 @@ import AnimatedValue from '../shared/AnimatedValue';
 import FitText from '../shared/FitText';
 import { formatCurrency, formatCurrencyShort, LRM } from '../../utils/formatters';
 import { summarizeSeries } from '../../utils/portfolioPerformance';
+import { pickDateLabels, spaceLabels } from '../../utils/equityAxisLabels';
 
 const PERIODS = [
   { id: 'week', label: 'השבוע', days: 7 },
@@ -48,15 +49,11 @@ function buildChart(points, width, height) {
     grids.push({ y: gy, value: max - (i / 4) * span });
   }
   const labelCount = width < 380 ? 3 : 4;
-  const xLabels = [];
-  for (let i = 0; i < labelCount; i += 1) {
-    const index = Math.round((i / (labelCount - 1)) * (points.length - 1));
-    xLabels.push({
-      x: x(index),
-      anchor: i === 0 ? 'start' : i === labelCount - 1 ? 'end' : 'middle',
-      text: fmtDate(points[index].t),
-    });
-  }
+  const xLabels = spaceLabels(pickDateLabels(points, labelCount).map(({ index, text }) => ({
+    x: x(index),
+    anchor: index === 0 ? 'start' : index === points.length - 1 ? 'end' : 'middle',
+    text,
+  })));
   return { pts, line, area, zeroY: baseline, peak: Math.max(...vals, 0), grids, xLabels, plotW, width, height };
 }
 
