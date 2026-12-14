@@ -145,4 +145,29 @@ describe('portfolio hero layout', () => {
     await act(async () => { root.unmount(); });
     el.remove();
   });
+
+  it('prints each day once under the chart when trades share a day', async () => {
+    const base = new Date(2026, 11, 7, 9).getTime();
+    const HOUR = 3600000;
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    await act(async () => {
+      root.render(<PortfolioHero balance={1000} declaredStart={1000} series={[
+        { t: base, pnl: 5, value: 5 },
+        { t: base + 2 * HOUR, pnl: 5, value: 10 },
+        { t: base + 4 * HOUR, pnl: -3, value: 7 },
+        { t: base + 5 * DAY, pnl: 4, value: 11 },
+        { t: base + 6 * DAY, pnl: -2, value: 9 },
+      ]} />);
+    });
+    const labels = [...el.querySelectorAll('svg text')].map((t) => t.textContent).filter((t) => /^\d+\/\d+$/.test(t));
+    // happy-dom has no layout, so the chart uses its narrowest width: 12/12
+    // sits too close to 13/12 and is dropped. Each day still appears once.
+    expect(new Set(labels).size).toBe(labels.length);
+    expect(labels[0]).toBe('7/12');
+    expect(labels[labels.length - 1]).toBe('13/12');
+    await act(async () => { root.unmount(); });
+    el.remove();
+  });
 });
