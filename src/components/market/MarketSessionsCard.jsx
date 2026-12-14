@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { m } from 'framer-motion';
 import { Clock } from 'lucide-react';
+import { activeJournalSession, SESSION_LABELS_HE } from '../../utils/marketSessions';
 
 const SESSIONS = [
   { key: 'sydney',    label: 'Sydney',    flag: '🇦🇺', open: 22, close: 7,    color: '#14b8a6', bg: 'rgba(20,184,166,' },
@@ -12,7 +13,7 @@ const SESSIONS = [
 
 function getUtcNow() {
   const d = new Date();
-  return { hour: d.getUTCHours() + d.getUTCMinutes() / 60, day: d.getUTCDay() };
+  return { hour: d.getUTCHours() + d.getUTCMinutes() / 60, day: d.getUTCDay(), ms: d.getTime() };
 }
 
 function isWeekendClosed(day, hour) {
@@ -89,18 +90,16 @@ export default function MarketSessionsCard() {
     return () => clearInterval(id);
   }, []);
 
-  const { hour: now, day } = utc;
+  const { hour: now, day, ms } = utc;
   const weekend = isWeekendClosed(day, now);
+  const active = useMemo(() => activeJournalSession(new Date(ms), weekend), [ms, weekend]);
 
+  // Highlighted (the live journal session) first, then other open markets,
+  // then closed ones.
   const sorted = useMemo(() => {
-    return [...SESSIONS].sort((a, b) => {
-      const aOpen = isSessionOpen(a, now, day);
-      const bOpen = isSessionOpen(b, now, day);
-      if (aOpen && !bOpen) return -1;
-      if (!aOpen && bOpen) return 1;
-      return 0;
-    });
-  }, [now, day]);
+    const rank = (s) => (active.keys.includes(s.key) ? 0 : isSessionOpen(s, now, day) ? 1 : 2);
+    return [...SESSIONS].sort((a, b) => rank(a) - rank(b));
+  }, [now, day, active]);
 
   const openCount = sorted.filter((s) => isSessionOpen(s, now, day)).length;
   const nextOpen = useMemo(() => getNextOpenInfo(SESSIONS, now, day), [now, day]);
@@ -123,6 +122,14 @@ export default function MarketSessionsCard() {
           )}
         </div>
         <div className="flex items-center gap-3 text-xs text-text-muted">
+          {active.session && (
+            <>
+              <span data-testid="active-session">
+                סשן פעיל: <span className="font-semibold text-text-primary">{SESSION_LABELS_HE[active.session]}</span>
+              </span>
+              <span>•</span>
+            </>
+          )}
           <span className="font-mono">יום {DAY_NAMES[day]} • UTC {formatHour(now)}</span>
           {nextOpen && openCount < SESSIONS.length && (
             <>
@@ -142,23 +149,27 @@ export default function MarketSessionsCard() {
       <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
         {sorted.map((s) => {
           const open = isSessionOpen(s, now, day);
+          const highlighted = active.keys.includes(s.key);
           const progress = getProgress(s, now, day);
+          const opensIn = (() => { let d = s.open - now; if (d <= 0) d += 24; return d; })();
 
           return (
             <div
               key={s.key}
-              className={`rounded-lg px-3 py-2.5 transition-all duration-300 ${open ? '' : 'opacity-40'}`}
-              style={open
-                ? { background: `${s.bg}0.1)`, border: `1px solid ${s.bg}0.25)` }
-                : { background: 'var(--color-bg-tertiary)', border: '1px solid transparent' }
+              data-session={s.key}
+              data-active={highlighted ? 'true' : 'false'}
+              className="rounded-lg px-3 py-2.5 transition-all duration-300"
+              style={highlighted
+                ? { background: `${s.bg}0.1)`, border: `1px solid ${s.bg}0.3)` }
+                : { background: 'var(--color-bg-tertiary)', border: '1px solid var(--color-border-primary)' }
               }
             >
               <div className="flex items-center gap-2 mb-1.5">
                 <span className="text-base leading-none">{s.flag}</span>
-                <span className={`text-xs font-bold ${open ? 'text-text-primary' : 'text-text-muted'}`}>
+                <span className={`text-xs font-bold ${highlighted ? 'text-text-primary' : 'text-text-secondary'}`}>
                   {s.label}
                 </span>
-                {open && (
+                {highlighted && open && (
                   <span className="relative flex h-2 w-2 mr-auto">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75" style={{ backgroundColor: s.color }} />
                     <span className="relative inline-flex rounded-full h-2 w-2" style={{ backgroundColor: s.color }} />
@@ -166,7 +177,7 @@ export default function MarketSessionsCard() {
                 )}
               </div>
 
-              {open && (
+              {highlighted && open && (
                 <div className="mb-1.5 h-1 rounded-full bg-bg-tertiary overflow-hidden">
                   <m.div
                     className="h-full rounded-full"
@@ -178,13 +189,15 @@ export default function MarketSessionsCard() {
                 </div>
               )}
 
-              <span className="text-[11px] font-mono" style={open ? { color: s.color } : undefined}>
-                {open
-                  ? `נסגר ${getTimeLeft(s, now)}`
-                  : weekend
-                    ? <span className="text-text-muted">סגור</span>
-                    : <span className="text-text-muted">בעוד {formatDuration((() => { let d = s.open - now; if (d <= 0) d += 24; return d; })())}</span>
-                }
+              <span
+                className={`text-[11px] font-mono ${highlighted && open ? '' : 'text-text-secondary'}`}
+                style={highlighted && open ? { color: s.color } : undefined}
+              >
+                {weekend
+                  ? 'סגור'
+                  : open
+                    ? `נסגר בעוד ${getTimeLeft(s, now)}`
+                    : `נפתח בעוד ${formatDuration(opensIn)}`}
               </span>
             </div>
           );
