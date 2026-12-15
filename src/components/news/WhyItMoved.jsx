@@ -87,6 +87,9 @@ export default function WhyItMoved() {
   if (!data) return null; // a failed read stays silent rather than claiming the market is quiet
 
   const { findings = [], loudest = [], windowMin } = data;
+  // Nothing moved and nothing is being talked about: the section would be a
+  // heading over an empty box, so it is left out.
+  if (findings.length === 0 && loudest.length === 0) return null;
 
   return (
     <section className="mb-6 space-y-3">
@@ -103,15 +106,10 @@ export default function WhyItMoved() {
         )}
       </div>
 
-      {findings.length > 0 ? (
+      {findings.length > 0 && (
         <ul className="space-y-2">
           {findings.map((f) => <MoveCard key={f.symbol} f={f} />)}
         </ul>
-      ) : (
-        <p className="text-xs text-text-secondary bg-bg-secondary border border-border-primary rounded-2xl p-4">
-          אף נכס לא עבר כרגע את הסף של תנועה חריגה גם במחיר וגם בווליום. זה לא אומר שהשוק שקט,
-          אלא ששום דבר לא חרג מספיק כדי להיות ראוי לציון.
-        </p>
       )}
 
       {loudest.length > 0 && (
