@@ -125,7 +125,6 @@ export default function BacktestTracker() {
 
   // Capture baseline once per open so we can detect whether the user has
   // changed anything. Reset on close so a re-open gets a fresh baseline.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!formOpen) { baselineRef.current = null; setDiscardOpen(false); return; }
     baselineRef.current = backtestTradeSnapshot(form);

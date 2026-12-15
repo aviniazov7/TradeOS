@@ -150,6 +150,61 @@ function setCache(key, data) {
   cache.set(key, { data, ts: Date.now() });
 }
 
+// ── Prices via the Worker's /cx/quotes (Bybit, then Yahoo) ───────────────────
+const CX_QUOTES_URL = WORKER_URL ? `${WORKER_URL}/cx/quotes` : null;
+// The Worker accepts at most 60 symbols of [A-Z0-9]{1,15} per request.
+const CX_MAX_SYMBOLS = 60;
+const CX_SYMBOL_RE = /^[A-Z0-9]{1,15}$/;
+// Gold is priced as PAX Gold (the `pax-gold` id the app already uses);
+// Yahoo has no XAU-USD crypto pair and answers 0 for it.
+const CX_SYMBOL_ALIAS = { XAU: 'PAXG' };
+
+function cxSymbolOf(coin) {
+  const sym = String(coin.symbol || '').trim().toUpperCase();
+  return CX_SYMBOL_ALIAS[sym] || sym;
+}
+
+/**
+ * Prices for coins from the Worker's /cx/quotes route.
+ * Returns { coingeckoId: { usd, usd_24h_change } } for the coins it priced.
+ * A failed request, a missing symbol, or a price that is not above 0 is skipped.
+ * @param {{ symbol: string, coingeckoId: string }[]} coins
+ * @param {AbortSignal} [signal]
+ */
+export async function fetchCxPrices(coins, signal) {
+  if (!CX_QUOTES_URL || !coins?.length) return {};
+  const idsBySymbol = new Map();
+  for (const coin of coins) {
+    const sym = cxSymbolOf(coin);
+    if (!coin.coingeckoId || !CX_SYMBOL_RE.test(sym)) continue;
+    if (!idsBySymbol.has(sym)) idsBySymbol.set(sym, new Set());
+    idsBySymbol.get(sym).add(coin.coingeckoId);
+  }
+  const symbols = [...idsBySymbol.keys()].sort();
+  const chunks = [];
+  for (let i = 0; i < symbols.length; i += CX_MAX_SYMBOLS) chunks.push(symbols.slice(i, i + CX_MAX_SYMBOLS));
+
+  const settled = await Promise.allSettled(chunks.map(async (chunk) => {
+    const res = await fetch(`${CX_QUOTES_URL}?symbols=${chunk.join(',')}`, { signal });
+    if (!res.ok) throw new Error(`cx quotes: ${res.status}`);
+    return res.json();
+  }));
+
+  const result = {};
+  for (const s of settled) {
+    if (s.status !== 'fulfilled' || !s.value || typeof s.value !== 'object') continue;
+    for (const [sym, row] of Object.entries(s.value)) {
+      const price = Number(row?.price);
+      if (!Number.isFinite(price) || price <= 0) continue;
+      const change = Number(row?.change24h);
+      for (const id of idsBySymbol.get(sym) || []) {
+        result[id] = { usd: price, usd_24h_change: Number.isFinite(change) ? change : 0 };
+      }
+    }
+  }
+  return result;
+}
+
 // ── Prices (Binance — no rate limits) ────────────────────────────────────────
 // Accepts full coin objects [{symbol, coingeckoId}]; returns { coingeckoId: { usd, usd_24h_change } }
 export async function fetchPrices(coinsOrIds, signal) {
@@ -159,7 +214,7 @@ export async function fetchPrices(coinsOrIds, signal) {
   if (!coins.length) return {};
 
   // Binance covers most coins; XAU (gold) has no Binance USDT pair and is
-  // always sourced from the CoinGecko fallback below.
+  // sourced from /cx/quotes (as PAXG) or the CoinGecko fallback below.
   const binanceCoins = coins.filter(c => c.symbol !== 'XAU');
 
   // Split into chunks — Binance returns 503/408 for very long `symbols=[...]`
@@ -195,6 +250,17 @@ export async function fetchPrices(coinsOrIds, signal) {
           usd_24h_change: parseFloat(item.priceChangePercent ?? 0),
         };
       }
+    }
+  }
+
+  // Worker /cx/quotes for any coin Binance did not price. The Worker's
+  // Binance and Bybit egress can both be blocked (403) while CoinGecko is
+  // rate-limited (429); /cx falls back to Yahoo and keeps prices flowing.
+  if (!signal?.aborted) {
+    const missing = coins.filter(c => c.coingeckoId && !result[c.coingeckoId]);
+    if (missing.length) {
+      const cx = await fetchCxPrices(missing, signal);
+      if (!signal?.aborted) Object.assign(result, cx);
     }
   }
 
@@ -237,9 +303,13 @@ export async function searchCoins(query) {
 }
 
 // ── Coin chart: Binance klines first, CoinGecko fallback ─────────────────────
-async function fetchBinanceKlines(symbol, days) {
+// Binance's public market-data mirror. CORS-enabled, so the browser can ask it
+// directly when the Worker's /bnb proxy is blocked (403).
+const BINANCE_VISION_BASE = 'https://data-api.binance.vision/api/v3';
+
+async function fetchBinanceKlines(symbol, days, base = BINANCE_BASE) {
   const limit = Math.min(days + 2, 1000);
-  const res = await fetch(`${BINANCE_BASE}/klines?symbol=${symbol}USDT&interval=1d&limit=${limit}`, { signal: AbortSignal.timeout(6000) });
+  const res = await fetch(`${base}/klines?symbol=${symbol}USDT&interval=1d&limit=${limit}`, { signal: AbortSignal.timeout(6000) });
   if (!res.ok) throw new Error(`Binance klines: ${res.status}`);
   const klines = await res.json();
   return {
@@ -273,7 +343,7 @@ export async function fetchKlinesRange(pair, interval, startMs, endMs, limit = 5
 
   // 2) Binance public data mirror (CORS-enabled, honours startTime/endTime).
   try {
-    const r = await fetch(`https://data-api.binance.vision/api/v3/klines?${qs}`);
+    const r = await fetch(`${BINANCE_VISION_BASE}/klines?${qs}`);
     if (r.ok) {
       const d = await r.json();
       if (Array.isArray(d) && d.length) return d;
@@ -288,13 +358,17 @@ export async function fetchCoinChart(coinId, days = 30, symbol = null) {
   const cached = getCached(key);
   if (cached) return cached;
 
-  // Try Binance klines first (no rate limits)
+  // Try Binance klines first (no rate limits): the Worker proxy, then the
+  // public mirror straight from the browser.
   if (symbol && symbol !== 'XAU') {
-    try {
-      const data = await fetchBinanceKlines(symbol, days);
-      setCache(key, data);
-      return data;
-    } catch { /* fall through */ }
+    for (const base of [BINANCE_BASE, BINANCE_VISION_BASE]) {
+      try {
+        const data = await fetchBinanceKlines(symbol, days, base);
+        if (!data.prices.length) continue;
+        setCache(key, data);
+        return data;
+      } catch { /* try the next source */ }
+    }
   }
 
   // Fallback: CoinGecko proxy

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   pickInterval, parseCandlesQuery, bybitCandidates, futuresTicker, bybitToCandles, yahooToCandles,
-  handleCandlesRoute, MAX_CANDLES,
+  handleCandlesRoute, MAX_CANDLES, yahooCryptoTicker,
 } from './candles';
 
 const NOW = Date.UTC(2026, 9, 8, 12, 0, 0);
@@ -79,6 +79,16 @@ describe('symbol mapping', () => {
   });
 });
 
+describe('yahooCryptoTicker', () => {
+  it('maps journal pairs to Yahoo crypto tickers', () => {
+    expect(yahooCryptoTicker('BTCUSDT')).toBe('BTC-USD');
+    expect(yahooCryptoTicker('eth/usdt')).toBe('ETH-USD');
+    expect(yahooCryptoTicker('SOL')).toBe('SOL-USD');
+    expect(yahooCryptoTicker('BTCPERP')).toBe('BTC-USD');
+    expect(yahooCryptoTicker('USDT')).toBeNull();
+  });
+});
+
 describe('upstream parsing', () => {
   it('bybit: newest-first strings → ascending numbers', () => {
     const c = bybitToCandles(BYBIT_REAL.result.list);
@@ -129,15 +139,70 @@ describe('handleCandlesRoute', () => {
     expect([...cache.m.values()][0].init.headers['cache-control']).toContain('604800');
   });
 
-  it('falls through unknown linear symbol to spot, then 404s', async () => {
+  it('falls through unknown linear symbol to spot, then Yahoo, then 404s', async () => {
     const seen = [];
     const fetchImpl = async (u) => {
+      if (u.includes('finance.yahoo.com')) {
+        seen.push('yahoo');
+        return new Response(JSON.stringify({ chart: { result: null, error: { code: 'Not Found' } } }), { status: 404 });
+      }
       seen.push(u.match(/category=(\w+)/)[1]);
       return new Response(JSON.stringify({ retCode: 10001, retMsg: 'params error: Symbol Is Invalid', result: {} }));
     };
     const res = await call(base, { fetchImpl, cache: null });
     expect(res.status).toBe(404);
-    expect(seen).toEqual(['linear', 'spot']);
+    expect(seen).toEqual(['linear', 'spot', 'yahoo']);
+  });
+
+  it('falls back to the Yahoo crypto pair when Bybit answers 403', async () => {
+    const urls = [];
+    const yahooBtc = { ...YAHOO_REAL, meta: { currency: 'USD', symbol: 'BTC-USD' } };
+    const from = 1789999200000;
+    const to = 1790006400000;
+    const fetchImpl = async (u) => {
+      urls.push(u);
+      if (u.includes('api.bybit.com')) return new Response('Forbidden', { status: 403 });
+      return new Response(JSON.stringify({ chart: { result: [yahooBtc] } }));
+    };
+    const cache = memCache();
+    const res = await call({ symbol: 'BTCUSDT', asset: 'crypto', from, to }, { fetchImpl, cache, now: 1790010000000 });
+    const j = await res.json();
+    expect(res.status).toBe(200);
+    expect(j).toMatchObject({ symbol: 'BTC-USD', source: 'yahoo', interval: 1 });
+    expect(j.candles.length).toBe(2);
+    expect(urls.filter((u) => u.includes('api.bybit.com'))).toHaveLength(2);
+    expect(urls.at(-1)).toContain('/chart/BTC-USD?interval=1m');
+    // The Yahoo answer is cached under its own key and served on the next call.
+    const again = await call({ symbol: 'BTCUSDT', asset: 'crypto', from, to }, {
+      fetchImpl: async (u) => (u.includes('api.bybit.com') ? new Response('Forbidden', { status: 403 }) : (() => { throw new Error('no yahoo refetch'); })()),
+      cache, now: 1790010000000,
+    });
+    expect(again.status).toBe(200);
+    expect(again.headers.get('X-Cache')).toBe('HIT');
+  });
+
+  it('still tries Yahoo when the Bybit request throws', async () => {
+    const fetchImpl = async (u) => {
+      if (u.includes('api.bybit.com')) throw new Error('network');
+      return new Response(JSON.stringify({ chart: { result: [YAHOO_REAL] } }));
+    };
+    const res = await call({ symbol: 'ETH/USDT', asset: 'crypto', from: 1789999200000, to: 1790006400000 }, { fetchImpl, cache: null, now: 1790010000000 });
+    expect(res.status).toBe(200);
+    expect((await res.json()).source).toBe('yahoo');
+  });
+
+  it('502s when every source throws', async () => {
+    const fetchImpl = async () => { throw new Error('down'); };
+    const res = await call(base, { fetchImpl, cache: null });
+    expect(res.status).toBe(502);
+  });
+
+  it('keeps Bybit as the source when it answers', async () => {
+    const urls = [];
+    const fetchImpl = async (u) => { urls.push(u); return new Response(JSON.stringify(BYBIT_REAL)); };
+    const res = await call(base, { fetchImpl, cache: null });
+    expect((await res.json()).source).toBe('bybit');
+    expect(urls.some((u) => u.includes('finance.yahoo.com'))).toBe(false);
   });
 
   it('serves futures from Yahoo via the continuous-contract ticker', async () => {

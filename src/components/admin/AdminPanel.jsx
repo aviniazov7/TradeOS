@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useKeyedState } from '../../hooks/useKeyedState';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { UserPlus, ShieldCheck, CheckCircle2, RefreshCw, Calendar, Coins, BookOpen, FlaskConical, Activity, FileText, Crown, Send, X, Ticket, Plus, Minus, Trash2, Copy, ScrollText, Share2, Link2, AlertTriangle, Clock, DollarSign, Loader2, Ban, ChevronDown, Bell } from 'lucide-react';
@@ -1168,7 +1168,7 @@ function AuditLogModal({ isOpen, onClose, users }) {
     return u ? (u.displayName || u.email || uid.slice(0, 6)) : uid.slice(0, 8) + '…';
   };
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       const ev = await adminListAuditEvents({ kind: kindFilter || undefined, limit: 300 });
@@ -1178,9 +1178,9 @@ function AuditLogModal({ isOpen, onClose, users }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [kindFilter]);
 
-  useEffect(() => { if (isOpen) load(); /* eslint-disable-next-line */ }, [isOpen, kindFilter]);
+  useEffect(() => { if (isOpen) load(); }, [isOpen, load]);
 
   const fmtTs = (iso) => {
     if (!iso) return '';

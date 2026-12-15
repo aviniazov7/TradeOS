@@ -7,8 +7,14 @@
 
 const BIDI_MARKS = /[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
 
+// Characters a model writes as a minus sign: ASCII hyphen-minus, Unicode
+// minus, hyphen, non-breaking hyphen, figure dash, en dash, small and
+// full-width hyphen-minus. The em dash is left out: it separates prose.
+export const MINUS_CHARS = '-\u2010\u2011\u2012\u2013\u2212\uFE63\uFF0D';
+const MINUS_SET = new Set(MINUS_CHARS);
+
 function isSign(ch) {
-  return ch === '+' || ch === '-' || ch === '\u2212' || ch === '\u2013';
+  return ch === '+' || MINUS_SET.has(ch);
 }
 
 function signChar(ch) {
@@ -23,7 +29,7 @@ function signChar(ch) {
 export function parseSignedNumber(raw) {
   if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
   let s = String(raw ?? '').trim();
-  if (!s || s === '—' || s === '–' || s === '-' || s === '\u2212') return null;
+  if (!s || s === '—' || MINUS_SET.has(s)) return null;
   s = s.replace(BIDI_MARKS, '').replace(/\s+/g, '');
   if (!s) return null;
 
@@ -47,11 +53,18 @@ export function parseSignedNumber(raw) {
   return sign < 0 ? -n : n;
 }
 
+// The ASCII hyphen is escaped so it is not read as a range inside [...].
+export const SIGN_CLASS = `[+\\-${MINUS_CHARS.slice(1)}]`;
+const BARE_NUMBER_RE = new RegExp(
+  `^${SIGN_CLASS}?\\s?\\$?\\s?[\\d,]+(?:\\.\\d+)?\\s?\\$?\\s?(?:USDT|USDC|USD|R|%|x)?\\s?${SIGN_CLASS}?$`,
+  'i',
+);
+
 /** The whole string is one number token (optional sign, $, unit, trailing sign). */
 export function isBareNumericText(raw) {
   const s = String(raw ?? '').trim().replace(BIDI_MARKS, '');
   if (!s || parseSignedNumber(s) == null) return false;
-  return /^[+\u2212\u2013-]?\s?\$?\s?[\d,]+(?:\.\d+)?\s?\$?\s?(?:USDT|USDC|USD|R|%|x)?\s?[+\u2212\u2013-]?$/i.test(s);
+  return BARE_NUMBER_RE.test(s);
 }
 
 /**
@@ -70,7 +83,7 @@ export function normalizeSignedToken(run) {
   const n = parseSignedNumber(original);
   if (n == null) return original;
   const digits = (original.match(/(\d[\d,]*(?:\.\d+)?)/) || [])[1] || String(Math.abs(n));
-  const unitMatch = compact.match(/(USDT|USDC|USD|R|%|x)[+\u2212\u2013-]$/i);
+  const unitMatch = compact.match(new RegExp(`(USDT|USDC|USD|R|%|x)${SIGN_CLASS}$`, 'i'));
   const unit = unitMatch ? unitMatch[1] : '';
   const dollar = original.includes('$') ? '$' : '';
   const sign = n < 0 ? '-' : '+';

@@ -6,6 +6,32 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 None.
 
+## 2.5.0 production update 5 - 2026-12-15
+
+`APP_VERSION` stays `2.5.0`, and this update has no tag. Includes #796 to #812. No Firestore rules or secret changes. The Worker changes: candle data falls back to more sources (#799), and the TradeAI chat prompt asks for a plain minus and no internal field names (#803). The new preview cleanup workflow (#809, #810) only deletes preview channels; the production deploy steps are unchanged.
+
+### Fixed
+
+- #797 Live crypto prices (open-trade P&L in the journal, the DCA tracker, gold in the top ticker) fall back to the Worker's `/cx/quotes` when Binance is blocked, instead of coming back empty.
+- #799 MAE/MFE for crypto trades and the coin chart in the market AI chat fall back to Yahoo and the Binance mirror when Bybit and CoinGecko refuse, instead of showing no price data.
+- #800 The sign-in redirect rejects paths a browser reads as another site (for example `/\evil.com`), so a crafted link can no longer send you off the app after sign-in.
+- #803 The TradeAI chat shows negative numbers the right way round in Hebrew text, renders `>` notes as a note box instead of raw markers, reads day-month-year dates in tables, and no longer shows internal field names.
+- #804 The Alt Season score reads 84/100, not 100/84.
+- #805 The home equity chart labels each day once, with the last day under the last point.
+- #806 A market move that rounds to zero shows as flat (0.00% or 0.0 bp), not -0.0.
+
+### Changed
+
+- #798 The open menu no longer has a line between it and the header.
+- #807 The trading hours card highlights only the markets of the live journal session (London, New York, both in the overlap, Tokyo and Sydney in Asia), lists them first, and says when each closes or opens.
+- #808 On the home page, a connected account's connection card takes one line: the exchanges, the balance, the status, "+ חבר עוד" and "ניהול חיבור". Both buttons open the journal's בורסה tab with the connection panel already open, where more exchanges and brokers connect.
+- #811 The news page hides the "למה המחיר זז" section when no asset moved and nothing is being talked about, instead of showing an empty box.
+- #801 Vitest 3 to 5 (test tooling only; the app bundle is unchanged).
+- #802 ESLint reports 0 warnings.
+- #809, #810 When a pull request into `dev` or `main` closes, its preview channels are deleted right away, so the site's preview channel quota no longer fills up.
+- #796 The RELEASES row for the fourth 2.5.0 production update links its merge.
+- #812 This changelog entry and its RELEASES row.
+
 ## 2.5.0 production update 4 - 2026-12-13
 
 `APP_VERSION` stays `2.5.0`, and this update has no tag. Includes #781 to #794. No Firestore rules or secret changes. The Worker code is unchanged, but it is now deployed with wrangler 4.171 on Node 22 (#792, #793).

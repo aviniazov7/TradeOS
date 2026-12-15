@@ -132,7 +132,6 @@ export async function syncExchangeTrades(exchange, { limit = 50, days = 0, debug
     throw exchangeError(data.reason ? KEY_PROBLEM_TEXT[data.reason] : (data.error || 'הסנכרון נכשל'), data.reason);
   }
   if (data._raw) {
-    // eslint-disable-next-line no-console
     console.log(`[sync raw] ${exchange} — raw upstream rows:`, data._raw);
   }
   return data.trades || [];

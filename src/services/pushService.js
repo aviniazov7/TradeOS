@@ -357,7 +357,6 @@ export async function sendTestPush() {
   const res = await fetch(`${WORKER_BASE}/push/test`, { method: 'POST', headers: await authHeader() });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'שליחת ההתראה נכשלה');
-  // eslint-disable-next-line no-console
   console.log('[push/test] result:', data);
   return data;
 }

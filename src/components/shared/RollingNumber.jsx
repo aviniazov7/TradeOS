@@ -1,4 +1,3 @@
-// eslint-disable-next-line no-unused-vars -- motion is used as <m.span> (JSX-uses-vars false positive)
 import { m } from 'framer-motion';
 
 // Odometer-style number ticker (21st.dev / Magic-UI look): each digit is a

@@ -14,6 +14,7 @@ import BrandMark from '../shared/BrandMark';
 import StagingBanner from '../layout/StagingBanner';
 import { rememberSignupMarketingChoice, clearSignupMarketingChoice } from '../../utils/marketingConsent';
 import { releaseLoginCredentialFocus } from '../../utils/loginAutofillRelease';
+import { safeRedirectPath } from '../../utils/safeRedirect';
 
 // One line under the sign-up title on a phone. The desktop panel already
 // carries the longer pitch; this is the only value line a 390px screen sees.
@@ -132,9 +133,7 @@ export default function LoginPage() {
   // After a successful login, honour ?redirect=… (used by the coupon share
   // link) but only allow same-app relative paths to avoid open-redirects.
   if (user && !holdLoginForAutofill) {
-    const redirect = params.get('redirect');
-    const safe = redirect && redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/';
-    return <Navigate to={safe} replace />;
+    return <Navigate to={safeRedirectPath(params.get('redirect'))} replace />;
   }
 
   const handleGoogle = async () => {

@@ -6,10 +6,14 @@ import { TERMINAL_EXCHANGES, EXCHANGE_LABELS, fmtUsd } from '../../utils/termina
 import { EXCHANGES, getExchangeIcon } from '../../utils/constants';
 
 // Exchange connection lives in the journal's "בורסה" tab, which people did not
-// find. This row puts it on the home page: the live status when connected, and
-// one line of venues, each an icon with its name, that opens the right place.
+// find. This row puts it on the home page: when connected, one line with the
+// live status; when not, an invitation and one line of venues, each an icon
+// with its name, that opens the right place.
 
 const EXCHANGE_TAB = '/journal?tab=exchange';
+// Connected: open the tab with its connection panel, which lists the connected
+// exchanges and the ones still to connect.
+const EXCHANGE_MANAGE = '/journal?tab=exchange&manage=1';
 // What can connect today by API.
 const SUPPORTED = [...TERMINAL_EXCHANGES, 'interactivebrokers'];
 // Israeli brokers have no API: their trades come in by CSV import, which
@@ -78,9 +82,11 @@ function VenueLine({ apiVenues, apiLabel, onOpen }) {
   );
 }
 
+// Connected: one line. The venue list (and the Israeli CSV brokers) only
+// helps someone who has not connected yet; here "+ חבר עוד" opens the same
+// exchange tab every venue chip used to open.
 function ConnectedRow({ linked, venues, total, problem, hidden, onOpen }) {
   const shown = [...new Set([...venues, ...linked])];
-  const rest = SUPPORTED.filter((ex) => !shown.includes(ex));
   return (
     <Card data-testid="home-exchange-row" data-state="connected" className="rounded-2xl px-3 py-2.5 sm:px-4 sm:py-3 mb-4">
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -100,19 +106,19 @@ function ConnectedRow({ linked, venues, total, problem, hidden, onOpen }) {
             {problem ? 'דורש טיפול' : <>מחובר<span className="hidden sm:inline"> · מסונכרן לקריאה בלבד</span></>}
           </span>
         </span>
-        <button type="button" onClick={onOpen}
-          className="ms-auto h-9 shrink-0 px-3 inline-flex items-center gap-1 rounded-xl border border-border-primary bg-bg-tertiary text-xs font-semibold text-text-secondary hover:text-text-primary cursor-pointer">
-          <span className="sm:hidden">ניהול</span><span className="hidden sm:inline">ניהול חיבור</span>
-          <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
-        </button>
-      </div>
-      <div data-testid="home-connect-more" className="mt-2.5 pt-2.5 border-t border-border-primary flex flex-col sm:flex-row sm:items-center gap-2.5">
-        <VenueLine apiVenues={rest} apiLabel="חבר עוד" onOpen={onOpen} />
-        <button type="button" onClick={onOpen}
-          className="h-9 shrink-0 px-3 inline-flex items-center justify-center gap-1.5 rounded-xl border border-accent-primary/40 bg-accent-primary/10 text-xs font-bold text-accent-hover hover:bg-accent-primary/20 cursor-pointer">
-          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-          חבר בורסה או ברוקר
-        </button>
+        <div className="ms-auto flex items-center gap-1.5 shrink-0">
+          <button type="button" onClick={onOpen} data-testid="home-connect-more"
+            aria-label="חבר עוד בורסה או ברוקר"
+            className="h-9 px-2.5 sm:px-3 inline-flex items-center gap-1 rounded-xl border border-accent-primary/40 bg-accent-primary/10 text-xs font-bold text-accent-hover hover:bg-accent-primary/20 cursor-pointer">
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">חבר עוד</span>
+          </button>
+          <button type="button" onClick={onOpen}
+            className="h-9 px-3 inline-flex items-center gap-1 rounded-xl border border-border-primary bg-bg-tertiary text-xs font-semibold text-text-secondary hover:text-text-primary cursor-pointer">
+            <span className="sm:hidden">ניהול</span><span className="hidden sm:inline">ניהול חיבור</span>
+            <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
       </div>
     </Card>
   );
@@ -143,9 +149,8 @@ function ConnectRow({ onOpen }) {
 // or without a balance.
 export default function HomeExchangeRow({ connected, linked = [], venues = [], total = null, problem = false, hidden = false }) {
   const navigate = useNavigate();
-  const onOpen = () => navigate(EXCHANGE_TAB);
   if (connected === null || connected === undefined) return null;
   return connected
-    ? <ConnectedRow linked={linked} venues={venues} total={total} problem={problem} hidden={hidden} onOpen={onOpen} />
-    : <ConnectRow onOpen={onOpen} />;
+    ? <ConnectedRow linked={linked} venues={venues} total={total} problem={problem} hidden={hidden} onOpen={() => navigate(EXCHANGE_MANAGE)} />
+    : <ConnectRow onOpen={() => navigate(EXCHANGE_TAB)} />;
 }

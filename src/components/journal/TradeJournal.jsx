@@ -186,8 +186,15 @@ export default function TradeJournal() {
   const isCryptoJournal = (activeJournal?.assetClass || 'crypto') === 'crypto';
   const journalTabs = isCryptoJournal ? CRYPTO_JOURNAL_TABS : OTHER_JOURNAL_TABS;
   const tab = resolveJournalTab(tabParam, { crypto: isCryptoJournal });
+  // ?manage=1 (from the home page's connection row) opens the בורסה tab with
+  // its connection panel, where more exchanges and brokers connect. One shot:
+  // moving to another tab and back shows the tab as usual.
+  // Read from the URL on the first render: when the tab's code is already
+  // loaded, the tab draws before any effect runs and keeps its first state.
+  const [openExchangeManage, setOpenExchangeManage] = useState(() => searchParams.get('manage') === '1');
   const setTab = (next) => {
     if (next === tab) return;
+    setOpenExchangeManage(false);
     setSearchParams((prev) => {
       const params = new URLSearchParams(prev);
       if (next === 'trades') params.delete('tab');
@@ -237,7 +244,6 @@ export default function TradeJournal() {
   const [visibleCount, setVisibleCount] = useState(50);
   const [archiveAnimating, setArchiveAnimating] = useState(false);
   const [archiveTargetName, setArchiveTargetName] = useState('');
-  const deleteTimersRef = useRef({});
   const deleteBatchRef = useRef(new Set());
   const deleteBatchTimerRef = useRef(null);
   const mountedRef = useRef(true);
@@ -275,7 +281,6 @@ export default function TradeJournal() {
     window.addEventListener('pagehide', flushPendingDeletes);
     return () => {
       mountedRef.current = false;
-      Object.values(deleteTimersRef.current).forEach(clearTimeout);
       window.removeEventListener('pagehide', flushPendingDeletes);
       // Commit, don't cancel, any pending deletes (clears the batch timer too).
       flushPendingDeletes();
@@ -391,7 +396,8 @@ export default function TradeJournal() {
     const isSettings = searchParams.get('settings') === '1';
     // Deep-link from the analyst page — it hands off to the full AI report.
     const isAi = searchParams.get('ai') === '1';
-    if (!isNew && !isSettings && !isAi) return;
+    const isManage = searchParams.get('manage') === '1';
+    if (!isNew && !isSettings && !isAi && !isManage) return;
     if (isNew) {
       let seed = null;
       try {
@@ -409,12 +415,13 @@ export default function TradeJournal() {
     }
     if (isSettings) setSettingsOpen(true);
     if (isAi) setAiModalOpen(true);
+    if (isManage) setOpenExchangeManage(true);
     /* eslint-enable react-hooks/set-state-in-effect */
     // One-shot flags: strip them so switching tabs (which also writes the URL)
     // doesn't re-open the modal every time.
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
-      ['new', 'settings', 'ai'].forEach((k) => next.delete(k));
+      ['new', 'settings', 'ai', 'manage'].forEach((k) => next.delete(k));
       return next;
     }, { replace: true });
   }, [searchParams, setSearchParams]);
@@ -907,6 +914,7 @@ export default function TradeJournal() {
       {tab === 'exchange' && (
         <Suspense fallback={<TabFallback />}>
           <OpenPositionsTab
+            openManage={openExchangeManage}
             syncedBalance={balanceIsLive ? { exchange: activeJournal?.exchange, balance: liveExchangeBalance, equity: liveExchangeEquity } : null}
           />
         </Suspense>

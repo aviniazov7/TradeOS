@@ -3,7 +3,7 @@ import { act } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot } from 'react-dom/client';
 import { LazyMotion, MotionGlobalConfig, domAnimation } from 'framer-motion';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import TradeJournal from './TradeJournal';
 
 // Synthetic data only. 120 closed long trades, so a "long" filter keeps them all.
@@ -85,6 +85,21 @@ vi.mock('./ExchangeProposals', () => ({ default: () => null }));
 vi.mock('./JournalFormModal', () => ({ default: () => null }));
 vi.mock('../stocks/StockMarketPanel', () => ({ default: () => null }));
 vi.mock('../propfirm/PropFirmPanel', () => ({ default: () => null }));
+// Like the real tab, it keeps the first openManage it is drawn with.
+vi.mock('./OpenPositionsTab', async () => {
+  const { useState } = await vi.importActual('react');
+  return {
+    default: function ExchangeTab({ openManage }) {
+      const [first] = useState(openManage);
+      return <div data-testid="exchange-tab" data-manage={String(openManage)} data-first={String(first)} />;
+    },
+  };
+});
+
+function Loc() {
+  const { search } = useLocation();
+  return <div data-testid="loc">{search}</div>;
+}
 
 beforeAll(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -108,15 +123,18 @@ afterEach(async () => {
   host = null;
 });
 
+let entry = '/journal';
 const tree = () => (
-  <MemoryRouter initialEntries={['/journal']}>
+  <MemoryRouter initialEntries={[entry]}>
     <LazyMotion features={domAnimation} strict>
       <TradeJournal />
+      <Loc />
     </LazyMotion>
   </MemoryRouter>
 );
 
-async function mount() {
+async function mount(at = '/journal') {
+  entry = at;
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
@@ -191,5 +209,33 @@ describe('TradeJournal view resets', () => {
     await switchJournal('j2');
     expect($('table').dataset.select).toBe('false');
     expect($('table').dataset.selected).toBe('0');
+  });
+
+  it('opens the בורסה tab with its connection panel from ?manage=1, once', async () => {
+    await mount('/journal?tab=exchange&manage=1');
+    await act(async () => { await new Promise((r) => { setTimeout(r, 0); }); });
+    expect($('exchange-tab').dataset.manage).toBe('true');
+    expect($('loc').textContent).toBe('?tab=exchange');
+    await click(buttonByText('אנליטיקה'));
+    expect($('exchange-tab')).toBeNull();
+    await click(buttonByText('בורסה'));
+    await act(async () => { await new Promise((r) => { setTimeout(r, 0); }); });
+    expect($('exchange-tab').dataset.manage).toBe('false');
+  });
+
+  it('opens the בורסה tab as usual without ?manage=1', async () => {
+    await mount('/journal?tab=exchange');
+    await act(async () => { await new Promise((r) => { setTimeout(r, 0); }); });
+    expect($('exchange-tab').dataset.manage).toBe('false');
+  });
+
+  it('draws the בורסה tab open from ?manage=1 even when its code is already loaded', async () => {
+    await mount('/journal?tab=exchange');
+    await act(async () => { await new Promise((r) => { setTimeout(r, 0); }); });
+    expect($('exchange-tab')).toBeTruthy();
+    await act(async () => { root.unmount(); });
+    host.remove();
+    await mount('/journal?tab=exchange&manage=1');
+    expect($('exchange-tab').dataset.first).toBe('true');
   });
 });

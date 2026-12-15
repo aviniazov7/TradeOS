@@ -211,7 +211,7 @@ describe('home dashboard', () => {
     expect(header.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const manage = [...row.querySelectorAll('button')].find((b) => b.textContent.includes('ניהול חיבור'));
     await act(async () => { manage.click(); });
-    expect(view.el.querySelector('[data-testid="loc"]').textContent).toBe('/journal?tab=exchange');
+    expect(view.el.querySelector('[data-testid="loc"]').textContent).toBe('/journal?tab=exchange&manage=1');
     await view.unmount();
   });
   describe('news card', () => {

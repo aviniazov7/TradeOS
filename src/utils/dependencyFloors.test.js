@@ -16,6 +16,10 @@ const FLOORS = {
   zod: '4.6.7',
   'cross-spawn': '7.1.2',
   wrangler: '4.171.0',
+  // Vitest 5 drops the tinypool and old @vitest/mocker copies that carried
+  // the remaining test-tool advisories.
+  vitest: '5.1.2',
+  '@vitest/mocker': '5.1.2',
 };
 
 const lock = JSON.parse(readFileSync(fileURLToPath(new URL('../../package-lock.json', import.meta.url)), 'utf8'));
@@ -49,6 +53,10 @@ describe('dependency security floors', () => {
       expect(atLeast(entry.version, floor), `${name} ${entry.version} < ${floor}`).toBe(true);
     });
   }
+
+  it('no longer installs tinypool (dropped with Vitest 5)', () => {
+    expect(lock.packages['node_modules/tinypool']).toBeUndefined();
+  });
 
   it('keeps the lockfile in step with the firebase range in package.json', () => {
     // The audit fix must not move the runtime SDK: firebase stays on the

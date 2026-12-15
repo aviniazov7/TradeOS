@@ -15,6 +15,7 @@ GitHub's **Automatically delete head branches** deletes the head branch of a mer
 | Push to `feature/*`, `fix/*`, `hotfix/*` | `deploy.yml` | Hosting preview channel only (7 days). The build calls the production Worker |
 | Pull request into `dev` | `deploy.yml` | Hosting preview channel `pr-<number>` (7 days) and a comment on the PR. Does not deploy Workers |
 | Pull request into `main` | `.github/workflows/preview-hosting.yml` | Hosting preview channel `pr-<number>` (7 days) on target `app`. Does not deploy Workers. Same file as [PR #616](https://github.com/aviniazov7/TradeOS/pull/616), so the two do not open a second channel |
+| Pull request into `dev` or `main` closed (merged or not) | `.github/workflows/cleanup-preview.yml` | Deletes that PR's `pr-<number>` channel and its branch channel on site `tradeoslive`, so the preview-channel quota does not fill up. Never deletes `live` or `dev` |
 
 Channel `dev` and channel `pr-<number>` are different Firebase channels, so a pull request into `dev` does not replace staging.
 

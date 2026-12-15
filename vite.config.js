@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
 import { cloudflare } from "@cloudflare/vite-plugin";
+import process from 'node:process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { applyGuidanceMeta } from './src/utils/guidanceName.js';
@@ -18,7 +19,10 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
-    cloudflare(),
+    // The Workers plugin sets up a dev runtime that Vitest 5 cannot start
+    // ("depsOptimizer is required in dev mode"). Tests stub
+    // cloudflare:workers below, so they do not need it.
+    ...(process.env.VITEST ? [] : [cloudflare()]),
     { name: 'guidance-meta', transformIndexHtml: applyGuidanceMeta },
   ],
   define: {
