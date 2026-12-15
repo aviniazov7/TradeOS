@@ -31,11 +31,36 @@ describe('WhyItMoved', () => {
     vi.clearAllMocks();
   });
 
-  it('shows the quiet message when no asset cleared the gates', async () => {
+  it('shows nothing when no asset moved and nothing is being talked about', async () => {
     fetchNewsImpact.mockResolvedValue({ findings: [], loudest: [], windowMin: 240 });
     const el = await render();
-    expect(el.textContent).toContain(QUIET);
+    expect(el.innerHTML).toBe('');
+  });
+
+  it('shows nothing when the data has no lists at all', async () => {
+    fetchNewsImpact.mockResolvedValue({ windowMin: 240 });
+    const el = await render();
+    expect(el.innerHTML).toBe('');
+  });
+
+  it('shows what is being talked about without an empty box when no asset moved', async () => {
+    fetchNewsImpact.mockResolvedValue({
+      findings: [],
+      loudest: [{ key: 'ticker:eth', title: 'Ether ETF flows turn positive', sourceCount: 4, ageMin: 12 }],
+      windowMin: 240,
+    });
+    const el = await render();
     expect(el.textContent).toContain('למה המחיר זז');
+    expect(el.textContent).toContain('על מה מדברים עכשיו');
+    expect(el.textContent).toContain('Ether ETF flows turn positive');
+    expect(el.textContent).not.toContain(QUIET);
+    expect(el.querySelector('ul.space-y-2')).toBeNull();
+  });
+
+  it('stays silent when the read fails', async () => {
+    fetchNewsImpact.mockRejectedValue(new Error('offline'));
+    const el = await render();
+    expect(el.innerHTML).toBe('');
   });
 
   it('shows a detected move and decodes entities in the headline', async () => {
