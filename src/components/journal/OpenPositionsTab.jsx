@@ -148,10 +148,20 @@ function SectionTitle({ children }) {
 // The journal's בורסה tab: connection status, then open positions, then
 // resting orders. Read-only. Polls every 15s while this tab is mounted.
 // With no exchange connected, the connect UI is the whole tab.
-export default function OpenPositionsTab({ syncedBalance = null } = {}) {
+// `openManage` starts the tab with the connection panel open (the home page's
+// "ניהול חיבור" and "+ חבר עוד" land here to add or manage a connection).
+export default function OpenPositionsTab({ syncedBalance = null, openManage = false } = {}) {
   const { journals, activeJournalId } = useJournalContext();
   const { connected, snapshots, marks, openTrades, loading, refreshing, lastUpdated, refresh } = useTerminalData({ pollMs: JOURNAL_POLL_MS });
-  const [manage, setManage] = useState(false);
+  const [manage, setManage] = useState(openManage);
+  // A later request to open the panel (the flag can arrive after the first
+  // draw) opens it too. Adjusting state during render, as React recommends
+  // for a prop change, rather than an effect.
+  const [lastOpenManage, setLastOpenManage] = useState(openManage);
+  if (openManage !== lastOpenManage) {
+    setLastOpenManage(openManage);
+    if (openManage) setManage(true);
+  }
   const mobile = useMedia('(max-width: 767px)');
   const [exFilter, setExFilter] = useState('all');
 

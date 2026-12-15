@@ -128,6 +128,34 @@ describe('בורסה tab', () => {
     await view.unmount();
   });
 
+  it('starts with the connection panel open when asked (home page link)', async () => {
+    terminal.connected = ['mexc'];
+    terminal.loading = false;
+    terminal.snapshots = { mexc: { positions: [], orders: [] } };
+    const view = await mount({ openManage: true });
+    expect(view.html()).toContain('data-testid="exchange-settings"');
+    expect(view.html()).toContain('data-bare="1"');
+    expect(view.html()).toContain('aria-expanded="true"');
+    await view.click('ניהול חיבור');
+    expect(view.html()).not.toContain('data-testid="exchange-settings"');
+    await view.unmount();
+  });
+
+  it('opens the connection panel when asked after the first draw', async () => {
+    terminal.connected = ['mexc'];
+    terminal.loading = false;
+    terminal.snapshots = { mexc: { positions: [], orders: [] } };
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    await act(async () => { root.render(<OpenPositionsTab openManage={false} />); });
+    expect(el.innerHTML).not.toContain('data-testid="exchange-settings"');
+    await act(async () => { root.render(<OpenPositionsTab openManage />); });
+    expect(el.innerHTML).toContain('data-testid="exchange-settings"');
+    await act(async () => { root.unmount(); });
+    el.remove();
+  });
+
   it('opens connection management from a key problem', async () => {
     terminal.connected = ['mexc'];
     terminal.loading = false;
