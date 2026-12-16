@@ -120,7 +120,7 @@ describe('the Yahoo universe', () => {
   });
 
   it('uses the numbered tickers where the plain one is another coin', () => {
-    for (const [plain, real] of [['TON-USD', 'TON11419-USD'], ['ARB-USD', 'ARB11841-USD'], ['JUP-USD', 'JUP29210-USD']]) {
+    for (const [plain, real] of [['TON-USD', 'GRAM-USD'], ['ARB-USD', 'ARB11841-USD'], ['JUP-USD', 'JUP29210-USD']]) {
       expect(ALT_SEASON_UNIVERSE).not.toContain(plain);
       expect(ALT_SEASON_UNIVERSE).toContain(real);
     }
