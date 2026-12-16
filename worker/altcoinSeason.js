@@ -1,3 +1,5 @@
+import { yahooCryptoTicker } from './yahooCryptoIds.js';
+
 // Pull the latest "90 day" altcoin-season number out of the Blockchain Center
 // page. The browser used to ask api.codetabs.com to fetch that page; the Worker
 // fetches the fixed host itself and returns only the integer.
@@ -32,24 +34,19 @@ export function parseAltcoinSeasonIndex(html) {
 // last 90 days. 75 and up is an altcoin season, 25 and down a Bitcoin season.
 //
 // The universe is the top coins by market cap without stablecoins, wrapped or
-// staked tokens and gold-backed tokens, as on blockchaincenter.net. Yahoo
-// gives several coins a numbered ticker because the plain one is another
-// coin (TON-USD is "TON Token", ARB-USD is "ARbit", JUP-USD a different
-// "Jupiter"); every ticker here was checked by its Yahoo name and price on
-// 2026-12-16. A coin with too little history (Yahoo has gaps for some sub-cent
-// coins) is left out of that day's count rather than guessed.
+// staked tokens and gold-backed tokens, as on blockchaincenter.net. Tickers
+// come from yahooCryptoTicker, because Yahoo's plain ticker is another coin
+// for some symbols (TON-USD is "TON Token"). A coin with too little history
+// (Yahoo has gaps for some sub-cent coins) is left out of that day's count
+// rather than guessed.
 export const ALT_SEASON_BTC = 'BTC-USD';
 export const ALT_SEASON_UNIVERSE = [
-  'ETH-USD', 'XRP-USD', 'BNB-USD', 'SOL-USD', 'TRX-USD', 'DOGE-USD', 'ADA-USD',
-  'HYPE32196-USD', 'LINK-USD', 'XLM-USD', 'BCH-USD', 'SUI20947-USD', 'AVAX-USD',
-  'LTC-USD', 'HBAR-USD', 'TON11419-USD', 'SHIB-USD', 'DOT-USD', 'XMR-USD',
-  'UNI7083-USD', 'LEO-USD', 'CRO-USD', 'NEAR-USD', 'APT21794-USD', 'AAVE-USD',
-  'PEPE24478-USD', 'ICP-USD', 'ETC-USD', 'ONDO-USD', 'TAO22974-USD', 'KAS-USD',
-  'POL28321-USD', 'ATOM-USD', 'ALGO-USD', 'FIL-USD', 'ARB11841-USD', 'RENDER-USD',
-  'VET-USD', 'SEI-USD', 'JUP29210-USD', 'INJ-USD', 'OP-USD', 'STX4847-USD',
-  'IMX10603-USD', 'TIA-USD', 'GRT6719-USD', 'WLD-USD', 'FET-USD', 'BONK-USD',
-  'QNT-USD', 'ENA-USD',
-];
+  'ETH', 'XRP', 'BNB', 'SOL', 'TRX', 'DOGE', 'ADA', 'HYPE', 'LINK', 'XLM',
+  'BCH', 'SUI', 'AVAX', 'LTC', 'HBAR', 'TON', 'SHIB', 'DOT', 'XMR', 'UNI',
+  'LEO', 'CRO', 'NEAR', 'APT', 'AAVE', 'PEPE', 'ICP', 'ETC', 'ONDO', 'TAO',
+  'KAS', 'POL', 'ATOM', 'ALGO', 'FIL', 'ARB', 'RENDER', 'VET', 'SEI', 'JUP',
+  'INJ', 'OP', 'STX', 'IMX', 'TIA', 'GRT', 'WLD', 'FET', 'BONK', 'QNT', 'ENA',
+].map(yahooCryptoTicker);
 export const ALT_SEASON_DAYS = 90;
 // Fewer counted coins than this and the share is too noisy to show.
 export const ALT_SEASON_MIN_COINS = 30;
