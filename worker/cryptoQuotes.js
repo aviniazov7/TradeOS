@@ -3,11 +3,15 @@
 // country block). Yahoo's chart API is the same host the futures and stock
 // routes already reach from this Worker, so a Bybit miss falls through to it.
 // Shape stays { SYM: { price, change24h } }.
+// Yahoo's plain SYMBOL-USD ticker is another coin for some symbols (TON-USD
+// is "TON Token"), so the ticker comes from yahooCryptoTicker.
+
+import { yahooCryptoTicker } from './yahooCryptoIds.js';
 
 export const BYBIT_SPOT_URL = 'https://api.bybit.com/v5/market/tickers?category=spot';
 
 export function yahooCryptoUrl(symbol) {
-  return `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}-USD?interval=1d&range=2d`;
+  return `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooCryptoTicker(symbol))}?interval=1d&range=2d`;
 }
 
 export function quotesFromBybit(payload, symbols) {

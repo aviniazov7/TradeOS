@@ -57,6 +57,34 @@ describe('crypto quotes', () => {
     expect(JSON.stringify(result)).not.toContain('blocked');
   });
 
+  it('asks Yahoo for the real coin when the plain ticker is another coin', () => {
+    expect(yahooCryptoUrl('TON')).toContain('/chart/TON11419-USD?');
+    expect(yahooCryptoUrl('ARB')).toContain('/chart/ARB11841-USD?');
+    expect(yahooCryptoUrl('JUP')).toContain('/chart/JUP29210-USD?');
+    expect(yahooCryptoUrl('BTC')).toContain('/chart/BTC-USD?');
+  });
+
+  it('keys the Yahoo fallback by the symbol asked for, never the wrong coin', async () => {
+    const asked = [];
+    const fetchImpl = vi.fn(async (url) => {
+      if (url === BYBIT_SPOT_URL) return new Response('blocked', { status: 403 });
+      asked.push(url);
+      if (url.includes('/TON11419-USD?')) return new Response(JSON.stringify(yahoo(0.7, 0.7)), { status: 200 });
+      if (url.includes('/ARB11841-USD?')) return new Response(JSON.stringify(yahoo(0.098, 0.1)), { status: 200 });
+      if (url.includes('/TON-USD?') || url.includes('/ARB-USD?')) {
+        return new Response(JSON.stringify(yahoo(0.0014, 0.0014)), { status: 200 });
+      }
+      throw new Error(`unexpected ${url}`);
+    });
+    const result = await resolveCryptoQuotes(['TON', 'ARB'], fetchImpl);
+    expect(result.source).toBe('yahoo');
+    expect(result.quotes).toEqual({
+      TON: { price: 0.7, change24h: 0 },
+      ARB: { price: 0.098, change24h: expect.closeTo(-2, 5) },
+    });
+    expect(asked.some((u) => u.includes('/TON-USD?') || u.includes('/ARB-USD?'))).toBe(false);
+  });
+
   it('answers GET /cx/quotes with Yahoo and does not forward a 403', async () => {
     const store = new Map();
     vi.stubGlobal('caches', {
@@ -81,5 +109,31 @@ describe('crypto quotes', () => {
     const body = await res.json();
     expect(body.BTC.price).toBe(74100);
     expect(body.BTC.change24h).toBeCloseTo(((74100 - 73000) / 73000) * 100, 5);
+  });
+
+  it('answers GET /cx/quotes?symbols=TON with Toncoin, not TON Token', async () => {
+    const store = new Map();
+    vi.stubGlobal('caches', {
+      default: {
+        async match(request) {
+          const body = store.get(request.url);
+          return body == null ? undefined : new Response(body);
+        },
+        async put(request, response) {
+          store.set(request.url, await response.text());
+        },
+      },
+    });
+    vi.stubGlobal('fetch', vi.fn(async (url) => {
+      if (String(url).includes('bybit.com')) return new Response('no', { status: 403 });
+      if (String(url).includes('/TON11419-USD?')) return new Response(JSON.stringify(yahoo(0.7035, 0.7)), { status: 200 });
+      if (String(url).includes('/TON-USD?')) return new Response(JSON.stringify(yahoo(0.0014, 0.0014)), { status: 200 });
+      throw new Error(`unexpected ${url}`);
+    }));
+    const res = await worker.fetch(new Request('https://trade-os-staging.tradeos.workers.dev/cx/quotes?symbols=TON'), {});
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(Object.keys(body)).toEqual(['TON']);
+    expect(body.TON.price).toBe(0.7035);
   });
 });
