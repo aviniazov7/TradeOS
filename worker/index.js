@@ -64,6 +64,7 @@ import { parseAltcoinSeasonIndex, fetchAltSeasonSeries, computeAltSeasonIndex } 
 import { handlePublicApi } from './publicApi.js';
 import { handleJournalShare, bindPendingJournalShares, purgeUserJournalShares } from './journalShare.js';
 import { handleMcp } from './mcp.js';
+import { couponLimitedResponse, couponLookupAllowed, couponRedeemAllowed } from './couponThrottle.js';
 import { handleInsiderLatest } from './insiderTrades.js';
 import { parseStockSymbols, stockQuoteFromChart } from './stockQuotes.js';
 import { cronMinute, cronRound, exchangeKeysForTick, isMainTick } from './cronShards.js';
@@ -1543,6 +1544,16 @@ async function bumpWindow(env, key, windowSec) {
     if (count != null) return { count, durable: true };
   }
   return { count: await edgeCounterBump(key, windowSec), durable: false };
+}
+
+// Coupon guess limits (couponThrottle.js). Lookups stay on the edge counter;
+// the redeem per-user window goes through bumpWindow like the other user throttles.
+function couponDeps(env) {
+  return {
+    sha256Hex,
+    bumpEdge: (key, windowSec) => edgeCounterBump(key, windowSec),
+    bumpUser: async (key, windowSec) => (await bumpWindow(env, key, windowSec)).count,
+  };
 }
 
 async function sha256Hex(text) {
@@ -5432,6 +5443,7 @@ async function handleRequest(request, env) {
   if (request.method === 'GET' && path.startsWith('/coupons/info/')) {
     const code = normalizeCouponCode(decodeURIComponent(path.split('/')[3] || ''));
     if (!code) return new Response(JSON.stringify({ error: 'missing code' }), { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } });
+    if (!(await couponLookupAllowed(request, couponDeps(env)))) return couponLimitedResponse(cors);
     const coupon = await env.ALERTS_KV.get(`coupon:${code}`, 'json');
     if (!coupon) return new Response(JSON.stringify({ ok: false, error: 'not-found' }), { status: 404, headers: { ...cors, 'Content-Type': 'application/json' } });
     const expired = coupon.expiresAt && new Date(coupon.expiresAt).getTime() < Date.now();
@@ -5521,7 +5533,10 @@ async function handleRequest(request, env) {
 
     let title = '🎁 קוד מתנה ל-TradeOS Premium';
     let desc = GUIDANCE_COUPON_DESCRIPTION;
-    const coupon = code ? await env.ALERTS_KV.get(`coupon:${code}`, 'json') : null;
+    // A crawler user agent is easy to fake, so this lookup shares the per-IP
+    // window with /coupons/info. Over the limit it shows the generic card.
+    const lookupOk = code ? await couponLookupAllowed(request, couponDeps(env)) : false;
+    const coupon = lookupOk ? await env.ALERTS_KV.get(`coupon:${code}`, 'json') : null;
     if (coupon) {
       const expired = coupon.expiresAt && new Date(coupon.expiresAt).getTime() < Date.now();
       const usedUp = coupon.maxUses != null && coupon.used >= coupon.maxUses;
@@ -5570,6 +5585,8 @@ async function handleRequest(request, env) {
     if (!env.FIREBASE_SERVICE_ACCOUNT) {
       return new Response(JSON.stringify({ error: 'מערכת הקופונים לא מוגדרת בשרת' }), { status: 503, headers: { ...cors, 'Content-Type': 'application/json' } });
     }
+
+    if (!(await couponRedeemAllowed(request, uid, couponDeps(env)))) return couponLimitedResponse(cors);
 
     const code = normalizeCouponCode((await request.json().catch(() => ({}))).code);
     if (!code) return new Response(JSON.stringify({ error: 'הזן קוד קופון' }), { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } });
