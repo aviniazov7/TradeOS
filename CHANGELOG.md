@@ -6,6 +6,22 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 None.
 
+## 2.5.0 production update 6 - 2026-12-16
+
+`APP_VERSION` stays `2.5.0`, and this update has no tag. Includes #814 to #819. No Firestore rules or secret changes. The Worker changes: `/market/altcoin-season` computes the index itself from Yahoo (#815), and `/cx/quotes` asks Yahoo for each coin's real ticker (#816, #817).
+
+### Fixed
+
+- #818 The site no longer signs you out in a new tab, a new window, a link opened from outside the app, or after a browser restart. These open signed in to the last account you used. Each tab still keeps its own account, and signing out clears the saved account. The iPhone home-screen app is unchanged.
+- #815 The Alt Season card shows a real index again. The Worker computes it from 90 days of Yahoo daily closes over the top 51 coins (the share that beat Bitcoin), because its old source stopped answering and the route returned no value. The old source stays as a fallback.
+- #816 Live prices for TON, ARB, JUP and MemeCore (M) are now those coins, not other coins that share the ticker on Yahoo. SUI, HYPE, UNI, APT, PEPE, TAO, POL, TRUMP, PENGU and a few more now get a Yahoo price instead of none.
+- #817 TON is priced on Gram, Toncoin's new name, so its 24h change is right (it read -57%) and the Alt Season index counts it.
+
+### Changed
+
+- #814 The RELEASES row for the fifth 2.5.0 production update links its merge.
+- #819 This changelog entry and its RELEASES row.
+
 ## 2.5.0 production update 5 - 2026-12-15
 
 `APP_VERSION` stays `2.5.0`, and this update has no tag. Includes #796 to #812. No Firestore rules or secret changes. The Worker changes: candle data falls back to more sources (#799), and the TradeAI chat prompt asks for a plain minus and no internal field names (#803). The new preview cleanup workflow (#809, #810) only deletes preview channels; the production deploy steps are unchanged.
