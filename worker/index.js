@@ -60,7 +60,7 @@ import { NEWS_FEEDS, NEWS_MARKETS, DIGEST_MARKETS, normalizeNewsMarket, parseRss
 import { digestFromArticles } from './newsDigestFallback.js';
 import { resolveCryptoQuotes } from './cryptoQuotes.js';
 import { safeNotificationPath } from './pushNavigate.js';
-import { parseAltcoinSeasonIndex } from './altcoinSeason.js';
+import { parseAltcoinSeasonIndex, fetchAltSeasonSeries, computeAltSeasonIndex } from './altcoinSeason.js';
 import { handlePublicApi } from './publicApi.js';
 import { handleJournalShare, bindPendingJournalShares, purgeUserJournalShares } from './journalShare.js';
 import { handleMcp } from './mcp.js';
@@ -4492,34 +4492,13 @@ async function handleRequest(request, env) {
     return handleNewsTranslate(request, env, cors);
   }
 
-  // Altcoin Season index. The page used to ask a public CORS proxy to fetch
-  // blockchaincenter.net, which saw the user's IP. The host here is fixed.
+  // Altcoin Season index: the share of the top coins that beat Bitcoin over 90
+  // days. Computed here from Yahoo daily closes (3 subrequests, see
+  // altcoinSeason.js), because blockchaincenter.net stopped answering the
+  // Worker. Its page stays as a fallback. The hosts are fixed: the page used
+  // to ask a public CORS proxy, which saw the user's IP.
   if (request.method === 'GET' && path === '/market/altcoin-season') {
-    const cache = caches.default;
-    const cacheKey = new Request('https://cache.tradeos.internal/altcoin-season');
-    const hit = await cache.match(cacheKey);
-    if (hit) {
-      return new Response(hit.body, { headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' } });
-    }
-    let value = null;
-    try {
-      const r = await fetch('https://www.blockchaincenter.net/en/altcoin-season-index/', {
-        headers: { 'User-Agent': 'Mozilla/5.0 TradeOS', Accept: 'text/html' },
-        signal: AbortSignal.timeout(8000),
-      });
-      if (r.ok) value = parseAltcoinSeasonIndex(await r.text());
-    } catch { /* value stays null */ }
-    const resp = new Response(JSON.stringify({ value }), {
-      status: value == null ? 502 : 200,
-      headers: {
-        ...cors, 'Content-Type': 'application/json',
-        'Cache-Control': value == null ? 'no-store' : 'public, max-age=3600',
-      },
-    });
-    if (value != null) {
-      try { await cache.put(cacheKey, resp.clone()); } catch { /* best-effort */ }
-    }
-    return resp;
+    return handleAltcoinSeason(cors);
   }
 
   // CoinGecko proxy. Edge-cached (not KV — caller-controlled keys exhausted
@@ -7194,3 +7173,40 @@ export default {
   fetch: safeHandleRequest,
   scheduled: (event, env) => handleCron(env, event),
 };
+
+// GET /market/altcoin-season → { value, source, coins? }. Edge-cached for an
+// hour on success; a miss answers 502 and is not cached.
+export async function handleAltcoinSeason(cors, { fetchImpl = fetch, cache = caches.default } = {}) {
+  const cacheKey = new Request('https://cache.tradeos.internal/altcoin-season-v2');
+  const hit = await cache.match(cacheKey);
+  if (hit) {
+    return new Response(hit.body, { headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' } });
+  }
+  let body = { value: null };
+  try {
+    const own = computeAltSeasonIndex(await fetchAltSeasonSeries(fetchImpl));
+    if (own) body = { value: own.value, source: 'yahoo', coins: own.coins, btcChangePct: own.btcChangePct };
+  } catch { /* fall back below */ }
+  if (body.value == null) {
+    try {
+      const r = await fetchImpl('https://www.blockchaincenter.net/en/altcoin-season-index/', {
+        headers: { 'User-Agent': 'Mozilla/5.0 TradeOS', Accept: 'text/html' },
+        signal: AbortSignal.timeout(8000),
+      });
+      const value = r.ok ? parseAltcoinSeasonIndex(await r.text()) : null;
+      if (value != null) body = { value, source: 'blockchaincenter' };
+    } catch { /* value stays null */ }
+  }
+  const ok = body.value != null;
+  const resp = new Response(JSON.stringify(body), {
+    status: ok ? 200 : 502,
+    headers: {
+      ...cors, 'Content-Type': 'application/json',
+      'Cache-Control': ok ? 'public, max-age=3600' : 'no-store',
+    },
+  });
+  if (ok) {
+    try { await cache.put(cacheKey, resp.clone()); } catch { /* best-effort */ }
+  }
+  return resp;
+}
