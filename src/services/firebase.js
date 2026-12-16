@@ -7,7 +7,14 @@ import {
   connectAuthEmulator,
 } from 'firebase/auth';
 import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
-import { authPersistenceMode, clearSharedAuthUsers } from '../utils/authTabIsolation';
+import {
+  authPersistenceMode,
+  authUserStorageKey,
+  clearSharedAuthUsers,
+  forgetLastAccount,
+  rememberTabAccount,
+  seedTabFromLastAccount,
+} from '../utils/authTabIsolation';
 
 // Firebase web client config is intentionally public — Google's docs are
 // explicit about this. The actual security boundary is Firestore Rules
@@ -65,8 +72,9 @@ try {
 // iOS standalone PWA). Do not add browserLocalPersistence as a fallback —
 // Firebase would migrate the shared user back and the tabs would sync again.
 //
-// Closing the tab ends the session. A new tab or a restarted browser starts
-// signed out. That is the stay-signed-in change required for two accounts.
+// A new tab, a new window or a restarted browser starts with the last account
+// signed in here (seedTabFromLastAccount, below), then keeps its own session.
+// Signing in to another account in one tab does not change the other tabs.
 //
 // Google popup and same-tab redirect are unchanged. The popup resolver
 // already keeps redirect state in sessionStorage, and authDomain is this
@@ -86,7 +94,23 @@ try {
 // localStorage (browserLocalPersistence, still not IndexedDB) and does not
 // clear it on start. See authPersistenceMode.
 const keepSignedIn = authPersistenceMode(typeof navigator !== 'undefined' ? navigator : null) === 'local';
-if (!keepSignedIn) clearSharedAuthUsers(typeof localStorage !== 'undefined' ? localStorage : null);
+const localStore = typeof localStorage !== 'undefined' ? localStorage : null;
+const sessionStore = typeof sessionStorage !== 'undefined' ? sessionStorage : null;
+const AUTH_USER_KEY = authUserStorageKey(firebaseConfig.apiKey, app.name);
+if (!keepSignedIn) {
+  clearSharedAuthUsers(localStore);
+  seedTabFromLastAccount(sessionStore, localStore, AUTH_USER_KEY);
+}
+
+/** After a sign-in: new tabs open with this account. Tab sessions only. */
+export function rememberSignedInAccount() {
+  if (!keepSignedIn) rememberTabAccount(sessionStore, localStore, AUTH_USER_KEY);
+}
+
+/** On sign-out or account deletion: new tabs no longer open with `uid`. */
+export function forgetSignedInAccount(uid) {
+  if (!keepSignedIn) forgetLastAccount(localStore, uid);
+}
 
 export const auth = initializeAuth(app, {
   persistence: keepSignedIn ? browserLocalPersistence : browserSessionPersistence,

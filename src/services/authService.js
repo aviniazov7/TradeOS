@@ -19,7 +19,7 @@ import {
   sendEmailVerification,
   browserPopupRedirectResolver,
 } from 'firebase/auth';
-import { auth, googleProvider } from './firebase';
+import { auth, googleProvider, rememberSignedInAccount, forgetSignedInAccount } from './firebase';
 import { emailReauthMissingPassword, displayNameProblem } from '../utils/profileAccount';
 import { startGoogleSignIn } from '../utils/googleSignInFlow';
 
@@ -93,7 +93,12 @@ export async function loginWithGoogleIdToken(idToken) {
 
 /** Listen for auth state changes */
 export function onAuthChange(callback) {
-  return onAuthStateChanged(auth, callback);
+  return onAuthStateChanged(auth, (user) => {
+    // Auth writes the user to this tab's storage before it notifies, so the
+    // copy is the current sign-in.
+    if (user) rememberSignedInAccount();
+    callback(user);
+  });
 }
 
 // Set only when a Google redirect is about to start. getRedirectResult loads
@@ -212,6 +217,7 @@ export function loginWithEmail(email, password) {
 
 /** Sign out */
 export function logout() {
+  forgetSignedInAccount(auth.currentUser?.uid);
   return signOut(auth);
 }
 
@@ -273,7 +279,9 @@ export async function updateDisplayName(displayName) {
 export async function deleteAuthUser() {
   const user = auth.currentUser;
   if (!user) throw new Error('No user');
-  return deleteUser(user);
+  const { uid } = user;
+  await deleteUser(user);
+  forgetSignedInAccount(uid);
 }
 
 /** Get current authenticated user */
