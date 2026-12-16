@@ -7,7 +7,17 @@ import {
   browserLocalPersistence,
   browserSessionPersistence,
 } from '../../node_modules/@firebase/auth/dist/esm/index.js';
-import { authPersistenceMode, clearSharedAuthUsers, isIosHomeScreenApp, SHARED_AUTH_USER_PREFIX } from './authTabIsolation';
+import {
+  authPersistenceMode,
+  authUserStorageKey,
+  clearSharedAuthUsers,
+  forgetLastAccount,
+  isIosHomeScreenApp,
+  LAST_ACCOUNT_KEY,
+  rememberTabAccount,
+  seedTabFromLastAccount,
+  SHARED_AUTH_USER_PREFIX,
+} from './authTabIsolation';
 
 const AUTH_USER_KEY = `${SHARED_AUTH_USER_PREFIX}test-key:[DEFAULT]`;
 const JOURNAL_KEY = 'tradeos_activeBacktestJournal:user-a';
@@ -123,7 +133,7 @@ describe('tab auth persistence', () => {
     // Never a hierarchy: Firebase would migrate the shared user between them.
     expect(src).not.toMatch(/persistence:\s*\[/);
     expect(src).not.toMatch(/indexedDBLocalPersistence/);
-    expect(src).toMatch(/if \(!keepSignedIn\) clearSharedAuthUsers\(/);
+    expect(src).toMatch(/if \(!keepSignedIn\) \{\s*clearSharedAuthUsers\(localStore\);\s*seedTabFromLastAccount\(/);
   });
 
   it('a home-screen relaunch keeps a local user and loses a session user', async () => {
@@ -151,5 +161,83 @@ describe('authPersistenceMode', () => {
     expect(authPersistenceMode({ standalone: 'true' })).toBe('session');
     expect(authPersistenceMode(null)).toBe('session');
     expect(authPersistenceMode(undefined)).toBe('session');
+  });
+});
+
+describe('last account for a new tab', () => {
+  afterEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it('builds the same key Firebase uses for the signed-in user', () => {
+    expect(authUserStorageKey('test-key')).toBe(AUTH_USER_KEY);
+    expect(authUserStorageKey('k', 'other')).toBe('firebase:authUser:k:other');
+    expect(LAST_ACCOUNT_KEY.startsWith(SHARED_AUTH_USER_PREFIX)).toBe(false);
+  });
+
+  it('opens a new tab signed in to the last account, through real session persistence', async () => {
+    sessionStorage.setItem(AUTH_USER_KEY, JSON.stringify({ uid: 'account-a', stsTokenManager: { refreshToken: 'r' } }));
+    rememberTabAccount(sessionStorage, localStorage, AUTH_USER_KEY);
+    expect(JSON.parse(localStorage.getItem(LAST_ACCOUNT_KEY)).uid).toBe('account-a');
+
+    // New tab: its sessionStorage starts empty.
+    sessionStorage.clear();
+    expect(seedTabFromLastAccount(sessionStorage, localStorage, AUTH_USER_KEY)).toBe(true);
+    expect(await new browserSessionPersistence()._get(AUTH_USER_KEY)).toEqual({
+      uid: 'account-a', stsTokenManager: { refreshToken: 'r' },
+    });
+  });
+
+  it('keeps a tab that already has its own account', () => {
+    localStorage.setItem(LAST_ACCOUNT_KEY, JSON.stringify(userBlob('account-b')));
+    sessionStorage.setItem(AUTH_USER_KEY, JSON.stringify(userBlob('account-a')));
+    expect(seedTabFromLastAccount(sessionStorage, localStorage, AUTH_USER_KEY)).toBe(false);
+    expect(JSON.parse(sessionStorage.getItem(AUTH_USER_KEY)).uid).toBe('account-a');
+  });
+
+  it('starts signed out when there is no readable last account', () => {
+    expect(seedTabFromLastAccount(sessionStorage, localStorage, AUTH_USER_KEY)).toBe(false);
+    localStorage.setItem(LAST_ACCOUNT_KEY, 'not json');
+    expect(seedTabFromLastAccount(sessionStorage, localStorage, AUTH_USER_KEY)).toBe(false);
+    localStorage.setItem(LAST_ACCOUNT_KEY, JSON.stringify({ email: 'no-uid' }));
+    expect(seedTabFromLastAccount(sessionStorage, localStorage, AUTH_USER_KEY)).toBe(false);
+    expect(sessionStorage.getItem(AUTH_USER_KEY)).toBeNull();
+    expect(seedTabFromLastAccount(null, localStorage, AUTH_USER_KEY)).toBe(false);
+  });
+
+  it('a storage that throws does not break startup', () => {
+    const blocked = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } };
+    expect(seedTabFromLastAccount(blocked, blocked, AUTH_USER_KEY)).toBe(false);
+    expect(() => rememberTabAccount(blocked, blocked, AUTH_USER_KEY)).not.toThrow();
+    expect(() => forgetLastAccount(blocked, 'a')).not.toThrow();
+  });
+
+  it('does not copy a tab with no user', () => {
+    rememberTabAccount(sessionStorage, localStorage, AUTH_USER_KEY);
+    expect(localStorage.getItem(LAST_ACCOUNT_KEY)).toBeNull();
+  });
+
+  it('sign-out forgets only its own account', () => {
+    localStorage.setItem(LAST_ACCOUNT_KEY, JSON.stringify(userBlob('account-b')));
+    forgetLastAccount(localStorage, 'account-a');
+    expect(localStorage.getItem(LAST_ACCOUNT_KEY)).toContain('account-b');
+    forgetLastAccount(localStorage, 'account-b');
+    expect(localStorage.getItem(LAST_ACCOUNT_KEY)).toBeNull();
+  });
+
+  it('sign-out with no known uid, or an unreadable copy, forgets it', () => {
+    localStorage.setItem(LAST_ACCOUNT_KEY, JSON.stringify(userBlob('account-b')));
+    forgetLastAccount(localStorage, undefined);
+    expect(localStorage.getItem(LAST_ACCOUNT_KEY)).toBeNull();
+    localStorage.setItem(LAST_ACCOUNT_KEY, 'garbage');
+    forgetLastAccount(localStorage, 'account-a');
+    expect(localStorage.getItem(LAST_ACCOUNT_KEY)).toBeNull();
+  });
+
+  it('the startup cleanup keeps the last-account copy', () => {
+    localStorage.setItem(LAST_ACCOUNT_KEY, JSON.stringify(userBlob('account-a')));
+    clearSharedAuthUsers(localStorage);
+    expect(localStorage.getItem(LAST_ACCOUNT_KEY)).toContain('account-a');
   });
 });
