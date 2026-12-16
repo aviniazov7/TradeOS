@@ -3,7 +3,6 @@ import {
   signInWithPopup,
   signInWithRedirect,
   signInWithCredential,
-  signInWithCustomToken,
   GoogleAuthProvider,
   getRedirectResult,
   createUserWithEmailAndPassword,
@@ -29,66 +28,15 @@ export const isStandalone =
   (window.matchMedia?.('(display-mode: standalone)')?.matches ||
     window.navigator.standalone === true);
 
-/** Proxy the Google ID token through a Cloudflare Worker that calls Firebase's
- * signInWithIdp server-side and mints a custom token the client can use with
- * signInWithCustomToken (iOS does not block that endpoint).
- * Retries up to 3 times — iOS network may need a moment to recover after the
- * Google sign-in overlay closes. */
-async function signInViaWorker(googleIdToken) {
-  const workerUrl = import.meta.env.VITE_GOOGLE_AUTH_WORKER_URL;
-  if (!workerUrl) throw new Error('VITE_GOOGLE_AUTH_WORKER_URL not set');
-
-  let lastError;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    if (attempt > 0) await new Promise(r => setTimeout(r, 1000 * attempt));
-    try {
-      const response = await fetch(workerUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken: googleIdToken }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || data.error) {
-        throw new Error(data.error || `Worker error ${response.status}`);
-      }
-      if (!data.customToken) throw new Error('Worker returned no custom token');
-      return data;
-    } catch (err) {
-      lastError = err;
-    }
-  }
-  throw lastError;
-}
-
 /** Exchange a Google ID token (from GIS) for a Firebase session.
- * On desktop/regular browser uses the Firebase SDK directly.
- * On iOS PWA standalone the SDK's signInWithIdp call is blocked by iOS;
- * we fall back to a Cloudflare Worker that mints a custom token, then call
- * signInWithCustomToken which iOS does not block. */
+ * In the iOS home-screen app, wait a moment first: the network may need to
+ * recover after the Google sign-in overlay closes. A failure is thrown as is.
+ * (A Worker that minted custom tokens used to be the fallback here. No build
+ * ever set its URL, so it only failed with a config message; it was removed.) */
 export async function loginWithGoogleIdToken(idToken) {
-  if (!isStandalone) {
-    const credential = GoogleAuthProvider.credential(idToken);
-    return signInWithCredential(auth, credential);
-  }
-
-  // iOS PWA: wait for network to stabilize after GIS auth overlay closes
-  await new Promise(r => setTimeout(r, 1200));
-
-  // Try SDK first (works on some iOS versions)
-  try {
-    const credential = GoogleAuthProvider.credential(idToken);
-    return await signInWithCredential(auth, credential);
-  } catch (err) {
-    const isNetworkErr =
-      err?.code === 'auth/network-request-failed' ||
-      err?.code === 'auth/internal-error' ||
-      /network/i.test(err?.message || '');
-    if (!isNetworkErr) throw err;
-  }
-
-  // Fallback: Worker mints custom token → signInWithCustomToken (not blocked on iOS)
-  const { customToken } = await signInViaWorker(idToken);
-  return await signInWithCustomToken(auth, customToken);
+  if (isStandalone) await new Promise(r => setTimeout(r, 1200));
+  const credential = GoogleAuthProvider.credential(idToken);
+  return signInWithCredential(auth, credential);
 }
 
 /** Listen for auth state changes */
