@@ -1546,12 +1546,16 @@ async function bumpWindow(env, key, windowSec) {
   return { count: await edgeCounterBump(key, windowSec), durable: false };
 }
 
-// Coupon guess limits (couponThrottle.js). Lookups stay on the edge counter;
-// the redeem per-user window goes through bumpWindow like the other user throttles.
+// Coupon guess limits (couponThrottle.js). Per-IP windows use the hashed-IP
+// Durable Object, with the edge counter only when that object is unavailable.
+// The redeem per-user window goes through bumpWindow like the other user throttles.
 function couponDeps(env) {
   return {
     sha256Hex,
-    bumpEdge: (key, windowSec) => edgeCounterBump(key, windowSec),
+    bumpIp: async (objectName, key, windowSec) => {
+      const count = await durableBump(env, objectName, key, windowSec);
+      return count != null ? count : edgeCounterBump(`${objectName}:${key}`, windowSec);
+    },
     bumpUser: async (key, windowSec) => (await bumpWindow(env, key, windowSec)).count,
   };
 }

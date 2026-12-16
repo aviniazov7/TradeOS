@@ -20,7 +20,14 @@ function counters() {
     hits.set(key, n);
     return n;
   };
-  return { hits, keys, bump };
+  const bumpIp = async (name, key, windowSec) => {
+    keys.push({ name, key, windowSec });
+    const id = `${name}|${key}`;
+    const n = (hits.get(id) || 0) + 1;
+    hits.set(id, n);
+    return n;
+  };
+  return { hits, keys, bump, bumpIp };
 }
 
 const sha256Hex = async (text) => {
@@ -33,7 +40,7 @@ const req = (ip) => new Request('https://x/coupons/info/ABC', { headers: ip ? { 
 describe('couponLookupAllowed', () => {
   it('allows the per-IP limit and blocks the next lookup', async () => {
     const edge = counters();
-    const deps = { sha256Hex, bumpEdge: edge.bump };
+    const deps = { sha256Hex, bumpIp: edge.bumpIp };
     for (let i = 0; i < COUPON_LOOKUPS_PER_IP; i++) {
       expect(await couponLookupAllowed(req('192.0.2.1'), deps)).toBe(true);
     }
@@ -44,14 +51,15 @@ describe('couponLookupAllowed', () => {
 
   it('never puts the raw IP in a counter key', async () => {
     const edge = counters();
-    await couponLookupAllowed(req('192.0.2.77'), { sha256Hex, bumpEdge: edge.bump });
-    expect(edge.keys[0].key).toMatch(/^couponlookup:ip:[0-9a-f]{32}$/);
-    expect(edge.keys[0].key).not.toContain('192.0.2.77');
+    await couponLookupAllowed(req('192.0.2.77'), { sha256Hex, bumpIp: edge.bumpIp });
+    expect(edge.keys[0].name).toMatch(/^rlip:[0-9a-f]{32}$/);
+    expect(edge.keys[0].key).toBe('couponlookup');
+    expect(JSON.stringify(edge.keys)).not.toContain('192.0.2.77');
   });
 
   it('puts requests without an IP header in one shared bucket', async () => {
     const edge = counters();
-    const deps = { sha256Hex, bumpEdge: edge.bump };
+    const deps = { sha256Hex, bumpIp: edge.bumpIp };
     await couponLookupAllowed(req(null), deps);
     await couponLookupAllowed(req(null), deps);
     expect(edge.hits.size).toBe(1);
@@ -62,19 +70,20 @@ describe('couponRedeemAllowed', () => {
   it('blocks a user after the per-user limit, even from new IPs', async () => {
     const user = counters();
     const edge = counters();
-    const deps = { sha256Hex, bumpEdge: edge.bump, bumpUser: user.bump };
+    const deps = { sha256Hex, bumpIp: edge.bumpIp, bumpUser: user.bump };
     for (let i = 0; i < COUPON_REDEEMS_PER_USER; i++) {
       expect(await couponRedeemAllowed(req(`198.51.100.${i}`), 'userA', deps)).toBe(true);
     }
     expect(await couponRedeemAllowed(req('198.51.100.200'), 'userA', deps)).toBe(false);
     expect(await couponRedeemAllowed(req('198.51.100.200'), 'userB', deps)).toBe(true);
     expect(user.keys[0].key).toBe('rl:couponredeem:userA');
+    expect(edge.keys[0].key).toBe('couponredeem');
   });
 
   it('blocks an IP that spreads attempts over many accounts', async () => {
     const user = counters();
     const edge = counters();
-    const deps = { sha256Hex, bumpEdge: edge.bump, bumpUser: user.bump };
+    const deps = { sha256Hex, bumpIp: edge.bumpIp, bumpUser: user.bump };
     for (let i = 0; i < COUPON_REDEEMS_PER_IP; i++) {
       expect(await couponRedeemAllowed(req('203.0.113.9'), `user${i}`, deps)).toBe(true);
     }

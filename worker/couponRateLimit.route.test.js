@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import worker from './index.js';
 import { createMemoryQuotaNamespace } from './aiQuotaActor.js';
 import {
@@ -88,6 +88,26 @@ describe('GET /coupons/info rate limit', () => {
     expect(kv.reads.length).toBe(readsBefore);
 
     expect((await info(env, '192.0.2.11')).status).toBe(404);
+  });
+});
+
+describe('per-IP window across Worker instances', () => {
+  it('keeps counting on a fresh instance through the shared Durable Object', async () => {
+    // Each module load has its own in-memory edge counter, like a new isolate.
+    const quota = createMemoryQuotaNamespace();
+    const kv = countingKv();
+    const env = { ALERTS_KV: kv, AI_QUOTA: quota };
+    vi.resetModules();
+    const first = (await import('./index.js')).default;
+    for (let i = 0; i < COUPON_LOOKUPS_PER_IP; i++) {
+      const res = await first.fetch(new Request(`https://x/coupons/info/SPREAD${i}`, { headers: { 'CF-Connecting-IP': '192.0.2.40' } }), env);
+      expect(res.status).toBe(404);
+    }
+    vi.resetModules();
+    const second = (await import('./index.js')).default;
+    expect(second).not.toBe(first);
+    const res = await second.fetch(new Request('https://x/coupons/info/SPREADX', { headers: { 'CF-Connecting-IP': '192.0.2.40' } }), env);
+    expect(res.status).toBe(429);
   });
 });
 
