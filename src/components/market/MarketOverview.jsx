@@ -1033,9 +1033,10 @@ export default function MarketOverview() {
     };
   }, [allCoins]);
 
-  // Altcoin Season Index: prefer real BlockchainCenter data (90d), fallback to local 30d calc
+  // Altcoin Season Index: prefer the Worker's 90-day index (top coins vs BTC,
+  // computed from Yahoo), fallback to a local 30-day calc over the loaded coins.
   const altSeasonData = useMemo(() => {
-    // Use real BlockchainCenter 90d data if available
+    // Use the Worker's 90-day index if available
     let index;
     if (realAltSeason != null) {
       index = realAltSeason;
