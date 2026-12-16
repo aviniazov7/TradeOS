@@ -4,7 +4,7 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ## Unreleased
 
-None.
+- #827 The RELEASES row for the seventh 2.5.0 production update links its merge.
 
 ## 2.5.0 production update 7 - 2026-12-16
 
