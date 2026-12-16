@@ -8,6 +8,9 @@
 // - Plain ticker is a different coin: TON-USD is "TON Token" ($0.0014, not
 //   Toncoin at $0.70), ARB-USD is "ARbit", JUP-USD is another "Jupiter",
 //   M-USD is "MetaVerse-M" (not MemeCore).
+// - Renamed coin: Toncoin is now Gram. Yahoo keeps its history and live price
+//   on GRAM-USD. TON11419-USD has one candle and a previous close from before
+//   the rename, which made the 24h change read -57%.
 // - Plain ticker is a 404: the rest.
 export const YAHOO_CRYPTO_IDS = Object.freeze({
   APT: 'APT21794',
@@ -26,12 +29,12 @@ export const YAHOO_CRYPTO_IDS = Object.freeze({
   STX: 'STX4847',
   SUI: 'SUI20947',
   TAO: 'TAO22974',
-  TON: 'TON11419',
+  TON: 'GRAM',
   TRUMP: 'TRUMP35336',
   UNI: 'UNI7083',
 });
 
-/** 'TON' → 'TON11419-USD', 'BTC' → 'BTC-USD'. */
+/** 'TON' → 'GRAM-USD', 'ARB' → 'ARB11841-USD', 'BTC' → 'BTC-USD'. */
 export function yahooCryptoTicker(symbol) {
   const sym = String(symbol || '').trim().toUpperCase();
   return `${YAHOO_CRYPTO_IDS[sym] || sym}-USD`;

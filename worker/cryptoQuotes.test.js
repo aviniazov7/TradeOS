@@ -58,7 +58,7 @@ describe('crypto quotes', () => {
   });
 
   it('asks Yahoo for the real coin when the plain ticker is another coin', () => {
-    expect(yahooCryptoUrl('TON')).toContain('/chart/TON11419-USD?');
+    expect(yahooCryptoUrl('TON')).toContain('/chart/GRAM-USD?');
     expect(yahooCryptoUrl('ARB')).toContain('/chart/ARB11841-USD?');
     expect(yahooCryptoUrl('JUP')).toContain('/chart/JUP29210-USD?');
     expect(yahooCryptoUrl('BTC')).toContain('/chart/BTC-USD?');
@@ -69,7 +69,7 @@ describe('crypto quotes', () => {
     const fetchImpl = vi.fn(async (url) => {
       if (url === BYBIT_SPOT_URL) return new Response('blocked', { status: 403 });
       asked.push(url);
-      if (url.includes('/TON11419-USD?')) return new Response(JSON.stringify(yahoo(0.7, 0.7)), { status: 200 });
+      if (url.includes('/GRAM-USD?')) return new Response(JSON.stringify(yahoo(0.7, 0.7)), { status: 200 });
       if (url.includes('/ARB11841-USD?')) return new Response(JSON.stringify(yahoo(0.098, 0.1)), { status: 200 });
       if (url.includes('/TON-USD?') || url.includes('/ARB-USD?')) {
         return new Response(JSON.stringify(yahoo(0.0014, 0.0014)), { status: 200 });
@@ -126,7 +126,7 @@ describe('crypto quotes', () => {
     });
     vi.stubGlobal('fetch', vi.fn(async (url) => {
       if (String(url).includes('bybit.com')) return new Response('no', { status: 403 });
-      if (String(url).includes('/TON11419-USD?')) return new Response(JSON.stringify(yahoo(0.7035, 0.7)), { status: 200 });
+      if (String(url).includes('/GRAM-USD?')) return new Response(JSON.stringify(yahoo(0.7035, 0.7)), { status: 200 });
       if (String(url).includes('/TON-USD?')) return new Response(JSON.stringify(yahoo(0.0014, 0.0014)), { status: 200 });
       throw new Error(`unexpected ${url}`);
     }));
