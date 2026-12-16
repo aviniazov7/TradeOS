@@ -6,6 +6,21 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 None.
 
+## 2.5.0 production update 7 - 2026-12-16
+
+`APP_VERSION` stays `2.5.0`, and this update has no tag. Includes #821 to #825. No Firestore rules or secret changes. The Worker changes: the coupon routes count attempts (#822, #823). The old `workers/` folder (#824) was never deployed by CI. If a Worker named `tradeos-google-auth` still exists in Cloudflare, the owner deletes it there.
+
+### Security
+
+- #822 Coupon codes can no longer be guessed in a loop. Looking up a code (`/coupons/info` and the `/r/:code` link preview) allows 30 tries an hour per IP. Redeeming allows 10 tries an hour per user and 20 per IP. Past that, the app shows "יותר מדי ניסיונות של קוד קופון. נסה שוב בעוד שעה." and the Worker answers before reading the coupon.
+- #823 The per-IP coupon count is kept in one Durable Object per hashed IP, so a new connection no longer starts from zero. If that object is unavailable, the Worker falls back to its edge counter.
+- #824 The unused Worker that minted Firebase custom tokens is removed, along with the iPhone home-screen sign-in fallback that called it. No build ever set its URL, so that fallback only failed with a config message. A network error there now shows the real error.
+
+### Changed
+
+- #821 The RELEASES row for the sixth 2.5.0 production update links its merge.
+- #825 This changelog entry and its RELEASES row.
+
 ## 2.5.0 production update 6 - 2026-12-16
 
 `APP_VERSION` stays `2.5.0`, and this update has no tag. Includes #814 to #819. No Firestore rules or secret changes. The Worker changes: `/market/altcoin-season` computes the index itself from Yahoo (#815), and `/cx/quotes` asks Yahoo for each coin's real ticker (#816, #817).
