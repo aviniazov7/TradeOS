@@ -5,6 +5,7 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 ## Unreleased
 
 - #827 The RELEASES row for the seventh 2.5.0 production update links its merge.
+- #828 `GET /api/v1/stats` and the MCP `get_stats` tool read the wallet of a journal linked to a connected exchange (Bybit, MEXC, OKX, Bitget). `currentBalance` for the whole history then equals the wallet, as on the journal screen, and new fields `balanceSource`, `liveBalance`, `liveEquity`, and `liveBalanceError` say where the number came from. A journal with no connected exchange is unchanged.
 
 ## 2.5.0 production update 7 - 2026-12-16
 

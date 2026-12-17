@@ -13,7 +13,7 @@ import {
 import { decodeHtmlEntities } from '../src/utils/htmlEntities.js';
 import { httpsUrl } from '../src/utils/urls.js';
 import {
-  bybitWalletSummary, classifyExchangeAuthError, mexcStopsByPosition, mexcEntryTypeByPosition, mexcOrderKind, mexcExitsByPosition,
+  classifyExchangeAuthError, mexcStopsByPosition, mexcEntryTypeByPosition, mexcOrderKind, mexcExitsByPosition,
   enrichWithOrders, okxOrderRow, okxStopRow, bitgetOrderRow, bitgetStopRow, mexcCronOpen, mexcCronClosed,
   normalizeMexcClosed, normalizeOkxClosed, normalizeOkxOpen, normalizeBitgetClosed,
   normalizeBybitOpen, normalizeMexcOpen, normalizeBitgetOpen,
@@ -62,6 +62,7 @@ import { resolveCryptoQuotes } from './cryptoQuotes.js';
 import { safeNotificationPath } from './pushNavigate.js';
 import { parseAltcoinSeasonIndex, fetchAltSeasonSeries, computeAltSeasonIndex } from './altcoinSeason.js';
 import { handlePublicApi } from './publicApi.js';
+import { linkedExchangeBalance, readExchangeBalance, UnsupportedExchangeError } from './exchangeBalance.js';
 import { handleJournalShare, bindPendingJournalShares, purgeUserJournalShares } from './journalShare.js';
 import { handleMcp } from './mcp.js';
 import { couponLimitedResponse, couponLookupAllowed, couponRedeemAllowed } from './couponThrottle.js';
@@ -4341,6 +4342,10 @@ async function handleRequest(request, env) {
       verifyFirebaseToken,
       getAdminToken: () => getFirebaseAdminToken(env),
       rateLimit: (key, sec) => bumpWindow(env, key, sec),
+      liveBalance: (uid, exchange) => linkedExchangeBalance(uid, exchange, {
+        resolveCreds: (id, venue) => resolveExchangeCreds(env, id, venue),
+        rateLimit: (key, sec) => bumpWindow(env, key, sec),
+      }),
       projectId: FIREBASE_PROJECT_ID,
       cors,
     });
@@ -4353,6 +4358,10 @@ async function handleRequest(request, env) {
       verifyFirebaseToken,
       getAdminToken: () => getFirebaseAdminToken(env),
       rateLimit: (key, sec) => bumpWindow(env, key, sec),
+      liveBalance: (uid, exchange) => linkedExchangeBalance(uid, exchange, {
+        resolveCreds: (id, venue) => resolveExchangeCreds(env, id, venue),
+        rateLimit: (key, sec) => bumpWindow(env, key, sec),
+      }),
       projectId: FIREBASE_PROJECT_ID,
       cors,
       allowOrigin: isAllowedOrigin,
@@ -6259,103 +6268,16 @@ async function handleRequest(request, env) {
       }
       const _creds = await resolveExchangeCreds(env, uid, exchange);
       if (!_creds) return new Response(JSON.stringify({ ok: false, error: 'reconnect_required' }), { status: 409, headers: { ...cors, 'Content-Type': 'application/json' } });
-      const { apiKey, apiSecret, passphrase } = _creds;
-      const enc = new TextEncoder();
-      const hmacHex = async (secret, msg) => {
-        const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-        const sig = await crypto.subtle.sign('HMAC', key, enc.encode(msg));
-        return Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, '0')).join('');
-      };
-      const hmacB64 = async (secret, msg) => {
-        const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-        const sig = await crypto.subtle.sign('HMAC', key, enc.encode(msg));
-        return btoa(String.fromCharCode(...new Uint8Array(sig)));
-      };
-
-      let balance = 0;
-      // Only Bybit reports equity separately for now.
-      let equity = null;
-
-      if (exchange === 'bybit') {
-        const recvWindow = '5000';
-        const wallet = async (accountType) => {
-          const ts = Date.now().toString();
-          const qs = `accountType=${accountType}`;
-          const sig = await hmacHex(apiSecret, ts + apiKey + recvWindow + qs);
-          const res = await fetch(`https://api.bybit.com/v5/account/wallet-balance?${qs}`, {
-            headers: { 'X-BAPI-API-KEY': apiKey, 'X-BAPI-TIMESTAMP': ts, 'X-BAPI-SIGN': sig, 'X-BAPI-RECV-WINDOW': recvWindow },
-          });
-          return res.json();
-        };
-        // Unified account first. A Classic account has its futures money in
-        // CONTRACT, and UNIFIED returns nothing (or 0) for it — the card then
-        // showed $0.00 for a funded account. So fall back to CONTRACT unless
-        // the key itself is the problem.
-        // `balance` is the wallet balance (no unrealized P&L), the number
-        // Bybit shows as Wallet Balance. `equity` adds the open positions.
-        const uni = await wallet('UNIFIED');
-        const uniAuth = uni.retCode !== 0 && classifyExchangeAuthError('bybit', uni.retCode, uni.retMsg);
-        if (uniAuth) throw new Error(`Bybit ${uni.retCode}: ${uni.retMsg || 'error'}`);
-        const uniWallet = uni.retCode === 0 ? bybitWalletSummary(uni.result?.list) : null;
-        let picked = uniWallet && (uniWallet.balance || uniWallet.equity) ? uniWallet : null;
-        if (!picked) {
-          const classic = await wallet('CONTRACT').catch(() => null);
-          const classicWallet = classic?.retCode === 0 ? bybitWalletSummary(classic.result?.list) : null;
-          picked = classicWallet || uniWallet;
-          if (!picked) throw new Error(`Bybit ${uni.retCode}: ${uni.retMsg || 'no wallet data'}`);
+      let wallet;
+      try {
+        wallet = await readExchangeBalance(exchange, _creds);
+      } catch (err) {
+        if (err instanceof UnsupportedExchangeError) {
+          return new Response(JSON.stringify({ ok: false, error: 'Exchange not supported' }), { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } });
         }
-        balance = picked.balance;
-        equity = picked.equity;
+        throw err;
       }
-
-      else if (exchange === 'mexc') {
-        const ts = String(Date.now());
-        const sig = await hmacHex(apiSecret, apiKey + ts);
-        const res = await fetch('https://contract.mexc.com/api/v1/private/account/assets', {
-          headers: { ApiKey: apiKey, 'Request-Time': ts, Signature: sig, 'Content-Type': 'application/json' },
-        });
-        const data = await res.json();
-        if (!(data.success === true || data.code === 0)) throw new Error(`MEXC ${data.code}: ${data.message || data.msg || 'error'}`);
-        const rawList = Array.isArray(data.data) ? data.data : (data.data?.list || []);
-        // Sum equity across stablecoin assets (USDT/USDC) as USD-equivalent
-        for (const a of rawList) {
-          const cur = (a.currency || a.coin || '').toUpperCase();
-          if (cur === 'USDT' || cur === 'USDC') {
-            balance += parseFloat(a.equity || a.available || 0) || 0;
-          }
-        }
-      }
-
-      else if (exchange === 'okx') {
-        const ts = new Date().toISOString();
-        const p = '/api/v5/account/balance';
-        const sign = await hmacB64(apiSecret, ts + 'GET' + p);
-        const res = await fetch(`https://www.okx.com${p}`, {
-          headers: { 'OK-ACCESS-KEY': apiKey, 'OK-ACCESS-SIGN': sign, 'OK-ACCESS-TIMESTAMP': ts, 'OK-ACCESS-PASSPHRASE': passphrase || '', 'Content-Type': 'application/json' },
-        });
-        const data = await res.json();
-        if (data.code !== '0') throw new Error(`OKX ${data.code}: ${data.msg || 'error'}`);
-        balance = parseFloat(data.data?.[0]?.totalEq) || 0;
-      }
-
-      else if (exchange === 'bitget') {
-        const ts = String(Date.now());
-        const p = '/api/v2/mix/account/accounts?productType=USDT-FUTURES';
-        const sign = await hmacB64(apiSecret, ts + 'GET' + p);
-        const res = await fetch(`https://api.bitget.com${p}`, {
-          headers: { 'ACCESS-KEY': apiKey, 'ACCESS-SIGN': sign, 'ACCESS-TIMESTAMP': ts, 'ACCESS-PASSPHRASE': passphrase || '', 'Content-Type': 'application/json' },
-        });
-        const data = await res.json();
-        if (data.code !== '00000') throw new Error(`Bitget ${data.code}: ${data.msg || 'error'}`);
-        const list = Array.isArray(data.data) ? data.data : [];
-        for (const a of list) {
-          balance += parseFloat(a.usdtEquity || a.equity || 0) || 0;
-        }
-      }
-
-      else {
-        return new Response(JSON.stringify({ ok: false, error: 'Exchange not supported' }), { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } });
-      }
+      const { balance, equity } = wallet;
 
       return new Response(JSON.stringify({ ok: true, balance, ...(equity != null ? { equity } : {}), currency: 'USD' }), { headers: { ...cors, 'Content-Type': 'application/json' } });
     } catch (err) {
