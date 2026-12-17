@@ -543,11 +543,45 @@ export async function journalStats(url, ctx) {
     return json(cors, 200, { journalId, ...stats, truncated: loaded.truncated });
   }
 
-  const loaded = await loadLiveTrades(ctx, journalId);
+  const [loaded, wallet] = await Promise.all([
+    loadLiveTrades(ctx, journalId),
+    readLiveWallet(ctx, journal.data.exchange),
+  ]);
   const stats = computeApiStats(loaded.trades, Number(journal.data.initialBalance) || 0, {
     period, from: from || null, to: to || null, now, groupBy: grouped.value,
+    liveBalance: wallet.balance,
   });
-  return json(cors, 200, { journalId, type: 'live', isBacktest: false, ...stats, truncated: loaded.truncated });
+  return json(cors, 200, {
+    journalId, type: 'live', isBacktest: false, ...stats, ...wallet.fields, truncated: loaded.truncated,
+  });
+}
+
+// Wallet of the exchange a live journal is linked to. `balanceSource` is
+// `exchange` when the wallet was read and `journal` otherwise (no exchange,
+// no stored key, or a failed read). `liveBalanceError` is set only when a
+// stored key exists and the read failed or was rate limited.
+async function readLiveWallet(ctx, exchange) {
+  const fallback = (error) => ({
+    balance: null,
+    fields: { balanceSource: 'journal', liveBalance: null, liveEquity: null, ...(error ? { liveBalanceError: error } : {}) },
+  });
+  if (typeof ctx.liveBalance !== 'function' || typeof exchange !== 'string' || !exchange.trim()) return fallback(null);
+  let read;
+  try {
+    read = await ctx.liveBalance(ctx.auth.uid, exchange);
+  } catch (err) {
+    console.error('api live balance failed', err?.message || err);
+    return fallback('exchange_error');
+  }
+  if (!read) return fallback(null);
+  if (read.error) return fallback(String(read.error));
+  const balance = Number(read.balance);
+  if (!Number.isFinite(balance)) return fallback('exchange_error');
+  const equity = read.equity == null ? null : Number(read.equity);
+  return {
+    balance,
+    fields: { balanceSource: 'exchange', liveBalance: balance, liveEquity: Number.isFinite(equity) ? equity : null },
+  };
 }
 
 async function loadLiveTrades(ctx, journalId) {

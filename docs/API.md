@@ -399,6 +399,18 @@ Pass `journalId` or `journal` (name or id) of a live journal or a backtest journ
 
 A live journal is unchanged apart from two added fields, `type: "live"` and `isBacktest: false`. A backtest journal reads `users/{uid}/backtests` for that `backtestJournalId` and scores `result` and `rResult` the way the backtest screen does. Dollar fields are `null` (a backtest trade does not store P&L or a balance). `counts.closed` equals `counts.total` because a backtest row has no open or partial status. `winRate` excludes breakevens. `avgR` is the mean of `rResult` (a missing value counts as 0) and is `null` when the window has no trades. `totalR`, `bestR`, and `worstR` are that same R. `profitFactor` is the screen's R profit factor (sum of positive `rResult` divided by the absolute sum of negative `rResult`), not a dollar profit factor. `maxDrawdownR` is the peak-to-trough of cumulative `rResult` in date order. `maxDrawdown` and `maxDrawdownAmount` stay `null`. The per-strategy, session, pair, and timeframe tables on the backtest screen are not in this object.
 
+### Live wallet
+
+A live journal whose `exchange` is a connected exchange (`bybit`, `mexc`, `okx`, or `bitget`, with a key stored from the app) also reads the wallet, the same read the journal screen makes. The response then has:
+
+- `balanceSource: "exchange"`
+- `liveBalance` — the wallet now. On Bybit this is the wallet balance without unrealized P&L.
+- `liveEquity` — the wallet plus open positions (Bybit only, otherwise `null`).
+
+The balances are calibrated like the journal screen: the account opened at `liveBalance` minus closed P&L, so `currentBalance` for `period=all` equals the wallet, and `startBalance` for a shorter period is the wallet minus the P&L closed since. `initialBalance` stays the saved opening balance, and `returnPercent` uses it (the wallet only when no opening balance was saved).
+
+Otherwise `balanceSource` is `"journal"`, `liveBalance` and `liveEquity` are `null`, and the balances are the saved opening balance plus P&L. That covers a manual broker, an exchange with no stored key, and a failed read. When a stored key exists and the read failed, `liveBalanceError` says why: `rate_limited` (the same 30 reads a minute as the app), `key_expired`, `key_invalid`, `ip_blocked`, `no_permission`, or `exchange_error`. A wallet read never fails the request. A backtest journal does not read a wallet and has none of these fields.
+
 ```bash
 curl -s "https://trade-os.tradeos.workers.dev/api/v1/stats?journalId=JOURNAL_ID&period=month" \
   -H "Authorization: Bearer $API_KEY"
@@ -427,6 +439,9 @@ curl -s "https://trade-os.tradeos.workers.dev/api/v1/stats?journalId=BACKTEST_JO
   "avgR": 0.42,
   "maxDrawdown": 4.2,
   "maxDrawdownAmount": 48,
+  "balanceSource": "journal",
+  "liveBalance": null,
+  "liveEquity": null,
   "truncated": false
 }
 ```
