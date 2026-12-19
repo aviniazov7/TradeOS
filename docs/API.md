@@ -409,6 +409,8 @@ A live journal whose `exchange` is a connected exchange (`bybit`, `mexc`, `okx`,
 
 The balances are calibrated like the journal screen: the account opened at `liveBalance` minus closed P&L, so `currentBalance` for `period=all` equals the wallet, and `startBalance` for a shorter period is the wallet minus the P&L closed since. `initialBalance` stays the saved opening balance, and `returnPercent` uses it (the wallet only when no opening balance was saved).
 
+The Worker runs in the Cloudflare location nearest the caller, and some exchanges block some countries (Bybit refuses calls from the US). When the read fails for a reason other than the key, the Worker asks a Durable Object placed with the Middle East location hint (`ExchangeRelayDO`, binding `EXCHANGE_RELAY`) to read the same wallet. The hint is a preference, so a caller far from an allowed region can still get `exchange_error`. The app's own balance call (`POST /exchange/balance`) uses the same fallback.
+
 Otherwise `balanceSource` is `"journal"`, `liveBalance` and `liveEquity` are `null`, and the balances are the saved opening balance plus P&L. That covers a manual broker, an exchange with no stored key, and a failed read. When a stored key exists and the read failed, `liveBalanceError` says why: `rate_limited` (the same 30 reads a minute as the app), `key_expired`, `key_invalid`, `ip_blocked`, `no_permission`, or `exchange_error`. A wallet read never fails the request. A backtest journal does not read a wallet and has none of these fields.
 
 ```bash

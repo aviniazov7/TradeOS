@@ -4,7 +4,7 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ## Unreleased
 
-None.
+- #831 A wallet read that fails where the Worker runs (Bybit blocks calls from the US, so an agent calling from there got `liveBalanceError: "exchange_error"`) is retried from a Durable Object placed in the Middle East. The API, MCP, and the app's balance call all use it. A key problem is not retried.
 
 ## 2.5.0 production update 8 - 2026-12-19
 

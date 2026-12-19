@@ -113,6 +113,53 @@ export async function readExchangeBalance(exchange, creds, { fetchFn = fetch } =
   return { balance, equity };
 }
 
+// Where the relay object is placed. Bybit is based in Dubai, and the app's
+// own calls from Israel already work, so the Middle East is the region tried.
+// Cloudflare treats the hint as a preference, not a guarantee.
+export const RELAY_LOCATION_HINT = 'me';
+
+// Stub for the user's relay object, or null when the binding is missing
+// (the cron worker and tests have none). One object per uid, so no single
+// object carries every user's calls.
+export function exchangeRelayStub(namespace, uid) {
+  if (!namespace?.idFromName || !namespace?.get) return null;
+  try {
+    return namespace.get(namespace.idFromName(`relay:${uid}`), { locationHint: RELAY_LOCATION_HINT });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Read the wallet here first, and through the relay object when that fails
+ * for a reason other than the key (a country block shows up as an exchange
+ * error, not a key error). A key problem is returned as is: the relay would
+ * only repeat it. When the relay also fails, the first error is thrown.
+ */
+export async function readExchangeBalanceWithRelay(exchange, creds, { relay = null, fetchFn = fetch } = {}) {
+  try {
+    return await readExchangeBalance(exchange, creds, { fetchFn });
+  } catch (err) {
+    if (!relay || err instanceof UnsupportedExchangeError) throw err;
+    if (classifyExchangeAuthError(exchange, null, err?.message)) throw err;
+    let relayed = null;
+    try {
+      relayed = await relay.balance(exchange, creds);
+    } catch {
+      relayed = null;
+    }
+    if (relayed?.ok) {
+      const balance = Number(relayed.balance);
+      const equity = relayed.equity == null ? null : Number(relayed.equity);
+      if (Number.isFinite(balance)) return { balance, equity: Number.isFinite(equity) ? equity : null };
+    }
+    if (relayed && !relayed.ok && classifyExchangeAuthError(exchange, null, relayed.message)) {
+      throw new Error(relayed.message);
+    }
+    throw err;
+  }
+}
+
 // Same per-user limit as POST /exchange/balance, on the same counter.
 export const EXCHANGE_READS_PER_MINUTE = 30;
 
@@ -123,7 +170,7 @@ export const EXCHANGE_READS_PER_MINUTE = 30;
  * stored key, and `{ error }` when the read was rate limited or failed
  * (`rate_limited`, a key problem such as `key_expired`, or `exchange_error`).
  */
-export async function linkedExchangeBalance(uid, rawExchange, { resolveCreds, rateLimit, fetchFn = fetch }) {
+export async function linkedExchangeBalance(uid, rawExchange, { resolveCreds, rateLimit, relay = null, fetchFn = fetch }) {
   const exchange = String(rawExchange || '').trim().toLowerCase();
   if (!LIVE_BALANCE_EXCHANGES.has(exchange)) return null;
   const creds = await resolveCreds(uid, exchange);
@@ -131,7 +178,7 @@ export async function linkedExchangeBalance(uid, rawExchange, { resolveCreds, ra
   const gate = await rateLimit(`rl:exch:${uid}`, 60);
   if (gate.count > EXCHANGE_READS_PER_MINUTE) return { error: 'rate_limited' };
   try {
-    return await readExchangeBalance(exchange, creds, { fetchFn });
+    return await readExchangeBalanceWithRelay(exchange, creds, { relay, fetchFn });
   } catch (err) {
     return { error: classifyExchangeAuthError(exchange, null, err?.message) || 'exchange_error' };
   }
