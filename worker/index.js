@@ -62,7 +62,7 @@ import { resolveCryptoQuotes } from './cryptoQuotes.js';
 import { safeNotificationPath } from './pushNavigate.js';
 import { parseAltcoinSeasonIndex, fetchAltSeasonSeries, computeAltSeasonIndex } from './altcoinSeason.js';
 import { handlePublicApi } from './publicApi.js';
-import { linkedExchangeBalance, readExchangeBalance, UnsupportedExchangeError } from './exchangeBalance.js';
+import { exchangeRelayStub, linkedExchangeBalance, readExchangeBalanceWithRelay, UnsupportedExchangeError } from './exchangeBalance.js';
 import { handleJournalShare, bindPendingJournalShares, purgeUserJournalShares } from './journalShare.js';
 import { handleMcp } from './mcp.js';
 import { couponLimitedResponse, couponLookupAllowed, couponRedeemAllowed } from './couponThrottle.js';
@@ -4345,6 +4345,7 @@ async function handleRequest(request, env) {
       liveBalance: (uid, exchange) => linkedExchangeBalance(uid, exchange, {
         resolveCreds: (id, venue) => resolveExchangeCreds(env, id, venue),
         rateLimit: (key, sec) => bumpWindow(env, key, sec),
+        relay: exchangeRelayStub(env.EXCHANGE_RELAY, uid),
       }),
       projectId: FIREBASE_PROJECT_ID,
       cors,
@@ -4361,6 +4362,7 @@ async function handleRequest(request, env) {
       liveBalance: (uid, exchange) => linkedExchangeBalance(uid, exchange, {
         resolveCreds: (id, venue) => resolveExchangeCreds(env, id, venue),
         rateLimit: (key, sec) => bumpWindow(env, key, sec),
+        relay: exchangeRelayStub(env.EXCHANGE_RELAY, uid),
       }),
       projectId: FIREBASE_PROJECT_ID,
       cors,
@@ -6270,7 +6272,7 @@ async function handleRequest(request, env) {
       if (!_creds) return new Response(JSON.stringify({ ok: false, error: 'reconnect_required' }), { status: 409, headers: { ...cors, 'Content-Type': 'application/json' } });
       let wallet;
       try {
-        wallet = await readExchangeBalance(exchange, _creds);
+        wallet = await readExchangeBalanceWithRelay(exchange, _creds, { relay: exchangeRelayStub(env.EXCHANGE_RELAY, uid) });
       } catch (err) {
         if (err instanceof UnsupportedExchangeError) {
           return new Response(JSON.stringify({ ok: false, error: 'Exchange not supported' }), { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -7111,6 +7113,7 @@ async function handleRequest(request, env) {
 }
 
 export { AiQuotaDO } from './aiQuotaDo.js';
+export { ExchangeRelayDO } from './exchangeRelayDo.js';
 
 export default {
   fetch: safeHandleRequest,
