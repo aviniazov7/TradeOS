@@ -1,4 +1,4 @@
-import { calculateMaxStreaks, initialRiskUsd, safePnl, signedTradeR, winRateOf } from './calculations';
+import { calculateMaxStreaks, initialRiskUsd, isClosedTrade, safePnl, signedTradeR, winRateOf } from './calculations';
 import { computeDashboardStats, sliceTradesForStats, windowBounds } from './dashboardStats';
 import { jerusalemMinutes } from './journalRiskRules.js';
 import { getSessionFromDate, SESSION_UNKNOWN } from './sessions.js';
@@ -118,12 +118,22 @@ export function groupTradeStats(trades, groupBy, mode) {
  * avgR is the journal header "R ממוצע": mean signed net R of closed trades
  * that had a defined risk. Null when none of them did.
  */
-export function computeApiStats(trades, initialBalance = 0, { period = 'all', from = null, to = null, now = new Date(), groupBy = '' } = {}) {
+// `liveBalance` is the wallet read from a connected exchange (null when the
+// journal has none). It calibrates the balances the way the journal screen
+// does: the account opened at wallet minus closed P&L, so `currentBalance`
+// for period=all equals the wallet. `returnPercent` still uses the saved
+// opening balance, and the wallet only when that was never set.
+export function computeApiStats(trades, initialBalance = 0, { period = 'all', from = null, to = null, now = new Date(), groupBy = '', liveBalance = null } = {}) {
   const options = { from, to, now };
   const opening = Number(initialBalance) || 0;
-  const dash = computeDashboardStats(trades, opening, period, options);
+  const live = typeof liveBalance === 'number' && Number.isFinite(liveBalance) ? liveBalance : null;
+  const closedPnl = live == null ? 0 : (Array.isArray(trades) ? trades : [])
+    .filter(isClosedTrade)
+    .reduce((sum, t) => sum + safePnl(t), 0);
+  const base = live == null ? opening : Math.max(0, live - closedPnl);
+  const dash = computeDashboardStats(trades, base, period, { ...options, openingBalance: opening, fallbackBalance: live });
   const { closed, prePeriodPnl } = sliceTradesForStats(trades, period, options);
-  const startBalance = opening + prePeriodPnl;
+  const startBalance = base + prePeriodPnl;
   const breakeven = closed.filter((t) => t.result === 'breakeven').length;
   const riskAmount = closed.reduce((sum, t) => sum + initialRiskUsd(t), 0);
   const rs = closed.map((t) => signedTradeR(t)).filter((r) => r != null);

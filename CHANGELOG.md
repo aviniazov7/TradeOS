@@ -6,6 +6,19 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 None.
 
+## 2.5.0 production update 8 - 2026-12-19
+
+`APP_VERSION` stays `2.5.0`, and this update has no tag. Includes #827 to #829. No Firestore rules or secret changes. The Worker change (#828) reads the exchange wallet for the public API and MCP with the exchange keys already stored, on the same per-user limit as the app.
+
+### Added
+
+- #828 `GET /api/v1/stats` and the MCP `get_stats` tool read the wallet of a journal linked to a connected exchange (Bybit, MEXC, OKX, Bitget). `currentBalance` for the whole history then equals the wallet, as on the journal screen, and new fields `balanceSource`, `liveBalance`, `liveEquity`, and `liveBalanceError` say where the number came from. A journal with no connected exchange is unchanged.
+
+### Changed
+
+- #827 The RELEASES row for the seventh 2.5.0 production update links its merge.
+- #829 This changelog entry and its RELEASES row.
+
 ## 2.5.0 production update 7 - 2026-12-16
 
 `APP_VERSION` stays `2.5.0`, and this update has no tag. Includes #821 to #825. No Firestore rules or secret changes. The Worker changes: the coupon routes count attempts (#822, #823). The old `workers/` folder (#824) was never deployed by CI. If a Worker named `tradeos-google-auth` still exists in Cloudflare, the owner deletes it there.
