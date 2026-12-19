@@ -23,13 +23,18 @@
   // Workers Free plan — KV-backed Durable Objects are paid-only. One object
   // per uid via getByName. The migration tag runs on the next `wrangler deploy`
   // of this worker; do not edit the tag once it has been applied.
+  // EXCHANGE_RELAY reads an exchange wallet from an object placed in the
+  // Middle East, for callers that land where the exchange blocks the country
+  // (worker/exchangeRelayDo.js). It stores nothing.
   "durable_objects": {
     "bindings": [
-      { "name": "AI_QUOTA", "class_name": "AiQuotaDO" }
+      { "name": "AI_QUOTA", "class_name": "AiQuotaDO" },
+      { "name": "EXCHANGE_RELAY", "class_name": "ExchangeRelayDO" }
     ]
   },
   "migrations": [
-    { "tag": "v1-ai-quota", "new_sqlite_classes": ["AiQuotaDO"] }
+    { "tag": "v1-ai-quota", "new_sqlite_classes": ["AiQuotaDO"] },
+    { "tag": "v2-exchange-relay", "new_sqlite_classes": ["ExchangeRelayDO"] }
   ],
   "vars": {
     // Gemini routing for Premium chat. Kept OFF because the free Gemini tier
@@ -66,11 +71,13 @@
       ],
       "durable_objects": {
         "bindings": [
-          { "name": "AI_QUOTA", "class_name": "AiQuotaDO" }
+          { "name": "AI_QUOTA", "class_name": "AiQuotaDO" },
+          { "name": "EXCHANGE_RELAY", "class_name": "ExchangeRelayDO" }
         ]
       },
       "migrations": [
-        { "tag": "v1-ai-quota", "new_sqlite_classes": ["AiQuotaDO"] }
+        { "tag": "v1-ai-quota", "new_sqlite_classes": ["AiQuotaDO"] },
+        { "tag": "v2-exchange-relay", "new_sqlite_classes": ["ExchangeRelayDO"] }
       ],
       "vars": {
         "GEMINI_ENABLED": "false"

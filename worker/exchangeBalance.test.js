@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   EXCHANGE_READS_PER_MINUTE,
+  exchangeRelayStub,
   linkedExchangeBalance,
   readExchangeBalance,
+  readExchangeBalanceWithRelay,
+  RELAY_LOCATION_HINT,
   UnsupportedExchangeError,
 } from './exchangeBalance.js';
 
@@ -96,5 +99,71 @@ describe('linkedExchangeBalance', () => {
 
     const down = deps({ fetchFn: vi.fn(async () => { throw new Error('network down'); }) });
     expect(await linkedExchangeBalance('user1', 'bybit', down)).toEqual({ error: 'exchange_error' });
+  });
+});
+
+describe('readExchangeBalanceWithRelay', () => {
+  const geoBlocked = () => vi.fn(async () => ({
+    ok: false, status: 403, json: async () => { throw new SyntaxError('Unexpected token <'); },
+  }));
+
+  it('reads here and does not touch the relay when that works', async () => {
+    const relay = { balance: vi.fn() };
+    const fetchFn = vi.fn(async () => reply(bybitWallet(1419.96, 1430.5)));
+    expect(await readExchangeBalanceWithRelay('bybit', CREDS, { relay, fetchFn })).toEqual({ balance: 1419.96, equity: 1430.5 });
+    expect(relay.balance).not.toHaveBeenCalled();
+  });
+
+  it('asks the relay when the exchange blocks this location', async () => {
+    const relay = { balance: vi.fn(async () => ({ ok: true, balance: 1419.96, equity: 1430.5 })) };
+    const wallet = await readExchangeBalanceWithRelay('bybit', CREDS, { relay, fetchFn: geoBlocked() });
+    expect(wallet).toEqual({ balance: 1419.96, equity: 1430.5 });
+    expect(relay.balance).toHaveBeenCalledWith('bybit', CREDS);
+  });
+
+  it('does not send a key problem to the relay', async () => {
+    const relay = { balance: vi.fn() };
+    const fetchFn = vi.fn(async () => reply({ retCode: 33004, retMsg: 'api key expired' }));
+    await expect(readExchangeBalanceWithRelay('bybit', CREDS, { relay, fetchFn })).rejects.toThrow('Bybit 33004');
+    expect(relay.balance).not.toHaveBeenCalled();
+  });
+
+  it('keeps the first error when the relay fails or is missing', async () => {
+    const down = { balance: vi.fn(async () => { throw new Error('relay unavailable'); }) };
+    await expect(readExchangeBalanceWithRelay('bybit', CREDS, { relay: down, fetchFn: geoBlocked() })).rejects.toThrow('Unexpected token');
+    const failed = { balance: vi.fn(async () => ({ ok: false, message: 'blocked there too' })) };
+    await expect(readExchangeBalanceWithRelay('bybit', CREDS, { relay: failed, fetchFn: geoBlocked() })).rejects.toThrow('Unexpected token');
+    await expect(readExchangeBalanceWithRelay('bybit', CREDS, { fetchFn: geoBlocked() })).rejects.toThrow('Unexpected token');
+  });
+
+  it('reports a key problem that only the relay could see', async () => {
+    const relay = { balance: vi.fn(async () => ({ ok: false, message: 'Bybit 33004: api key expired' })) };
+    await expect(readExchangeBalanceWithRelay('bybit', CREDS, { relay, fetchFn: geoBlocked() })).rejects.toThrow('Bybit 33004');
+  });
+
+  it('lets linkedExchangeBalance return the relayed wallet', async () => {
+    const relay = { balance: vi.fn(async () => ({ ok: true, balance: 1419.96, equity: null })) };
+    const wallet = await linkedExchangeBalance('user1', 'bybit', {
+      resolveCreds: vi.fn(async () => CREDS),
+      rateLimit: vi.fn(async () => ({ count: 1 })),
+      relay,
+      fetchFn: geoBlocked(),
+    });
+    expect(wallet).toEqual({ balance: 1419.96, equity: null });
+  });
+});
+
+describe('exchangeRelayStub', () => {
+  it('places one object per uid with the Middle East hint', () => {
+    const ns = { idFromName: vi.fn((name) => `id:${name}`), get: vi.fn(() => ({ balance: vi.fn() })) };
+    expect(exchangeRelayStub(ns, 'user1')).toBeTruthy();
+    expect(ns.idFromName).toHaveBeenCalledWith('relay:user1');
+    expect(ns.get).toHaveBeenCalledWith('id:relay:user1', { locationHint: RELAY_LOCATION_HINT });
+    expect(RELAY_LOCATION_HINT).toBe('me');
+  });
+
+  it('returns null without a binding', () => {
+    expect(exchangeRelayStub(undefined, 'user1')).toBeNull();
+    expect(exchangeRelayStub({}, 'user1')).toBeNull();
   });
 });

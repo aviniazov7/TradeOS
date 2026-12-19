@@ -6,6 +6,18 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 None.
 
+## 2.5.0 production update 9 - 2026-12-20
+
+`APP_VERSION` stays `2.5.0`, and this update has no tag. Includes #831 and #832. No Firestore rules or secret changes. `wrangler.jsonc` adds the Durable Object binding `EXCHANGE_RELAY` and the migration `v2-exchange-relay`, which runs on the deploy of `trade-os`. The alerts cron worker is unchanged.
+
+### Fixed
+
+- #831 A wallet read that fails where the Worker runs (Bybit blocks calls from the US, so an agent calling from there got `liveBalanceError: "exchange_error"`) is retried from a Durable Object placed in the Middle East. The API, MCP, and the app's balance call all use it. A key problem is not retried.
+
+### Changed
+
+- #832 This changelog entry and its RELEASES row. The RELEASES row for the eighth 2.5.0 production update now links its merge.
+
 ## 2.5.0 production update 8 - 2026-12-19
 
 `APP_VERSION` stays `2.5.0`, and this update has no tag. Includes #827 to #829. No Firestore rules or secret changes. The Worker change (#828) reads the exchange wallet for the public API and MCP with the exchange keys already stored, on the same per-user limit as the app.
