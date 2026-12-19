@@ -6,7 +6,7 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 None.
 
-## 2.5.0 production update 8 - 2026-12-17
+## 2.5.0 production update 8 - 2026-12-19
 
 `APP_VERSION` stays `2.5.0`, and this update has no tag. Includes #827 to #829. No Firestore rules or secret changes. The Worker change (#828) reads the exchange wallet for the public API and MCP with the exchange keys already stored, on the same per-user limit as the app.
 
