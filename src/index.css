@@ -762,6 +762,12 @@ input[type="number"] {
   white-space: nowrap;
 }
 
+/* The backtest replay in full screen: the app's own bars step aside. Dialogs,
+   menus and the accessibility button stay above it. */
+html[data-replay-full] [data-app-chrome] {
+  display: none;
+}
+
 /* Trade ticket: the shared pickers (pair/stock search, strategy, timeframe,
    select) keep their own py-2.5 trigger, ~42px. Inside .tt-pick their trigger
    — the direct child of the picker's root, never its .absolute menu — takes

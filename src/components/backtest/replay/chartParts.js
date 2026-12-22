@@ -1,0 +1,239 @@
+// What the replay adds to KLineChart: Hebrew words, dd/mm dates, indicators
+// with TradingView's numbers, and the lines of a trade.
+
+import { registerIndicator, registerLocale, registerOverlay } from 'klinecharts';
+import { spreadLabels } from '../../../utils/chartScale';
+import { atr, bollinger, ema, higherEma, macd, rsi, sma, stochastic, vwap } from '../../../utils/replayIndicators';
+import { tradingDate } from '../../../utils/replayMarket';
+import { registerDrawings } from './chartDrawings';
+import { FONT, NARROW, priceText } from './chartTheme';
+
+const two = (n) => String(n).padStart(2, '0');
+
+/** dd/mm/yyyy on the axes. A daily candle is named by its trading day. */
+export function chartDate(timestamp, template, tf, kind) {
+  const daily = tf === '1D' || tf === '1W';
+  const d = daily ? tradingDate(timestamp, kind) : new Date(timestamp);
+  const [day, month, year] = daily
+    ? [d.getUTCDate(), d.getUTCMonth() + 1, d.getUTCFullYear()]
+    : [d.getDate(), d.getMonth() + 1, d.getFullYear()];
+  switch (template) {
+    case 'YYYY': return String(year);
+    case 'YYYY-MM': return `${two(month)}/${year}`;
+    case 'MM-DD': return `${two(day)}/${two(month)}`;
+    case 'HH:mm': return `${two(d.getHours())}:${two(d.getMinutes())}`;
+    case 'YYYY-MM-DD': return `${two(day)}/${two(month)}/${year}`;
+    default: return `${two(day)}/${two(month)}/${year} ${two(d.getHours())}:${two(d.getMinutes())}`;
+  }
+}
+
+const toCandle = (k) => ({ t: k.timestamp, o: k.open, h: k.high, l: k.low, c: k.close, v: k.volume });
+const closes = (list) => list.map((k) => k.close);
+const line = (key, title = '') => ({ key, title, type: 'line' });
+
+// A dashed line at each level of an oscillator, behind its own lines.
+const bands = (levels) => ({ ctx, bounding, yAxis }) => {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(142, 142, 147, 0.45)';
+  ctx.setLineDash([4, 4]);
+  for (const level of levels) {
+    const y = Math.round(yAxis.convertToPixel(level)) + 0.5;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(bounding.width, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+  return false;
+};
+
+// A line above or below what the pane shows: its name and price at the edge,
+// with an arrow, so it does not look as if it was never added.
+const offScreen = ({ ctx, chart, indicator, bounding, yAxis }) => {
+  const last = Math.min(Math.floor(chart.getVisibleRange().realTo), indicator.result.length) - 1;
+  const value = indicator.result[last]?.value;
+  if (!Number.isFinite(value)) return false;
+  const y = yAxis.convertToPixel(value);
+  if (y >= 0 && y <= bounding.height) return false;
+  const above = y < 0;
+  const name = `${indicator.shortName.trim()} ${indicator.calcParams[0] ?? ''}`.trim();
+  ctx.save();
+  ctx.font = `500 10px ${FONT}`;
+  ctx.fillStyle = indicator.styles?.lines?.[0]?.color || '#8e8e93';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = above ? 'top' : 'bottom';
+  // On a narrow chart the numbers row reaches the edge, so it goes below it.
+  const top = bounding.width < NARROW ? 42 : 4;
+  ctx.fillText(`${above ? '▲' : '▼'} ${name}  ${priceText(value, chart.getSymbol()?.pricePrecision)}`, bounding.width - 6, above ? top : bounding.height - 4);
+  ctx.restore();
+  return false;
+};
+
+const barColor = (up) => ({ data, defaultStyles }) => {
+  const bars = defaultStyles.bars[0];
+  return { color: up(data) ? bars.upColor : bars.downColor };
+};
+
+const TEMPLATES = [
+  {
+    name: 'replay_ema', shortName: 'EMA', series: 'price', figures: [line('value')], draw: offScreen,
+    calc: (list, { calcParams: [n] }) => ema(closes(list), n).map((value) => ({ value })),
+  },
+  {
+    name: 'replay_sma', shortName: 'SMA', series: 'price', figures: [line('value')], draw: offScreen,
+    calc: (list, { calcParams: [n] }) => sma(closes(list), n).map((value) => ({ value })),
+  },
+  {
+    // extendData: { tf, kind, higher() } where higher() gives that timeframe's candles.
+    name: 'replay_hema', shortName: 'EMA', series: 'price', figures: [line('value')], draw: offScreen,
+    calc: (list, { calcParams: [n], extendData }) => (extendData
+      ? higherEma(list.map(toCandle), extendData.higher(), extendData.tf, n, extendData.kind).map((value) => ({ value }))
+      : list.map(() => ({ value: null }))),
+  },
+  {
+    name: 'replay_boll', shortName: 'BB', series: 'price', figures: [line('upper'), line('middle'), line('lower')],
+    calc: (list, { calcParams: [n, width] }) => bollinger(closes(list), n, width),
+  },
+  {
+    name: 'replay_vwap', shortName: 'VWAP', series: 'price', figures: [line('value')], draw: offScreen,
+    calc: (list, { extendData }) => vwap(list.map(toCandle), extendData?.kind).map((value) => ({ value })),
+  },
+  {
+    name: 'replay_vol', shortName: 'נפח', series: 'volume', shouldFormatBigNumber: true, precision: 0, minValue: 0,
+    figures: [{ key: 'volume', title: '', type: 'bar', baseValue: 0, styles: barColor(({ current }) => current?.up) }],
+    calc: (list) => list.map((k) => ({ volume: k.volume ?? 0, up: k.close >= k.open })),
+  },
+  {
+    name: 'replay_rsi', shortName: 'RSI', precision: 1, minValue: 0, maxValue: 100, figures: [line('value')], draw: bands([30, 70]),
+    calc: (list, { calcParams: [n] }) => rsi(closes(list), n).map((value) => ({ value })),
+  },
+  {
+    name: 'replay_macd', shortName: 'MACD', precision: 2,
+    figures: [
+      { key: 'histogram', title: '', type: 'bar', baseValue: 0, styles: barColor(({ current }) => (current?.histogram ?? 0) >= 0) },
+      line('macd'), line('signal'),
+    ],
+    calc: (list, { calcParams: [fast, slow, signal] }) => macd(closes(list), fast, slow, signal),
+  },
+  {
+    name: 'replay_stoch', shortName: 'Stoch', precision: 1, minValue: 0, maxValue: 100, figures: [line('k'), line('d')], draw: bands([20, 80]),
+    calc: (list, { calcParams: [n, k, d] }) => stochastic(list.map(toCandle), n, k, d),
+  },
+  {
+    name: 'replay_atr', shortName: 'ATR', series: 'price', figures: [line('value')],
+    calc: (list, { calcParams: [n] }) => atr(list.map(toCandle), n).map((value) => ({ value })),
+  },
+];
+
+const tag = (color, size = 11) => ({
+  style: 'fill', color: '#ffffff', size, family: FONT, weight: 600, backgroundColor: color,
+  borderColor: color, borderSize: 0, borderRadius: 4, paddingLeft: 6, paddingRight: 6, paddingTop: 3, paddingBottom: 3,
+});
+
+// Where the label of one trade line goes, next to those of the others.
+function labelY(chart, overlay, yAxis) {
+  const lines = chart.getOverlays({ groupId: overlay.groupId }).filter((o) => o.name === overlay.name);
+  const ys = spreadLabels(lines.map((o) => yAxis.convertToPixel(o.points[0].value)));
+  return ys[lines.findIndex((o) => o.id === overlay.id)];
+}
+
+const across = (y, width, from = 0) => ({ coordinates: [{ x: from, y }, { x: width, y }] });
+
+const OVERLAYS = [
+  // One price of a trade: entry, stop or target. `grab` is the reach of the
+  // pointer around a line that can be dragged.
+  {
+    name: 'replayLine',
+    totalStep: 2,
+    createPointFigures: ({ chart, overlay, coordinates, bounding, yAxis }) => {
+      const { color, text, dashed, grab } = overlay.extendData;
+      const { y } = coordinates[0];
+      return [
+        { type: 'line', ignoreEvent: true, attrs: across(y, bounding.width), styles: { color, size: 1, style: dashed ? 'dashed' : 'solid', dashedValue: [5, 4] } },
+        ...(grab ? [{ type: 'rect', attrs: { x: 0, y: y - grab, width: bounding.width, height: grab * 2 }, styles: { style: 'fill', color: 'rgba(0,0,0,0)', borderSize: 0 } }] : []),
+        { type: 'text', ignoreEvent: !grab, attrs: { x: bounding.width - 6, y: labelY(chart, overlay, yAxis) ?? y, text, align: 'right', baseline: 'middle' }, styles: tag(color) },
+      ];
+    },
+    createYAxisFigures: ({ chart, overlay, coordinates, yAxis }) => {
+      const price = overlay.points[0]?.value;
+      if (!Number.isFinite(price)) return [];
+      return [{
+        type: 'text',
+        ignoreEvent: true,
+        attrs: { x: 0, y: labelY(chart, overlay, yAxis) ?? coordinates[0].y, text: priceText(price, chart.getSymbol()?.pricePrecision), align: 'left', baseline: 'middle' },
+        styles: { ...tag(overlay.extendData.color), borderRadius: 2, paddingLeft: 4, paddingRight: 4 },
+      }];
+    },
+  },
+  // Risk and reward areas from the entry on. points: [entry], extendData: { stop, target, up, down }
+  {
+    name: 'replayBox',
+    totalStep: 2,
+    createPointFigures: ({ overlay, coordinates, bounding, yAxis }) => {
+      const { stop, target, up, down } = overlay.extendData;
+      const { x, y } = coordinates[0];
+      const area = (price, color) => {
+        const other = yAxis.convertToPixel(price);
+        return { type: 'rect', ignoreEvent: true, attrs: { x, y: Math.min(y, other), width: Math.max(0, bounding.width - x), height: Math.abs(other - y) }, styles: { style: 'fill', color, borderSize: 0 } };
+      };
+      return [
+        ...(Number.isFinite(stop) ? [area(stop, down)] : []),
+        ...(Number.isFinite(target) ? [area(target, up)] : []),
+      ];
+    },
+  },
+  // Yesterday's high, today's range: thin, named, never in the way of the pointer.
+  {
+    name: 'replayLevel',
+    totalStep: 2,
+    createPointFigures: ({ chart, overlay, coordinates, bounding }) => {
+      const { color, text } = overlay.extendData;
+      const from = Math.max(0, coordinates[0].x);
+      const { y } = coordinates[0];
+      const level = { type: 'line', ignoreEvent: true, attrs: across(y, bounding.width, from), styles: { color, size: 1, style: 'dashed', dashedValue: [2, 3] } };
+      // The candle's numbers, and a row for each indicator, are written in the
+      // top left corner: no name over them.
+      const rows = 1 + chart.getIndicators({ paneId: 'candle_pane' }).length;
+      if (y < 13 + rows * 19 && from < 300) return [level];
+      const under = y < 14;
+      return [
+        level,
+        { type: 'text', ignoreEvent: true, attrs: { x: from + 4, y: under ? y + 2 : y - 2, text, align: 'left', baseline: under ? 'top' : 'bottom' }, styles: { ...tag('rgba(0,0,0,0)', 10), color, weight: 500, paddingLeft: 0, paddingBottom: 1 } },
+      ];
+    },
+  },
+  // A finished trade: arrow in, dot out, and its result.
+  {
+    name: 'replayTrade',
+    totalStep: 3,
+    createPointFigures: ({ overlay, coordinates }) => {
+      const { color, text, long } = overlay.extendData;
+      const [a, b] = coordinates;
+      const s = long ? 1 : -1;
+      const tip = a.y + 3 * s;
+      return [
+        { type: 'line', ignoreEvent: true, attrs: { coordinates: [a, b] }, styles: { color, size: 1, style: 'dashed', dashedValue: [3, 3] } },
+        { type: 'polygon', ignoreEvent: true, attrs: { coordinates: [{ x: a.x, y: tip }, { x: a.x - 5, y: tip + 8 * s }, { x: a.x + 5, y: tip + 8 * s }] }, styles: { style: 'fill', color } },
+        { type: 'circle', ignoreEvent: true, attrs: { x: b.x, y: b.y, r: 3 }, styles: { style: 'fill', color } },
+        { type: 'text', ignoreEvent: true, attrs: { x: b.x + 7, y: b.y, text, align: 'left', baseline: 'middle' }, styles: tag(color, 10) },
+      ];
+    },
+  },
+];
+
+let registered = false;
+
+/** Safe to call for every chart: it registers once. */
+export function registerReplayParts() {
+  if (registered) return;
+  registered = true;
+  registerLocale('he', {
+    time: '', open: 'O ', high: 'H ', low: 'L ', close: 'C ', volume: 'V ', change: '', turnover: '',
+    second: 'שנייה', minute: 'דקות', hour: 'שעות', day: 'יום', week: 'שבוע', month: 'חודש', year: 'שנה',
+  });
+  TEMPLATES.forEach(registerIndicator);
+  registerDrawings();
+  for (const overlay of OVERLAYS) {
+    registerOverlay({ needDefaultPointFigure: false, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false, ...overlay });
+  }
+}

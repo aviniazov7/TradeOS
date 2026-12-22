@@ -864,6 +864,18 @@ describe('public API v1', () => {
     expect(db.docs.has('users/user2/backtests/secret')).toBe(true);
   });
 
+  it('returns the prices of a simulator trade, without its saved chart', async () => {
+    const db = memoryDb();
+    db.put('users/user1/backtestJournals/bj1', encodeFields({ name: 'Replay' }));
+    db.put('users/user1/backtests/r-1', encodeFields({
+      backtestJournalId: 'bj1', source: 'replay', pair: 'BTCUSDT', direction: 'long', date: '2026-06-02T13:00:00.000Z', rResult: 2,
+      entryPrice: 60000, stopLoss: 59400, exits: [{ price: 61200, percent: 100, reason: 'target', r: 2 }], chart: '1,5m,1,28000000,1,1,60000',
+    }));
+    const { trades } = await (await call('/api/v1/trades?journalId=bj1', { db })).json();
+    expect(trades[0]).toMatchObject({ source: 'replay', entryPrice: 60000, stopLoss: 59400, exits: [{ price: 61200, percent: 100, reason: 'target', r: 2 }] });
+    expect(trades[0]).not.toHaveProperty('chart');
+  });
+
   it('computes backtest stats for the owner and keeps live writes on a shared name', async () => {
     const db = memoryDb();
     db.put('users/user1/journals/j1', encodeFields({ name: 'Alpha', exchange: 'MEXC', initialBalance: 1000 }));

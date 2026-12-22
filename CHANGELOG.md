@@ -4,8 +4,13 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ## Unreleased
 
+### Added
+
+- #840 Simulator ("סימולטור"), a third tab in the backtest page, for Premium. The user trades a chart of the past candle by candle instead of copying trades from another site. It has one to four charts on one clock with borders that can be dragged, indicators, colors, drawing tools, yesterday's and today's high and low, and a jump to a set hour of the next day. Entry, stop and exits work like the journal's trade form and can also be dragged on the chart. A closed trade is saved to the backtest journal by itself, with its prices, R, highest R, how far it went against, exits, session and a small chart. The place, the open trade and the look of the charts are saved in the account. Four AI questions read the chart, check a plan before the entry, and review a trade or the whole run. The AI gets percents and R only, never a date or a price. The Premium page, the checkout and the profile list it. New dependency: KLineChart (Apache-2.0), loaded only in this tab.
+
 ### Fixed
 
+- #840 The CSV export of a backtest keeps a note with a comma or several lines in one cell. It used to spill into extra columns and rows, and the simulator's AI reviews are saved as such notes.
 - #835 Live crypto prices no longer go missing when a page asks for many coins at once. With Bybit blocked, `/cx/quotes` called Yahoo once per coin, passed Cloudflare's 50-subrequest limit at about 48 coins, and answered 502 with no prices. It now asks Yahoo for up to 20 coins per call.
 - #836 The 24h change of crypto prices that come from Yahoo now covers 24 hours. It was measured from the last midnight UTC, against a close Yahoo rounds to 6 decimals, so a coin under a cent could be several points off (SHIB read +4% when it was up 1%). It is now measured from the 15-minute candle that ended 24 hours before the quote.
 - #837 Staging no longer shares its edge cache with production. Every Worker on the account used the same `caches.default`, so production could serve prices, candles and a news brief that staging had saved, and shared its locks and rate counters. The staging Worker now keeps its entries in its own cache. Production and the alerts cron are unchanged.

@@ -1,0 +1,86 @@
+import { useState } from 'react';
+import { clockText, readClock } from '../../../utils/clockTime';
+
+// Small inputs shared by the replay's panels.
+
+export const fieldBox = 'w-full h-9 bg-bg-tertiary border border-border-primary rounded-lg px-2.5 text-sm text-text-primary outline-none focus:border-accent-primary transition-colors';
+export const panelTitle = 'text-xs font-semibold text-text-secondary';
+
+/** Text that is only handed over on Enter or when the user leaves the field. */
+function CommitField({ value, onCommit, parse, label, className = '', ...input }) {
+  const [draft, setDraft] = useState(null);
+  const commit = () => {
+    if (draft === null) return;
+    const next = parse(draft);
+    if (next !== null && next !== value) onCommit(next);
+    setDraft(null);
+  };
+  return (
+    <input
+      type="text"
+      dir="ltr"
+      aria-label={label}
+      value={draft ?? value}
+      onChange={(e) => setDraft(e.target.value)}
+      onFocus={(e) => e.target.select()}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') { commit(); e.currentTarget.blur(); }
+        if (e.key === 'Escape') { setDraft(null); e.stopPropagation(); }
+      }}
+      className={`${fieldBox} num-mono text-center ${className}`}
+      {...input}
+    />
+  );
+}
+
+/** A number. `empty` is what a cleared field means; without it, it goes back. */
+export function NumberField({ min = 0, max = Infinity, empty, value, ...rest }) {
+  const parse = (text) => {
+    if (!text.trim() && empty !== undefined) return empty;
+    const n = Number(text.replace(/,/g, '').trim());
+    return text.trim() && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : null;
+  };
+  return <CommitField {...rest} value={value ?? ''} parse={parse} inputMode="decimal" />;
+}
+
+/** An hour of the day, kept as minutes after midnight. */
+export function ClockField({ value, onCommit, ...rest }) {
+  return <CommitField {...rest} value={clockText(value)} parse={readClock} onCommit={onCommit} inputMode="numeric" maxLength={5} />;
+}
+
+export function Toggle({ checked, onChange, children }) {
+  return (
+    <label className="flex items-center justify-between gap-3 min-h-9 cursor-pointer text-sm text-text-primary">
+      <span className="min-w-0">{children}</span>
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="w-4 h-4 shrink-0 accent-accent-primary cursor-pointer" />
+    </label>
+  );
+}
+
+/** One choice out of a few, as buttons in a row. */
+export function Segments({ value, options, onChange, label, className = '' }) {
+  return (
+    <div role="group" aria-label={label} className={`flex gap-1 p-1 rounded-lg bg-bg-tertiary border border-border-primary ${className}`}>
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          aria-pressed={o.value === value}
+          onClick={() => onChange(o.value)}
+          className={`flex-1 min-w-0 h-7 px-2 rounded-md text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${o.value === value ? 'bg-accent-primary/15 text-accent-primary' : 'text-text-muted hover:text-text-primary'}`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function ColorField({ value, onChange, label }) {
+  return (
+    <label className="relative w-8 h-8 shrink-0 rounded-lg border border-border-primary overflow-hidden cursor-pointer" title={label} style={{ background: value }}>
+      <input type="color" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+    </label>
+  );
+}

@@ -3,6 +3,7 @@ import { act } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRoot } from 'react-dom/client';
 import BacktestTradeModal from './BacktestTradeModal';
+import { packCandles } from '../../utils/replaySnapshot';
 
 // The shared Modal animates and portals. Render its children and record the width class.
 const seen = vi.hoisted(() => ({ maxWidth: null }));
@@ -71,6 +72,29 @@ describe('BacktestTradeModal layout', () => {
     expect(view.el.querySelector('[data-testid="backtest-detail-layout"]')).toBeNull();
     expect(view.el.querySelector('[data-testid="backtest-charts"]')).toBeNull();
     expect(view.el.textContent).toContain('Wyckoff');
+  });
+
+  it('shows what the simulator saved: prices, exits and the chart of the trade', () => {
+    const START = Date.parse('2026-11-11T12:00:00Z');
+    const candles = Array.from({ length: 30 }, (_, i) => ({ t: START + i * 300000, o: 100 + i, h: 102 + i, l: 99 + i, c: 101 + i }));
+    render({
+      ...BASE, source: 'replay', entryPrice: 110, stopLoss: 105, takeProfit: 125, exitPrice: 119, exitReason: 'target', maeR: 0.4, potentialR: 5.2, feed: 'Bybit', orderType: 'stop',
+      date: new Date(START + 10 * 300000).toISOString(), exitDate: new Date(START + 25 * 300000).toISOString(),
+      exits: [{ price: 116, percent: 60, reason: 'manual', r: 1.2, date: new Date(START + 16 * 300000).toISOString() }, { price: 125, percent: 40, reason: 'target', r: 3, date: new Date(START + 25 * 300000).toISOString() }],
+      chart: packCandles({ tf: '5m', decimals: 1, candles }),
+    });
+    const cells = view.el.querySelector('[data-testid="backtest-replay-cells"]').textContent;
+    for (const text of ['כניסה110', 'סטופ105', 'יעד125', 'יציאה119', 'איך נסגרהיעד', '-0.4R', '+5.2R']) expect(cells).toContain(text);
+    const exits = view.el.querySelector('[aria-label="יציאות"]').textContent;
+    expect(exits).toContain('60%סגירה ידנית116+1.2R');
+    expect(view.el.querySelector('[data-testid="trade-chart"] svg').querySelectorAll('g rect').length).toBeGreaterThanOrEqual(30);
+    expect(seen.maxWidth).toBe('max-w-lg lg:max-w-6xl');
+  });
+
+  it('shows none of that for a trade written by hand', () => {
+    render(BASE);
+    expect(view.el.querySelector('[data-testid="backtest-replay-cells"]')).toBeNull();
+    expect(view.el.querySelector('[data-testid="trade-chart"]')).toBeNull();
   });
 
   it('keeps edit and delete', () => {

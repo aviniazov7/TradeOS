@@ -9,16 +9,13 @@ async function authHeader() {
   return { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
 }
 
-// Ask the worker to produce a structured AI report on a stats summary.
-// depth: 'short' (free) | 'deep' (premium).
-// mode: 'journal' (default) | 'backtest' (swaps the worker's system prompt).
-export async function generateCoachReport(stats, depth = 'short', mode = 'journal') {
+async function askAi(path, body, failed) {
   let res;
   try {
-    res = await fetch(`${WORKER_BASE}/ai-coach`, {
+    res = await fetch(`${WORKER_BASE}${path}`, {
       method: 'POST',
       headers: await authHeader(),
-      body: JSON.stringify({ stats, depth, mode }),
+      body: JSON.stringify(body),
       // A report can take a while, but never forever: past this, say so.
       signal: AbortSignal.timeout(75000),
     });
@@ -28,9 +25,27 @@ export async function generateCoachReport(stats, depth = 'short', mode = 'journa
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.ok) {
-    const err = new Error(data.error || 'הניתוח נכשל');
+    const err = new Error(data.error || failed);
     if (data.quotaExceeded) err.quotaExceeded = true;
     throw err;
   }
   return data.text || '';
+}
+
+// Ask the worker to produce a structured AI report on a stats summary.
+// depth: 'short' (free) | 'deep' (premium).
+// mode: 'journal' (default) | 'backtest' (swaps the worker's system prompt).
+export async function generateCoachReport(stats, depth = 'short', mode = 'journal') {
+  return askAi('/ai-coach', { stats, depth, mode }, 'הניתוח נכשל');
+}
+
+/**
+ * The simulator's coach (Premium). It has its own path: a worker from before
+ * the simulator would answer /ai-coach with a journal report.
+ * @param facts from coachFacts(), with `focus`: market | setup | trade | run
+ */
+export async function askSimulatorCoach(facts) {
+  const text = await askAi('/ai-simulator', { stats: facts }, 'ה-AI של הסימולטור לא זמין כרגע. נסה שוב מאוחר יותר.');
+  if (!text.trim()) throw new Error('ה-AI לא החזיר תשובה. נסה שוב.');
+  return text;
 }
