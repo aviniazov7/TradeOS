@@ -4,6 +4,12 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ## Unreleased
 
+### Fixed
+
+- #835 Live crypto prices no longer go missing when a page asks for many coins at once. With Bybit blocked, `/cx/quotes` called Yahoo once per coin, passed Cloudflare's 50-subrequest limit at about 48 coins, and answered 502 with no prices. It now asks Yahoo for up to 20 coins per call.
+
+### Changed
+
 - #834 The RELEASES row for the ninth 2.5.0 production update links its merge.
 
 ## 2.5.0 production update 9 - 2026-12-20
