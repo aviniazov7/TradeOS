@@ -8,6 +8,8 @@
 // subrequest budget. SEC requires automated clients to declare a contact in
 // the User-Agent: the owner sets SEC_CONTACT_EMAIL on the Worker.
 
+import { edgeCache } from './edgeCache.js';
+
 export const FILINGS_PER_REFRESH = 35;
 export const KEEP_DAYS = 7;
 export const MAX_TRADES = 400;
@@ -163,7 +165,7 @@ function json(body, status, cors, extra = {}) {
   return new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json', ...extra } });
 }
 
-export async function handleInsiderLatest(env, cors, { fetchImpl = fetch, cache = caches.default, now = Date.now() } = {}) {
+export async function handleInsiderLatest(env, cors, { fetchImpl = fetch, cache = edgeCache, now = Date.now() } = {}) {
   const ua = secUserAgent(env);
   if (!ua) return json({ error: 'sec_contact_missing' }, 503, cors);
 

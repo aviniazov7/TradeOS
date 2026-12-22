@@ -104,7 +104,7 @@ describe('GET /stk/quotes', () => {
       throw new Error(`unexpected ${u}`);
     });
     vi.stubGlobal('fetch', fetchMock);
-    const res = await worker.fetch(new Request('https://trade-os-staging.tradeos.workers.dev/stk/quotes?symbols=%5EGSPC,%5ETNX'), {});
+    const res = await worker.fetch(new Request('https://trade-os.tradeos.workers.dev/stk/quotes?symbols=%5EGSPC,%5ETNX'), {});
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body['^GSPC']).toMatchObject({ price: 101, prevClose: 100 });

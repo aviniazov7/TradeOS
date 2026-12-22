@@ -59,6 +59,7 @@ import { exchangeConnectBody } from '../src/utils/exchangeConnectErrors.js';
 import { NEWS_FEEDS, NEWS_MARKETS, DIGEST_MARKETS, normalizeNewsMarket, parseRssItems, handleNewsFeed, collectNewsFeed, pickDigestHeadlines, storyAssets } from './newsFeed.js';
 import { digestFromArticles } from './newsDigestFallback.js';
 import { resolveCryptoQuotes } from './cryptoQuotes.js';
+import { edgeCache, setEdgeCacheHost } from './edgeCache.js';
 import { safeNotificationPath } from './pushNavigate.js';
 import { parseAltcoinSeasonIndex, fetchAltSeasonSeries, computeAltSeasonIndex } from './altcoinSeason.js';
 import { handlePublicApi } from './publicApi.js';
@@ -1202,7 +1203,7 @@ async function fetchCloudflareQuotas(env) {
   if (!env.CF_API_TOKEN || !env.CF_ACCOUNT_ID) return { configured: false };
 
   const cacheKey = new Request('https://internal.tradeos/cf-quotas');
-  const cache = caches.default;
+  const cache = edgeCache;
   const cached = await cache.match(cacheKey);
   if (cached) { try { return await cached.json(); } catch { /* fall through */ } }
 
@@ -1485,7 +1486,7 @@ const edgeCounterUrl = (key) => `https://internal.tradeos/edge-counter/${encodeU
 async function edgeCounterShared(key, windowSec, now) {
   try {
     if (typeof caches === 'undefined') return null;
-    const hit = await caches.default.match(edgeCounterUrl(key));
+    const hit = await edgeCache.match(edgeCounterUrl(key));
     if (!hit) return null;
     const v = await hit.json();
     return v && typeof v.s === 'number' && typeof v.c === 'number' && now - v.s < windowSec * 1000 ? v : null;
@@ -1507,7 +1508,7 @@ async function edgeCounterBump(key, windowSec) {
       // Expire with the window itself (its START, not this hit), so a steady
       // trickle of requests can't keep an old window alive forever.
       const ttl = Math.max(1, Math.ceil((w.s + windowSec * 1000 - now) / 1000));
-      await caches.default.put(edgeCounterUrl(key), new Response(JSON.stringify(w), {
+      await edgeCache.put(edgeCounterUrl(key), new Response(JSON.stringify(w), {
         headers: { 'Content-Type': 'application/json', 'Cache-Control': `max-age=${ttl}` },
       }));
     }
@@ -1834,14 +1835,14 @@ async function fetchEconomicCalendar() {
   // Cache API replaces the KV-backed cache (saves ~24 KV writes/day). Cron
   // always runs from one DC, so the per-colo cache is stable across ticks.
   const calCacheKey = new Request('https://internal.tradeos/kv-cache/calendar');
-  const calCached = await caches.default.match(calCacheKey).catch(() => null);
+  const calCached = await edgeCache.match(calCacheKey).catch(() => null);
   if (calCached) return calCached.json().catch(() => []);
   try {
     const events = await readCalendarUpstream();
     const filtered = events
       .filter((e) => e.impact === 'High' && e.country === 'USD')
       .map((e) => ({ title: e.title, date: e.date, forecast: e.forecast || '', previous: e.previous || '' }));
-    caches.default.put(calCacheKey, new Response(JSON.stringify(filtered), {
+    edgeCache.put(calCacheKey, new Response(JSON.stringify(filtered), {
       headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' },
     })).catch(() => {});
     return filtered;
@@ -3467,9 +3468,9 @@ async function buildNewsDigest(env, market) {
   // which is harmless. Cache API (per-colo) saves ~96 KV writes + 96 KV
   // deletes per day vs. the old KV-based lock.
   const lockCacheKey = new Request(`https://internal.tradeos/kv-cache/news-digest-lock/${market}`);
-  if (await caches.default.match(lockCacheKey).catch(() => null)) return null;
+  if (await edgeCache.match(lockCacheKey).catch(() => null)) return null;
   // Fire-and-forget; a failed put means no lock and a harmless duplicate build.
-  caches.default.put(lockCacheKey, new Response('1', {
+  edgeCache.put(lockCacheKey, new Response('1', {
     headers: { 'Cache-Control': 'public, max-age=120' },
   })).catch(() => {});
 
@@ -3555,7 +3556,7 @@ async function buildNewsDigest(env, market) {
   } finally {
     // Release the Cache API lock so on-demand requests can build immediately
     // after the cron finishes, rather than waiting for the 120 s TTL to lapse.
-    caches.default.delete(lockCacheKey).catch(() => {});
+    edgeCache.delete(lockCacheKey).catch(() => {});
   }
 }
 
@@ -3642,7 +3643,7 @@ async function loadTrustedTranslationSources(env) {
         `https://cache.tradeos.internal/news/feed-stale?market=${market}&v=1`,
       ]) {
         try {
-          const hit = await caches.default.match(new Request(key));
+          const hit = await edgeCache.match(new Request(key));
           if (!hit) continue;
           const data = await hit.json();
           if (Array.isArray(data?.items)) feedItems.push(...data.items);
@@ -3861,18 +3862,18 @@ async function handleContact(request, env, cors) {
     // Cache API replaces KV here: the limit is per-user-session (same DC as
     // the request) and approximate correctness is fine. Saves ~5 KV writes/day.
     const rlCacheKey = new Request(`https://internal.tradeos/kv-cache/ratelimit-contact/${uid}`);
-    const rlCached = await caches.default.match(rlCacheKey).catch(() => null);
+    const rlCached = await edgeCache.match(rlCacheKey).catch(() => null);
     const rlData = rlCached ? await rlCached.json().catch(() => null) : null;
     const now = Date.now();
     if (rlData && now - rlData.start < 3600000) {
       if (rlData.count >= 3) {
         return new Response(JSON.stringify({ error: 'נשלחו יותר מדי הודעות. נסה שוב בעוד שעה.' }), { status: 429, headers: jsonHeaders });
       }
-      caches.default.put(rlCacheKey, new Response(JSON.stringify({ start: rlData.start, count: rlData.count + 1 }), {
+      edgeCache.put(rlCacheKey, new Response(JSON.stringify({ start: rlData.start, count: rlData.count + 1 }), {
         headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3700' },
       })).catch(() => {});
     } else {
-      caches.default.put(rlCacheKey, new Response(JSON.stringify({ start: now, count: 1 }), {
+      edgeCache.put(rlCacheKey, new Response(JSON.stringify({ start: now, count: 1 }), {
         headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3700' },
       })).catch(() => {});
     }
@@ -4067,12 +4068,12 @@ async function scanCandidateMoves(env, mentioned = []) {
   // DC, so the per-colo cache is consistent across ticks). Saves one KV
   // write per cron tick (~144/day) while keeping the delta logic intact.
   const pricesCacheKey = new Request('https://internal.tradeos/kv-cache/news-impact-prices');
-  const pricesCached = await caches.default.match(pricesCacheKey).catch(() => null);
+  const pricesCached = await edgeCache.match(pricesCacheKey).catch(() => null);
   const prev = pricesCached ? await pricesCached.json().catch(() => ({})) : {};
   const snapshot = {};
   for (const t of liquid) snapshot[t.symbol] = Number(t.lastPrice);
   // 15-min TTL: covers the 10-min cron interval plus a safety buffer.
-  caches.default.put(pricesCacheKey, new Response(JSON.stringify(snapshot), {
+  edgeCache.put(pricesCacheKey, new Response(JSON.stringify(snapshot), {
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=900' },
   })).catch(() => {}); // fire-and-forget; a failed write falls back to empty prev next tick
 
@@ -4308,12 +4309,13 @@ async function safeHandleRequest(request, env, ctx) {
 async function handleRequest(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
+  setEdgeCacheHost(url.hostname);
 
   // Before the app CORS allow-list. Chrome's Reporting API sends OPTIONS and
   // only POSTs the report if that preflight allows this origin (or *) and
   // Content-Type. The log line is `CSP report` — search that in Workers Logs.
   if (path === '/csp-report') {
-    const cache = typeof caches !== 'undefined' ? caches.default : null;
+    const cache = typeof caches !== 'undefined' ? edgeCache : null;
     return handleCspReport(request, { cache });
   }
 
@@ -4411,7 +4413,7 @@ async function handleRequest(request, env) {
   // Economic calendar proxy. Forex Factory is fetched here (no browser CORS).
   // Errors are not cached; a saved week is returned when the source misses.
   if (request.method === 'GET' && path === '/calendar') {
-    const cache = typeof caches !== 'undefined' && caches?.default ? caches.default : null;
+    const cache = typeof caches !== 'undefined' ? edgeCache : null;
     const result = await resolveCalendarFeed({ cache });
     return calendarHttpResponse(result, cors);
   }
@@ -4424,7 +4426,7 @@ async function handleRequest(request, env) {
     // Edge cache first, like /news/digest below. Public non-credentialed data,
     // so a repeat hit costs ZERO KV reads — without this every visitor paid one.
     const cacheKey = new Request('https://cache.tradeos/news-impact', { method: 'GET' });
-    const cache = caches.default;
+    const cache = edgeCache;
     const hit = await cache.match(cacheKey);
     if (hit) {
       const body = await hit.text();
@@ -4453,7 +4455,7 @@ async function handleRequest(request, env) {
   // failed and the list stayed on the error state). Edge-cached; a failed
   // refresh serves the last good copy.
   if (request.method === 'GET' && path === '/news/feed') {
-    const cache = typeof caches !== 'undefined' ? caches.default : undefined;
+    const cache = typeof caches !== 'undefined' ? edgeCache : undefined;
     return handleNewsFeed(request.url, cors, { cache });
   }
 
@@ -4466,7 +4468,7 @@ async function handleRequest(request, env) {
     // hits from Cloudflare's cache with ZERO KV reads (a scripted loop would
     // otherwise cost 1 KV read each). ACAO '*' avoids caching a per-origin
     // header. Keyed by market via a normalized cache-key URL.
-    const cache = caches.default;
+    const cache = edgeCache;
     // script=he busts edge entries stored before foreign-script headlines were stripped.
     const cacheKey = new Request(`https://cache.tradeos.internal/news/digest?market=${market}&script=he`);
     const hit = await cache.match(cacheKey);
@@ -4531,7 +4533,7 @@ async function handleRequest(request, env) {
   // the write quota). A 429/503 opens a backoff and serves the last good
   // copy; see coingeckoProxy.js. Subpaths stay whitelisted.
   if (request.method === 'GET' && path.startsWith('/cg/')) {
-    return handleCoinGecko(request.url, cors, { cache: caches.default });
+    return handleCoinGecko(request.url, cors, { cache: edgeCache });
   }
 
   // Binance proxy (avoids browser CORS/geo issues). Edge-cached, not KV —
@@ -4549,7 +4551,7 @@ async function handleRequest(request, env) {
     // (same /api/v3 surface — ticker, klines, depth) and isn't geo-blocked, so
     // we try the main host first and fall back to the vision mirror.
     const BNB_HOSTS = ['https://api.binance.com', 'https://data-api.binance.vision'];
-    const cache = caches.default;
+    const cache = edgeCache;
     // Cache API keys are URLs — no 512-byte KV key limit, so long symbol
     // lists no longer need hashing.
     const cacheKey = new Request(`https://cache.tradeos.internal/bnb/${subPath}${url.search}`);
@@ -4614,7 +4616,7 @@ async function handleRequest(request, env) {
 
     // Edge cache (free/unlimited), NOT KV — /cx polled at ~its TTL was writing
     // ~2,880 KV puts/day per open tab, a primary cause of the KV quota breach.
-    const cache = caches.default;
+    const cache = edgeCache;
     const ckey = wanted.join(',');
     const freshKey = new Request(`https://cache.tradeos.internal/cx/${ckey}`);
     const staleKeyReq = new Request(`https://cache.tradeos.internal/cx-stale/${ckey}`);
@@ -4650,7 +4652,7 @@ async function handleRequest(request, env) {
     if (!wanted.length) return new Response(JSON.stringify({ error: 'no valid symbols' }), { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } });
 
     // Edge cache, NOT KV — same quota fix as /cx.
-    const cache = caches.default;
+    const cache = edgeCache;
     const ckey = wanted.join(',');
     const freshKey = new Request(`https://cache.tradeos.internal/fut/${ckey}`);
     const staleKeyReq = new Request(`https://cache.tradeos.internal/fut-stale/${ckey}`);
@@ -4703,7 +4705,7 @@ async function handleRequest(request, env) {
   if (request.method === 'GET' && path === '/stk/quotes') {
     const wanted = parseStockSymbols(url.searchParams.get('symbols'));
     if (!wanted.length) return new Response(JSON.stringify({ error: 'no valid symbols' }), { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } });
-    const cache = caches.default;
+    const cache = edgeCache;
     const ckey = wanted.slice().sort().join(',');
     const freshKey = new Request(`https://cache.tradeos.internal/stk/${ckey}`);
     const staleKeyReq = new Request(`https://cache.tradeos.internal/stk-stale/${ckey}`);
@@ -4748,7 +4750,7 @@ async function handleRequest(request, env) {
   if (request.method === 'GET' && path === '/stk/search') {
     const q = (url.searchParams.get('q') || '').trim().slice(0, 40);
     if (!q) return new Response('[]', { headers: { ...cors, 'Content-Type': 'application/json' } });
-    const cache = caches.default;
+    const cache = edgeCache;
     const key = new Request(`https://cache.tradeos.internal/stk-search/${encodeURIComponent(q.toLowerCase())}`);
     try {
       const hit = await cache.match(key);
@@ -5985,7 +5987,7 @@ async function handleRequest(request, env) {
 
     // Cache API: admin-only endpoint, same DC per session; saves ~5-10 KV writes/day.
     const fbUsageCacheKey = new Request('https://internal.tradeos/kv-cache/fbusage');
-    const fbUsageCached = await caches.default.match(fbUsageCacheKey).catch(() => null);
+    const fbUsageCached = await edgeCache.match(fbUsageCacheKey).catch(() => null);
     if (fbUsageCached) {
       const body = await fbUsageCached.text();
       return new Response(body, { headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -6028,7 +6030,7 @@ async function handleRequest(request, env) {
     } catch { /* admin token / aggregation failed — return null counts, never break the panel */ }
 
     const body = JSON.stringify({ ok: true, at: Date.now(), counts });
-    caches.default.put(fbUsageCacheKey, new Response(body, {
+    edgeCache.put(fbUsageCacheKey, new Response(body, {
       headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300' },
     })).catch(() => {});
     return new Response(body, { headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -7122,7 +7124,7 @@ export default {
 
 // GET /market/altcoin-season → { value, source, coins? }. Edge-cached for an
 // hour on success; a miss answers 502 and is not cached.
-export async function handleAltcoinSeason(cors, { fetchImpl = fetch, cache = caches.default } = {}) {
+export async function handleAltcoinSeason(cors, { fetchImpl = fetch, cache = edgeCache } = {}) {
   const cacheKey = new Request('https://cache.tradeos.internal/altcoin-season-v2');
   const hit = await cache.match(cacheKey);
   if (hit) {

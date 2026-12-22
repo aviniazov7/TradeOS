@@ -52,6 +52,7 @@ The script reads `env.staging` and exits unless the Worker name is `trade-os-sta
 
 - **KV** `ALERTS_KV` on `env.staging` is namespace `ac57c9487d5044eda008e06100a05758`. Production stays on `5c66041d98aa4229a52afeb2f5b1f652`. The same staging id is set in `wrangler.jsonc` and in `worker/wrangler.toml` `[[env.staging.kv_namespaces]]`. Exchange keys, coupons, push subscriptions, and other KV state are not shared.
 - **`CREDS_ENCRYPTION_KEY`** on `trade-os-staging` is a staging-only value, already set on that Worker. Deploy does not copy the production key. Data encrypted with the production key cannot be decrypted in staging, and the production KV rows are not in this namespace. Reconnect each exchange on the dev channel so the connection is written into staging KV with the staging key.
+- **Edge cache.** `trade-os-staging` keeps its Cache API entries in a cache of its own (`worker/edgeCache.js`). `caches.default` is one store for every Worker on the account's `workers.dev` subdomain, so production used to serve prices and news briefs that staging had saved. Worker code uses `edgeCache`, never `caches.default`, and lint enforces it. Production and the alerts cron share `caches.default` on purpose.
 
 ## Manual steps
 

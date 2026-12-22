@@ -172,7 +172,7 @@ describe('GET /insider/latest', () => {
   it('is routed and answers 503 until the contact is configured', async () => {
     vi.stubGlobal('caches', { default: memoryCache() });
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('no network'); }));
-    const res = await worker.fetch(new Request('https://trade-os-staging.tradeos.workers.dev/insider/latest'), {});
+    const res = await worker.fetch(new Request('https://trade-os.tradeos.workers.dev/insider/latest'), {});
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ error: 'sec_contact_missing' });
   });

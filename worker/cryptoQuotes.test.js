@@ -162,7 +162,7 @@ describe('crypto quotes', () => {
       if (String(url).includes('BTC-USD')) return new Response(JSON.stringify(yahoo(74100, 73000)), { status: 200 });
       throw new Error(`unexpected ${url}`);
     }));
-    const res = await worker.fetch(new Request('https://trade-os-staging.tradeos.workers.dev/cx/quotes?symbols=BTC'), {});
+    const res = await worker.fetch(new Request('https://trade-os.tradeos.workers.dev/cx/quotes?symbols=BTC'), {});
     expect(res.status).toBe(200);
     expect(res.headers.get('X-Quote-Source')).toBe('yahoo');
     const body = await res.json();
@@ -189,7 +189,7 @@ describe('crypto quotes', () => {
       if (String(url).includes('/TON-USD?')) return new Response(JSON.stringify(yahoo(0.0014, 0.0014)), { status: 200 });
       throw new Error(`unexpected ${url}`);
     }));
-    const res = await worker.fetch(new Request('https://trade-os-staging.tradeos.workers.dev/cx/quotes?symbols=TON'), {});
+    const res = await worker.fetch(new Request('https://trade-os.tradeos.workers.dev/cx/quotes?symbols=TON'), {});
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(Object.keys(body)).toEqual(['TON']);
@@ -228,7 +228,7 @@ describe('crypto quotes', () => {
     }
 
     const quotesRoute = (symbols) => worker.fetch(
-      new Request(`https://trade-os-staging.tradeos.workers.dev/cx/quotes?symbols=${symbols.join(',')}`), {},
+      new Request(`https://trade-os.tradeos.workers.dev/cx/quotes?symbols=${symbols.join(',')}`), {},
     );
 
     it('prices 60 coins in one request without passing the subrequest limit', async () => {

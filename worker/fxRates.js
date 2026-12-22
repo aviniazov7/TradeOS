@@ -8,10 +8,12 @@
 // daily closes — used only for a calendar year BOI couldn't serve, and every
 // day that came from Yahoo is listed in `fallback` so the UI can say so.
 //
-// Rates are fetched and cached PER CALENDAR YEAR in caches.default (never KV —
+// Rates are fetched and cached PER CALENDAR YEAR in edgeCache (never KV —
 // quota): a closed year never changes (30 days), the current year refreshes
 // every few hours. Days without a rate (weekends, Israeli holidays) are simply
 // absent; the client picks the nearest previous business day.
+
+import { edgeCache } from './edgeCache.js';
 
 const BOI_URL = (from, to) => (
   'https://edge.boi.org.il/FusionEdgeServer/sdmx/v2/data/dataflow/BOI.STATISTICS/EXR/1.0/RER_USD_ILS'
@@ -110,14 +112,14 @@ const cacheReq = (kind, year) => new Request(`https://cache.tradeos.internal/fx/
 
 async function cacheGet(kind, year) {
   try {
-    const hit = await caches.default.match(cacheReq(kind, year));
+    const hit = await edgeCache.match(cacheReq(kind, year));
     return hit ? await hit.json() : null;
   } catch { return null; }
 }
 
 async function cachePut(kind, year, data, maxAge) {
   try {
-    await caches.default.put(cacheReq(kind, year), new Response(JSON.stringify(data), {
+    await edgeCache.put(cacheReq(kind, year), new Response(JSON.stringify(data), {
       headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${maxAge}` },
     }));
   } catch { /* cache is best-effort */ }

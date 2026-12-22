@@ -13,8 +13,10 @@
 // The interval is picked automatically so the window is ≤ MAX_CANDLES candles
 // (finest available first: MAE/MFE is only as precise as the candles). The
 // window is aligned to that interval, so repeat lookups of the same trade hit
-// the same cache key. Edge-cached in caches.default (free) — never KV: a fully
+// the same cache key. Edge-cached in edgeCache (free) — never KV: a fully
 // past window is immutable and kept for a week; one reaching "now" for 60s.
+
+import { edgeCache } from './edgeCache.js';
 
 export const MAX_CANDLES = 1000;
 const MIN = 60 * 1000;
@@ -163,7 +165,7 @@ async function fetchYahoo(ticker, from, to, code, stepMs, fetchImpl) {
   return candles.length ? { symbol: ticker, candles } : null;
 }
 
-export async function handleCandlesRoute(request, url, cors, { fetchImpl = fetch, cache = (typeof caches !== 'undefined' ? caches.default : null), now = Date.now() } = {}) {
+export async function handleCandlesRoute(request, url, cors, { fetchImpl = fetch, cache = (typeof caches !== 'undefined' ? edgeCache : null), now = Date.now() } = {}) {
   const json = (body, status = 200, extra = {}) => new Response(typeof body === 'string' ? body : JSON.stringify(body), {
     status, headers: { ...cors, 'Content-Type': 'application/json', ...extra },
   });
