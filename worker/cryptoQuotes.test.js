@@ -136,4 +136,102 @@ describe('crypto quotes', () => {
     expect(Object.keys(body)).toEqual(['TON']);
     expect(body.TON.price).toBe(0.7035);
   });
+
+  describe('many coins with Bybit blocked', () => {
+    const SPARK = 'https://query1.finance.yahoo.com/v7/finance/spark?';
+    const coins = (n) => Array.from({ length: n }, (_, i) => `C${i}`);
+    const tickersOf = (url) => new URL(url).searchParams.get('symbols').split(',');
+    const spark = (tickers, price = 110, prev = 100) => new Response(JSON.stringify({
+      spark: {
+        result: tickers.map((symbol) => ({
+          symbol,
+          response: [{ meta: { symbol, regularMarketPrice: price, chartPreviousClose: prev } }],
+        })),
+      },
+    }), { status: 200 });
+
+    // Cloudflare refuses the 51st subrequest of one request. Cache API calls
+    // count too, so a fan-out per coin leaves none for the cache write.
+    function stubWorkerWithLimit(upstream, limit = 50) {
+      let used = 0;
+      const spend = () => {
+        used += 1;
+        if (used > limit) throw new Error('Too many subrequests by single Worker invocation.');
+      };
+      vi.stubGlobal('caches', {
+        default: {
+          async match() { spend(); return undefined; },
+          async put() { spend(); },
+        },
+      });
+      vi.stubGlobal('fetch', vi.fn(async (url) => { spend(); return upstream(String(url)); }));
+      return () => used;
+    }
+
+    const quotesRoute = (symbols) => worker.fetch(
+      new Request(`https://trade-os-staging.tradeos.workers.dev/cx/quotes?symbols=${symbols.join(',')}`), {},
+    );
+
+    it('prices 60 coins in one request without passing the subrequest limit', async () => {
+      const used = stubWorkerWithLimit((url) => {
+        if (url === BYBIT_SPOT_URL) return new Response('no', { status: 403 });
+        if (url.startsWith(SPARK)) return spark(tickersOf(url));
+        return new Response(JSON.stringify(yahoo(110, 100)), { status: 200 });
+      });
+      const res = await quotesRoute(coins(60));
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(Object.keys(body)).toHaveLength(60);
+      expect(body.C59).toEqual({ price: 110, change24h: 10 });
+      expect(used()).toBeLessThan(10);
+    });
+
+    it('still answers when Yahoo refuses the batch call', async () => {
+      stubWorkerWithLimit((url) => {
+        if (url === BYBIT_SPOT_URL || url.startsWith(SPARK)) return new Response('no', { status: 403 });
+        return new Response(JSON.stringify(yahoo(110, 100)), { status: 200 });
+      });
+      const res = await quotesRoute(coins(60));
+      expect(res.status).toBe(200);
+      expect(Object.keys(await res.json())).toHaveLength(40);
+    });
+
+    it('never asks Yahoo for more than 20 tickers at once', async () => {
+      const sizes = [];
+      await resolveCryptoQuotes(coins(45), async (url) => {
+        if (url === BYBIT_SPOT_URL) return new Response('no', { status: 403 });
+        sizes.push(tickersOf(url).length);
+        return spark(tickersOf(url));
+      });
+      expect(sizes).toEqual([20, 20, 5]);
+    });
+
+    it('leaves out a coin Yahoo does not know and keeps the rest', async () => {
+      const asked = [];
+      const { quotes } = await resolveCryptoQuotes(['BTC', 'NOPE', 'TON', 'GRAM'], async (url) => {
+        asked.push(url);
+        if (url === BYBIT_SPOT_URL) return new Response('no', { status: 403 });
+        return spark(tickersOf(url).filter((t) => t !== 'NOPE-USD'));
+      });
+      // TON and GRAM are the same Yahoo ticker, so it is asked for once.
+      expect(Object.keys(quotes).sort()).toEqual(['BTC', 'GRAM', 'TON']);
+      expect(tickersOf(asked[1])).toEqual(['BTC-USD', 'NOPE-USD', 'GRAM-USD']);
+      expect(asked).toHaveLength(2);
+    });
+
+    it('retries only the coins of the batch that failed', async () => {
+      const charts = [];
+      const { quotes } = await resolveCryptoQuotes(coins(25), async (url) => {
+        if (url === BYBIT_SPOT_URL) return new Response('no', { status: 403 });
+        if (url.startsWith(SPARK)) {
+          if (tickersOf(url).includes('C20-USD')) throw new Error('network');
+          return spark(tickersOf(url));
+        }
+        charts.push(url);
+        return new Response(JSON.stringify(yahoo(110, 100)), { status: 200 });
+      });
+      expect(Object.keys(quotes)).toHaveLength(25);
+      expect(charts).toEqual(coins(25).slice(20).map(yahooCryptoUrl));
+    });
+  });
 });
