@@ -12,6 +12,7 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 ### Changed
 
 - #834 The RELEASES row for the ninth 2.5.0 production update links its merge.
+- #838 Removed two old images from `public/` that nothing used: a previous logo and a picture of a trading screen. They were deployed with every release and stayed reachable on the live site. A test now fails when an image in `public/` is not used.
 
 ## 2.5.0 production update 9 - 2026-12-20
 
