@@ -5,6 +5,7 @@ import {
   quoteFromYahooChart,
   quotesFromBybit,
   resolveCryptoQuotes,
+  yahooBatchUrl,
   yahooCryptoUrl,
 } from './cryptoQuotes';
 
@@ -17,8 +18,24 @@ const BYBIT = {
   },
 };
 
-function yahoo(price, prev) {
-  return { chart: { result: [{ meta: { regularMarketPrice: price, chartPreviousClose: prev } }] } };
+const CANDLE = 15 * 60;
+const NOW = 1797948900; // 2026-12-22 14:15 UTC
+const DAY_AGO = NOW - 24 * 3600;
+
+// One coin as Yahoo returns it. Candles are [start, close].
+function yahooResult(price, candles, meta = {}) {
+  return {
+    meta: { regularMarketPrice: price, regularMarketTime: NOW, ...meta },
+    timestamp: candles.map(([start]) => start),
+    indicators: { quote: [{ close: candles.map(([, close]) => close) }] },
+  };
+}
+
+// The usual case: a candle that ended exactly 24h before the quote.
+const candlesFrom = (dayAgo, price) => [[DAY_AGO - CANDLE, dayAgo], [NOW, price]];
+
+function yahoo(price, dayAgo) {
+  return { chart: { result: [yahooResult(price, candlesFrom(dayAgo, price))] } };
 }
 
 describe('crypto quotes', () => {
@@ -35,6 +52,48 @@ describe('crypto quotes', () => {
   it('reads a Yahoo chart candle into the same shape', () => {
     expect(quoteFromYahooChart(yahoo(110, 100))).toEqual({ price: 110, change24h: 10 });
     expect(quoteFromYahooChart({})).toBeNull();
+  });
+
+  describe('24h change from Yahoo', () => {
+    const change = (price, candles, meta) => quoteFromYahooChart({
+      chart: { result: [yahooResult(price, candles, meta)] },
+    }).change24h;
+
+    // Real SHIB numbers. Yahoo rounds the previous close to 6 decimals, so the
+    // app showed +4%. The candle from 24h before the quote says +0.97%.
+    it('is not thrown off by the rounded previous close of a coin under a cent', () => {
+      const candles = [[1797860700, 3.13e-6], [1797862500, 3.09e-6], [1797863400, 3.08e-6], [1797948900, 3.12e-6]];
+      const meta = { regularMarketTime: 1797949401, chartPreviousClose: 3e-6 };
+      expect(change(3.12e-6, candles, meta)).toBeCloseTo(0.97, 2);
+    });
+
+    // Just after midnight UTC the previous close is minutes old, not a day.
+    it('covers 24 hours, not the time since midnight UTC', () => {
+      const candles = [[DAY_AGO - CANDLE, 44000], [NOW - CANDLE, 45100], [NOW, 45100]];
+      expect(change(45100, candles, { chartPreviousClose: 45095 })).toBeCloseTo(2.5, 5);
+    });
+
+    it('takes the candle that ended 24h ago, not the one that started then', () => {
+      const candles = [[DAY_AGO - 2 * CANDLE, 50], [DAY_AGO - CANDLE, 100], [DAY_AGO, 200], [NOW, 110]];
+      expect(change(110, candles)).toBeCloseTo(10, 5);
+    });
+
+    it('uses the nearest candle that has a price when one is missing', () => {
+      const candles = [[DAY_AGO - 4 * CANDLE, 50], [DAY_AGO - CANDLE, null], [DAY_AGO, 100], [NOW, 110]];
+      expect(change(110, candles)).toBeCloseTo(10, 5);
+    });
+
+    it('keeps the price and shows no change when Yahoo sends no candles', () => {
+      const result = { meta: { regularMarketPrice: 110, regularMarketTime: NOW, chartPreviousClose: 100 } };
+      expect(quoteFromYahooChart({ chart: { result: [result] } })).toEqual({ price: 110, change24h: 0 });
+    });
+
+    it('asks Yahoo for 15-minute candles in both the batch and the per-coin call', () => {
+      for (const url of [yahooBatchUrl(['BTC-USD']), yahooCryptoUrl('BTC')]) {
+        const params = new URL(url).searchParams;
+        expect([params.get('interval'), params.get('range')]).toEqual(['15m', '2d']);
+      }
+    });
   });
 
   it('keeps Bybit when it answers', async () => {
@@ -141,11 +200,11 @@ describe('crypto quotes', () => {
     const SPARK = 'https://query1.finance.yahoo.com/v7/finance/spark?';
     const coins = (n) => Array.from({ length: n }, (_, i) => `C${i}`);
     const tickersOf = (url) => new URL(url).searchParams.get('symbols').split(',');
-    const spark = (tickers, price = 110, prev = 100) => new Response(JSON.stringify({
+    const spark = (tickers, price = 110, dayAgo = 100) => new Response(JSON.stringify({
       spark: {
         result: tickers.map((symbol) => ({
           symbol,
-          response: [{ meta: { symbol, regularMarketPrice: price, chartPreviousClose: prev } }],
+          response: [yahooResult(price, candlesFrom(dayAgo, price), { symbol })],
         })),
       },
     }), { status: 200 });
