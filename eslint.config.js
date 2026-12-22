@@ -36,6 +36,19 @@ export default defineConfig([
     },
   },
   {
+    // caches.default is one store for staging and production. edgeCache keeps
+    // them apart, so Worker code has to go through it.
+    files: ['worker/**/*.js'],
+    ignores: ['worker/edgeCache.js', 'worker/**/*.test.js'],
+    rules: {
+      'no-restricted-properties': ['error', {
+        object: 'caches',
+        property: 'default',
+        message: 'Use edgeCache from worker/edgeCache.js.',
+      }],
+    },
+  },
+  {
     files: ['functions/**/*.js'],
     languageOptions: {
       globals: globals.node,

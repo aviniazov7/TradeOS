@@ -94,6 +94,8 @@ changes. Firebase Storage is not used.
     Its KV binding is the staging namespace `ac57c9487d5044eda008e06100a05758`
     (not the production id). `CREDS_ENCRYPTION_KEY` on this Worker is
     staging-only; reconnect exchanges on the dev channel.
+    Its Cache API entries are in a cache of its own: Worker code uses
+    `edgeCache` (`worker/edgeCache.js`), never `caches.default`.
   - `tradeos-alerts` — the CRON runner (`worker/wrangler.toml`, cron every minute:
     main jobs on minute 0 of each 10-minute block, exchange-alert shards on
     minutes 1-9, see `worker/cronShards.js`; same ALERTS_KV). Deployed by the CI step "Deploy Worker (alerts cron)",
