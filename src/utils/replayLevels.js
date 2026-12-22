@@ -56,7 +56,7 @@ export function replayLevels(candles, clock, kind, rangeUntil) {
 export function levelLines({ previous, today }, settings) {
   const pair = (range, tone, high, low) => [
     { id: `${tone}:high`, tone, price: range.high, from: range.from, text: high },
-    { id: `${tone}:low`, tone, price: range.low, from: range.from, text: low },
+    { id: `${tone}:low`, tone, price: range.low, from: range.from, text: low, low: true },
   ];
   const until = today?.fixed ? ` עד ${clockText(settings.until)}` : '';
   return [

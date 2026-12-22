@@ -31,14 +31,26 @@ describe('dates on the chart', () => {
 });
 
 describe('a level on the chart', () => {
-  const draw = (y, { x = 0, indicators = 0 } = {}) => parts.overlays.replayLevel.createPointFigures({
-    chart: withIndicators(indicators), bounding, coordinates: [{ x, y }], overlay: { extendData: { color: '#fff', text: 'גבוה אתמול' } },
+  const draw = (y, { x = 0, indicators = 0, width = bounding.width, low } = {}) => parts.overlays.replayLevel.createPointFigures({
+    chart: withIndicators(indicators), bounding: { ...bounding, width }, coordinates: [{ x, y }],
+    overlay: { points: [{ value: 3679.7 }], extendData: { color: '#fff', text: 'גבוה אתמול', low } },
   });
 
-  it('has its name above the line', () => {
+  it('has its name and price above the line', () => {
     const [line, name] = draw(150);
     expect(line.type).toBe('line');
-    expect(name.attrs).toMatchObject({ text: 'גבוה אתמול', y: 148, baseline: 'bottom' });
+    expect(name.attrs).toMatchObject({ text: 'גבוה אתמול · 3,679.70', x: 4, y: 148, align: 'left', baseline: 'bottom' });
+    // A phone has room for the name only.
+    expect(draw(150, { width: 340 })[1].attrs.text).toBe('גבוה אתמול');
+  });
+
+  it('has the name of a low under the line, away from the candles', () => {
+    expect(draw(150, { low: true })[1].attrs).toMatchObject({ y: 152, baseline: 'top' });
+    expect(draw(290, { low: true })[1].attrs).toMatchObject({ y: 288, baseline: 'bottom' });
+  });
+
+  it('keeps its name inside the chart when the day has just begun', () => {
+    expect(draw(150, { x: 480 })[1].attrs).toMatchObject({ x: 596, align: 'right' });
   });
 
   it('never writes its name over the numbers of the candle or of an indicator', () => {

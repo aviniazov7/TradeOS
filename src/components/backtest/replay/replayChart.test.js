@@ -44,7 +44,9 @@ function open(on = {}) {
     candles: (_tf, from = 0) => all.slice(10, shown).filter((c) => c.t >= from),
     loadOlder: vi.fn(async (_tf, before) => ({ candles: all.slice(0, 10).filter((c) => c.t < before), more: false })),
   };
-  const pane = createReplayChart(document.createElement('div'), { replay, timeframe: '5m', look: LOOK, on });
+  const dom = document.createElement('div');
+  Object.defineProperty(dom, 'clientWidth', { value: 900 });
+  const pane = createReplayChart(dom, { replay, timeframe: '5m', look: LOOK, on });
   return { pane, replay, forward: (n = 1) => { shown += n; } };
 }
 
@@ -101,6 +103,19 @@ describe('one chart of the simulator', () => {
     expect(lib.chart.calls).toEqual([['override', 'trade:box'], ['override', 'trade:stop']]);
     pane.setTrade({ box: null, lines: [] });
     expect(lib.chart.overlays).toHaveLength(0);
+  });
+
+  it('leaves its own high and low marks out while the levels of the day say the same', () => {
+    const { pane } = open();
+    const marks = () => lib.chart.setStyles.mock.lastCall[0].candle.priceMark;
+    const level = { id: 'previous:high', tone: 'previous', price: 120, from: 0, text: 'גבוה אתמול' };
+    pane.setLevels([level]);
+    expect([marks().high.show, marks().low.show]).toEqual([false, false]);
+    lib.chart.setStyles.mockClear();
+    pane.setLevels([{ ...level, price: 121 }]);
+    expect(lib.chart.setStyles).not.toHaveBeenCalled();
+    pane.setLevels([]);
+    expect([marks().high.show, marks().low.show]).toEqual([true, true]);
   });
 
   it('hands a finished drawing over to all the charts', async () => {

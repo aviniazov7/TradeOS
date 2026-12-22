@@ -54,12 +54,13 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
   let progress = null;
   const shown = new Map(); // indicator key → its last settings
   const layers = { trade: { lines: [], box: null }, levels: [], trades: [] };
+  const styles = () => chartStyles(colors, choice, { narrow, levels: layers.levels.length > 0 });
   let drawings = [];
 
   const chart = init(dom, {
     locale: 'he',
     hotkey: { enabled: false },
-    styles: chartStyles(colors, look, narrow),
+    styles: styles(),
     // 0.0000123 stays as it is. The default folds the zeros.
     decimalFold: { threshold: 30 },
     formatter: { formatDate: ({ timestamp, template }) => chartDate(timestamp, template, tf, kind) },
@@ -162,7 +163,7 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
   const drawLevels = () => sync('levels', layers.levels.map((l) => ({
     id: `level:${l.id}`, name: 'replayLevel', lock: true, zLevel: 2, onRightClick: keep,
     points: [{ timestamp: l.from, value: l.price }],
-    extendData: { color: tone(l.tone), text: l.text },
+    extendData: { color: tone(l.tone), text: l.text, low: l.low },
   })));
 
   const drawTrades = () => sync('trades', layers.trades.map((t) => ({
@@ -226,7 +227,7 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
 
   function applyLook() {
     colors = readChartColors(choice);
-    chart.setStyles(chartStyles(colors, choice, narrow));
+    chart.setStyles(styles());
     dom.style.background = colors.background;
     drawTrade();
     drawLevels();
@@ -296,7 +297,12 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
     setIndicators,
     setLook(next) { choice = next; applyLook(); },
     setTrade(view) { layers.trade = view; drawTrade(); },
-    setLevels(levels) { layers.levels = levels; drawLevels(); },
+    setLevels(levels) {
+      const other = !levels.length !== !layers.levels.length;
+      layers.levels = levels;
+      if (other) chart.setStyles(styles());
+      drawLevels();
+    },
     setTrades(trades) { layers.trades = trades; drawTrades(); },
     setDrawings(list) { drawings = list; drawDrawings(); },
     startDrawing,

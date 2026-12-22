@@ -187,18 +187,23 @@ const OVERLAYS = [
     name: 'replayLevel',
     totalStep: 2,
     createPointFigures: ({ chart, overlay, coordinates, bounding }) => {
-      const { color, text } = overlay.extendData;
+      const { color, text, low } = overlay.extendData;
       const from = Math.max(0, coordinates[0].x);
       const { y } = coordinates[0];
-      const level = { type: 'line', ignoreEvent: true, attrs: across(y, bounding.width, from), styles: { color, size: 1, style: 'dashed', dashedValue: [2, 3] } };
+      const { width, height } = bounding;
+      const level = { type: 'line', ignoreEvent: true, attrs: across(y, width, from), styles: { color, size: 1, style: 'dashed', dashedValue: [2, 3] } };
       // The candle's numbers, and a row for each indicator, are written in the
       // top left corner: no name over them.
       const rows = 1 + chart.getIndicators({ paneId: 'candle_pane' }).length;
       if (y < 13 + rows * 19 && from < 300) return [level];
-      const under = y < 14;
+      // On the side with no candles of that day, unless that is the chart's edge.
+      const under = low ? y < height - 16 : y < 14;
+      const name = width < NARROW ? text : `${text} · ${priceText(overlay.points[0].value, chart.getSymbol()?.pricePrecision)}`;
+      // A day that has just begun has no room to its right.
+      const [x, align] = width - from > 150 ? [from + 4, 'left'] : [width - 4, 'right'];
       return [
         level,
-        { type: 'text', ignoreEvent: true, attrs: { x: from + 4, y: under ? y + 2 : y - 2, text, align: 'left', baseline: under ? 'top' : 'bottom' }, styles: { ...tag('rgba(0,0,0,0)', 10), color, weight: 500, paddingLeft: 0, paddingBottom: 1 } },
+        { type: 'text', ignoreEvent: true, attrs: { x, y: under ? y + 2 : y - 2, text: name, align, baseline: under ? 'top' : 'bottom' }, styles: { ...tag('rgba(0,0,0,0)', 10), color, weight: 500, paddingLeft: 0, paddingBottom: 1 } },
       ];
     },
   },

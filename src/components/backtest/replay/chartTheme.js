@@ -42,14 +42,17 @@ export function readChartColors(look, root = document.documentElement) {
   };
 }
 
-/** Colors → KLineChart styles. `narrow`: a pane with no room for every number. */
-export function chartStyles(colors, look, narrow = false) {
+/**
+ * Colors → KLineChart styles. `narrow`: a pane with no room for every number.
+ * `levels`: the day's high and low are already written on it.
+ */
+export function chartStyles(colors, look, { narrow = false, levels = false } = {}) {
   const { up, down, soft, text, grid, edge } = colors;
   const words = { family: FONT, size: 11, color: soft };
   const gridLine = { show: true, size: 1, color: grid, style: 'solid' };
   const axis = { axisLine: { show: true, color: edge, size: 1 }, tickLine: { show: false }, tickText: { ...words, color: text } };
   const cross = { line: { color: soft, size: 1 }, text: { ...words, color: '#ffffff', backgroundColor: colors.tag, borderColor: colors.tag } };
-  const mark = { show: !narrow, color: soft, textFamily: FONT, textSize: 10 };
+  const mark = { show: !narrow && !levels, color: soft, textFamily: FONT, textSize: 10 };
   return {
     grid: { show: look.grid, horizontal: gridLine, vertical: gridLine },
     candle: {
