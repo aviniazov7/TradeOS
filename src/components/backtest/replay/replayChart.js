@@ -2,7 +2,7 @@
 // replay's clock, indicators, the lines of the trade, levels and drawings.
 
 import { dispose, init } from 'klinecharts';
-import { priceRange } from '../../../utils/chartScale';
+import { priceRange, spreadLabels } from '../../../utils/chartScale';
 import { TF_MS } from '../../../utils/replayMarket';
 import { indicatorType } from '../../../utils/replayPrefs';
 import { chartDate, registerReplayParts } from './chartParts';
@@ -15,6 +15,7 @@ const PERIOD = {
   '1D': { type: 'day', span: 1 }, '1W': { type: 'week', span: 1 },
 };
 const SECOND_LINE = '#f59e0b';
+const TAG_REACH = 15; // closer to the middle of a price tag than this (px), a number of the axis is partly under it
 
 const toBar = (c) => ({ timestamp: c.t, open: c.o, high: c.h, low: c.l, close: c.c, ...(c.v == null ? {} : { volume: c.v }) });
 
@@ -91,7 +92,16 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
       const size = range.to - range.from;
       return { ...range, range: size, realFrom: range.from, realTo: range.to, realRange: size, displayFrom: range.from, displayTo: range.to, displayRange: size };
     },
+    // The numbers of the axis make way for the tags of the last price and of
+    // the trade. Half a number next to a tag cannot be read.
+    createTicks: ({ range, bounding, defaultTicks }) => {
+      const pixel = (price) => (1 - (price - range.realFrom) / range.realRange) * bounding.height;
+      const tags = [...spreadLabels(layers.trade.lines.map((l) => pixel(l.price))), ...chart.getDataList().slice(-1).map((k) => pixel(k.close))];
+      return defaultTicks.filter(({ coord }) => tags.every((y) => Math.abs(coord - y) >= TAG_REACH));
+    },
   });
+  // KLineChart makes the numbers again when the range changes. A new price does not always change it.
+  const refreshAxis = () => chart.overrideYAxis({ paneId: CANDLES });
 
   chart.setDataLoader({
     getBars({ type, timestamp, callback }) {
@@ -157,7 +167,7 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
     const prices = lines.map((l) => l.price);
     if (dragging || prices.join() === fit.join()) return;
     fit = prices;
-    chart.overrideYAxis({ paneId: CANDLES });
+    refreshAxis();
   }
 
   const drawLevels = () => sync('levels', layers.levels.map((l) => ({
@@ -282,6 +292,7 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
       const list = chart.getDataList();
       if (!push || !list.length) { chart.resetData(); return; }
       for (const candle of replay.candles(tf, list[list.length - 1].timestamp)) push(toBar(candle));
+      refreshAxis();
     },
     /** The clock jumped: start over from what is visible now. */
     reload() { chart.resetData(); },

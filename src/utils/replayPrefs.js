@@ -3,7 +3,7 @@
 // The strategy being tested belongs to the journal, so it is not here.
 
 import { REPLAY_TIMEFRAMES } from './replayMarket';
-import { paneCount, sizesForLayout } from './terminalLayout';
+import { movePane, paneCount, sizesForLayout } from './terminalLayout';
 
 export const TIMEFRAME_OPTIONS = REPLAY_TIMEFRAMES.map((tf) => ({ value: tf, label: tf, dir: 'ltr' }));
 export const MAX_PANES = 4;
@@ -13,20 +13,21 @@ export const MAX_TARGETS = 5;
 // How the charts share the screen, in the terms of terminalLayout.js. 'a' is
 // the first chart, and the first layout of each number is the default.
 export const REPLAY_LAYOUTS = [
-  { id: '1', label: 'גרף אחד', areas: [['a']] },
+  { id: '1', label: 'חלון אחד', areas: [['a']] },
   { id: '2v', label: 'זה לצד זה', areas: [['a', 'b']] },
   { id: '2h', label: 'זה מעל זה', areas: [['a'], ['b']] },
-  { id: '3l', label: 'הגדול משמאל', areas: [['a', 'b'], ['a', 'c']], cols: [0.64, 0.36] },
-  { id: '3r', label: 'הגדול מימין', areas: [['b', 'a'], ['c', 'a']], cols: [0.36, 0.64] },
-  { id: '3t', label: 'הגדול למעלה', areas: [['a', 'a'], ['b', 'c']], rows: [0.6, 0.4] },
-  { id: '3b', label: 'הגדול למטה', areas: [['b', 'c'], ['a', 'a']], rows: [0.4, 0.6] },
-  { id: '3c', label: 'שלוש עמודות', areas: [['a', 'b', 'c']] },
-  { id: '3h', label: 'שלוש שורות', areas: [['a'], ['b'], ['c']] },
-  { id: '4', label: 'שניים על שניים', areas: [['a', 'b'], ['c', 'd']] },
-  { id: '4l', label: 'הגדול משמאל', areas: [['a', 'b'], ['a', 'c'], ['a', 'd']], cols: [0.64, 0.36] },
-  { id: '4r', label: 'הגדול מימין', areas: [['b', 'a'], ['c', 'a'], ['d', 'a']], cols: [0.36, 0.64] },
-  { id: '4t', label: 'הגדול למעלה', areas: [['a', 'a', 'a'], ['b', 'c', 'd']], rows: [0.64, 0.36] },
-  { id: '4b', label: 'הגדול למטה', areas: [['b', 'c', 'd'], ['a', 'a', 'a']], rows: [0.36, 0.64] },
+  { id: '3l', label: 'גדול משמאל', areas: [['a', 'b'], ['a', 'c']], cols: [0.64, 0.36] },
+  { id: '3r', label: 'גדול מימין', areas: [['b', 'a'], ['c', 'a']], cols: [0.36, 0.64] },
+  { id: '3t', label: 'גדול למעלה', areas: [['a', 'a'], ['b', 'c']], rows: [0.6, 0.4] },
+  { id: '3b', label: 'גדול למטה', areas: [['b', 'c'], ['a', 'a']], rows: [0.4, 0.6] },
+  { id: '3c', label: '3 עמודות', areas: [['a', 'b', 'c']] },
+  { id: '3h', label: '3 שורות', areas: [['a'], ['b'], ['c']] },
+  { id: '4', label: '2 על 2', areas: [['a', 'b'], ['c', 'd']] },
+  { id: '4l', label: 'גדול משמאל', areas: [['a', 'b'], ['a', 'c'], ['a', 'd']], cols: [0.64, 0.36] },
+  { id: '4r', label: 'גדול מימין', areas: [['b', 'a'], ['c', 'a'], ['d', 'a']], cols: [0.36, 0.64] },
+  { id: '4t', label: 'גדול למעלה', areas: [['a', 'a', 'a'], ['b', 'c', 'd']], rows: [0.64, 0.36] },
+  { id: '4b', label: 'גדול למטה', areas: [['b', 'c', 'd'], ['a', 'a', 'a']], rows: [0.36, 0.64] },
+  { id: '4c', label: '4 עמודות', areas: [['a', 'b', 'c', 'd']] },
 ];
 export const layoutsFor = (count) => REPLAY_LAYOUTS.filter((l) => paneCount(l) === count);
 const chosenLayout = (count, id) => layoutsFor(count).find((l) => l.id === id) || layoutsFor(count)[0];
@@ -152,8 +153,19 @@ export const helperTimeframes = (prefs) => prefs.panes.slice(0, prefs.layout).fl
 /** How the charts are laid out now. */
 export const currentLayout = (prefs) => chosenLayout(prefs.layout, prefs.arrange[prefs.layout]);
 
-/** The panes after the ones at places `a` and `b` traded places. */
-export const swapPanes = (panes, a, b) => panes.map((p, i) => (i === a ? panes[b] : i === b ? panes[a] : p));
+export const currentSizes = (prefs) => sizesForLayout(currentLayout(prefs), prefs.sizes);
+
+/** What moving the chart at place `from` does. See movePane. */
+export const planMove = (prefs, from, to) => movePane({
+  layout: currentLayout(prefs), sizes: currentSizes(prefs), from, to, layouts: layoutsFor(prefs.layout), saved: prefs.sizes,
+});
+
+/** The preferences a plan changes. Each chart moves with its timeframe and indicators. */
+export const movedPrefs = (prefs, { layout, sizes, order }) => ({
+  panes: [...order.map((i) => prefs.panes[i]), ...prefs.panes.slice(order.length)],
+  arrange: { ...prefs.arrange, [prefs.layout]: layout.id },
+  sizes: { ...prefs.sizes, [layout.id]: sizes },
+});
 
 /**
  * The same preferences with these timeframes on screen, place by place. A pane

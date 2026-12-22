@@ -16,6 +16,7 @@ export function useReplayKeys(actions) {
       const name = NAMES[e.key];
       if (!name || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+      if (e.key === ' ' && e.target.closest?.('[role="switch"]')) return; // it turns the switch
       if (document.querySelector('[data-popover], [role="dialog"], .react-datepicker')) return;
       // Space on a focused button would also press it.
       e.preventDefault();

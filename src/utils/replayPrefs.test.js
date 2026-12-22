@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { REPLAY_LAYOUTS, cleanIndicator, currentLayout, helperTimeframes, layoutsFor, readReplayPrefs, shownTimeframes, swapPanes, withTimeframes } from './replayPrefs';
+import { REPLAY_LAYOUTS, cleanIndicator, currentLayout, currentSizes, helperTimeframes, layoutsFor, movedPrefs, planMove, readReplayPrefs, shownTimeframes, withTimeframes } from './replayPrefs';
 import { areaRects, defaultSizes, paneCount } from './terminalLayout';
+
+/** The preferences after the chart at place `from` was moved, and what a reload makes of them. */
+const move = (prefs, from, to) => ({ ...prefs, ...movedPrefs(prefs, planMove(prefs, from, to)) });
+const reload = (prefs) => readReplayPrefs(JSON.parse(JSON.stringify({ v: 1, ...prefs })));
+/** Every chart with its box, in fractions of the screen: { '4H': [left, top, width, height] } */
+const boxes = (prefs) => {
+  const { cols, rows } = currentSizes(prefs);
+  const sum = (list, n) => list.slice(0, n).reduce((a, b) => a + b, 0);
+  return Object.fromEntries(areaRects(currentLayout(prefs)).map((r) => [prefs.panes[r.index].tf, [
+    sum(cols, r.col), sum(rows, r.row), sum(cols.slice(r.col), r.colSpan), sum(rows.slice(r.row), r.rowSpan),
+  ].map((n) => Number(n.toFixed(2)))]));
+};
 
 describe('readReplayPrefs', () => {
   it('opens with three panes: 5m, 30m and 4H, and the 4H EMA50 on the first', () => {
@@ -57,7 +69,7 @@ describe('where the charts sit', () => {
       expect(defaultSizes(layout).cols, layout.id).toHaveLength(layout.areas[0].length);
       expect(defaultSizes(layout).rows, layout.id).toHaveLength(layout.areas.length);
     }
-    expect([1, 2, 3, 4].map((n) => layoutsFor(n).length)).toEqual([1, 2, 6, 5]);
+    expect([1, 2, 3, 4].map((n) => layoutsFor(n).length)).toEqual([1, 2, 6, 6]);
     for (const n of [1, 2, 3, 4]) expect(new Set(layoutsFor(n).map((l) => l.label)).size).toBe(layoutsFor(n).length);
   });
 
@@ -74,14 +86,32 @@ describe('where the charts sit', () => {
     expect([1, 2, 3, 4].map((layout) => currentLayout({ ...prefs, layout }).id)).toEqual(['1', '2h', '3l', '4r']);
   });
 
-  it('swaps two charts with their timeframe and indicators', () => {
-    const { panes } = readReplayPrefs(null);
-    const swapped = swapPanes(panes, 0, 2);
-    expect(swapped).toEqual([panes[2], panes[1], panes[0], panes[3]]);
-    expect(swapped.map((p) => p.id)).toEqual([2, 1, 0, 3]);
-    // Saved in this order. After a reload the numbers start again.
-    const again = readReplayPrefs(JSON.parse(JSON.stringify({ v: 1, panes: swapped })));
-    expect(again.panes.map((p) => [p.id, p.tf])).toEqual([[0, '4H'], [1, '30m'], [2, '5m'], [3, '1D']]);
+  it('moves the big chart to the other side as big as it was, with the small ones beside it', () => {
+    const prefs = { ...readReplayPrefs(null), sizes: { '3l': { cols: [0.7, 0.3], rows: [0.4, 0.6] } } };
+    expect(boxes(prefs)).toEqual({ '5m': [0, 0, 0.7, 1], '30m': [0.7, 0, 0.3, 0.4], '4H': [0.7, 0.4, 0.3, 0.6] });
+    const moved = move(prefs, 0, 'right');
+    expect(boxes(moved)).toEqual({ '30m': [0, 0, 0.3, 0.4], '4H': [0, 0.4, 0.3, 0.6], '5m': [0.3, 0, 0.7, 1] });
+    expect(boxes(reload(moved))).toEqual(boxes(moved));
+    // The way back is the same move.
+    expect(boxes(move(moved, 0, 'left'))).toEqual(boxes(prefs));
+  });
+
+  it('moves two and four charts too, and leaves the ones that are not shown', () => {
+    const two = move({ ...readReplayPrefs(null), layout: 2, sizes: { '2v': { cols: [0.7, 0.3], rows: [1] } } }, 0, 1);
+    expect(boxes(two)).toEqual({ '30m': [0, 0, 0.3, 1], '5m': [0.3, 0, 0.7, 1] });
+    expect(two.panes.map((p) => p.tf)).toEqual(['30m', '5m', '4H', '1D']);
+    const four = move({ ...readReplayPrefs(null), layout: 4 }, 3, 'left');
+    expect(boxes(four)).toMatchObject({ '1D': [0, 0, 0.64, 1], '5m': [0.64, 0, 0.36, 0.33] });
+    // Three charts stay the way they were.
+    expect(currentLayout({ ...four, layout: 3 }).id).toBe('3l');
+  });
+
+  it('moves a chart with its timeframe and indicators', () => {
+    const { panes, ...rest } = readReplayPrefs(null);
+    const moved = move({ panes, ...rest }, 1, 2);
+    expect(moved.panes).toEqual([panes[0], panes[2], panes[1], panes[3]]);
+    // After a reload the numbers start again.
+    expect(reload(moved).panes.map((p) => [p.id, p.tf])).toEqual([[0, '5m'], [1, '4H'], [2, '30m'], [3, '1D']]);
   });
 });
 
@@ -96,7 +126,7 @@ it('opens a saved place with the timeframes it was left on', () => {
 
 it('opens a saved place after the charts were moved in another journal, each with its own indicators', () => {
   const prefs = readReplayPrefs(null);
-  const moved = { ...prefs, panes: swapPanes(prefs.panes, 0, 2) };
+  const moved = { ...prefs, panes: [2, 1, 0, 3].map((i) => prefs.panes[i]) };
   expect(shownTimeframes(moved)).toEqual(['4H', '30m', '5m']);
   expect(withTimeframes(moved, ['5m', '30m', '4H']).panes).toEqual(prefs.panes);
   // The same timeframe twice: the second one is another chart.

@@ -78,9 +78,9 @@ function ReplayPane({ replay, id, tf, indicators, look, hasVolume, trade, trades
       onFocusCapture={() => on.activate(id)}
       className={`h-full flex flex-col min-w-0 min-h-0 rounded-xl border overflow-hidden ${active ? 'border-accent-primary ring-1 ring-accent-primary' : 'border-border-primary'}`}
     >
-      <div className="flex items-center gap-1.5 h-9 px-1.5 shrink-0 border-b border-border-primary bg-bg-tertiary/40">
+      <div data-guide="window" className="flex items-center gap-1.5 h-9 px-1.5 shrink-0 border-b border-border-primary bg-bg-tertiary/40">
         {movable && (
-          <button type="button" data-grip onMouseDown={keepFocus} title="גרירה מעבירה את הגרף למקום אחר" aria-label="העברת הגרף למקום אחר, בגרירה או בחצים"
+          <button type="button" data-grip onMouseDown={keepFocus} title="גרירה מעבירה את החלון למקום אחר" aria-label="העברת החלון למקום אחר, בגרירה או בחצים"
             className="w-5 h-7 -mr-0.5 shrink-0 grid place-items-center rounded-md text-text-muted hover:text-text-primary transition-colors touch-none cursor-grab">
             <GripVertical className="w-4 h-4" />
           </button>

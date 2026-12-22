@@ -1,7 +1,7 @@
 import { areaRects } from '../../utils/terminalLayout';
 
-/** The layout drawn from its own grid definition. */
-export default function LayoutIcon({ layout }) {
+/** The layout drawn from its own grid definition, with one of its places filled. */
+export default function LayoutIcon({ layout, filled, className = 'w-[18px] h-[15px]' }) {
   const rects = areaRects(layout);
   const nCols = layout.areas[0].length;
   const nRows = layout.areas.length;
@@ -9,7 +9,7 @@ export default function LayoutIcon({ layout }) {
   const cw = (W - (nCols - 1) * g) / nCols;
   const ch = (H - (nRows - 1) * g) / nRows;
   return (
-    <svg viewBox="-1 -1 20 16" className="w-[18px] h-[15px]" aria-hidden>
+    <svg viewBox="-1 -1 20 16" className={className} aria-hidden>
       {rects.map((r) => (
         <rect
           key={r.index}
@@ -18,7 +18,7 @@ export default function LayoutIcon({ layout }) {
           width={r.colSpan * cw + (r.colSpan - 1) * g}
           height={r.rowSpan * ch + (r.rowSpan - 1) * g}
           rx="1.2"
-          fill="none"
+          fill={r.index === filled ? 'currentColor' : 'none'}
           stroke="currentColor"
           strokeWidth="1.4"
         />

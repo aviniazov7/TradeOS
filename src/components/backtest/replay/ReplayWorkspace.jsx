@@ -10,12 +10,12 @@ import { changeAt, draftOrder, finishedTrade, moveDraft, startDraft, targetIndex
 import { ticketError } from '../../../utils/replayEngine';
 import { levelLines, replayLevels } from '../../../utils/replayLevels';
 import { TF_MS } from '../../../utils/replayMarket';
-import { currentLayout, helperTimeframes, shownTimeframes, swapPanes } from '../../../utils/replayPrefs';
-import { sizesForLayout } from '../../../utils/terminalLayout';
+import { currentLayout, currentSizes, helperTimeframes, movedPrefs, planMove, shownTimeframes } from '../../../utils/replayPrefs';
 import DisplayPanel from './DisplayPanel';
 import DrawingTools from './DrawingTools';
 import IndicatorPanel from './IndicatorPanel';
 import ReplayControls from './ReplayControls';
+import ReplayGuide from './ReplayGuide';
 import ReplayPane from './ReplayPane';
 import SimulatorCoach from './SimulatorCoach';
 import TradePanel, { TradeSummary } from './TradePanel';
@@ -29,10 +29,10 @@ import { useStableCallbacks } from './useStableCallbacks';
 
 const NONE = [];
 const PANELS = [
-  { value: 'trade', label: 'עסקה' },
-  { value: 'ai', label: <span className="inline-flex items-center gap-1"><Sparkles className="w-3.5 h-3.5" /> AI</span> },
-  { value: 'indicators', label: 'אינדיקטורים' },
-  { value: 'display', label: 'תצוגה' },
+  { value: 'trade', guide: 'trade', label: 'עסקה' },
+  { value: 'ai', guide: 'ai', label: <span className="inline-flex items-center gap-1"><Sparkles className="w-3.5 h-3.5" /> AI</span> },
+  { value: 'indicators', guide: 'indicators', label: 'אינדיקטורים' },
+  { value: 'display', guide: 'display', label: 'תצוגה' },
 ];
 const say = (refused) => { if (refused) toast.error(refused); };
 
@@ -54,6 +54,7 @@ export default function ReplayWorkspace({ replay, runId, start, prefs, setPrefs,
   const wide = useMedia('(min-width: 1024px)');
   const [full, setFull] = useState(false);
   const [panel, setPanel] = useState('trade');
+  const [guide, setGuide] = useState(null); // while the guide is open, the tab to go back to after it
   const [activeId, setActiveId] = useState(prefs.panes[0].id); // the chart being worked in. On a phone, the one on screen
   const [stepTf, setStepTf] = useState(null);
   const [draft, setDraft] = useState(null);
@@ -229,14 +230,14 @@ export default function ReplayWorkspace({ replay, runId, start, prefs, setPrefs,
         ? 'fixed inset-0 z-[45] content-start lg:content-stretch overflow-y-auto bg-bg-primary p-2 pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] pb-[calc(env(safe-area-inset-bottom,0px)+4rem)] lg:pb-2'
         : 'lg:h-[calc(100dvh-13.5rem)] lg:min-h-[36rem]'}`}
     >
-      <div className="order-1 lg:order-2 min-w-0 lg:min-h-0 flex flex-col gap-2">
+      <div data-guide="charts" className="order-1 lg:order-2 min-w-0 lg:min-h-0 flex flex-col gap-2">
         {!wide && panes.length > 1 && (
-          <Segments label="גרף" value={active} onChange={(i) => setActiveId(panes[i].id)} options={timeframes.map((tf, i) => ({ value: i, label: <span dir="ltr">{tf}</span> }))} />
+          <Segments label="חלון" value={active} onChange={(i) => setActiveId(panes[i].id)} options={timeframes.map((tf, i) => ({ value: i, label: <span dir="ltr">{tf}</span> }))} />
         )}
         {wide ? (
           <ResizableGrid
-            layout={layout} sizes={sizesForLayout(layout, prefs.sizes)} onChange={(sizes) => setPrefs({ sizes: { ...prefs.sizes, [layout.id]: sizes } })}
-            onMove={(from, to) => setPrefs({ panes: swapPanes(prefs.panes, from, to) })}
+            layout={layout} sizes={currentSizes(prefs)} onChange={(sizes) => setPrefs({ sizes: { ...prefs.sizes, [layout.id]: sizes } })}
+            planMove={(from, to) => planMove(prefs, from, to)} onMove={(plan) => setPrefs(movedPrefs(prefs, plan))}
             renderPane={pane} paneKey={(i) => panes[i].id} handles className="flex-1"
           />
         ) : <div className={`min-h-[19rem] ${full ? 'h-[62dvh]' : 'h-[54dvh]'}`}>{pane(active)}</div>}
@@ -247,6 +248,7 @@ export default function ReplayWorkspace({ replay, runId, start, prefs, setPrefs,
         <ReplayControls
           player={player} timeframes={timeframes} step={step} onStep={setStepTf} prefs={prefs} setPrefs={setPrefs}
           onJump={jump} onGoTo={goTo} full={full} onFull={() => setFull((v) => !v)} onNew={() => { player.pause(); onNew(); }}
+          onGuide={() => { player.pause(); setGuide(panel); }}
         />
       </div>
 
@@ -263,25 +265,31 @@ export default function ReplayWorkspace({ replay, runId, start, prefs, setPrefs,
         />
       </div>
 
-      <aside aria-label="פאנל הסימולטור" className="order-4 lg:order-1 min-w-0 lg:min-h-0 flex flex-col gap-3 rounded-xl border border-border-primary p-3 lg:overflow-y-auto">
-        <Segments label="פאנל" value={panel} onChange={setPanel} options={PANELS} className="shrink-0 [&>button]:flex-auto" />
-        {panel === 'trade' && (
-          <TradePanel
-            view={{ ...view, ...moving }} draft={draft} setDraft={setDraft} onStart={begin} onPlace={submit} onCancelDraft={() => setDraft(null)}
-            onOrderPrefs={(patch) => setPrefs((p) => ({ order: { ...p.order, ...patch } }))}
-            tags={tags} onTags={(patch) => setTags((t) => ({ ...t, ...patch }))} lists={lists} runTrades={runTrades} actions={actions} summary={summary} onAsk={() => askAi('setup')}
-          />
-        )}
-        {panel === 'ai' && (
-          <SimulatorCoach
-            answer={coach.answer} can={can} clock={clock} onAsk={askAi}
-            onSaveNote={(id, text) => saveNote(id, [trades.find((t) => t.replayId === id)?.notes, text].filter(Boolean).join('\n\n'))}
-          />
-        )}
-        {panel === 'indicators' && <IndicatorPanel prefs={prefs} index={active} onIndex={(i) => setActiveId(panes[i].id)} hasVolume={hasVolume} onPanes={(next) => changePanes({ panes: next })} />}
-        {panel === 'display' && <DisplayPanel prefs={prefs} setPrefs={setPrefs} onPanes={changePanes} />}
+      {/* The tabs stay in sight while what is under them scrolls. */}
+      <aside aria-label="פאנל הסימולטור" data-guide={panel} className="order-4 lg:order-1 min-w-0 lg:min-h-0 flex flex-col rounded-xl border border-border-primary overflow-hidden">
+        <div className="shrink-0 p-3 border-b border-border-primary">
+          <Segments label="פאנל" value={panel} onChange={setPanel} options={PANELS} className="[&>button]:flex-auto" />
+        </div>
+        <div className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto p-3">
+          {panel === 'trade' && (
+            <TradePanel
+              view={{ ...view, ...moving }} draft={draft} setDraft={setDraft} onStart={begin} onPlace={submit} onCancelDraft={() => setDraft(null)}
+              onOrderPrefs={(patch) => setPrefs((p) => ({ order: { ...p.order, ...patch } }))}
+              tags={tags} onTags={(patch) => setTags((t) => ({ ...t, ...patch }))} lists={lists} runTrades={runTrades} actions={actions} summary={summary} onAsk={() => askAi('setup')}
+            />
+          )}
+          {panel === 'ai' && (
+            <SimulatorCoach
+              answer={coach.answer} can={can} clock={clock} onAsk={askAi}
+              onSaveNote={(id, text) => saveNote(id, [trades.find((t) => t.replayId === id)?.notes, text].filter(Boolean).join('\n\n'))}
+            />
+          )}
+          {panel === 'indicators' && <IndicatorPanel prefs={prefs} index={active} onIndex={(i) => setActiveId(panes[i].id)} hasVolume={hasVolume} onPanes={(next) => changePanes({ panes: next })} />}
+          {panel === 'display' && <DisplayPanel prefs={prefs} setPrefs={setPrefs} onPanes={changePanes} />}
+        </div>
       </aside>
 
+      {guide && <ReplayGuide many={many} wide={wide} onTab={setPanel} onClose={() => { setPanel(guide); setGuide(null); }} />}
       <ConfirmDialog
         isOpen={clearing} onClose={() => setClearing(false)} onConfirm={pen.clear}
         title="למחוק את כל הציורים?" message={`${pen.drawings.length} ציורים יימחקו מהסימולציה הזו.`}

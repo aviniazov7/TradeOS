@@ -47,24 +47,50 @@ const bands = (levels) => ({ ctx, bounding, yAxis }) => {
   return false;
 };
 
+const ROW = 19; // px of a row of numbers at the top of a chart
+
+/** The height in px of the candle's own numbers. On a small chart they break into more rows, 17px each. */
+function candleRows(chart, width) {
+  const list = chart.getDataList();
+  const candle = list[list.length - 1];
+  if (width >= NARROW || !candle) return ROW;
+  let rows = 1;
+  let x = 0;
+  for (const [letter, price] of [['O', candle.open], ['H', candle.high], ['L', candle.low], ['C', candle.close]]) {
+    const size = 6 + utils.calcTextWidth(`${letter} ${priceText(price, chart.getSymbol()?.pricePrecision)}`, 11, 'normal', FONT);
+    if (x + size > width - 8) { rows += 1; x = 0; }
+    x += size;
+  }
+  return ROW + (rows - 1) * 17;
+}
+
 // A line above or below what the pane shows: its name and price at the edge,
-// with an arrow, so it does not look as if it was never added.
+// with an arrow, so it does not look as if it was never added. A narrow chart
+// has room for the arrow alone, next to the row with the name.
 const offScreen = ({ ctx, chart, indicator, bounding, yAxis }) => {
-  const last = Math.min(Math.floor(chart.getVisibleRange().realTo), indicator.result.length) - 1;
-  const value = indicator.result[last]?.value;
-  if (!Number.isFinite(value)) return false;
-  const y = yAxis.convertToPixel(value);
-  if (y >= 0 && y <= bounding.height) return false;
-  const above = y < 0;
+  const { width, height } = bounding;
+  const end = Math.floor(chart.getVisibleRange().realTo);
+  const valueOf = ({ result }) => result[Math.min(end, result.length) - 1]?.value;
+  // -1 above the chart, 1 below it, 0 on it or not known.
+  const sideOf = (x) => {
+    const y = yAxis.convertToPixel(valueOf(x));
+    return y < 0 ? -1 : y > height ? 1 : 0;
+  };
+  const side = sideOf(indicator);
+  if (!side) return false;
+  const all = chart.getIndicators({ paneId: 'candle_pane' });
+  const place = all.findIndex((x) => x.id === indicator.id);
+  const before = all.slice(0, place).filter((x) => x.draw === offScreen && sideOf(x) === side).length;
+  const narrow = width < NARROW;
+  const arrow = side < 0 ? '▲' : '▼';
   const name = `${indicator.shortName.trim()} ${indicator.calcParams[0] ?? ''}`.trim();
   ctx.save();
   ctx.font = `500 10px ${FONT}`;
   ctx.fillStyle = indicator.styles?.lines?.[0]?.color || '#8e8e93';
   ctx.textAlign = 'right';
-  ctx.textBaseline = above ? 'top' : 'bottom';
-  // On a narrow chart the numbers row reaches the edge, so it goes below it.
-  const top = bounding.width < NARROW ? 42 : 4;
-  ctx.fillText(`${above ? '▲' : '▼'} ${name}  ${priceText(value, chart.getSymbol()?.pricePrecision)}`, bounding.width - 6, above ? top : bounding.height - 4);
+  ctx.textBaseline = side < 0 ? 'top' : 'bottom';
+  if (narrow) ctx.fillText(arrow, width - 6 - (side < 0 ? 0 : before * 12), side < 0 ? 8 + candleRows(chart, width) + place * ROW : height - 4);
+  else ctx.fillText(`${arrow} ${name}  ${priceText(valueOf(indicator), chart.getSymbol()?.pricePrecision)}`, width - 6, side < 0 ? 4 + before * 14 : height - 4 - before * 14);
   ctx.restore();
   return false;
 };
@@ -194,10 +220,10 @@ const OVERLAYS = [
       const level = { type: 'line', ignoreEvent: true, attrs: across(y, width, from), styles: { color, size: 1, style: 'dashed', dashedValue: [2, 3] } };
       // The candle's numbers, and a row for each indicator, are written in the
       // top left corner: no name over them.
-      const rows = 1 + chart.getIndicators({ paneId: 'candle_pane' }).length;
-      if (y < 13 + rows * 19 && from < 300) return [level];
-      // On the side with no candles of that day, unless that is the chart's edge.
-      const under = low ? y < height - 16 : y < 14;
+      const top = from < 300 ? candleRows(chart, width) + ROW * chart.getIndicators({ paneId: 'candle_pane' }).length : 0;
+      if (y < top) return [level];
+      // On the side with no candles of that day, unless there is no room there.
+      const under = low ? y < height - 16 : y < top + 15;
       const name = width < NARROW ? text : `${text} · ${priceText(overlay.points[0].value, chart.getSymbol()?.pricePrecision)}`;
       // A day that has just begun has no room to its right.
       const [x, align] = width - from > 150 ? [from + 4, 'left'] : [width - 4, 'right'];

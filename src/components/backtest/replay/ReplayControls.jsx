@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import DatePicker from 'react-datepicker';
-import { CalendarDays, FastForward, Loader2, Maximize2, Minimize2, Pause, Play, RotateCcw, StepBack, StepForward } from 'lucide-react';
+import { CalendarDays, FastForward, HelpCircle, Loader2, Maximize2, Minimize2, Pause, Play, RotateCcw, StepBack, StepForward } from 'lucide-react';
 import SelectDropdown from '../../shared/SelectDropdown';
 import { clockText } from '../../../utils/clockTime';
 import { formatDateTime } from '../../../utils/formatters';
@@ -32,12 +32,20 @@ function GoToDate({ clock, onGoTo }) {
   );
 }
 
-/** Play, step, jump: everything that moves the replay's clock. */
-export default function ReplayControls({ player, timeframes, step, onStep, prefs, setPrefs, onJump, onGoTo, full, onFull, onNew }) {
+/** A choice with its name beside it, where there is room for the name. */
+const Choice = ({ name, ...select }) => (
+  <div className="flex items-center gap-1.5">
+    <span aria-hidden className="hidden sm:inline lg:hidden xl:inline text-xs text-text-muted">{name}</span>
+    <SelectDropdown compact className="w-[4.75rem]" triggerClassName="h-9" {...select} />
+  </div>
+);
+
+/** Play, step, jump: everything that moves the replay's clock. The parts with `data-guide` are explained by ReplayGuide. */
+export default function ReplayControls({ player, timeframes, step, onStep, prefs, setPrefs, onJump, onGoTo, full, onFull, onNew, onGuide }) {
   const { view, playing, busy } = player;
   return (
     <div data-testid="replay-controls" className="flex flex-wrap items-center gap-2">
-      <div dir="ltr" className="flex items-center gap-1.5">
+      <div dir="ltr" data-guide="play" className="flex items-center gap-1.5">
         <button type="button" className={iconBtn} onClick={player.back} disabled={!view.canGoBack} title="נר אחורה (חץ שמאלה)" aria-label="נר אחורה">
           <StepBack className="w-4 h-4" />
         </button>
@@ -55,14 +63,10 @@ export default function ReplayControls({ player, timeframes, step, onStep, prefs
           <StepForward className="w-4 h-4" />
         </button>
       </div>
-      <SelectDropdown
-        compact ariaLabel="גודל צעד" className="w-[4.75rem]" triggerClassName="h-9" value={step} onChange={onStep}
-        options={[...new Set(timeframes)].map((tf) => ({ value: tf, label: tf, dir: 'ltr' }))}
-      />
-      <SelectDropdown
-        compact ariaLabel="מהירות" className="w-[4.75rem]" triggerClassName="h-9" value={String(prefs.speed)} onChange={(v) => setPrefs({ speed: Number(v) })}
-        options={SPEEDS.map((n) => ({ value: String(n), label: `x${n}`, dir: 'ltr' }))}
-      />
+      <div data-guide="pace" className="flex items-center gap-2 sm:gap-3 sm:px-1">
+        <Choice name="צעד" ariaLabel="גודל צעד" value={step} onChange={onStep} options={[...new Set(timeframes)].map((tf) => ({ value: tf, label: tf, dir: 'ltr' }))} />
+        <Choice name="מהירות" ariaLabel="מהירות" value={String(prefs.speed)} onChange={(v) => setPrefs({ speed: Number(v) })} options={SPEEDS.map((n) => ({ value: String(n), label: `x${n}`, dir: 'ltr' }))} />
+      </div>
 
       <div className="flex items-center gap-2 min-w-0 px-1" aria-live="off">
         <span dir="ltr" data-testid="replay-clock" className="num-mono text-sm font-semibold text-text-primary whitespace-nowrap">{formatDateTime(new Date(view.clock))}</span>
@@ -70,17 +74,27 @@ export default function ReplayControls({ player, timeframes, step, onStep, prefs
         {view.ended && <span className="text-xs text-text-muted whitespace-nowrap">הגעת להווה</span>}
       </div>
 
-      <div className="flex items-center gap-1.5 sm:gap-2 sm:ms-auto">
-        <button type="button" className={wideBtn} onClick={onJump} disabled={busy || view.ended} title="קפיצה לשעה הזו ביום המסחר הבא">
-          <FastForward className="w-4 h-4" />
-          <span>יום הבא <span dir="ltr" className="num-mono">{clockText(prefs.jump)}</span></span>
-        </button>
-        <GoToDate clock={view.clock} onGoTo={onGoTo} />
-        <button type="button" className={iconBtn} onClick={onFull} title={full ? 'יציאה ממסך מלא' : 'מסך מלא'} aria-label={full ? 'יציאה ממסך מלא' : 'מסך מלא'}>
-          {full ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-        </button>
-        <button type="button" className={wideBtn} onClick={onNew} aria-label="סימולציה חדשה">
-          <RotateCcw className="w-4 h-4" /> <span><span className="max-[380px]:hidden">סימולציה </span>חדשה</span>
+      <div className="contents sm:flex items-center gap-2 sm:ms-auto">
+        <div className="order-1 sm:order-none flex items-center gap-1.5 sm:gap-2">
+          <div data-guide="jump" className="flex items-center gap-1.5 sm:gap-2">
+            <button type="button" className={wideBtn} onClick={onJump} disabled={busy || view.ended} title="קפיצה לשעה הזו ביום המסחר הבא">
+              <FastForward className="w-4 h-4" />
+              <span>יום הבא <span dir="ltr" className="num-mono">{clockText(prefs.jump)}</span></span>
+            </button>
+            <GoToDate clock={view.clock} onGoTo={onGoTo} />
+          </div>
+          <div data-guide="screen" className="flex items-center gap-1.5 sm:gap-2">
+            <button type="button" className={iconBtn} onClick={onFull} title={full ? 'יציאה ממסך מלא' : 'מסך מלא'} aria-label={full ? 'יציאה ממסך מלא' : 'מסך מלא'}>
+              {full ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+            </button>
+            <button type="button" className={wideBtn} onClick={onNew} aria-label="סימולציה חדשה">
+              <RotateCcw className="w-4 h-4" /> <span><span className="max-[380px]:hidden">סימולציה </span>חדשה</span>
+            </button>
+          </div>
+        </div>
+        {/* The last one. On a phone it is beside the clock, where there is room for it. */}
+        <button type="button" className={`${iconBtn} !text-accent-primary ms-auto sm:ms-0`} onClick={onGuide} title="מדריך: מה עושה כל דבר כאן" aria-label="מדריך">
+          <HelpCircle className="w-[18px] h-[18px]" />
         </button>
       </div>
     </div>

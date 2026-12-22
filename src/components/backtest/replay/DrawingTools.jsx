@@ -22,7 +22,7 @@ export default function DrawingTools({ active, onPick, color, onColor, magnet, o
   }, [picking]);
 
   return (
-    <div role="toolbar" aria-label="כלי ציור" className="flex lg:flex-col items-center justify-between gap-0.5 lg:gap-1 p-1 rounded-xl border border-border-primary bg-bg-tertiary/40">
+    <div role="toolbar" aria-label="כלי ציור" data-guide="draw" className="flex lg:flex-col items-center justify-between gap-0.5 lg:gap-1 p-1 rounded-xl border border-border-primary bg-bg-tertiary/40">
       <button type="button" className={button(!active)} aria-pressed={!active} onClick={() => onPick(null)} title="סמן" aria-label="סמן">
         <MousePointer2 className="w-4 h-4" />
       </button>

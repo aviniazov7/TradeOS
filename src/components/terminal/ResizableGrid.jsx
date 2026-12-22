@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
 import {
-  areaRects, layoutDividers, gridTemplateAreas, gridTemplate, trackOffset, resizeTracks, minFraction, defaultSizes, paneBeside,
+  areaRects, layoutDividers, gridTemplateAreas, gridTemplate, trackOffset, resizeTracks, minFraction, defaultSizes,
 } from '../../utils/terminalLayout';
+import LayoutIcon from './LayoutIcon';
+import { useMovePane } from './useMovePane';
 
 // A split-screen grid with draggable dividers, driven by a terminalLayout
 // definition (named grid areas + track fractions).
@@ -12,11 +14,11 @@ import {
 //   maximized  pane index shown alone, the others hidden (not unmounted, so
 //              their iframes keep their state) — or null
 //   renderPane (index) → the pane's content
-//   onMove     (from, to) — a pane was dragged onto the place of another. It is
-//              held by what carries `data-grip` inside it, and a focused grip
-//              moves it with the arrow keys. Without onMove the panes stay put.
-//   paneKey    (index) → a key that goes with the content when panes trade
-//              places, so it is moved and not built again
+//   planMove   (from, to) → what moving a pane does, and
+//   onMove     (plan) — a pane was moved. See useMovePane. Without onMove the
+//              panes stay put.
+//   paneKey    (index) → a key that goes with the content when panes move, so
+//              it is moved and not built again
 //   handles    show a handle on every divider, not only under the pointer
 // Dividers: pointer drag (with a transparent shield over the panes so the
 // iframes don't swallow the pointer), arrow keys (Shift = bigger step),
@@ -24,27 +26,34 @@ import {
 
 const KEY_STEP = 0.02;
 const KEY_STEP_BIG = 0.1;
-const MOVE_FROM_PX = 6; // a shorter pull on a grip is a click
 
-const paneOf = (grip) => Number(grip.closest('[data-pane]').dataset.pane);
+// Where a dragged pane can be put to get a whole side of the grid.
+const SIDES = [
+  ['left', 'left-3 top-1/2 -translate-y-1/2'], ['right', 'right-3 top-1/2 -translate-y-1/2'],
+  ['top', 'top-3 left-1/2 -translate-x-1/2'], ['bottom', 'bottom-3 left-1/2 -translate-x-1/2'],
+];
 
 export default function ResizableGrid({
-  layout, sizes, onChange, maximized = null, renderPane, onMove, paneKey = (index) => index, handles = false, gap = 6, minPanePx = 160, className = '',
+  layout: chosen, sizes, onChange, maximized = null, renderPane, planMove, onMove, paneKey = (index) => index, handles = false, gap = 6, minPanePx = 160, className = '',
 }) {
   const ref = useRef(null);
   const dragRef = useRef(null);
   const frameRef = useRef(0);
   const [live, setLive] = useState(null); // { axis, index, cols?, rows? } while dragging
-  const pullRef = useRef(null); // { from, to, x, y } from the press on a grip
-  const [move, setMove] = useState(null); // { from, to } while a pane is dragged
+  const isMax = maximized != null && maximized < areaRects(chosen).length;
+  const { held, handlers } = useMovePane({ grid: ref, layout: chosen, planMove, onMove, off: !onMove || isMax });
 
+  // While a pane is dragged the grid is already as it will be when it is let go.
+  const layout = held?.plan?.layout || chosen;
   const rects = useMemo(() => areaRects(layout), [layout]);
   const dividers = useMemo(() => layoutDividers(layout), [layout]);
+  // Always in the order of their keys: a pane that moves in the document loses the focus.
+  const panes = rects.map((r) => ({ index: held?.plan ? held.plan.order[r.index] : r.index, area: r.area }))
+    .sort((a, b) => (paneKey(a.index) < paneKey(b.index) ? -1 : 1));
 
-  const cur = live ? { cols: live.cols || sizes.cols, rows: live.rows || sizes.rows } : sizes;
+  const cur = held?.plan?.sizes || (live ? { cols: live.cols || sizes.cols, rows: live.rows || sizes.rows } : sizes);
   const nCols = cur.cols.length;
   const nRows = cur.rows.length;
-  const isMax = maximized != null && maximized < rects.length;
 
   const measure = (axis) => {
     const rect = ref.current?.getBoundingClientRect();
@@ -113,43 +122,6 @@ export default function ResizableGrid({
     if (next !== sizes[k]) onChange?.({ ...sizes, [k]: next });
   };
 
-  const onGrip = (e) => {
-    const grip = onMove && !isMax && e.button === 0 && e.target.closest('[data-grip]');
-    if (!grip) return;
-    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* old browsers */ }
-    pullRef.current = { from: paneOf(grip), to: null, x: e.clientX, y: e.clientY };
-  };
-
-  const onPull = (e) => {
-    const s = pullRef.current;
-    if (!s || (s.to === null && Math.hypot(e.clientX - s.x, e.clientY - s.y) < MOVE_FROM_PX)) return;
-    const under = [...ref.current.querySelectorAll('[data-pane]')].find((el) => {
-      const b = el.getBoundingClientRect();
-      return e.clientX >= b.left && e.clientX < b.right && e.clientY >= b.top && e.clientY < b.bottom;
-    });
-    const to = under ? Number(under.dataset.pane) : -1;
-    if (to === s.to) return;
-    s.to = to;
-    setMove({ from: s.from, to });
-  };
-
-  const endPull = (e) => {
-    const s = pullRef.current;
-    if (!s) return;
-    pullRef.current = null;
-    setMove(null);
-    if (e.type === 'pointerup' && s.to !== null && s.to >= 0 && s.to !== s.from) onMove(s.from, s.to);
-  };
-
-  const onGripKey = (e) => {
-    const grip = onMove && !isMax && e.key.startsWith('Arrow') && e.target.closest('[data-grip]');
-    if (!grip) return;
-    e.preventDefault();
-    const from = paneOf(grip);
-    const to = paneBeside(layout, from, e.key);
-    if (to >= 0) onMove(from, to);
-  };
-
   // Where a boundary sits, as CSS: the fraction of the track space (container
   // minus the gaps) plus the gaps before it, centred in its gap.
   const along = (tracks, n, i) => `calc(${trackOffset(tracks, i).toFixed(5)} * (100% - ${(n - 1) * gap}px) + ${i * gap + gap / 2}px)`;
@@ -169,36 +141,37 @@ export default function ResizableGrid({
     <div
       ref={ref}
       dir="ltr"
-      className={`relative grid min-h-0 min-w-0 ${move ? 'cursor-grabbing' : ''} ${className}`}
+      className={`relative grid min-h-0 min-w-0 ${className}`}
       style={gridStyle}
-      onPointerDown={onGrip}
-      onPointerMove={onPull}
-      onPointerUp={endPull}
-      onPointerCancel={endPull}
-      onLostPointerCapture={endPull}
-      onKeyDown={onGripKey}
+      {...handlers}
     >
-      {rects.map((r) => {
-        const hidden = isMax && maximized !== r.index;
+      {panes.map(({ index, area }) => {
+        const hidden = isMax && maximized !== index;
         return (
           <div
-            key={paneKey(r.index)}
-            data-pane={r.index}
-            className={`relative min-w-0 min-h-0 ${move?.from === r.index ? 'opacity-40' : ''}`}
-            style={{ gridArea: isMax ? '1 / 1 / 2 / 2' : r.area, display: hidden ? 'none' : undefined }}
+            key={paneKey(index)}
+            data-pane={index}
+            className="relative min-w-0 min-h-0"
+            style={{ gridArea: isMax ? '1 / 1 / 2 / 2' : area, display: hidden ? 'none' : undefined }}
           >
-            {renderPane(r.index)}
-            {move?.to === r.index && move.from !== r.index && (
-              <div aria-hidden data-testid="pane-drop" className="absolute inset-0 z-30 rounded-xl border-2 border-accent-primary bg-accent-primary/20 pointer-events-none" />
-            )}
+            {renderPane(index)}
+            {held?.from === index && <div aria-hidden data-testid="pane-held" className="absolute inset-0 z-10 rounded-xl border-2 border-accent-primary bg-accent-primary/15 pointer-events-none" />}
           </div>
         );
       })}
 
       {/* Shield over the iframes while dragging (they'd eat pointermove). */}
-      {(live || move) && (
-        <div aria-hidden className="absolute inset-0 z-20" style={{ cursor: move ? 'grabbing' : live.axis === 'x' ? 'col-resize' : 'row-resize' }} />
+      {(live || held) && (
+        <div aria-hidden className="absolute inset-0 z-20" style={{ cursor: held ? 'grabbing' : live.axis === 'x' ? 'col-resize' : 'row-resize' }} />
       )}
+      {held && SIDES.map(([side, at]) => {
+        const plan = planMove(held.from, side);
+        return plan && (
+          <div key={side} data-side={side} aria-hidden className={`absolute z-40 w-14 h-12 grid place-items-center rounded-xl border shadow-xl pointer-events-none ${at} ${held.to === side ? 'bg-accent-primary border-accent-primary text-white' : 'bg-bg-overlay border-border-hover text-text-secondary'}`}>
+            <LayoutIcon layout={plan.layout} filled={plan.order.indexOf(held.from)} className="w-7 h-6" />
+          </div>
+        );
+      })}
 
       {!isMax && dividers.map((d) => {
         const x = d.axis === 'x';

@@ -2,13 +2,17 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 const parts = vi.hoisted(() => ({ overlays: {}, indicators: {}, locales: {}, figures: {} }));
-vi.mock('klinecharts', async (original) => ({
-  ...await original(),
-  registerFigure: (x) => { parts.figures[x.name] = x; },
-  registerOverlay: (x) => { parts.overlays[x.name] = x; },
-  registerIndicator: (x) => { parts.indicators[x.name] = x; },
-  registerLocale: (name, x) => { parts.locales[name] = x; },
-}));
+vi.mock('klinecharts', async (original) => {
+  const real = await original();
+  return {
+    ...real,
+    registerFigure: (x) => { parts.figures[x.name] = x; },
+    registerOverlay: (x) => { parts.overlays[x.name] = x; },
+    registerIndicator: (x) => { parts.indicators[x.name] = x; },
+    registerLocale: (name, x) => { parts.locales[name] = x; },
+    utils: { ...real.utils, calcTextWidth: (text) => text.length * 6 },
+  };
+});
 
 import { chartDate, registerReplayParts } from './chartParts';
 import { chartStyles } from './chartTheme';
@@ -16,7 +20,8 @@ import { chartStyles } from './chartTheme';
 beforeAll(() => { registerReplayParts(); registerReplayParts(); });
 
 const bounding = { width: 600, height: 300 };
-const withIndicators = (count) => ({ getIndicators: () => Array(count).fill({}), getOverlays: () => [], getSymbol: () => ({ pricePrecision: 2 }) });
+const getDataList = () => [{ open: 3670, high: 3680, low: 3660.5, close: 3671 }]; // 66px for each number: 'O 3,670.00'
+const withIndicators = (count) => ({ getDataList, getIndicators: () => Array(count).fill({}), getOverlays: () => [], getSymbol: () => ({ pricePrecision: 2 }) });
 
 describe('dates on the chart', () => {
   it('are written the way they are read here', () => {
@@ -58,13 +63,23 @@ describe('a level on the chart', () => {
   });
 
   it('never writes its name over the numbers of the candle or of an indicator', () => {
-    expect(draw(25)).toHaveLength(1);
-    expect(draw(45)).toHaveLength(2);
-    expect(draw(45, { indicators: 1 })).toHaveLength(1);
-    expect(draw(60, { indicators: 2 })).toHaveLength(1);
+    expect(draw(15)).toHaveLength(1);
+    expect(draw(35, { indicators: 1 })).toHaveLength(1);
+    expect(draw(55, { indicators: 2 })).toHaveLength(1);
+    // Right below them there is only room under the line.
+    expect(draw(32)[1].attrs).toMatchObject({ y: 34, baseline: 'top' });
+    expect(draw(45, { indicators: 1 })[1].attrs).toMatchObject({ y: 47, baseline: 'top' });
+    expect(draw(45)[1].attrs).toMatchObject({ y: 43, baseline: 'bottom' });
     // To the right of them there is room, below the line when it is at the very top.
     expect(draw(25, { x: 400 })[1].attrs).toMatchObject({ y: 23, baseline: 'bottom' });
     expect(draw(6, { x: 400 })[1].attrs).toMatchObject({ y: 8, baseline: 'top' });
+  });
+
+  it('counts the rows that the numbers of the candle break into on a small chart', () => {
+    expect(draw(32, { width: 280 })).toHaveLength(2); // all four in one row
+    expect(draw(32, { width: 260 })).toHaveLength(1); // three and one
+    expect(draw(38, { width: 260 })[1].attrs).toMatchObject({ y: 40, baseline: 'top' });
+    expect(draw(50, { width: 260, indicators: 1 })).toHaveLength(1);
   });
 });
 
@@ -116,6 +131,34 @@ describe('a price on its tag', () => {
 
   it('keeps the color of a text that has one', () => {
     expect(painted({ style: 'fill', color: '#c8cdd6', backgroundColor: '#ffffff' }).text).toBe('#c8cdd6');
+  });
+});
+
+describe('an average that is not on the screen', () => {
+  // 0 to 300 on the chart: a value is where it is in pixels, so -50 is above it.
+  function written(values, { width = 600 } = {}) {
+    const all = values.map((value, i) => ({ id: `i${i}`, shortName: 'EMA', calcParams: [50 * (i + 1)], result: [{ value }], styles: { lines: [{ color: `c${i}` }] }, draw: parts.indicators.replay_ema.draw }));
+    const out = [];
+    const ctx = { save() {}, restore() {}, fillText(text, x, y) { out.push({ text, x, y, color: this.fillStyle }); } };
+    const chart = { getDataList, getIndicators: () => all, getVisibleRange: () => ({ realTo: 1 }), getSymbol: () => ({ pricePrecision: 1 }) };
+    for (const indicator of all) indicator.draw({ ctx, chart, indicator, bounding: { width, height: 300 }, yAxis: { convertToPixel: (v) => v } });
+    return out;
+  }
+
+  it('is named at the edge it is behind, each on a line of its own', () => {
+    expect(written([-50, 120, -80, 400])).toEqual([
+      { text: '▲ EMA 50  -50.0', x: 594, y: 4, color: 'c0' },
+      { text: '▲ EMA 150  -80.0', x: 594, y: 18, color: 'c2' },
+      { text: '▼ EMA 200  400.0', x: 594, y: 296, color: 'c3' },
+    ]);
+  });
+
+  it('is only an arrow beside its row on a narrow chart, where the name would cover numbers', () => {
+    expect(written([-50, 120, -80, 400, 500], { width: 330 }).map(({ text, x, y }) => [text, x, y])).toEqual([
+      ['▲', 324, 27], ['▲', 324, 65], ['▼', 324, 296], ['▼', 312, 296],
+    ]);
+    // Smaller still: the candle's numbers take two rows.
+    expect(written([-50], { width: 200 })).toMatchObject([{ text: '▲', x: 194, y: 44 }]);
   });
 });
 

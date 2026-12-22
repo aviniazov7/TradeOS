@@ -5,9 +5,11 @@ import PairSearch from '../../journal/PairSearch';
 import SelectDropdown from '../../shared/SelectDropdown';
 import { formatDate } from '../../../utils/formatters';
 import { resolveReplayMarket } from '../../../utils/replayMarket';
-import { shownTimeframes } from '../../../utils/replayPrefs';
+import { TIMEFRAME_OPTIONS, currentLayout, shownTimeframes } from '../../../utils/replayPrefs';
 import { firstStart, randomStart } from '../../../utils/replayStart';
-import { PanesField } from './DisplayPanel';
+import { areaRects, defaultSizes, gridTemplate, gridTemplateAreas } from '../../../utils/terminalLayout';
+import { useMedia } from '../../terminal/terminalHooks';
+import { WindowCount, WindowLayouts } from './WindowFields';
 
 const inputClass = 'w-full bg-bg-tertiary border border-border-primary rounded-lg px-3 py-2.5 text-sm text-text-primary outline-none focus:border-accent-primary transition-colors text-right';
 const labelClass = 'block text-xs text-text-muted mb-1';
@@ -18,6 +20,25 @@ function historyText(market, timeframes) {
   if (!start) return `המחירים מגיעים מ-${market.sources[0].label}. אפשר לחזור כמה שנים אחורה.`;
   const more = market.sources.length > 1 ? ` לתאריך ישן יותר ננסה את ${market.sources[1].label}.` : ' לתאריך ישן יותר בחר טווחי זמן גבוהים יותר.';
   return `${market.sources[0].label}: לגרפים האלה יש מחירים מ-${formatDate(new Date(start))}.${more}`;
+}
+
+/** The timeframe of every chart, each in its place on the screen. On a phone, in a row. */
+function TimeframesField({ prefs, onChange }) {
+  const wide = useMedia('(min-width: 1024px)');
+  const layout = currentLayout(prefs);
+  const style = wide
+    ? { gridTemplateAreas: gridTemplateAreas(layout), gridTemplateColumns: gridTemplate(defaultSizes(layout).cols) }
+    : { gridTemplateColumns: `repeat(${prefs.layout}, minmax(0, 1fr))` };
+  return (
+    <div dir={wide ? 'ltr' : undefined} className="grid gap-1.5 auto-rows-[2.5rem]" style={style}>
+      {areaRects(layout).map(({ index, area }) => (
+        <div key={index} style={wide ? { gridArea: area } : undefined}>
+          <SelectDropdown compact ariaLabel={`טווח הזמן של חלון ${index + 1}`} value={prefs.panes[index].tf} options={TIMEFRAME_OPTIONS} className="h-full" triggerClassName="h-full min-h-10"
+            onChange={(tf) => onChange({ panes: prefs.panes.map((x, j) => (j === index ? { ...x, tf } : x)) })} />
+        </div>
+      ))}
+    </div>
+  );
 }
 
 /**
@@ -67,9 +88,14 @@ export default function ReplaySetup({ initial, prefs, setPrefs, savedPairs, busy
           </div>
         </div>
       </div>
+      <div className="space-y-2">
+        <span className={`${labelClass} !mb-1`}>חלונות</span>
+        <WindowCount prefs={prefs} onChange={setPrefs} />
+        <WindowLayouts prefs={prefs} onChange={setPrefs} className="grid-cols-6" />
+      </div>
       <div>
-        <span className={labelClass}>גרפים</span>
-        <PanesField prefs={prefs} onChange={setPrefs} />
+        <span className={labelClass}>טווחי זמן</span>
+        <TimeframesField prefs={prefs} onChange={setPrefs} />
       </div>
       {market?.sources.length > 1 && (
         <SelectDropdown label="מקור המחירים" value={source} onChange={setSource}

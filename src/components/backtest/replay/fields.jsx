@@ -49,16 +49,35 @@ export function ClockField({ value, onCommit, ...rest }) {
   return <CommitField {...rest} value={clockText(value)} parse={readClock} onCommit={onCommit} inputMode="numeric" maxLength={5} />;
 }
 
-export function Toggle({ checked, onChange, children }) {
+const row = 'w-full min-h-11 py-1.5 flex items-center justify-between gap-3 text-sm text-text-primary';
+
+/** Settings that belong together: a name, and a card with one line for each. */
+export function Group({ title, hint, children }) {
   return (
-    <label className="flex items-center justify-between gap-3 min-h-9 cursor-pointer text-sm text-text-primary">
-      <span className="min-w-0">{children}</span>
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="w-4 h-4 shrink-0 accent-accent-primary cursor-pointer" />
-    </label>
+    <section>
+      <h4 className={`${panelTitle} mb-1.5`}>{title}</h4>
+      <div className="rounded-xl border border-border-primary bg-bg-tertiary/50 px-3 divide-y divide-border-primary">{children}</div>
+      {hint && <p className="mt-1.5 text-[11px] leading-relaxed text-text-muted">{hint}</p>}
+    </section>
   );
 }
 
-/** One choice out of a few, as buttons in a row. */
+/** One line of a group: what it is on the right, and what changes it on the left. */
+export const Row = ({ label, children }) => <div className={row}><span className="min-w-0">{label}</span><div className="flex items-center gap-2 shrink-0">{children}</div></div>;
+
+/** An on and off switch with its words, a whole line that can be pressed. */
+export function Toggle({ checked, onChange, children }) {
+  return (
+    <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)} className={`${row} text-right cursor-pointer`}>
+      <span className="min-w-0">{children}</span>
+      <span aria-hidden className={`relative w-10 h-6 shrink-0 rounded-full transition-colors ${checked ? 'bg-accent-primary' : 'bg-border-hover'}`}>
+        <span className={`absolute top-1 w-4 h-4 rounded-full bg-white shadow-sm ${checked ? 'right-1' : 'left-1'}`} />
+      </span>
+    </button>
+  );
+}
+
+/** One choice out of a few, as buttons in a row. `name` says what an option is when its label is not enough, and `guide` is its step in ReplayGuide. */
 export function Segments({ value, options, onChange, label, className = '' }) {
   return (
     <div role="group" aria-label={label} className={`flex gap-1 p-1 rounded-lg bg-bg-tertiary border border-border-primary ${className}`}>
@@ -66,6 +85,8 @@ export function Segments({ value, options, onChange, label, className = '' }) {
         <button
           key={o.value}
           type="button"
+          aria-label={o.name}
+          data-guide={o.guide}
           aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
           className={`flex-1 min-w-0 h-7 px-2 rounded-md text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${o.value === value ? 'bg-accent-primary/15 text-accent-primary' : 'text-text-muted hover:text-text-primary'}`}
@@ -79,7 +100,7 @@ export function Segments({ value, options, onChange, label, className = '' }) {
 
 export function ColorField({ value, onChange, label }) {
   return (
-    <label className="relative w-8 h-8 shrink-0 rounded-lg border border-border-primary overflow-hidden cursor-pointer" title={label} style={{ background: value }}>
+    <label className="relative w-6 h-6 shrink-0 rounded-full border-2 border-border-hover hover:border-text-muted overflow-hidden cursor-pointer" title={label} style={{ background: value }}>
       <input type="color" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
     </label>
   );

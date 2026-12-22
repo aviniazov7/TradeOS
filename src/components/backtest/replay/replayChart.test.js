@@ -65,6 +65,23 @@ describe('one chart of the simulator', () => {
     expect(lib.chart.calls.map(([, t]) => t / FIVE)).toEqual([19, 20, 21]);
   });
 
+  it('writes no number of the price axis under the tag of a price', () => {
+    const { pane, forward } = open(); // the last price is 119.5
+    const { createTicks } = lib.chart.overrideYAxis.mock.calls.map(([options]) => options).find((options) => options.createTicks);
+    // 100 to 130 over 300 px: ten pixels each.
+    const range = { realFrom: 100, realTo: 130, realRange: 30 };
+    const shown = () => createTicks({ range, bounding: { height: 300 }, defaultTicks: [102, 105, 108, 111, 114, 117, 119, 122].map((value) => ({ value, coord: (130 - value) * 10 })) }).map((t) => t.value);
+    expect(shown()).toEqual([102, 105, 108, 111, 114, 117, 122]);
+    pane.setTrade({ lines: [{ id: 'stop', price: 105.2, tone: 'stop', text: 'SL' }], box: null });
+    expect(shown()).toEqual([102, 108, 111, 114, 117, 122]);
+    // A new candle can move the tag and leave the range as it was, so the numbers are asked for again.
+    lib.chart.overrideYAxis.mockClear();
+    forward(1);
+    pane.tick();
+    expect(lib.chart.overrideYAxis).toHaveBeenCalledWith({ paneId: 'candle_pane' });
+    expect(shown()).toEqual([102, 108, 111, 114, 117, 119, 122]);
+  });
+
   it('loads older candles when the user scrolls back, and never later ones', async () => {
     const { replay } = open();
     const got = vi.fn();

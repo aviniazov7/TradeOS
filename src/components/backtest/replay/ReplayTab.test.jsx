@@ -57,9 +57,8 @@ const click = async (name) => {
   await wait(50);
 };
 const clock = () => find('replay-clock').textContent;
-/** The charts on the screen, place by place, by their timeframe. */
+/** The charts on the screen. */
 const panes = () => [...document.querySelectorAll('section[aria-label^="גרף "]')];
-const places = () => [...document.querySelectorAll('[data-pane]')].sort((a, b) => a.dataset.pane - b.dataset.pane).map((el) => el.querySelector('section').getAttribute('aria-label'));
 const framed = () => panes().filter((el) => el.getAttribute('aria-current') === 'true').map((el) => el.getAttribute('aria-label'));
 const touch = (el) => act(async () => { el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 })); });
 
@@ -119,35 +118,94 @@ describe('the simulator', () => {
     await touch(find('replay-chart-2'));
     expect(framed()).toEqual(['גרף 4H']);
     await click('אינדיקטורים');
-    expect(document.querySelector('[role="group"][aria-label="גרף"] [aria-pressed="true"]').textContent).toBe('4H');
+    expect(document.querySelector('[role="group"][aria-label="חלון"] [aria-pressed="true"]').textContent).toBe('4H');
     await click('30m');
     expect(framed()).toEqual(['גרף 30m']);
     // One chart alone needs no frame.
     await click('תצוגה');
-    await click('גרף אחד');
+    await click('חלון אחד');
     expect(panes()).toHaveLength(1);
     expect(framed()).toEqual([]);
   });
 
-  it('moves a chart to another place as it is, and opens that way the next time', async () => {
+  it('moves the big chart to the other side with its size, and opens that way the next time', async () => {
     await open();
     await click('התחל סימולציה');
-    expect(places()).toEqual(['גרף 5m', 'גרף 30m', 'גרף 4H']);
-    const grip = document.querySelector('[data-pane="0"] button[data-grip]');
-    await act(async () => { grip.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })); });
-    expect(places()).toEqual(['גרף 30m', 'גרף 5m', 'גרף 4H']);
-    expect(clock()).toBe('22/11/2026 15:00'); // the same key steps the simulation from anywhere else
+    const grid = () => document.querySelector('[data-pane]').parentElement.style;
+    // The arrangement on the screen, with the timeframes in their places.
+    const screen = () => panes().reduce((text, el) => text.replaceAll(el.closest('[data-pane]').style.gridArea, el.getAttribute('aria-label').slice(4)), grid().gridTemplateAreas);
+    const move = async (tf, key) => {
+      const grip = document.querySelector(`[aria-label="גרף ${tf}"] button[data-grip]`);
+      await act(async () => { grip.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); });
+    };
+    expect(screen()).toBe('"5m 30m" "5m 4H"');
+    const columns = grid().gridTemplateColumns.split(' ');
+    await move('5m', 'ArrowRight');
+    expect(screen()).toBe('"30m 5m" "4H 5m"');
+    expect(grid().gridTemplateColumns).toBe(columns.reverse().join(' '));
+    await move('30m', 'ArrowDown');
+    expect(screen()).toBe('"4H 5m" "30m 5m"');
+    expect(clock()).toBe('22/11/2026 15:00'); // the same keys step the simulation from anywhere else
     expect(state.charts).toHaveLength(3); // moved, not drawn again
-    await click('תצוגה');
-    await click('הגדול מימין');
-    const grid = () => document.querySelector('[data-pane]').parentElement.style.gridTemplateAreas;
-    expect(grid()).toBe('"b a" "c a"');
     await wait(1600);
     await leave();
     vi.resetModules();
     await open();
-    expect(places()).toEqual(['גרף 30m', 'גרף 5m', 'גרף 4H']);
-    expect(grid()).toBe('"b a" "c a"');
+    expect(screen()).toBe('"4H 5m" "30m 5m"');
+    // The pictures in the settings show where they are now, and can change it too.
+    await click('תצוגה');
+    expect(button('גדול מימין').getAttribute('aria-pressed')).toBe('true');
+    await click('גדול למעלה');
+    expect(screen()).toBe('"5m 5m" "4H 30m"');
+  });
+
+  it('changes how the charts look, one line for each setting', async () => {
+    await open();
+    await click('התחל סימולציה');
+    await click('תצוגה');
+    const grid = button('קווי רשת');
+    expect([grid.getAttribute('role'), grid.getAttribute('aria-checked')]).toEqual(['switch', 'true']);
+    // Space turns the switch it is on, and plays from anywhere else. The arrows step.
+    const press = async (target, key) => { const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }); await act(async () => { target.dispatchEvent(e); }); return e.defaultPrevented; };
+    expect(await press(grid, ' ')).toBe(false);
+    expect(button('הפעלה')).toBeTruthy();
+    expect(await press(grid, 'ArrowRight')).toBe(true);
+    await click('קווי רשת');
+    expect(grid.getAttribute('aria-checked')).toBe('false');
+    for (const chart of state.charts) expect(chart.setLook).toHaveBeenLastCalledWith(expect.objectContaining({ grid: false }));
+    // The hour of a level is not asked for when the level is off.
+    const until = () => document.querySelector('[aria-label="עד איזו שעה למדוד את היום"]');
+    expect(until().value).toBe('15:00');
+    await click('גבוה ונמוך של היום');
+    expect(until()).toBeNull();
+  });
+
+  it('explains the screen from the question mark, tab by tab, and goes back to where it was', async () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ top: 100, left: 100, width: 50, height: 40, bottom: 140, right: 150 });
+    await open();
+    await click('התחל סימולציה');
+    await click('תצוגה');
+    await click('הפעלה');
+    button('מדריך').focus();
+    await click('מדריך');
+    const guide = () => find('replay-guide');
+    const title = () => guide().querySelector('h2').textContent;
+    const panel = () => document.querySelector('aside').dataset.guide;
+    const at = clock();
+    await wait(3000);
+    expect(clock()).toBe(at); // the simulation waits
+    const seen = [];
+    for (let i = 0; i < 20 && guide(); i += 1) {
+      seen.push([title(), panel()]);
+      await act(async () => { guide().querySelector('[data-next]').click(); });
+    }
+    expect(seen).toEqual([
+      ['הגרפים', 'display'], ['הכותרת של החלון', 'display'], ['הפעלה וצעדים', 'display'], ['צעד ומהירות', 'display'], ['קפיצה בזמן', 'display'],
+      ['עסקה', 'trade'], ['AI', 'ai'], ['אינדיקטורים', 'indicators'], ['תצוגה', 'display'], ['כלי ציור', 'display'], ['מסך מלא וסימולציה חדשה', 'display'],
+    ]);
+    expect(panel()).toBe('display');
+    expect(document.activeElement).toBe(button('מדריך'));
+    vi.restoreAllMocks();
   });
 
   it('shows a phone one chart at a time, with nothing to move', async () => {
@@ -160,7 +218,8 @@ describe('the simulator', () => {
     await click('4H');
     expect(panes().map((el) => el.getAttribute('aria-label'))).toEqual(['גרף 4H']);
     await click('תצוגה');
-    expect(document.querySelector('[aria-label="סידור הגרפים"]')).toBeNull();
+    expect(document.querySelector('[aria-label="כמה חלונות"]')).not.toBeNull();
+    expect(document.querySelector('[aria-label="סידור החלונות"]')).toBeNull();
   });
 
   it('saves a trade by itself when the stop closes it', async () => {
