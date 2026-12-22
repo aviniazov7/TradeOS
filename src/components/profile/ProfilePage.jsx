@@ -319,7 +319,7 @@ export default function ProfilePage() {
       try {
         await navigator.share({
           title: 'TradeOS',
-          text: 'יומן מסחר בעברית, עם בקטסטינג, DCA ועוד',
+          text: 'TradeOS, ניתוח ביצועי מסחר',
           url: APP_URL,
         });
       } catch {

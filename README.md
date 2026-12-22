@@ -12,7 +12,7 @@
 
 <br/>
 
-<img src="public/og-image.png" alt="TradeOS — Smart Trading Journal" width="720" />
+<img src="public/og-image.png" alt="TradeOS, trading performance analysis" width="720" />
 
 </div>
 
