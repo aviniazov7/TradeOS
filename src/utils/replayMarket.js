@@ -102,7 +102,9 @@ export function resolveReplayMarket(raw) {
   if (FUTURE_ROOTS.has(compact)) {
     return { symbol, kind: 'future', decimals, sources: [worker('futures', compact, `חוזה ${compact}`)] };
   }
-  if (/^[A-Z][A-Z0-9.-]{0,9}$/.test(symbol)) {
+  // US stocks. A dot is another exchange (TEVA.TA, SAP.DE), whose hours do not
+  // sit on New York's.
+  if (/^[A-Z][A-Z0-9-]{0,9}$/.test(symbol)) {
     return { symbol, kind: 'stock', decimals: 2, sources: [worker('stocks', symbol, 'Yahoo')] };
   }
   return null;
@@ -111,10 +113,11 @@ export function resolveReplayMarket(raw) {
 /**
  * Timeframes a source returns ready-made. The others are built from hours.
  * An exchange starts its 4H and daily candles at 00:00 UTC, which is not when
- * the gold day opens, so for gold those are built here too.
+ * the gold day opens, so for gold those are built here too. A week is built
+ * from days: Yahoo starts one wherever the request starts.
  */
 export function nativeTimeframes(kind, source) {
-  if (source?.id === 'worker') return ['1m', '5m', '15m', '30m', '1H', '1D', '1W'];
+  if (source?.id === 'worker') return ['1m', '5m', '15m', '30m', '1H', '1D'];
   if (kind !== 'crypto') return ['1m', '5m', '15m', '30m', '1H'];
   return REPLAY_TIMEFRAMES;
 }
@@ -134,6 +137,18 @@ export function historyStart(source, tf, now = Date.now()) {
   const days = WORKER_DAYS[tf];
   if (!days) return WORKER_EARLIEST;
   return Math.ceil((now - days * DAY_MS) / DAY_MS) * DAY_MS;
+}
+
+/**
+ * Until when the ready-made days of a source are used. Later ones are built
+ * from its hours. Yahoo closes a forex day at the price it opened, and its
+ * futures days can come from another contract than the hours next to them, so
+ * its own days only stand in where there are no hours any more. Its stock days
+ * are right.
+ */
+export function readyDaysEnd(source, kind, now = Date.now()) {
+  if (source?.id !== 'worker' || kind === 'stock') return Infinity;
+  return bucketEnd(bucketStart(historyStart(source, '1H', now), '1D', kind), '1D', kind);
 }
 
 // ── Trading day and candle boundaries ──────────────────────────────────
@@ -263,7 +278,7 @@ export function timeframeChain(tf, base, natives) {
     if (natives.includes(next) && TF_MS[next] < TF_MS[chain[chain.length - 1]] && TF_MS[next] > TF_MS[base]) chain.push(next);
   };
   if (tf === '1W') add('1D');
-  if (!natives.includes(tf)) add('1H');
+  if (chain.length === 1 && !natives.includes(tf)) add('1H');
   add('30m');
   if (TF_MS[base] < TF_MS[tf]) chain.push(base);
   return chain;
@@ -274,7 +289,7 @@ export function baseTimeframe(tfs, natives) {
   const finest = [...tfs].sort((a, b) => TF_MS[a] - TF_MS[b])[0];
   if (natives.includes(finest)) return finest;
   // 2H and 4H are built from hours, and so is a daily candle that is not ready-made.
-  return '1H';
+  return finest === '1W' && natives.includes('1D') ? '1D' : '1H';
 }
 
 /**

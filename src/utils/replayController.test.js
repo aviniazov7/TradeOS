@@ -129,6 +129,38 @@ describe('moving through the past', () => {
     expect(replay.candles('5m')[0].t).toBe(older.candles[0].t);
   });
 
+  it('replays a daily chart from the ready-made days into the ones built from hours', async () => {
+    // The free hours begin on 24/12/2024, the days in 2000.
+    const now = utc('2026-12-22T10:00');
+    const hours = [];
+    for (let t = utc('2024-12-01T22:00'), price = 1; t < utc('2025-01-31T22:00'); t += TF_MS['1H']) {
+      const [day, hour] = [new Date(t).getUTCDay(), new Date(t).getUTCHours()];
+      if (day === 6 || (day === 5 && hour >= 22) || (day === 0 && hour < 22)) continue;
+      const c = Number((price + ((t / TF_MS['1H']) % 7 < 3 ? -0.002 : 0.002)).toFixed(5));
+      hours.push({ t, o: price, h: Math.max(price, c) + 0.001, l: Math.min(price, c) - 0.001, c });
+      price = c;
+    }
+    const days = aggregateCandles(hours, '1D', 'forex');
+    const market = resolveReplayMarket('EURUSD');
+    // Yahoo stamps a forex day at London midnight, two hours after it opened.
+    const feed = { '1D': days.map((c) => ({ ...c, t: c.t + 2 * TF_MS['1H'] })), '1H': hours.filter((c) => c.t >= utc('2024-12-24T00:00')) };
+    const fetchRange = vi.fn(async ({ tf, from, to }) => feed[tf].filter((c) => c.t >= from && c.t < to));
+    const replay = createReplay({
+      market, source: market.sources[0], clock: utc('2024-12-18T22:00'), timeframes: ['1D'], fetchRange, now: () => now, windowMs: (_s, tf) => 990 * TF_MS[tf],
+    });
+    await replay.prepare();
+    const first = days.findIndex((c) => c.t === utc('2024-12-18T22:00'));
+    for (let i = 0; i < 12; i += 1) {
+      await replay.step('1D');
+      const played = days[first + i];
+      expect(replay.state()).toMatchObject({ base: '1D', price: played.c });
+      expect(replay.candles('1D').at(-1)).toMatchObject(played);
+    }
+    expect(replay.candles('1D').map((c) => c.t)).toEqual(days.slice(0, first + 12).map((c) => c.t));
+    // The next year of hours is on its way, not all of them up to today.
+    expect(fetchRange.mock.calls.filter(([{ tf }]) => tf === '1H').length).toBeLessThan(11);
+  });
+
   it('scrolls back over a weekend that is longer than one page', async () => {
     const friday = utc('2026-11-13T22:00');
     const monday = utc('2026-11-15T23:00');

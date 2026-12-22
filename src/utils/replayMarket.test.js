@@ -35,6 +35,7 @@ describe('which history a symbol replays on', () => {
   it('says so when there is no free history', () => {
     expect(resolveReplayMarket('GER40')).toBeNull();
     expect(resolveReplayMarket('UK100')).toBeNull();
+    expect(resolveReplayMarket('TEVA.TA')).toBeNull();
     expect(resolveReplayMarket('')).toBeNull();
   });
 

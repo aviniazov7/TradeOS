@@ -7,7 +7,7 @@
 // what had traded by 15:35.
 
 import {
-  TF_MS, aggregateCandles, bucketEnd, bucketStart, historyStart, nativeTimeframes, timeframeChain,
+  TF_MS, aggregateCandles, bucketEnd, bucketStart, historyStart, nativeTimeframes, readyDaysEnd, timeframeChain,
 } from './replayMarket';
 
 const MAX_PARALLEL = 4;
@@ -35,7 +35,8 @@ export function lowerBound(candles, ms) {
 export function createCandleStore({ market, source, fetchRange, windowMs, now = () => Date.now(), sleep = wait }) {
   const { kind } = market;
   const natives = nativeTimeframes(kind, source);
-  const series = new Map(); // tf → { windows: Map(index → candles), pending: Map(index → promise), list }
+  const daysEnd = readyDaysEnd(source, kind, now());
+  const series = new Map(); // tf → { windows: Map(key → candles), pending: Map(key → promise), list }
   let running = 0;
   const waiting = [];
 
@@ -71,54 +72,75 @@ export function createCandleStore({ market, source, fetchRange, windowMs, now = 
     }
   }
 
-  // Ready-made daily and weekly candles carry the feed's own stamp (midnight
-  // somewhere). Put them on this market's grid. `e` keeps the feed's close when
-  // it is later than ours, so the candle is not shown before it is complete.
-  function onGrid(tf, candles) {
+  // ── Windows: what is asked for in one go ────────────────────────────────
+  // A window holds the candles that close inside it. A day that crosses its
+  // edge belongs to the later window, which asks for it from its open: asked
+  // from the middle of a candle, a feed can answer with half of it.
+
+  const startOf = (tf) => historyStart(source, tf, now()) ?? 0;
+
+  /** The window with the `tf` candle that closes at `ms`. */
+  function windowAt(tf, ms) {
+    const hours = tf === '1D' && ms > daysEnd; // days built from hours
+    const size = windowMs(source, hours ? '1H' : tf);
+    const n = Math.ceil(ms / size) - 1;
+    const after = hours ? Math.max(n * size, daysEnd) : n * size;
+    return {
+      key: `${hours ? 'h' : ''}${n}`,
+      hours,
+      after,
+      until: tf === '1D' && !hours ? Math.min((n + 1) * size, daysEnd) : (n + 1) * size,
+      from: Math.max(bucketStart(after, tf, kind), startOf(tf)),
+      to: Math.min((n + 1) * size, now()),
+    };
+  }
+
+  /** Every window with a candle that trades inside [from, to). */
+  function windowsFor(tf, from, to) {
+    const last = Math.min(to, now());
+    const out = [];
+    for (let w = windowAt(tf, Math.max(from, startOf(tf)) + 1); w.after < last; w = windowAt(tf, w.until + 1)) out.push(w);
+    return out;
+  }
+
+  // Ready-made daily candles carry the feed's own stamp (midnight somewhere),
+  // and so do the hours of a short day before a holiday (from half past). Put
+  // them on this market's grid. `e` keeps the feed's close when it is later than
+  // ours, so the candle is not shown before it is complete.
+  function onGrid(tf, candles, { after, until, hours }) {
     const at = now();
     const out = [];
     for (const c of candles) {
       const t = bucketStart(c.t, tf, kind);
       const closes = bucketEnd(t, tf, kind);
+      if (closes <= after || closes > until) continue;
       const feedCloses = c.t + TF_MS[tf];
       const candle = { ...c, t };
-      if (TF_MS[tf] >= TF_MS['1D'] && feedCloses > closes) candle.e = feedCloses;
+      if (!hours && feedCloses > closes) candle.e = feedCloses;
       // The candle that is still forming right now would change under the replay.
       if ((candle.e || closes) <= at) out.push(candle);
     }
     return out;
   }
 
-  function rebuild(s) {
-    const byTime = new Map();
-    for (const candles of s.windows.values()) for (const c of candles) byTime.set(c.t, c);
-    s.list = [...byTime.values()].sort((a, b) => a.t - b.t);
-  }
+  const between = (list, from, to) => list.slice(lowerBound(list, from), lowerBound(list, to));
 
-  function windowsFor(tf, from, to) {
-    const size = windowMs(source, tf);
-    const start = historyStart(source, tf, now());
-    const first = Math.max(from, start ?? 0);
-    const last = Math.min(to, now());
-    const out = [];
-    for (let i = Math.floor(first / size); i * size < last; i += 1) {
-      out.push({ index: i, from: Math.max(i * size, start ?? 0), to: Math.min((i + 1) * size, now()) });
-    }
-    return out;
-  }
+  const load = (tf, w) => (w.hours
+    ? ensure('1H', w.from, w.to).then(() => aggregateCandles(between(get('1H'), w.from, w.to), tf, kind))
+    : slot(() => request(tf, w.from, w.to)));
 
   /** Load every window of a ready-made timeframe that touches [from, to). */
   function ensure(tf, from, to) {
     const s = seriesOf(tf);
     return Promise.all(windowsFor(tf, from, to).map((w) => {
-      if (s.windows.has(w.index)) return undefined;
-      let pending = s.pending.get(w.index);
+      if (s.windows.has(w.key)) return undefined;
+      let pending = s.pending.get(w.key);
       if (!pending) {
-        pending = slot(() => request(tf, w.from, w.to)).then((candles) => {
-          s.windows.set(w.index, onGrid(tf, candles));
-          rebuild(s);
-        }).finally(() => { s.pending.delete(w.index); });
-        s.pending.set(w.index, pending);
+        pending = load(tf, w).then((candles) => {
+          s.windows.set(w.key, onGrid(tf, candles, w));
+          s.list = [...s.windows.values()].flat().sort((a, b) => a.t - b.t);
+        }).finally(() => { s.pending.delete(w.key); });
+        s.pending.set(w.key, pending);
       }
       return pending;
     }));
@@ -126,7 +148,7 @@ export function createCandleStore({ market, source, fetchRange, windowMs, now = 
 
   const isLoaded = (tf, from, to) => {
     const s = seriesOf(tf);
-    return windowsFor(tf, from, to).every((w) => s.windows.has(w.index));
+    return windowsFor(tf, from, to).every((w) => s.windows.has(w.key));
   };
 
   const get = (tf) => (series.get(tf)?.list || []);
@@ -142,26 +164,29 @@ export function createCandleStore({ market, source, fetchRange, windowMs, now = 
     for (const x of timeframeChain(tf, base, natives).reverse()) {
       if (!natives.includes(x)) continue;
       const { windows } = seriesOf(x);
-      const size = windowMs(source, x);
-      let i = Math.floor((from - 1) / size);
-      if (!windows.has(i)) continue;
-      while (windows.has(i - 1)) i -= 1;
-      from = Math.min(from, Math.max(i * size, historyStart(source, x, now()) ?? 0));
+      for (let w = windowAt(x, from); windows.has(w.key); w = windowAt(x, from)) {
+        const start = Math.max(w.after, startOf(x));
+        if (start >= from) break;
+        from = start;
+      }
     }
-    return from;
+    // The candle at the very start may be missing its first part.
+    const open = bucketStart(from, tf, kind);
+    return open === from ? from : bucketEnd(open, tf, kind);
   }
 
-  /** Ready-made candles from `from` on that have closed by `clock`. */
-  function closed(tf, clock, from) {
+  /** Ready-made candles from `from` on that have closed by `clock`. finest: nothing finer is loaded. */
+  function closed(tf, clock, from, finest) {
     const list = get(tf);
-    let end = lowerBound(list, clock);
-    while (end > 0 && (list[end - 1].e || bucketEnd(list[end - 1].t, tf, kind)) > clock) end -= 1;
-    return list.slice(Math.min(lowerBound(list, from), end), end);
+    const end = (c) => (!finest && c.e) || bucketEnd(c.t, tf, kind);
+    let last = lowerBound(list, clock);
+    while (last > 0 && end(list[last - 1]) > clock) last -= 1;
+    return list.slice(Math.min(lowerBound(list, from), last), last);
   }
 
   function build(chain, clock, from) {
     const [tf, ...finer] = chain;
-    const ready = natives.includes(tf) ? closed(tf, clock, from) : [];
+    const ready = natives.includes(tf) ? closed(tf, clock, from, !finer.length) : [];
     if (!finer.length) return ready;
     const since = ready.length ? bucketEnd(ready[ready.length - 1].t, tf, kind) : from;
     return ready.concat(aggregateCandles(build(finer, clock, since), tf, kind));

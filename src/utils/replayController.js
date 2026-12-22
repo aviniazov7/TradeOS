@@ -85,9 +85,9 @@ export function createReplay({
 
   /** First base candle at or after the clock, over nights and weekends. Null at the present. */
   async function nextCandle() {
-    const size = windowMs(source, base);
-    for (let from = clock; from < now(); from += size) {
-      await store.ensure(base, from, from + size);
+    const stretch = AHEAD_BARS * TF_MS[base];
+    for (let from = clock; from < now(); from += stretch) {
+      await store.ensure(base, from, from + stretch);
       const list = store.get(base);
       const candle = list[lowerBound(list, clock)];
       if (candle) return candle;
@@ -359,7 +359,7 @@ export function createReplay({
     },
     /** Older candles of a pane, before `before`. `more` is false at the start of history. */
     async loadOlder(tf, before, bars = FIRST_BARS) {
-      const main = store.natives.includes(tf) ? tf : '1H';
+      const main = baseTimeframe([tf], store.natives);
       const start = historyStart(source, main, now()) ?? 0;
       for (let from = before, page = 0; from > start && page < MAX_EMPTY_PAGES; page += 1) {
         from = Math.max(start, from - bars * TF_MS[tf]);

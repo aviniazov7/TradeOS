@@ -7,7 +7,7 @@
 //            Signed-in only, rate-limited per user and edge-cached.
 
 import { fetchCandles } from './exchangeService';
-import { DAY_MS, TF_MS, aggregateCandles } from '../utils/replayMarket';
+import { TF_MS, historyStart, tradingWeekday } from '../utils/replayMarket';
 
 const BYBIT_KLINE = 'https://api.bybit.com/v5/market/kline';
 const BINANCE_KLINE = 'https://data-api.binance.vision/api/v3/klines';
@@ -24,13 +24,9 @@ const BINANCE_CODE = {
  * Length of one request in ms. Windows sit on a fixed grid, so every user who
  * replays the same week asks the Worker for the same window and gets its
  * cached copy. The route picks the finest interval that fits 1000 candles:
- * 990 of the wanted size leaves no room for a finer one. A weekly window is
- * limited by the route's five-year cap.
+ * 990 of the wanted size leaves no room for a finer one.
  */
-export function replayWindowMs(source, tf) {
-  if (source?.id !== 'worker') return 1000 * TF_MS[tf];
-  return tf === '1W' ? 259 * 7 * DAY_MS : 990 * TF_MS[tf];
-}
+export const replayWindowMs = (source, tf) => (source?.id === 'worker' ? 990 : 1000) * TF_MS[tf];
 
 /** code: 'symbol' (not listed there), 'range' (too old), 'busy' (rate limit), 'network' */
 export class ReplayDataError extends Error {
@@ -90,34 +86,49 @@ async function fromBinance(source, tf, from, to) {
   return (Array.isArray(body) ? body : []).map((k) => toCandle(k[0], k[1], k[2], k[3], k[4], k[5]));
 }
 
+/**
+ * Yahoo's forex candles, put right. It sends a quote or two after the week has
+ * closed. It closes a day at the price it opened, and that open can be outside
+ * the day's own range. The next day opens about where the day really closed.
+ */
+function fixForex(candles, tf) {
+  const open = candles.filter((c) => tradingWeekday(c.t, 'forex') % 6);
+  if (tf !== '1D') return open;
+  return open.map((c, i) => {
+    const inside = (price) => Math.min(c.h, Math.max(c.l, price));
+    return { ...c, o: inside(c.o), c: inside(open[i + 1]?.o ?? c.o) };
+  });
+}
+
 async function fromWorker(source, tf, from, to, { kind, decimals }) {
-  const step = TF_MS[tf];
+  // A window cut short by "now", or by the start of the history, would come
+  // back in finer candles than asked for. So a full one is asked for. Days
+  // reach over the next weekend: a Friday is closed by Monday's open.
+  const size = replayWindowMs(source, tf);
+  const first = Math.max(Math.min(from, to - size), historyStart(source, tf));
+  const last = Math.max(to, first + size) + (tf === '1D' ? 3 * TF_MS['1D'] : 0);
   let data;
   try {
-    // `to` itself is included: a daily candle is stamped a few hours into its day.
-    data = await fetchCandles({ symbol: source.symbol, asset: source.asset, from, to });
+    data = await fetchCandles({ symbol: source.symbol, asset: source.asset, from: first, to: last });
   } catch (err) {
     if (err?.status === 404) return []; // a window with no trading in it
     if (err?.status === 429) throw new ReplayDataError('busy', 'יותר מדי בקשות. ננסה שוב בעוד רגע');
     if (err?.status === 400) throw new ReplayDataError('range', 'אין נתונים בטווח הזמן הזה לתאריך הזה');
     throw new ReplayDataError('network', 'טעינת המחירים נכשלה');
   }
-  const minutes = step / 60000;
-  if (data.interval > minutes) throw new ReplayDataError('range', 'אין נתונים בטווח הזמן הזה לתאריך הזה');
+  if (data.interval * 60000 !== TF_MS[tf]) throw new ReplayDataError('range', 'אין נתונים בטווח הזמן הזה לתאריך הזה');
   // Yahoo sends floats like 4123.2001953125.
   const round = decimals == null ? (n) => n : (n) => Number(n.toFixed(decimals));
   const candles = (data.candles || []).map((k) => {
     const candle = toCandle(k.t, k.o, k.h, k.l, k.c, k.v);
     return candle && { ...candle, o: round(candle.o), h: round(candle.h), l: round(candle.l), c: round(candle.c) };
   }).filter(Boolean);
-  // A window cut short by "now" is small enough for a finer interval. Merge it
-  // back into the size that was asked for.
-  return data.interval < minutes ? aggregateCandles(candles, tf, kind) : candles;
+  return kind === 'forex' ? fixForex(candles, tf) : candles;
 }
 
 const SOURCES = { bybit: fromBybit, binance: fromBinance, worker: fromWorker };
 
-/** Ascending { t, o, h, l, c, v? } with from ≤ t < to. Throws ReplayDataError. */
+/** Ascending { t, o, h, l, c, v? }, every candle that touches [from, to). Throws ReplayDataError. */
 export async function fetchReplayCandles({ source, kind, decimals = null, tf, from, to }) {
   const load = SOURCES[source?.id];
   if (!load) throw new ReplayDataError('symbol', 'אין מקור מחירים לנכס הזה');
