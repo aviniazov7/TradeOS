@@ -5544,7 +5544,8 @@ async function handleRequest(request, env) {
     const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => (
       { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
     ));
-    const ogImage = `${APP_URL}/og-image.png?v=coupon`;
+    // Same address as in index.html, see shareTags.test.js.
+    const ogImage = `${APP_URL}/og-image.png?v=6a6a147f`;
 
     let title = '🎁 קוד מתנה ל-TradeOS Premium';
     let desc = GUIDANCE_COUPON_DESCRIPTION;
