@@ -1,11 +1,12 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Link2, Link2Off, PenLine, PanelTop, Moon, Expand, Shrink, Maximize2, Minimize2, X, ExternalLink } from 'lucide-react';
+import LayoutIcon from './LayoutIcon';
 import ResizableGrid from './ResizableGrid';
 import SelectDropdown from '../shared/SelectDropdown';
 import { useStoredJson, useFullscreen } from './terminalHooks';
 import { TIMEFRAMES, CHART_STYLES, tfById, tvChartUrl } from '../../utils/terminal';
 import {
-  CHART_LAYOUTS, getLayout, resolveLayoutId, areaRects, sizesForLayout, panesForLayout, symbolFromInput, symbolLabel,
+  CHART_LAYOUTS, getLayout, resolveLayoutId, sizesForLayout, panesForLayout, symbolFromInput, symbolLabel,
 } from '../../utils/terminalLayout';
 
 // TradingView-style split screen: 1–4 Advanced Chart iframes
@@ -59,33 +60,6 @@ const parseLayoutId = (v) => {
 const toolBtn = (on) => `w-8 h-8 shrink-0 rounded-lg grid place-items-center transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/60 ${
   on ? 'bg-accent-primary/15 text-accent-primary' : 'text-text-muted hover:text-text-primary hover:bg-white/5'
 }`;
-
-/** The layout drawn from its own grid definition. */
-function LayoutIcon({ layout }) {
-  const rects = areaRects(layout);
-  const nCols = layout.areas[0].length;
-  const nRows = layout.areas.length;
-  const W = 18; const H = 14; const g = 1.5;
-  const cw = (W - (nCols - 1) * g) / nCols;
-  const ch = (H - (nRows - 1) * g) / nRows;
-  return (
-    <svg viewBox="-1 -1 20 16" className="w-[18px] h-[15px]" aria-hidden>
-      {rects.map((r) => (
-        <rect
-          key={r.index}
-          x={r.col * (cw + g)}
-          y={r.row * (ch + g)}
-          width={r.colSpan * cw + (r.colSpan - 1) * g}
-          height={r.rowSpan * ch + (r.rowSpan - 1) * g}
-          rx="1.2"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.4"
-        />
-      ))}
-    </svg>
-  );
-}
 
 /** Chart-type glyphs: candles, OHLC bars, hollow candles, line. */
 function StyleIcon({ id }) {

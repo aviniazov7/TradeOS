@@ -17,12 +17,15 @@ const MAX_LEVELS = 8;
 /** A summary of fewer trades says nothing. */
 export const MIN_RUN_TRADES = 3;
 
-/** titles: what the three parts of the answer are called for this question. */
+/**
+ * gives: what the answer is good for.
+ * titles: what its three parts are called for this question.
+ */
 export const COACH_QUESTIONS = [
-  { id: 'market', label: 'מה מצב השוק עכשיו?', titles: ['מה ברור', 'מה לא ברור', 'למה לחכות'] },
-  { id: 'setup', label: 'בדוק את העסקה שלי', titles: ['מה טוב בעסקה', 'מה מסוכן בה', 'מה לשנות'] },
-  { id: 'trade', label: 'תחקר את העסקה האחרונה', titles: ['מה עשית טוב', 'מה פחות טוב', 'לעסקה הבאה'] },
-  { id: 'run', label: 'סכם את הסימולציה', titles: ['מה עובד', 'מה לא עובד', 'לסימולציה הבאה'] },
+  { id: 'market', label: 'מה מצב השוק עכשיו?', gives: 'מה המגמה, איפה הרמות ולמה לחכות', titles: ['מה ברור', 'מה לא ברור', 'למה לחכות'] },
+  { id: 'setup', label: 'בדוק את העסקה שלי', gives: 'לפני הכניסה: מה טוב, מה מסוכן ומה לשנות', titles: ['מה טוב בעסקה', 'מה מסוכן בה', 'מה לשנות'] },
+  { id: 'trade', label: 'תחקר את העסקה האחרונה', gives: 'מה עשית טוב ומה לשפר בעסקה הבאה', titles: ['מה עשית טוב', 'מה פחות טוב', 'לעסקה הבאה'] },
+  { id: 'run', label: 'סכם את הסימולציה', gives: 'מה עובד לך, מה לא ועל מה להתאמן', titles: ['מה עובד', 'מה לא עובד', 'לסימולציה הבאה'] },
 ];
 const PARTS = ['חוזקות', 'חולשות', 'המלצות לפעולה'];
 const TONES = ['good', 'bad', 'next'];

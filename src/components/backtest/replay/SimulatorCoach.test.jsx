@@ -29,7 +29,9 @@ describe('the AI panel of the simulator', () => {
   it('offers a question only when there is something to ask about', () => {
     render({ can: { market: true, setup: false, trade: false, run: false } });
     expect(buttons().map((b) => b.disabled)).toEqual([false, true, true, true]);
-    expect(text()).toContain('אחרי שבוחרים לונג או שורט');
+    // Every question says what its answer gives, and a closed one also says when it opens.
+    expect(buttons()[0].textContent).toBe('מה מצב השוק עכשיו?מה המגמה, איפה הרמות ולמה לחכות');
+    expect(buttons()[1].textContent).toBe('בדוק את העסקה שלילפני הכניסה: מה טוב, מה מסוכן ומה לשנותנפתח אחרי שבוחרים לונג או שורט');
     expect(text()).toContain('נשארו לך 185 שאלות היום');
     act(() => buttons()[0].click());
     expect(props.onAsk).toHaveBeenCalledWith('market');

@@ -1,20 +1,40 @@
 import SelectDropdown from '../../shared/SelectDropdown';
-import { CANDLE_TYPES, LOOK_PRESETS, MAX_PANES, TIMEFRAME_OPTIONS } from '../../../utils/replayPrefs';
+import LayoutIcon from '../../terminal/LayoutIcon';
+import { useMedia } from '../../terminal/terminalHooks';
+import { CANDLE_TYPES, LOOK_PRESETS, MAX_PANES, TIMEFRAME_OPTIONS, currentLayout, layoutsFor } from '../../../utils/replayPrefs';
+import { areaRects, defaultSizes, gridTemplate, gridTemplateAreas } from '../../../utils/terminalLayout';
 import { readChartColors } from './chartTheme';
 import { ClockField, ColorField, Segments, Toggle, panelTitle } from './fields';
 
-/** How many charts, and the timeframe of each. */
-export function PanesField({ prefs, onChange }) {
+/** How many charts, where each one sits, and its timeframe. A phone shows one chart at a time, so there it is a plain list. */
+export function PanesField({ prefs, onChange, hint }) {
+  const wide = useMedia('(min-width: 1024px)');
+  const count = prefs.layout;
+  const layout = currentLayout(prefs);
+  const map = { gridTemplateAreas: gridTemplateAreas(layout), gridTemplateColumns: gridTemplate(defaultSizes(layout).cols) };
   return (
     <div className="space-y-2">
-      <Segments label="כמה גרפים" value={prefs.layout} onChange={(layout) => onChange({ layout })}
+      <Segments label="כמה גרפים" value={count} onChange={(next) => onChange({ layout: next })}
         options={Array.from({ length: MAX_PANES }, (_, i) => ({ value: i + 1, label: i ? `${i + 1} גרפים` : 'גרף אחד' }))} />
-      <div dir="ltr" className="grid grid-cols-4 gap-1.5">
-        {prefs.panes.slice(0, prefs.layout).map((p, i) => (
-          <SelectDropdown key={i} compact ariaLabel={`טווח זמן של גרף ${i + 1}`} value={p.tf} options={TIMEFRAME_OPTIONS} triggerClassName="h-9"
-            onChange={(tf) => onChange({ panes: prefs.panes.map((x, j) => (j === i ? { ...x, tf } : x)) })} />
+      {wide && count > 1 && (
+        <div role="group" aria-label="סידור הגרפים" className="flex gap-1">
+          {layoutsFor(count).map((l) => (
+            <button key={l.id} type="button" aria-pressed={l.id === layout.id} aria-label={l.label} title={l.label} onClick={() => onChange({ arrange: { ...prefs.arrange, [count]: l.id } })}
+              className={`w-9 h-8 grid place-items-center rounded-lg transition-colors cursor-pointer ${l.id === layout.id ? 'bg-accent-primary/15 text-accent-primary' : 'text-text-muted hover:text-text-primary hover:bg-bg-tertiary'}`}>
+              <LayoutIcon layout={l} />
+            </button>
+          ))}
+        </div>
+      )}
+      <div dir="ltr" className={`grid gap-1.5 ${wide ? 'max-w-80 auto-rows-[2.25rem]' : 'grid-cols-4'}`} style={wide ? map : undefined}>
+        {areaRects(layout).map(({ index, area }) => (
+          <div key={index} style={wide ? { gridArea: area } : undefined}>
+            <SelectDropdown compact ariaLabel={`טווח זמן של גרף ${index + 1}`} value={prefs.panes[index].tf} options={TIMEFRAME_OPTIONS} className="h-full" triggerClassName="h-full min-h-9"
+              onChange={(tf) => onChange({ panes: prefs.panes.map((x, j) => (j === index ? { ...x, tf } : x)) })} />
+          </div>
         ))}
       </div>
+      {wide && count > 1 && hint && <p className="text-[11px] text-text-muted">{hint}</p>}
     </div>
   );
 }
@@ -31,7 +51,7 @@ export default function DisplayPanel({ prefs, setPrefs, onPanes }) {
     <div className="space-y-4">
       <section className="space-y-2">
         <h4 className={panelTitle}>גרפים</h4>
-        <PanesField prefs={prefs} onChange={onPanes} />
+        <PanesField prefs={prefs} onChange={onPanes} hint="אפשר גם לגרור גרף למקום אחר, מהנקודות שבפינה שלו." />
       </section>
       <section className="space-y-2">
         <h4 className={panelTitle}>צבעי הנרות</h4>

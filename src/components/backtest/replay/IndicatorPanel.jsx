@@ -1,15 +1,16 @@
-import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import SelectDropdown from '../../shared/SelectDropdown';
 import { INDICATORS, MAX_INDICATORS, cleanIndicator, indicatorType } from '../../../utils/replayPrefs';
 import { REPLAY_TIMEFRAMES, TF_MS } from '../../../utils/replayMarket';
 import { ColorField, NumberField, Segments, panelTitle } from './fields';
 
-/** Which indicators sit on which pane, with their numbers and colors. */
-export default function IndicatorPanel({ prefs, onPanes, hasVolume }) {
-  const [chosen, setPane] = useState(0);
+/**
+ * Which indicators sit on which pane, with their numbers and colors.
+ * @param index   the pane being worked in, which has the frame around it
+ * @param onIndex work in another one
+ */
+export default function IndicatorPanel({ prefs, index, onIndex, onPanes, hasVolume }) {
   const panes = prefs.panes.slice(0, prefs.layout);
-  const index = Math.min(chosen, panes.length - 1);
   const pane = panes[index];
 
   const change = (indicators) => onPanes(prefs.panes.map((p, i) => (i === index ? { ...p, indicators } : p)));
@@ -25,7 +26,7 @@ export default function IndicatorPanel({ prefs, onPanes, hasVolume }) {
       {panes.length > 1 && (
         <div>
           <div className={`${panelTitle} mb-1.5`}>באיזה גרף</div>
-          <Segments label="גרף" value={index} onChange={setPane} options={panes.map((p, i) => ({ value: i, label: <span dir="ltr">{p.tf}</span> }))} />
+          <Segments label="גרף" value={index} onChange={onIndex} options={panes.map((p, i) => ({ value: i, label: <span dir="ltr">{p.tf}</span> }))} />
         </div>
       )}
       <SelectDropdown

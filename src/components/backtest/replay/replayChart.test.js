@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const lib = vi.hoisted(() => ({ chart: null, disposed: 0 }));
 vi.mock('klinecharts', () => ({
-  registerOverlay: () => {}, registerIndicator: () => {}, registerLocale: () => {},
+  registerOverlay: () => {}, registerIndicator: () => {}, registerLocale: () => {}, registerFigure: () => {}, getFigureClass: () => {}, utils: {},
   init: () => lib.chart, dispose: () => { lib.disposed += 1; },
 }));
 

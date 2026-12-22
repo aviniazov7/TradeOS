@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import {
-  areaRects, layoutDividers, gridTemplateAreas, gridTemplate, trackOffset, resizeTracks, minFraction, defaultSizes,
+  areaRects, layoutDividers, gridTemplateAreas, gridTemplate, trackOffset, resizeTracks, minFraction, defaultSizes, paneBeside,
 } from '../../utils/terminalLayout';
 
 // A split-screen grid with draggable dividers, driven by a terminalLayout
@@ -12,18 +12,31 @@ import {
 //   maximized  pane index shown alone, the others hidden (not unmounted, so
 //              their iframes keep their state) — or null
 //   renderPane (index) → the pane's content
+//   onMove     (from, to) — a pane was dragged onto the place of another. It is
+//              held by what carries `data-grip` inside it, and a focused grip
+//              moves it with the arrow keys. Without onMove the panes stay put.
+//   paneKey    (index) → a key that goes with the content when panes trade
+//              places, so it is moved and not built again
+//   handles    show a handle on every divider, not only under the pointer
 // Dividers: pointer drag (with a transparent shield over the panes so the
 // iframes don't swallow the pointer), arrow keys (Shift = bigger step),
 // Home/End, Enter or double-click resets the axis. The grid is laid out LTR.
 
 const KEY_STEP = 0.02;
 const KEY_STEP_BIG = 0.1;
+const MOVE_FROM_PX = 6; // a shorter pull on a grip is a click
 
-export default function ResizableGrid({ layout, sizes, onChange, maximized = null, renderPane, gap = 6, minPanePx = 160, className = '' }) {
+const paneOf = (grip) => Number(grip.closest('[data-pane]').dataset.pane);
+
+export default function ResizableGrid({
+  layout, sizes, onChange, maximized = null, renderPane, onMove, paneKey = (index) => index, handles = false, gap = 6, minPanePx = 160, className = '',
+}) {
   const ref = useRef(null);
   const dragRef = useRef(null);
   const frameRef = useRef(0);
   const [live, setLive] = useState(null); // { axis, index, cols?, rows? } while dragging
+  const pullRef = useRef(null); // { from, to, x, y } from the press on a grip
+  const [move, setMove] = useState(null); // { from, to } while a pane is dragged
 
   const rects = useMemo(() => areaRects(layout), [layout]);
   const dividers = useMemo(() => layoutDividers(layout), [layout]);
@@ -100,6 +113,43 @@ export default function ResizableGrid({ layout, sizes, onChange, maximized = nul
     if (next !== sizes[k]) onChange?.({ ...sizes, [k]: next });
   };
 
+  const onGrip = (e) => {
+    const grip = onMove && !isMax && e.button === 0 && e.target.closest('[data-grip]');
+    if (!grip) return;
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* old browsers */ }
+    pullRef.current = { from: paneOf(grip), to: null, x: e.clientX, y: e.clientY };
+  };
+
+  const onPull = (e) => {
+    const s = pullRef.current;
+    if (!s || (s.to === null && Math.hypot(e.clientX - s.x, e.clientY - s.y) < MOVE_FROM_PX)) return;
+    const under = [...ref.current.querySelectorAll('[data-pane]')].find((el) => {
+      const b = el.getBoundingClientRect();
+      return e.clientX >= b.left && e.clientX < b.right && e.clientY >= b.top && e.clientY < b.bottom;
+    });
+    const to = under ? Number(under.dataset.pane) : -1;
+    if (to === s.to) return;
+    s.to = to;
+    setMove({ from: s.from, to });
+  };
+
+  const endPull = (e) => {
+    const s = pullRef.current;
+    if (!s) return;
+    pullRef.current = null;
+    setMove(null);
+    if (e.type === 'pointerup' && s.to !== null && s.to >= 0 && s.to !== s.from) onMove(s.from, s.to);
+  };
+
+  const onGripKey = (e) => {
+    const grip = onMove && !isMax && e.key.startsWith('Arrow') && e.target.closest('[data-grip]');
+    if (!grip) return;
+    e.preventDefault();
+    const from = paneOf(grip);
+    const to = paneBeside(layout, from, e.key);
+    if (to >= 0) onMove(from, to);
+  };
+
   // Where a boundary sits, as CSS: the fraction of the track space (container
   // minus the gaps) plus the gaps before it, centred in its gap.
   const along = (tracks, n, i) => `calc(${trackOffset(tracks, i).toFixed(5)} * (100% - ${(n - 1) * gap}px) + ${i * gap + gap / 2}px)`;
@@ -116,23 +166,38 @@ export default function ResizableGrid({ layout, sizes, onChange, maximized = nul
     };
 
   return (
-    <div ref={ref} dir="ltr" className={`relative grid min-h-0 min-w-0 ${className}`} style={gridStyle}>
+    <div
+      ref={ref}
+      dir="ltr"
+      className={`relative grid min-h-0 min-w-0 ${move ? 'cursor-grabbing' : ''} ${className}`}
+      style={gridStyle}
+      onPointerDown={onGrip}
+      onPointerMove={onPull}
+      onPointerUp={endPull}
+      onPointerCancel={endPull}
+      onLostPointerCapture={endPull}
+      onKeyDown={onGripKey}
+    >
       {rects.map((r) => {
         const hidden = isMax && maximized !== r.index;
         return (
           <div
-            key={r.index}
-            className="relative min-w-0 min-h-0"
+            key={paneKey(r.index)}
+            data-pane={r.index}
+            className={`relative min-w-0 min-h-0 ${move?.from === r.index ? 'opacity-40' : ''}`}
             style={{ gridArea: isMax ? '1 / 1 / 2 / 2' : r.area, display: hidden ? 'none' : undefined }}
           >
             {renderPane(r.index)}
+            {move?.to === r.index && move.from !== r.index && (
+              <div aria-hidden data-testid="pane-drop" className="absolute inset-0 z-30 rounded-xl border-2 border-accent-primary bg-accent-primary/20 pointer-events-none" />
+            )}
           </div>
         );
       })}
 
       {/* Shield over the iframes while dragging (they'd eat pointermove). */}
-      {live && (
-        <div aria-hidden className="absolute inset-0 z-20" style={{ cursor: live.axis === 'x' ? 'col-resize' : 'row-resize' }} />
+      {(live || move) && (
+        <div aria-hidden className="absolute inset-0 z-20" style={{ cursor: move ? 'grabbing' : live.axis === 'x' ? 'col-resize' : 'row-resize' }} />
       )}
 
       {!isMax && dividers.map((d) => {
@@ -173,6 +238,7 @@ export default function ResizableGrid({ layout, sizes, onChange, maximized = nul
                 active ? 'bg-accent-primary' : 'bg-transparent group-hover:bg-accent-primary/60 group-focus-visible:bg-accent-primary'
               } ${x ? 'inset-y-0 left-1/2 w-[2px] -translate-x-1/2' : 'inset-x-0 top-1/2 h-[2px] -translate-y-1/2'}`}
             />
+            {handles && <span aria-hidden className={`absolute inset-0 m-auto rounded-full transition-colors ${active ? 'bg-accent-primary' : 'bg-border-hover group-hover:bg-accent-primary'} ${x ? 'w-1 h-10' : 'h-1 w-10'}`} />}
           </div>
         );
       })}

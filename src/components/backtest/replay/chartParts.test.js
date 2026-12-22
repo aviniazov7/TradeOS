@@ -1,13 +1,17 @@
+// @vitest-environment happy-dom
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
-const parts = vi.hoisted(() => ({ overlays: {}, indicators: {}, locales: {} }));
-vi.mock('klinecharts', () => ({
+const parts = vi.hoisted(() => ({ overlays: {}, indicators: {}, locales: {}, figures: {} }));
+vi.mock('klinecharts', async (original) => ({
+  ...await original(),
+  registerFigure: (x) => { parts.figures[x.name] = x; },
   registerOverlay: (x) => { parts.overlays[x.name] = x; },
   registerIndicator: (x) => { parts.indicators[x.name] = x; },
   registerLocale: (name, x) => { parts.locales[name] = x; },
 }));
 
 import { chartDate, registerReplayParts } from './chartParts';
+import { chartStyles } from './chartTheme';
 
 beforeAll(() => { registerReplayParts(); registerReplayParts(); });
 
@@ -73,6 +77,45 @@ describe('a line of the trade', () => {
   it('can be held only when it can be dragged', () => {
     expect(draw({ grab: 7 }).find((f) => f.type === 'rect').attrs).toMatchObject({ y: 93, height: 14 });
     expect(draw({ grab: 0 }).some((f) => f.type === 'rect')).toBe(false);
+  });
+});
+
+describe('a price on its tag', () => {
+  // KLineChart's own text on a pretend canvas, which keeps the colors it was painted with.
+  function painted(styles) {
+    const seen = {};
+    const ctx = new Proxy({}, {
+      get: (state, key) => {
+        if (key === 'fillText') return () => { seen.text = state.fillStyle; };
+        if (key === 'fill' || key === 'fillRect') return () => { seen.tag = state.fillStyle; };
+        return () => {};
+      },
+    });
+    parts.figures.text.draw(ctx, { x: 0, y: 0, width: 60, height: 16, text: '61,328.67' }, styles);
+    return seen;
+  }
+  const lastPrice = (up) => {
+    const { upColor, text } = chartStyles({ up, down: '#ffffff', soft: '#8e8e93', accent: '#2997ff' }, { candles: 'ohlc' }).candle.priceMark.last;
+    return painted({ ...text, style: 'fill', backgroundColor: upColor });
+  };
+
+  it('is dark on white and grey candles, and white on strong colors', () => {
+    expect(lastPrice('#ffffff')).toEqual({ tag: '#ffffff', text: '#0b0b0c' });
+    expect(lastPrice('#d7dbe3')).toEqual({ tag: '#d7dbe3', text: '#0b0b0c' });
+    expect(lastPrice('#30d158').text).toBe('#0b0b0c');
+    for (const color of ['#ff453a', '#089981', '#2962ff', '#5c6675', '#000000']) expect(lastPrice(color).text, color).toBe('#ffffff');
+  });
+
+  it('is written the same way on a line of the trade', () => {
+    const [label] = parts.overlays.replayLine.createYAxisFigures({
+      chart: withIndicators(0), yAxis: { convertToPixel: (v) => v }, coordinates: [{ x: 0, y: 100 }],
+      overlay: { id: 'a', name: 'replayLine', groupId: 'trade', points: [{ value: 100 }], extendData: { color: '#f5c518', text: 'כניסה' } },
+    });
+    expect(painted(label.styles)).toEqual({ tag: '#f5c518', text: '#0b0b0c' });
+  });
+
+  it('keeps the color of a text that has one', () => {
+    expect(painted({ style: 'fill', color: '#c8cdd6', backgroundColor: '#ffffff' }).text).toBe('#c8cdd6');
   });
 });
 

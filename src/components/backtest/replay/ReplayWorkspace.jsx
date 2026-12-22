@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Sparkles } from 'lucide-react';
 import ConfirmDialog from '../../shared/ConfirmDialog';
+import ResizableGrid from '../../terminal/ResizableGrid';
 import { useMedia } from '../../terminal/terminalHooks';
 import { formatDate } from '../../../utils/formatters';
 import { MIN_RUN_TRADES } from '../../../utils/replayCoach';
@@ -9,11 +10,11 @@ import { changeAt, draftOrder, finishedTrade, moveDraft, startDraft, targetIndex
 import { ticketError } from '../../../utils/replayEngine';
 import { levelLines, replayLevels } from '../../../utils/replayLevels';
 import { TF_MS } from '../../../utils/replayMarket';
-import { helperTimeframes, shownTimeframes } from '../../../utils/replayPrefs';
+import { currentLayout, helperTimeframes, shownTimeframes, swapPanes } from '../../../utils/replayPrefs';
+import { sizesForLayout } from '../../../utils/terminalLayout';
 import DisplayPanel from './DisplayPanel';
 import DrawingTools from './DrawingTools';
 import IndicatorPanel from './IndicatorPanel';
-import PaneGrid from './PaneGrid';
 import ReplayControls from './ReplayControls';
 import ReplayPane from './ReplayPane';
 import SimulatorCoach from './SimulatorCoach';
@@ -53,7 +54,7 @@ export default function ReplayWorkspace({ replay, runId, start, prefs, setPrefs,
   const wide = useMedia('(min-width: 1024px)');
   const [full, setFull] = useState(false);
   const [panel, setPanel] = useState('trade');
-  const [phonePane, setPhonePane] = useState(0);
+  const [activeId, setActiveId] = useState(prefs.panes[0].id); // the chart being worked in. On a phone, the one on screen
   const [stepTf, setStepTf] = useState(null);
   const [draft, setDraft] = useState(null);
   const [drag, setDrag] = useState(null); // { id, price } of a line of a placed order or an open trade
@@ -62,6 +63,8 @@ export default function ReplayWorkspace({ replay, runId, start, prefs, setPrefs,
   const charts = useRef([]);
   const pen = useDrawings(start.drawings, prefs.draw);
 
+  const panes = prefs.panes.slice(0, prefs.layout);
+  const active = Math.max(0, panes.findIndex((p) => p.id === activeId));
   const timeframes = shownTimeframes(prefs);
   const finest = [...timeframes].sort((a, b) => TF_MS[a] - TF_MS[b])[0];
   const step = timeframes.includes(stepTf) ? stepTf : finest;
@@ -140,9 +143,10 @@ export default function ReplayWorkspace({ replay, runId, start, prefs, setPrefs,
     select: pen.select,
     remove: pen.remove,
     press: pen.press,
-    hover: (index, point) => charts.current.forEach((chart, i) => { if (i !== index) chart?.showHover(point); }),
-    timeframe: (index, tf) => changePanes({ panes: prefs.panes.map((p, i) => (i === index ? { ...p, tf } : p)) }),
-    register: (index, chart) => { charts.current[index] = chart; },
+    activate: setActiveId,
+    hover: (id, point) => charts.current.forEach((chart, i) => { if (i !== id) chart?.showHover(point); }),
+    timeframe: (id, tf) => changePanes({ panes: prefs.panes.map((p) => (p.id === id ? { ...p, tf } : p)) }),
+    register: (id, chart) => { charts.current[id] = chart; },
   });
 
   // An open trade does not depend on the clock, so the panes are not handed a
@@ -199,14 +203,18 @@ export default function ReplayWorkspace({ replay, runId, start, prefs, setPrefs,
     },
   });
 
-  const shown = Math.min(phonePane, timeframes.length - 1);
-  const pane = (i, className) => (
-    <ReplayPane
-      key={i} index={i} replay={replay} tf={timeframes[i]} indicators={prefs.panes[i].indicators} look={prefs.look} hasVolume={hasVolume}
-      trade={trade} trades={marks} drawings={pen.drawings} levels={TF_MS[timeframes[i]] <= TF_MS['1H'] ? levels : NONE} tool={pen.toolFor(i)}
-      title={i === 0 || !wide ? `${market.symbol} · ${replay.source.label}` : ''} on={on} className={className}
-    />
-  );
+  const many = wide && panes.length > 1;
+  const layout = currentLayout(prefs);
+  const pane = (i) => {
+    const { id, tf, indicators } = panes[i];
+    return (
+      <ReplayPane
+        key={id} id={id} replay={replay} tf={tf} indicators={indicators} look={prefs.look} hasVolume={hasVolume}
+        trade={trade} trades={marks} drawings={pen.drawings} levels={TF_MS[tf] <= TF_MS['1H'] ? levels : NONE} tool={pen.toolFor(id)}
+        title={i === 0 || !wide ? `${market.symbol} · ${replay.source.label}` : ''} active={many && i === active} movable={many} on={on}
+      />
+    );
+  };
   const summary = saver.last && !editing && !position && !ticket && (
     <TradeSummary
       key={saver.last.replayId} record={last} saved={saver.saved} failed={saver.failed} onRetry={saver.retry} onDismiss={saver.clear}
@@ -222,14 +230,16 @@ export default function ReplayWorkspace({ replay, runId, start, prefs, setPrefs,
         : 'lg:h-[calc(100dvh-13.5rem)] lg:min-h-[36rem]'}`}
     >
       <div className="order-1 lg:order-2 min-w-0 lg:min-h-0 flex flex-col gap-2">
-        {!wide && timeframes.length > 1 && (
-          <Segments label="גרף" value={shown} onChange={setPhonePane} options={timeframes.map((tf, i) => ({ value: i, label: <span dir="ltr">{tf}</span> }))} />
+        {!wide && panes.length > 1 && (
+          <Segments label="גרף" value={active} onChange={(i) => setActiveId(panes[i].id)} options={timeframes.map((tf, i) => ({ value: i, label: <span dir="ltr">{tf}</span> }))} />
         )}
         {wide ? (
-          <PaneGrid count={timeframes.length} sizes={prefs.sizes[timeframes.length]} onSizes={(sizes) => setPrefs({ sizes: { ...prefs.sizes, [timeframes.length]: sizes } })}>
-            {timeframes.map((_, i) => pane(i, timeframes.length === 3 && i === 0 ? 'row-span-2' : ''))}
-          </PaneGrid>
-        ) : <div className={`grid min-h-[19rem] ${full ? 'h-[62dvh]' : 'h-[54dvh]'}`}>{pane(shown)}</div>}
+          <ResizableGrid
+            layout={layout} sizes={sizesForLayout(layout, prefs.sizes)} onChange={(sizes) => setPrefs({ sizes: { ...prefs.sizes, [layout.id]: sizes } })}
+            onMove={(from, to) => setPrefs({ panes: swapPanes(prefs.panes, from, to) })}
+            renderPane={pane} paneKey={(i) => panes[i].id} handles className="flex-1"
+          />
+        ) : <div className={`min-h-[19rem] ${full ? 'h-[62dvh]' : 'h-[54dvh]'}`}>{pane(active)}</div>}
       </div>
 
       {/* On a computer the accessibility button floats over the left end of this bar. */}
@@ -268,7 +278,7 @@ export default function ReplayWorkspace({ replay, runId, start, prefs, setPrefs,
             onSaveNote={(id, text) => saveNote(id, [trades.find((t) => t.replayId === id)?.notes, text].filter(Boolean).join('\n\n'))}
           />
         )}
-        {panel === 'indicators' && <IndicatorPanel prefs={prefs} hasVolume={hasVolume} onPanes={(panes) => changePanes({ panes })} />}
+        {panel === 'indicators' && <IndicatorPanel prefs={prefs} index={active} onIndex={(i) => setActiveId(panes[i].id)} hasVolume={hasVolume} onPanes={(next) => changePanes({ panes: next })} />}
         {panel === 'display' && <DisplayPanel prefs={prefs} setPrefs={setPrefs} onPanes={changePanes} />}
       </aside>
 

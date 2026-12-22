@@ -15,6 +15,11 @@ function luminance(hex) {
   return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
 }
 
+/** Dark text on a light tag, white on any other. The user picks the colors, white candles too. */
+export const ink = (color) => (luminance(color) > 0.6 ? '#0b0b0c' : '#ffffff');
+/** The `color` of a text that is written on its own background with ink(). See registerReplayParts. */
+export const INK = 'ink';
+
 /** '#30d158', 0.15 → 'rgba(48, 209, 88, 0.15)' */
 export function alpha(hex, opacity) {
   const n = parseInt(hex.slice(1), 16);
@@ -70,7 +75,7 @@ export function chartStyles(colors, look, { narrow = false, levels = false } = {
       priceMark: {
         high: mark,
         low: mark,
-        last: { upColor: up, downColor: down, noChangeColor: soft, text: { family: FONT, size: 11 } },
+        last: { upColor: up, downColor: down, noChangeColor: soft, text: { family: FONT, size: 11, color: INK } },
       },
       tooltip: {
         title: { show: false },

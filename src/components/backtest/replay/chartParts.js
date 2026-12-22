@@ -1,12 +1,12 @@
 // What the replay adds to KLineChart: Hebrew words, dd/mm dates, indicators
 // with TradingView's numbers, and the lines of a trade.
 
-import { registerIndicator, registerLocale, registerOverlay } from 'klinecharts';
+import { getFigureClass, registerFigure, registerIndicator, registerLocale, registerOverlay, utils } from 'klinecharts';
 import { spreadLabels } from '../../../utils/chartScale';
 import { atr, bollinger, ema, higherEma, macd, rsi, sma, stochastic, vwap } from '../../../utils/replayIndicators';
 import { tradingDate } from '../../../utils/replayMarket';
 import { registerDrawings } from './chartDrawings';
-import { FONT, NARROW, priceText } from './chartTheme';
+import { FONT, INK, NARROW, ink, priceText } from './chartTheme';
 
 const two = (n) => String(n).padStart(2, '0');
 
@@ -126,7 +126,7 @@ const TEMPLATES = [
 ];
 
 const tag = (color, size = 11) => ({
-  style: 'fill', color: '#ffffff', size, family: FONT, weight: 600, backgroundColor: color,
+  style: 'fill', color: INK, size, family: FONT, weight: 600, backgroundColor: color,
   borderColor: color, borderSize: 0, borderRadius: 4, paddingLeft: 6, paddingRight: 6, paddingTop: 3, paddingBottom: 3,
 });
 
@@ -235,6 +235,14 @@ export function registerReplayParts() {
   registerLocale('he', {
     time: '', open: 'O ', high: 'H ', low: 'L ', close: 'C ', volume: 'V ', change: '', turnover: '',
     second: 'שנייה', minute: 'דקות', hour: 'שעות', day: 'יום', week: 'שבוע', month: 'חודש', year: 'שנה',
+  });
+  // KLineChart writes the last price in one color, whatever the candle's. This
+  // adds a color that follows the tag the text is on.
+  const Text = getFigureClass('text');
+  registerFigure({
+    name: 'text',
+    checkEventOn: utils.checkCoordinateOnText,
+    draw: (ctx, attrs, styles) => new Text({ name: 'text', attrs, styles: styles.color === INK ? { ...styles, color: ink(styles.backgroundColor) } : styles }).draw(ctx),
   });
   TEMPLATES.forEach(registerIndicator);
   registerDrawings();

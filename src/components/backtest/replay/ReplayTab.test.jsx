@@ -48,6 +48,7 @@ let root;
 let props;
 const find = (id) => document.querySelector(`[data-testid="${id}"]`);
 const button = (name) => [...document.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') || b.textContent).trim() === name);
+const question = (label) => [...find('simulator-coach').querySelectorAll('button')].find((b) => b.textContent.startsWith(label));
 const wait = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 const click = async (name) => {
   const b = button(name);
@@ -56,6 +57,11 @@ const click = async (name) => {
   await wait(50);
 };
 const clock = () => find('replay-clock').textContent;
+/** The charts on the screen, place by place, by their timeframe. */
+const panes = () => [...document.querySelectorAll('section[aria-label^="גרף "]')];
+const places = () => [...document.querySelectorAll('[data-pane]')].sort((a, b) => a.dataset.pane - b.dataset.pane).map((el) => el.querySelector('section').getAttribute('aria-label'));
+const framed = () => panes().filter((el) => el.getAttribute('aria-current') === 'true').map((el) => el.getAttribute('aria-label'));
+const touch = (el) => act(async () => { el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 })); });
 
 async function open(changes) {
   const { default: ReplayTab } = await import('./ReplayTab');
@@ -90,7 +96,7 @@ describe('the simulator', () => {
     state.prices = vi.fn(async ({ tf, from, to }) => aggregateCandles(FIVES, tf, 'crypto').filter((c) => c.t >= from && c.t < to));
     askSimulatorCoach.mockReset().mockResolvedValue(sectionsText);
   });
-  afterEach(async () => { if (root) await leave(); vi.useRealTimers(); });
+  afterEach(async () => { if (root) await leave(); window.happyDOM.setViewport({ width: 1024, height: 768 }); vi.useRealTimers(); });
 
   it('starts where nothing is known yet, on the charts of the account', async () => {
     await open();
@@ -106,13 +112,64 @@ describe('the simulator', () => {
     expect(state.charts[0].tick).toHaveBeenCalled();
   });
 
+  it('puts a frame around the chart the user works in, and its indicators open with it', async () => {
+    await open();
+    await click('התחל סימולציה');
+    expect(framed()).toEqual(['גרף 5m']);
+    await touch(find('replay-chart-2'));
+    expect(framed()).toEqual(['גרף 4H']);
+    await click('אינדיקטורים');
+    expect(document.querySelector('[role="group"][aria-label="גרף"] [aria-pressed="true"]').textContent).toBe('4H');
+    await click('30m');
+    expect(framed()).toEqual(['גרף 30m']);
+    // One chart alone needs no frame.
+    await click('תצוגה');
+    await click('גרף אחד');
+    expect(panes()).toHaveLength(1);
+    expect(framed()).toEqual([]);
+  });
+
+  it('moves a chart to another place as it is, and opens that way the next time', async () => {
+    await open();
+    await click('התחל סימולציה');
+    expect(places()).toEqual(['גרף 5m', 'גרף 30m', 'גרף 4H']);
+    const grip = document.querySelector('[data-pane="0"] button[data-grip]');
+    await act(async () => { grip.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })); });
+    expect(places()).toEqual(['גרף 30m', 'גרף 5m', 'גרף 4H']);
+    expect(clock()).toBe('22/11/2026 15:00'); // the same key steps the simulation from anywhere else
+    expect(state.charts).toHaveLength(3); // moved, not drawn again
+    await click('תצוגה');
+    await click('הגדול מימין');
+    const grid = () => document.querySelector('[data-pane]').parentElement.style.gridTemplateAreas;
+    expect(grid()).toBe('"b a" "c a"');
+    await wait(1600);
+    await leave();
+    vi.resetModules();
+    await open();
+    expect(places()).toEqual(['גרף 30m', 'גרף 5m', 'גרף 4H']);
+    expect(grid()).toBe('"b a" "c a"');
+  });
+
+  it('shows a phone one chart at a time, with nothing to move', async () => {
+    window.happyDOM.setViewport({ width: 390, height: 800 });
+    await open();
+    await click('התחל סימולציה');
+    expect(panes().map((el) => el.getAttribute('aria-label'))).toEqual(['גרף 5m']);
+    expect(document.querySelector('[data-grip]')).toBeNull();
+    expect(framed()).toEqual([]);
+    await click('4H');
+    expect(panes().map((el) => el.getAttribute('aria-label'))).toEqual(['גרף 4H']);
+    await click('תצוגה');
+    expect(document.querySelector('[aria-label="סידור הגרפים"]')).toBeNull();
+  });
+
   it('saves a trade by itself when the stop closes it', async () => {
     const manual = { id: 'old', pair: 'BTCUSDT', direction: 'long', strategy: 'Break', rResult: 2, date: '2026-10-01T09:00:00.000Z' };
     const render = await open({ trades: [manual] });
     await prepare('לונג');
     await click('AI');
     // A trade written by hand has no chart here, so there is nothing to review.
-    expect(button('תחקר את העסקה האחרונהאחרי שעסקה נסגרת').disabled).toBe(true);
+    expect(question('תחקר את העסקה האחרונה').disabled).toBe(true);
     await click('עסקה');
     await click('פתח לונג');
     expect(find('replay-open-trade')).not.toBeNull();
@@ -152,10 +209,11 @@ describe('the simulator', () => {
     await open();
     await click('התחל סימולציה');
     await click('AI');
-    await click('מה מצב השוק עכשיו?');
+    await act(async () => { question('מה מצב השוק עכשיו?').click(); });
+    await wait(50);
     expect(document.querySelector('[role="alert"]').textContent).toContain('ה-AI עמוס כרגע');
     expect(find('simulator-answer')).toBeNull();
-    expect(button('מה מצב השוק עכשיו?').disabled).toBe(false);
+    expect(question('מה מצב השוק עכשיו?').disabled).toBe(false);
   });
 
   it('opens on another device at the same candle, with the open trade', async () => {

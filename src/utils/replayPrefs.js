@@ -3,16 +3,33 @@
 // The strategy being tested belongs to the journal, so it is not here.
 
 import { REPLAY_TIMEFRAMES } from './replayMarket';
+import { paneCount, sizesForLayout } from './terminalLayout';
 
 export const TIMEFRAME_OPTIONS = REPLAY_TIMEFRAMES.map((tf) => ({ value: tf, label: tf, dir: 'ltr' }));
 export const MAX_PANES = 4;
 export const MAX_INDICATORS = 8;
 export const MAX_TARGETS = 5;
 
-// The share of the left charts in the width, and of the top ones in the height.
-export const PANE_SIZES = { 2: { x: 0.5 }, 3: { x: 0.64, y: 0.5 }, 4: { x: 0.5, y: 0.5 } };
-const SMALLEST_PANE = 0.18;
-export const paneShare = (v) => Number(Math.min(1 - SMALLEST_PANE, Math.max(SMALLEST_PANE, v)).toFixed(3));
+// How the charts share the screen, in the terms of terminalLayout.js. 'a' is
+// the first chart, and the first layout of each number is the default.
+export const REPLAY_LAYOUTS = [
+  { id: '1', label: 'גרף אחד', areas: [['a']] },
+  { id: '2v', label: 'זה לצד זה', areas: [['a', 'b']] },
+  { id: '2h', label: 'זה מעל זה', areas: [['a'], ['b']] },
+  { id: '3l', label: 'הגדול משמאל', areas: [['a', 'b'], ['a', 'c']], cols: [0.64, 0.36] },
+  { id: '3r', label: 'הגדול מימין', areas: [['b', 'a'], ['c', 'a']], cols: [0.36, 0.64] },
+  { id: '3t', label: 'הגדול למעלה', areas: [['a', 'a'], ['b', 'c']], rows: [0.6, 0.4] },
+  { id: '3b', label: 'הגדול למטה', areas: [['b', 'c'], ['a', 'a']], rows: [0.4, 0.6] },
+  { id: '3c', label: 'שלוש עמודות', areas: [['a', 'b', 'c']] },
+  { id: '3h', label: 'שלוש שורות', areas: [['a'], ['b'], ['c']] },
+  { id: '4', label: 'שניים על שניים', areas: [['a', 'b'], ['c', 'd']] },
+  { id: '4l', label: 'הגדול משמאל', areas: [['a', 'b'], ['a', 'c'], ['a', 'd']], cols: [0.64, 0.36] },
+  { id: '4r', label: 'הגדול מימין', areas: [['b', 'a'], ['c', 'a'], ['d', 'a']], cols: [0.36, 0.64] },
+  { id: '4t', label: 'הגדול למעלה', areas: [['a', 'a', 'a'], ['b', 'c', 'd']], rows: [0.64, 0.36] },
+  { id: '4b', label: 'הגדול למטה', areas: [['b', 'c', 'd'], ['a', 'a', 'a']], rows: [0.36, 0.64] },
+];
+export const layoutsFor = (count) => REPLAY_LAYOUTS.filter((l) => paneCount(l) === count);
+const chosenLayout = (count, id) => layoutsFor(count).find((l) => l.id === id) || layoutsFor(count)[0];
 
 // `main` sits on the candles, the others open a strip below them. `volume`
 // needs a source that reports volume. `tf` takes a second, higher timeframe.
@@ -47,7 +64,7 @@ export const SPEEDS = [1, 2, 5, 10, 20];
 
 const DEFAULTS = {
   v: 1,
-  layout: 3,
+  layout: 3, // how many charts
   panes: [
     { tf: '5m', indicators: [{ key: 'a', id: 'hema', params: [50], tf: '4H', color: '#22d3ee' }] },
     { tf: '30m', indicators: [] },
@@ -92,16 +109,20 @@ const cleanPane = (raw, fallback) => ({
 
 const cleanTarget = (raw) => ({ r: between(raw?.r, 0.1, 100, 3), percent: Math.round(between(raw?.percent, 1, 100, 50)) });
 
-/** Saved preferences with every missing or broken value replaced by the default. */
+/**
+ * Saved preferences with every missing or broken value replaced by the default.
+ * `id` stays with a pane while it moves between places. It means nothing after
+ * a reload, so it is given again.
+ */
 export function readReplayPrefs(data) {
   const d = data?.v === 1 ? data : {};
   return {
     v: 1,
     layout: Math.round(between(d.layout, 1, MAX_PANES, DEFAULTS.layout)),
-    panes: DEFAULTS.panes.map((fallback, i) => cleanPane(d.panes?.[i], fallback)),
-    sizes: Object.fromEntries(Object.entries(PANE_SIZES).map(([count, fallback]) => [
-      count, Object.fromEntries(Object.entries(fallback).map(([axis, share]) => [axis, paneShare(between(d.sizes?.[count]?.[axis], 0, 1, share))])),
-    ])),
+    panes: DEFAULTS.panes.map((fallback, i) => ({ id: i, ...cleanPane(d.panes?.[i], fallback) })),
+    // Each number of charts remembers its layout, and each layout its sizes.
+    arrange: Object.fromEntries([2, 3, 4].map((count) => [count, chosenLayout(count, d.arrange?.[count]).id])),
+    sizes: Object.fromEntries(REPLAY_LAYOUTS.filter((l) => d.sizes?.[l.id]).map((l) => [l.id, sizesForLayout(l, d.sizes)])),
     look: {
       up: hexOr(d.look?.up, null),
       down: hexOr(d.look?.down, null),
@@ -128,9 +149,22 @@ export function readReplayPrefs(data) {
 export const shownTimeframes = (prefs) => prefs.panes.slice(0, prefs.layout).map((p) => p.tf);
 export const helperTimeframes = (prefs) => prefs.panes.slice(0, prefs.layout).flatMap((p) => p.indicators.filter((x) => x.tf).map((x) => x.tf));
 
-/** The same preferences with these timeframes on screen. */
-export const withTimeframes = (prefs, tfs) => ({
-  ...prefs,
-  layout: tfs.length,
-  panes: prefs.panes.map((p, i) => (tfs[i] ? { ...p, tf: tfs[i] } : p)),
-});
+/** How the charts are laid out now. */
+export const currentLayout = (prefs) => chosenLayout(prefs.layout, prefs.arrange[prefs.layout]);
+
+/** The panes after the ones at places `a` and `b` traded places. */
+export const swapPanes = (panes, a, b) => panes.map((p, i) => (i === a ? panes[b] : i === b ? panes[a] : p));
+
+/**
+ * The same preferences with these timeframes on screen, place by place. A pane
+ * that shows one of them already comes with its indicators, from wherever it is.
+ */
+export function withTimeframes(prefs, tfs) {
+  const rest = [...prefs.panes];
+  const known = tfs.map((tf) => {
+    const at = rest.findIndex((p) => p.tf === tf);
+    return at < 0 ? null : rest.splice(at, 1)[0];
+  });
+  const shown = known.map((p, i) => p || { ...rest.shift(), tf: tfs[i] });
+  return { ...prefs, layout: tfs.length, panes: [...shown, ...rest] };
+}

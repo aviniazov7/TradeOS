@@ -102,6 +102,21 @@ export function layoutDividers(layout) {
   return out;
 }
 
+/** The pane beside pane `index` on the side an arrow key points to, or -1. The first one when there are two. */
+export function paneBeside(layout, index, key) {
+  const rects = areaRects(layout);
+  const me = rects[index];
+  const sameRows = (r) => r.row < me.row + me.rowSpan && me.row < r.row + r.rowSpan;
+  const sameCols = (r) => r.col < me.col + me.colSpan && me.col < r.col + r.colSpan;
+  const beside = {
+    ArrowLeft: (r) => r.col + r.colSpan === me.col && sameRows(r),
+    ArrowRight: (r) => r.col === me.col + me.colSpan && sameRows(r),
+    ArrowUp: (r) => r.row + r.rowSpan === me.row && sameCols(r),
+    ArrowDown: (r) => r.row === me.row + me.rowSpan && sameCols(r),
+  }[key];
+  return beside ? rects.findIndex(beside) : -1;
+}
+
 const equal = (n) => Array.from({ length: n }, () => 1 / n);
 
 /** The layout's default { cols, rows } fractions. */

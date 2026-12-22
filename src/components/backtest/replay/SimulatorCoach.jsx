@@ -87,7 +87,7 @@ export default function SimulatorCoach({ answer, can, clock, onAsk, onSaveNote }
   return (
     <div className="space-y-3" data-testid="simulator-coach">
       <div className="space-y-1.5">
-        {COACH_QUESTIONS.map(({ id, label }) => (
+        {COACH_QUESTIONS.map(({ id, label, gives }) => (
           <button
             key={id} type="button" disabled={!can[id] || loading || Boolean(spent)} onClick={() => onAsk(id)}
             className={`w-full min-h-10 px-3 py-1.5 flex items-center gap-2 rounded-lg border text-right transition-colors cursor-pointer disabled:cursor-default ${can[id] ? 'border-accent-primary/30 bg-accent-primary/10 text-text-primary hover:bg-accent-primary/20 disabled:opacity-50' : 'border-border-primary text-text-muted'}`}
@@ -95,7 +95,8 @@ export default function SimulatorCoach({ answer, can, clock, onAsk, onSaveNote }
             <Sparkles className={`w-4 h-4 shrink-0 ${can[id] ? 'text-accent-primary' : ''}`} />
             <span className="min-w-0">
               <span className="block text-[13px] font-semibold">{label}</span>
-              {!can[id] && <span className="block text-[11px]">{WAITS[id]}</span>}
+              <span className="block text-[11px] text-text-muted">{gives}</span>
+              {!can[id] && <span className="block text-[11px] text-text-muted">נפתח {WAITS[id]}</span>}
             </span>
           </button>
         ))}

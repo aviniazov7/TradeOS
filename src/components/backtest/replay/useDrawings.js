@@ -21,9 +21,9 @@ export function useDrawings(initial, draw) {
     selected,
     tool: name || null,
     /** The tool as a pane sees it. Once a drawing is started on one, the others let go. */
-    toolFor: (index) => (active && (pane === null || pane === index) ? active : null),
+    toolFor: (paneId) => (active && (pane === null || pane === paneId) ? active : null),
     pick: (next) => { setSelected(null); setTool(next ? { id: crypto.randomUUID(), name: next, pane: null } : null); },
-    press: (index) => { if (tool && pane === null) setTool({ ...tool, pane: index }); },
+    press: (paneId) => { if (tool && pane === null) setTool({ ...tool, pane: paneId }); },
     select: setSelected,
     add: (drawing) => { setTool(null); setDrawings((list) => cleanDrawings([...list, drawing])); },
     change: (drawing) => setDrawings((list) => list.map((d) => (d.id === drawing.id ? { ...d, ...drawing } : d))),
