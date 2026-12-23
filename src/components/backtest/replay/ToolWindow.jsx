@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { PanelBar } from './fields';
 
-/** How far a window can be moved to each side and still be over the charts. `at` is how far it is now. */
-function roomOf(el, at) {
-  const box = el.getBoundingClientRect();
-  const around = el.offsetParent.getBoundingClientRect();
-  return { left: around.left - box.left + at.x, right: around.right - box.right + at.x, top: around.top - box.top + at.y, bottom: around.bottom - box.bottom + at.y };
+/** How far a window can go to each side from where it opened, and still be over the charts. */
+function roomOf({ offsetParent: charts, offsetLeft, offsetTop, offsetWidth, offsetHeight }) {
+  return { left: -offsetLeft, right: charts.clientWidth - offsetLeft - offsetWidth, top: -offsetTop, bottom: charts.clientHeight - offsetTop - offsetHeight };
 }
 const within = (room, x, y) => ({ x: Math.max(room.left, Math.min(room.right, x)), y: Math.max(room.top, Math.min(room.bottom, y)) });
 
@@ -22,10 +20,14 @@ export default function ToolWindow({ title, onClose, children }) {
   // the window can grow. Neither may push it, or the button that closes it, out of sight.
   useEffect(() => {
     const el = frame.current;
-    const sizes = new ResizeObserver(() => setMoved((at) => {
-      const next = within(roomOf(el, at), at.x, at.y);
-      return next.x === at.x && next.y === at.y ? at : next;
-    }));
+    const sizes = new ResizeObserver(() => {
+      if (!el.offsetParent) return; // the whole page is hidden, on the way to another one
+      const room = roomOf(el);
+      setMoved((at) => {
+        const next = within(room, at.x, at.y);
+        return next.x === at.x && next.y === at.y ? at : next;
+      });
+    });
     sizes.observe(el);
     sizes.observe(el.offsetParent);
     return () => sizes.disconnect();
@@ -34,7 +36,7 @@ export default function ToolWindow({ title, onClose, children }) {
   const onPointerDown = (e) => {
     if (e.button !== 0 || e.target.closest('button')) return;
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    pull.current = { x: e.clientX - moved.x, y: e.clientY - moved.y, room: roomOf(frame.current, moved) };
+    pull.current = { x: e.clientX - moved.x, y: e.clientY - moved.y, room: roomOf(frame.current) };
   };
   const onPointerMove = (e) => {
     if (!pull.current) return;

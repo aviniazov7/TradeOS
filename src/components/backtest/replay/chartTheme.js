@@ -77,8 +77,7 @@ export function chartStyles(colors, look) {
       priceMark: {
         high: { show: false },
         low: { show: false },
-        // The line is the library's, the tag is ours: it stands clear of the tags of a trade.
-        last: { upColor: up, downColor: down, noChangeColor: soft, line: { style: 'dashed', dashedValue: [1, 3], size: 1 }, text: { show: false } },
+        last: { show: false }, // ours: see chartAxes.js
       },
       tooltip: { showRule: 'none' },
     },

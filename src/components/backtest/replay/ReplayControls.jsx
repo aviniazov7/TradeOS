@@ -106,10 +106,11 @@ export function SimulatorBar({ player, timeframes, step, onStep, prefs, setPrefs
         <GoToDate clock={view.clock} onGoTo={onGoTo}>
           <button type="button" className={flatBtn} title="מעבר לתאריך" aria-label="מעבר לתאריך"><CalendarDays className="w-4 h-4" /> <Clock at={view.clock} /></button>
         </GoToDate>
-        <NextDay jump={prefs.jump} className={flatBtn} onClick={onJump} disabled={busy || view.ended} />
+        {view.ended
+          ? <span dir="rtl" className="px-2.5 text-xs text-text-muted whitespace-nowrap">הגעת להווה</span>
+          : <NextDay jump={prefs.jump} className={flatBtn} onClick={onJump} disabled={busy} />}
       </div>
       {busy && <Loading />}
-      {view.ended && <span dir="rtl" className="text-xs text-text-muted whitespace-nowrap">הגעת להווה</span>}
       <div className="ms-auto flex items-center gap-2 xl:gap-3">
         {trade}
         <span aria-hidden className="w-px h-5 bg-border-primary" />

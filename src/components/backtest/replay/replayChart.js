@@ -147,8 +147,19 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
       return free.map((t) => (bold.prices.includes(t) ? { ...t, text: '' } : t));
     },
   });
-  // KLineChart makes the numbers again when the range changes. A new price does not always change it.
-  const refreshAxis = () => chart.overrideYAxis({ paneId: CANDLES });
+  // KLineChart makes the numbers again when the range changes. A new price does
+  // not always change it. Asked through the time axis: a word to the price axis
+  // itself would undo a scale that was pulled by hand.
+  const refreshAxis = () => chart.overrideXAxis({});
+  // Pulled by hand, the scale stays so until a double click on it.
+  const scale = () => chart.getYAxes({ paneId: CANDLES })[0];
+  const fitScale = () => chart.overrideYAxis({ paneId: CANDLES });
+  /** The price of now is above or below what the chart shows. */
+  function offScale() {
+    const { realFrom, realTo } = scale().getRange();
+    const { price } = replay.state();
+    return price !== null && (price < realFrom || price > realTo);
+  }
 
   let times = {};
   chart.overrideXAxis({
@@ -337,6 +348,8 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
   // Pixels: room at the top for the words in the corner, but not more than a
   // quarter of the chart, and at the bottom for the volume and the news.
   function makeRoom() {
+    // That is for a scale that follows the candles. After a pull it waits for the double click.
+    if (!scale().getAutoCalcTickFlag()) return;
     const { height = 0 } = chart.getSize(CANDLES, 'main') || {};
     const volume = [...shown.values()].some((item) => item.id === 'vol');
     const gap = {
@@ -390,7 +403,10 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
   const pressed = (key, what) => on.indicator?.(key, what);
   const corner = createLegend(chart.getDom(CANDLES, 'main'), pressed);
   const name = createWatermark(chart.getDom(CANDLES, 'main'));
-  const end = createEndButton(chart.getDom(CANDLES, 'main'), () => chart.scrollToRealTime());
+  const end = createEndButton(chart.getDom(CANDLES, 'main'), () => {
+    if (offScale()) fitScale();
+    chart.scrollToRealTime();
+  });
   const strips = new Map(); // indicator key → the words of its strip
 
   function rowOf(item, index, up) {
@@ -439,7 +455,6 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
     if (!size) return;
     legend = size;
     setLegendSize(chart, size);
-    makeRoom();
     refreshAxis();
   }
 
@@ -454,13 +469,13 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
     const { width, height } = chart.getSize(CANDLES, 'main');
     if (fitted !== `${width}x${height}`) {
       fitted = `${width}x${height}`;
-      makeRoom();
       writeName();
     }
     const cross = ownCross();
     tellPlace(cross);
     writeLegend(cross);
-    end.show(chart.getVisibleRange().to < chart.getDataList().length);
+    makeRoom();
+    end.show(chart.getVisibleRange().to < chart.getDataList().length || offScale());
   }
 
   const drawAxes = () => sync('axes', [
@@ -522,7 +537,11 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
       refreshAxis();
     },
     /** The clock jumped: start over from what is visible now. */
-    reload() { chart.resetData(); },
+    reload() {
+      // Another day can be far from where the scale was pulled to.
+      if (offScale()) fitScale();
+      chart.resetData();
+    },
     setTimeframe(next) {
       if (next === tf) return;
       tf = next;

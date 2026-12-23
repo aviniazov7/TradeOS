@@ -24,7 +24,8 @@ export default function SimulatorToolbar({ symbol, tf, onTimeframe, prefs, setPr
     <div role="toolbar" aria-label="סרגל הסימולטור" className="col-span-3 min-w-0 h-11 px-1.5 flex items-center gap-0.5 border-b border-border-primary">
       <button type="button" className={item(false)} onClick={onLeave} title="הסימולציה נשמרת, וחוזרים אליה מאותו נר"><ArrowLeft className={icon} /> חזרה ליומן</button>
       <Line />
-      <button type="button" className={`${item(false)} !text-text-primary !font-bold`} onClick={onNew} title="נכס אחר: סימולציה חדשה"><Search className={`${icon} text-text-muted`} /> {symbol}</button>
+      {/* The only part that may shrink: 1000000BABYDOGEUSDT is a name too, and all of it is on the charts. */}
+      <button type="button" className={`${item(false)} !shrink min-w-0 !text-text-primary !font-bold`} onClick={onNew} title="נכס אחר: סימולציה חדשה"><Search className={`${icon} text-text-muted`} /> <span className="truncate">{symbol}</span></button>
       <Line />
       <div data-guide="timeframe" className="shrink-0">
         {roomy ? (

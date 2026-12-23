@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { createRoot } from 'react-dom/client';
 import { readReplayPrefs } from '../../../utils/replayPrefs';
 import QuickTrade from './QuickTrade';
+import { SimulatorBar } from './ReplayControls';
 import SimulatorToolbar from './SimulatorToolbar';
 import ToolWindow from './ToolWindow';
 import { WindowMenu } from './WindowFields';
@@ -34,28 +35,26 @@ describe('the window over the charts', () => {
   const frame = () => document.querySelector('[data-testid="tool-window"]');
   const place = () => frame().style.transform.match(/-?\d+(?=px)/g).map(Number);
 
-  // The charts, 1000 by 600, and the window, 320 wide, in their top right corner.
-  const charts = { left: 48, top: 44, right: 1048, bottom: 644 };
+  // The charts, and the window in their top right corner. happy-dom lays nothing out.
+  const charts = { clientWidth: 1000, clientHeight: 600 };
   let height;
+  let hidden;
   let onClose;
   let resized;
   const title = () => frame().querySelector('h3').parentElement;
   beforeEach(() => {
-    Object.assign(charts, { right: 1048 });
+    charts.clientWidth = 1000;
     height = 400;
+    hidden = false;
     onClose = vi.fn();
     vi.stubGlobal('ResizeObserver', class { constructor(tell) { resized = () => act(tell); } observe() {} disconnect() {} });
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function rect() {
-      if (this !== frame()) return charts;
-      const [x, y] = place();
-      const right = charts.right - 8 + x;
-      return { left: right - 320, right, top: 52 + y, bottom: 52 + y + height };
-    });
-    // happy-dom lays nothing out, so it has none.
-    Object.defineProperty(HTMLElement.prototype, 'offsetParent', { configurable: true, get() { return this.parentElement; } });
     show(<ToolWindow title="הגדרות" onClose={onClose}><p>תוכן</p></ToolWindow>);
+    const sizes = {
+      offsetParent: () => (hidden ? null : charts), offsetLeft: () => charts.clientWidth - 8 - 320, offsetTop: () => 8, offsetWidth: () => 320, offsetHeight: () => height,
+    };
+    for (const [name, get] of Object.entries(sizes)) Object.defineProperty(frame(), name, { get });
   });
-  afterEach(() => { vi.unstubAllGlobals(); delete HTMLElement.prototype.offsetParent; });
+  afterEach(() => { vi.unstubAllGlobals(); });
 
   it('is moved by its title, as far as the edges of the charts', () => {
     expect(place()).toEqual([0, 0]);
@@ -89,13 +88,16 @@ describe('the window over the charts', () => {
     pointer(title(), 'pointermove', -900, 2000);
     pointer(title(), 'pointerup', -900, 2000);
     expect(place()).toEqual([-672, 192]);
-    charts.right = 744; // a panel opened beside the charts
+    charts.clientWidth = 696; // a panel opened beside the charts
     resized();
     expect(place()).toEqual([-368, 192]); // at the left edge again, and not behind it
     height = 550; // two more indicators in the list
     resized();
     expect(place()).toEqual([-368, 42]);
-    charts.right = 1048; // there is room again, and it stays where it is
+    charts.clientWidth = 1000; // there is room again, and it stays where it is
+    resized();
+    expect(place()).toEqual([-368, 42]);
+    hidden = true; // the browser went back, and the page before is still loading
     resized();
     expect(place()).toEqual([-368, 42]);
   });
@@ -191,6 +193,29 @@ describe('the bar above the charts', () => {
     const [{ look }] = setPrefs.mock.calls[0];
     expect(look).toEqual({ ...prefs.look, candles: look.candles });
     expect(look.candles).not.toBe(prefs.look.candles);
+  });
+});
+
+describe('the bar under the charts', () => {
+  const bar = (view) => {
+    const props = { timeframes: ['5m', '4H'], step: '5m', prefs: readReplayPrefs(null), trade: null };
+    for (const name of ['onStep', 'setPrefs', 'onJump', 'onGoTo', 'onNew']) props[name] = vi.fn();
+    const player = { view: { clock: new Date(2026, 11, 10, 15).getTime(), canGoBack: true, ended: false, ...view }, playing: false, busy: false, toggle: vi.fn(), forward: vi.fn(), back: vi.fn() };
+    show(<SimulatorBar player={player} {...props} />);
+    return props;
+  };
+  const text = () => document.querySelector('[data-testid="replay-controls"]').textContent;
+
+  it('jumps to the next day, and at the end of the prices says so in the same place', () => {
+    const { onJump } = bar();
+    expect(text()).not.toContain('הגעת להווה');
+    click('יום הבא 15:00');
+    expect(onJump).toHaveBeenCalledTimes(1);
+    bar({ ended: true });
+    expect(text()).toContain('הגעת להווה');
+    // There is no next day to go to, and on a small screen there is no room for both.
+    expect(button('יום הבא 15:00')).toBeUndefined();
+    expect([button('הפעלה').disabled, button('נר קדימה').disabled, button('נר אחורה').disabled, button('מעבר לתאריך').disabled]).toEqual([true, true, false, false]);
   });
 });
 

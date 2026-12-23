@@ -19,6 +19,8 @@ function fakeChart() {
   const panes = {};
   const chart = {
     data: [], overlays, calls: [], cross: {}, size: { width: 900, height: 600 }, range: null,
+    // `pulled`: the price scale was moved by hand. `scale` is what it shows.
+    pulled: false, scale: { realFrom: 100, realTo: 140 }, getYAxes() { return [{ getAutoCalcTickFlag: () => !this.pulled, getRange: () => this.scale }]; },
     setDataLoader(loader) { this.loader = loader; this.resetData(); },
     resetData() {
       this.loader.getBars({ type: 'init', callback: (bars, more) => { this.data = [...bars]; this.more = more; } });
@@ -39,6 +41,8 @@ function fakeChart() {
     createIndicator: vi.fn(), overrideIndicator: vi.fn(), removeIndicator: vi.fn(),
   };
   for (const name of ['setSymbol', 'setPeriod', 'setOffsetRightDistance', 'setBarSpace', 'overrideYAxis', 'overrideXAxis', 'setStyles', 'setPaneOptions', 'executeAction', 'scrollToRealTime']) chart[name] = vi.fn();
+  // Whatever it is told, the price axis of the library follows the candles again after it.
+  chart.overrideYAxis = vi.fn(() => { chart.pulled = false; });
   return chart;
 }
 
@@ -48,7 +52,7 @@ function open(on = {}, { timeframe = '5m', width = 900 } = {}) {
   const replay = {
     market: { kind: 'crypto', symbol: 'BTCUSDT' },
     source: { label: 'Bybit' },
-    state: () => ({ decimals: 2, clock: shown * FIVE }),
+    state: () => ({ decimals: 2, clock: shown * FIVE, price: all[shown - 1].c }),
     candles: (_tf, from = 0) => all.slice(10, shown).filter((c) => c.t >= from),
     loadOlder: vi.fn(async (_tf, before) => ({ candles: all.slice(0, 10).filter((c) => c.t < before), more: false })),
   };
@@ -94,10 +98,41 @@ describe('one chart of the simulator', () => {
       pane.setTrade({ lines: [{ id: 'stop', price: 105.2, tone: 'stop', words: 'סטופ', number: '-1R' }], box: null });
       expect(shown()).toEqual([102, 108, 111, 114, 117, 122]);
       // A new candle can move the tag and leave the range as it was, so the numbers are asked for again.
+      lib.chart.overrideXAxis.mockClear();
+      forward(1);
+      pane.tick();
+      expect(lib.chart.overrideXAxis).toHaveBeenCalledWith({});
+    });
+
+    it('stays where it was pulled to by hand, until a double click on it', () => {
+      const { pane, forward } = open();
+      pane.setIndicators([]);
+      paint();
+      lib.chart.pulled = true;
       lib.chart.overrideYAxis.mockClear();
       forward(1);
       pane.tick();
-      expect(lib.chart.overrideYAxis).toHaveBeenCalledWith({ paneId: 'candle_pane' });
+      pane.setTrade({ lines: [{ id: 'stop', price: 105.2, tone: 'stop', words: 'סטופ', number: '-1R' }], box: null });
+      pane.setNews([{ id: 'cpi@25', kind: 'cpi', at: 25 * FIVE, values: [], previous: [] }]);
+      lib.chart.cross = { x: 20, y: 114, paneId: 'candle_pane' }; // other numbers in the corner
+      paint();
+      lib.chart.size = { width: 600, height: 400 }; // a panel opened beside the chart
+      paint();
+      pane.reload(); // a step back
+      expect(lib.chart.pulled).toBe(true);
+      expect(lib.chart.overrideYAxis).not.toHaveBeenCalled();
+      // The double click. The room for the news waited for it.
+      lib.chart.pulled = false;
+      paint();
+      expect(lib.chart.overrideYAxis.mock.calls).toEqual([[{ paneId: 'candle_pane', gap: { top: 30, bottom: 38 } }]]);
+    });
+
+    it('follows the candles again when the clock jumps to a price that is not on it', () => {
+      const { pane } = open(); // the last price is 119.5
+      lib.chart.pulled = true;
+      lib.chart.scale = { realFrom: 80, realTo: 110 };
+      pane.reload();
+      expect(lib.chart.pulled).toBe(false);
     });
 
     it('leaves the round numbers for the ones that are written in bold', () => {
@@ -341,6 +376,19 @@ describe('one chart of the simulator', () => {
       paint();
       expect(press('לנר האחרון').hidden).toBe(false);
       press('לנר האחרון').click();
+      expect(lib.chart.scrollToRealTime).toHaveBeenCalledTimes(1);
+    });
+
+    it('have the same way back when the chart was pulled up or down, out of sight', () => {
+      open();
+      lib.chart.pulled = true;
+      for (const [scale, hidden] of [[{ realFrom: 100, realTo: 140 }, true], [{ realFrom: 60, realTo: 110 }, false], [{ realFrom: 150, realTo: 190 }, false]]) {
+        lib.chart.scale = scale;
+        paint();
+        expect(press('לנר האחרון').hidden).toBe(hidden);
+      }
+      press('לנר האחרון').click();
+      expect(lib.chart.pulled).toBe(false);
       expect(lib.chart.scrollToRealTime).toHaveBeenCalledTimes(1);
     });
   });

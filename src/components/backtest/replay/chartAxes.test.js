@@ -44,9 +44,8 @@ describe('the tags of the price axis', () => {
 });
 
 describe('the last price', () => {
-  const draw = (chart) => overlays.replayLast.createYAxisFigures({
-    chart, bounding, yAxis: { convertToPixel: (v) => v }, overlay: { extendData: { up: '#00aa00', down: '#aa0000', flat: '#888888' } },
-  });
+  const params = (chart) => ({ chart, bounding, yAxis: { convertToPixel: (v) => v }, overlay: { extendData: { up: '#00aa00', down: '#aa0000', flat: '#888888' } } });
+  const draw = (chart) => overlays.replayLast.createYAxisFigures(params(chart));
 
   it('is written on the color of its candle, from side to side of the axis', () => {
     const [tag] = draw(chartWith({ last: [100, 120] }));
@@ -55,6 +54,16 @@ describe('the last price', () => {
     expect(draw(chartWith({ last: [120, 100] }))[0].styles.backgroundColor).toBe('#aa0000');
     expect(draw(chartWith({ last: [120, 120] }))[0].styles.backgroundColor).toBe('#888888');
     expect(draw(chartWith())).toEqual([]);
+  });
+
+  it('has a line in the same color, only where the price really is', () => {
+    const line = (last) => overlays.replayLast.createPointFigures(params(chartWith(last && { last }))).map(({ attrs, styles }) => [attrs.coordinates[0].y, attrs.coordinates[1].x, styles.color]);
+    expect(line([100, 120])).toEqual([[120, bounding.width, '#00aa00']]);
+    expect(line([120, 3])).toEqual([[3, bounding.width, '#aa0000']]); // at the very top, and not a little under it
+    // Pulled out of sight, or far from the candles of another day.
+    expect(line([100, -20])).toEqual([]);
+    expect(line([100, bounding.height + 1])).toEqual([]);
+    expect(line()).toEqual([]);
   });
 });
 

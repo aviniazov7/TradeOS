@@ -12,11 +12,8 @@ describe('what the chart library draws by itself', () => {
     expect([high.show, low.show]).toEqual([false, false]);
   });
 
-  it('is the line of the last price without its tag, which the tags of a trade would cover', () => {
-    const { last } = styles.candle.priceMark;
-    expect(last.text.show).toBe(false);
-    expect(last.show).not.toBe(false);
-    expect(last).toMatchObject({ upColor: '#00aa00', downColor: '#aa0000' });
+  it('is not the last price: the tags of a trade would cover it, and its line stays when the price is out of sight', () => {
+    expect(styles.candle.priceMark.last.show).toBe(false);
   });
 
   it('is none of the words over it', () => {

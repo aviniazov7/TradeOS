@@ -45,7 +45,8 @@ export function priceTags(chart, pixel) {
 const BARE = { style: 'fill', backgroundColor: 'rgba(0,0,0,0)', borderSize: 0, paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0 };
 const bold = (color, attrs) => ({ type: 'text', ignoreEvent: true, attrs, styles: { ...BARE, color, size: 11, family: FONT, weight: 700 } });
 
-const dashed = (color, from, to) => ({ type: 'line', ignoreEvent: true, attrs: { coordinates: [from, to] }, styles: { color, size: 1, style: 'dashed', dashedValue: [4, 2] } });
+const dashed = (color, from, to, dashedValue = [4, 2]) => ({ type: 'line', ignoreEvent: true, attrs: { coordinates: [from, to] }, styles: { color, size: 1, style: 'dashed', dashedValue } });
+const lastColor = ({ side }, { up, down, flat }) => (side > 0 ? up : side < 0 ? down : flat);
 
 export const AXIS_OVERLAYS = [
   // Draws nothing: it tells that the chart is being painted. extendData: { painted }
@@ -61,13 +62,20 @@ export const AXIS_OVERLAYS = [
     createYAxisFigures: ({ overlay: { extendData: { color, marks } } }) => marks().prices.map(({ coord, text }) => bold(color, { x: AXIS.pad, y: coord, text, align: 'left', baseline: 'middle' })),
     createXAxisFigures: ({ overlay: { extendData: { color, marks } } }) => marks().times.map(({ coord, text }) => bold(color, { x: coord, y: AXIS.top, text, align: 'center', baseline: 'top' })),
   },
-  // The price on screen, in the color of its candle. extendData: { up, down, flat }
+  // The price on screen, in the color of its candle: a line, and its tag. The
+  // line of the library stays at the edge of the chart when the price is out of
+  // sight, as if it were there. extendData: { up, down, flat }
   {
     name: 'replayLast',
     totalStep: 2,
-    createYAxisFigures: ({ chart, overlay: { extendData: { up, down, flat } }, bounding, yAxis }) => {
+    createPointFigures: ({ chart, overlay: { extendData }, bounding: { width, height }, yAxis }) => {
       const { last } = priceTags(chart, (price) => yAxis.convertToPixel(price));
-      return last ? [axisTag({ chart, bounding, ...last, color: last.side > 0 ? up : last.side < 0 ? down : flat })] : [];
+      const y = last && yAxis.convertToPixel(last.price);
+      return last && y >= 0 && y <= height ? [dashed(lastColor(last, extendData), { x: 0, y }, { x: width, y }, [1, 3])] : [];
+    },
+    createYAxisFigures: ({ chart, overlay: { extendData }, bounding, yAxis }) => {
+      const { last } = priceTags(chart, (price) => yAxis.convertToPixel(price));
+      return last ? [axisTag({ chart, bounding, ...last, color: lastColor(last, extendData) })] : [];
     },
   },
   // Where the pointer is on another chart. It is looked up again on every
