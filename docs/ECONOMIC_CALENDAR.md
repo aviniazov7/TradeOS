@@ -1,0 +1,72 @@
+# Economic calendar
+
+How *News → Economic calendar* and its push get this week's events, and what
+they do when the source does not answer.
+
+## The source
+
+The Worker downloads Forex Factory's public weekly export,
+`https://nfs.faireconomy.media/ff_calendar_thisweek.json`: every event of the
+week with its forecast and previous value, no key, updated about once an hour.
+
+According to its users
+([1](https://www.forexfactory.com/thread/post/15159093),
+[2](https://www.forexfactory.com/thread/post/15166506)), an address may
+download it twice in five minutes and gets an HTML "Request Denied" page after
+that. Cloudflare sends all Workers' requests from shared addresses, so other
+people's Workers use up the limit and most of our requests are refused. The
+code is built around that: one download that works has to be enough.
+
+## Where the week is kept
+
+| Step | Where |
+|---|---|
+| The cron Worker (`tradeos-alerts`) asks on its main tick, every 10 minutes, once the saved list is two hours old | `checkEconomicCalendar` in `worker/index.js` |
+| A list that arrives is saved in KV under `calendar:week` as `{ at, events }` for 8 days: about 12 writes a day | `loadCalendarWeek` in `worker/calendarFeed.js` |
+| `GET /calendar` answers from KV. It asks the source itself only when the saved list is missing or two hours old, and a location that was refused waits five minutes | same |
+| The browser keeps its own copy and asks the Worker again after an hour | `src/utils/econCalendarLoad.js` |
+
+`GET /calendar` sends `X-Calendar-Updated` (when the source gave the list) and,
+when that is over a day ago, `X-Calendar-Stale: 1`.
+
+A list of another week is never shown. The rule is `isThisWeek` in
+`src/utils/econCalendarWeek.js`, and the Worker and the page both apply it.
+
+## When there is no list for this week
+
+- `GET /calendar` answers 502 with a reason and the source's status, for
+  example `{ "error": "upstream", "status": 429 }`. Reasons: `upstream` (an
+  error status), `shape` (not the export, usually the "denied" page),
+  `old-week`, `timeout`, `unavailable`.
+- The page shows the big releases of the week from the official schedules,
+  says so, and offers TradingView's free calendar in place. It is an iframe
+  that loads only when it is opened.
+- The push an hour before a high-impact USD event uses the same official
+  dates, so CPI, the jobs report and the Fed's decision are not missed. It has
+  no forecast then.
+- *Admin → System* shows a warning on "יומן כלכלי" when the list is over a day
+  old or missing.
+
+Staging has no cron, so there the list is downloaded only when somebody opens
+the calendar.
+
+## The official dates
+
+`src/data/econDates.json` has 22 series and 189 dates from 20/12/2026 to
+31/12/2027, in UTC: US releases, and the rate decisions of eight central
+banks. The Reserve Bank of New Zealand's end in March 2027, and US unemployment
+claims in December 2026. **Extend the file before the end of 2027.** After its
+last date the page shows an error when the source is down.
+
+`econCalendarWeek.test.js` checks the format, the order, the New York hours and
+that every title has a Hebrew name in `src/utils/econCalendarTerms.js`.
+
+Sources:
+
+- US release dates: [XOOMAR](https://huggingface.co/datasets/XOOMAR/us-economic-release-calendar), public domain.
+- Fed meetings: [pushbuildteam](https://huggingface.co/datasets/pushbuildteam/fomc-meeting-calendar), CC0.
+- The other central banks, PCE and GDP: the banks' own calendars,
+  [TradingLookup](https://tradinglookup.com/economic-calendar/) and
+  [Forexuro](https://forexuro.com), CC BY 4.0.
+
+Do not copy dates from Forex Factory's site: its terms forbid it.
