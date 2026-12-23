@@ -26,7 +26,7 @@ import { useAuth } from '../../contexts/AuthContext';
 //   match — extra path prefixes that count as "inside" the item (redirects,
 //           detail pages)
 const navItems = [
-  { key: 'home', to: '/', label: 'בית', icon: LayoutDashboard },
+  { key: 'home', to: '/', label: 'בית', icon: LayoutDashboard, match: ['/weekly'] },
   { key: 'journal', to: '/journal', label: 'יומן מסחר', icon: BookOpen, match: ['/terminal'] },
   { key: 'notebook', to: '/notebook', label: 'מחברת', icon: NotebookPen },
   { key: 'backtest', to: '/backtest', label: 'בקטסט', icon: FlaskConical },

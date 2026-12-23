@@ -10,6 +10,8 @@ describe('withScheduleDefaults', () => {
     expect(old.calendar.enabled).toBe(true);
     expect(old.newsImpact).toEqual({ enabled: false });
     expect(old.summary).toEqual({ enabled: false, time: '22:00' });
+    expect(old.weekly).toEqual({ enabled: false, day: 0, time: '08:00' });
+    expect(withScheduleDefaults({ weekly: { enabled: true, day: 4 } }).weekly).toEqual({ enabled: true, day: 4, time: '08:00' });
   });
 
   it('does not mutate the shared defaults', () => {

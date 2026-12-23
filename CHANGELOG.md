@@ -8,6 +8,7 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 - #835 Live crypto prices no longer go missing when a page asks for many coins at once. With Bybit blocked, `/cx/quotes` called Yahoo once per coin, passed Cloudflare's 50-subrequest limit at about 48 coins, and answered 502 with no prices. It now asks Yahoo for up to 20 coins per call.
 - #836 The 24h change of crypto prices that come from Yahoo now covers 24 hours. It was measured from the last midnight UTC, against a close Yahoo rounds to 6 decimals, so a coin under a cent could be several points off (SHIB read +4% when it was up 1%). It is now measured from the 15-minute candle that ended 24 hours before the quote.
+- #843 A notification setting that could not be loaded is no longer replaced by defaults. The switch in the economic calendar and the list in the profile used to show made-up values after a failed load, and the next tap saved them over all the user's scheduled notifications. They now say the load failed and offer another try.
 - #837 Staging no longer shares its edge cache with production. Every Worker on the account used the same `caches.default`, so production could serve prices, candles and a news brief that staging had saved, and shared its locks and rate counters. The staging Worker now keeps its entries in its own cache. Production and the alerts cron are unchanged.
 
 ### Changed
@@ -15,6 +16,11 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 - #839 The preview of a shared TradeOS link (WhatsApp, Telegram, X) has a new title, description and image. The title and the image say "trading performance analysis" in Hebrew, where the image used to say "Smart Trading Journal". The share button in the profile sends the same title. The address of the image now carries the start of the file's hash, so messengers that kept the old picture fetch the new one.
 - #834 The RELEASES row for the ninth 2.5.0 production update links its merge.
 - #838 Removed two old images from `public/` that nothing used: a previous logo and a picture of a trading screen. They were deployed with every release and stayed reachable on the live site. A test now fails when an image in `public/` is not used.
+
+### Added
+
+- #843 Weekly summary ("הסיכום השבועי", `/weekly`): what worked, what cost money, and one thing to improve, for one week (Sunday to Saturday, Israel time) of all the journals. The one thing is a habit that kept coming back over eight weeks and lost money again this week, with the trades behind it, and the next summary says whether it happened again. The home page has a line that opens it.
+- #843 The weekly summary as a notification, once a week on the day and hour the user picks (off by default). It is built on the server by the same code as the page, so the numbers agree. "Send me now" on the page sends it at once.
 
 ## 2.5.0 production update 9 - 2026-12-20
 

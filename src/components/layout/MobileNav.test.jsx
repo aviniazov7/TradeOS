@@ -68,6 +68,19 @@ describe('MobileNav', () => {
     await view.cleanup();
   });
 
+  it.each([
+    ['/', 'בית'],
+    ['/weekly', 'בית'],
+    ['/journal?tab=exchange', 'יומן'],
+    ['/news', 'שוק'],
+    ['/profile', undefined],
+  ])('marks the tab a page lives under: %s', async (path, label) => {
+    const view = await mount(path);
+    const marked = [...view.el.querySelectorAll('nav a')].filter((a) => a.querySelector('.font-semibold'));
+    expect(marked.map((a) => a.textContent)).toEqual(label ? [label] : []);
+    await view.cleanup();
+  });
+
   it('does not query the connected exchanges on every navigation', async () => {
     getConnectedExchanges.mockClear();
     const view = await mount('/journal');

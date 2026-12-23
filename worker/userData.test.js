@@ -94,11 +94,11 @@ describe('sanitizeNotifySettings', () => {
   it('keeps every toggle the app offers, including the news-impact one', () => {
     const s = sanitizeNotifySettings({
       journal: { enabled: true, time: '20:30' }, summary: { enabled: false, time: '22:00' },
-      calendar: { enabled: true }, newsImpact: { enabled: true },
-    });
+      calendar: { enabled: true }, newsImpact: { enabled: true }, weekly: { enabled: true, day: 6, time: '21:30' },
+    }, null, 1000);
     expect(s).toEqual({
       journal: { enabled: true, time: '20:30' }, summary: { enabled: false, time: '22:00' },
-      calendar: { enabled: true }, newsImpact: { enabled: true },
+      calendar: { enabled: true }, newsImpact: { enabled: true }, weekly: { enabled: true, day: 6, time: '21:30', since: 1000 },
     });
   });
 
@@ -113,5 +113,41 @@ describe('sanitizeNotifySettings', () => {
     expect(sanitizeNotifySettings(undefined).calendar.enabled).toBe(false);
     expect(sanitizeNotifySettings(null).summary.time).toBe('22:00');
     expect(sanitizeNotifySettings('x').newsImpact.enabled).toBe(false);
+    expect(sanitizeNotifySettings(undefined).weekly).toEqual({ enabled: false, day: 0, time: '08:00' });
+  });
+});
+
+describe('sanitizeNotifySettings: the weekly summary', () => {
+  const saved = { weekly: { enabled: true, day: 4, time: '20:00', since: 500 } };
+  const weekly = (body, stored = saved) => sanitizeNotifySettings(body, stored, 9000).weekly;
+
+  it('keeps what is saved when an older page saves without it', () => {
+    expect(weekly({ journal: { enabled: true } })).toEqual(saved.weekly);
+    expect(weekly({ weekly: null })).toEqual(saved.weekly);
+    expect(weekly({ weekly: 'on' })).toEqual(saved.weekly);
+  });
+
+  it('remembers when the day and time were chosen, and not every save', () => {
+    expect(weekly({ weekly: { enabled: true, day: 4, time: '20:00' } }).since).toBe(500);
+    expect(weekly({ weekly: { enabled: true, day: 5, time: '20:00' } }).since).toBe(9000);
+    expect(weekly({ weekly: { enabled: true, day: 4, time: '20:30' } }).since).toBe(9000);
+    expect(weekly({ weekly: { enabled: false, day: 4, time: '20:00' } })).toEqual({ enabled: false, day: 4, time: '20:00', since: 9000 });
+    // The time comes from the server, never from the page.
+    expect(weekly({ weekly: { enabled: true, day: 4, time: '20:00', since: 1 } }).since).toBe(500);
+  });
+
+  it('is strict about the day and the time', () => {
+    for (const day of [7, -1, 1.5, '2', null]) expect(weekly({ weekly: { enabled: true, day, time: '20:00' } }).day, String(day)).toBe(0);
+    expect(weekly({ weekly: { enabled: 1, day: 2, time: '8:00' } })).toEqual({ enabled: false, day: 2, time: '08:00', since: 9000 });
+  });
+
+  it('fits in the KV metadata with every other section', () => {
+    const all = sanitizeNotifySettings({ weekly: { enabled: false, day: 3, time: '08:00' } }, null, Date.UTC(2026, 11, 23));
+    expect(new TextEncoder().encode(JSON.stringify(all)).length).toBeLessThan(1024);
+  });
+
+  it('is enough to put a user on the cron\'s list', () => {
+    expect(settingsAnyOn({ weekly: { enabled: true } })).toBe(true);
+    expect(settingsAnyOn({ weekly: { enabled: false } })).toBe(false);
   });
 });

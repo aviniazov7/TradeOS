@@ -50,6 +50,7 @@ A trading journal and analytics platform for crypto, stocks and futures traders:
 - Portfolio value and equity curve (week / month / all), an AI "agent" read of your trades with the TradeAI avatar, win rate, win/loss ratio, profit factor, streaks, performance score, recent trades, per-journal cards, market snapshot and news.
 - An exchange row: the connected venues and their balance, plus one line of every exchange and broker that can still be added (API venues open the connection tab, Israeli brokers open the CSV import).
 - Small samples are shown honestly: no score before 5 closed trades, no win/loss ratio until there is a loss.
+- **Weekly summary** (`/weekly`, from a line on the home page): the week's net and days, what worked, what cost money, and one habit to change, found over eight weeks of closed trades. The page and the push notification run the same code (`src/utils/weeklySummary.js`).
 
 ### Analytics & backtesting
 - Equity, session (Israel time), day-of-week and duration analysis; Sharpe, Sortino, Calmar, drawdown and recovery.
@@ -87,6 +88,7 @@ Everything is **Web Push** (VAPID, encrypted payloads) keyed by user id — no e
 |---|---|
 | Trade events | position opened / TP hit / SL hit (from exchange sync) |
 | Journal reminder | daily, at a time the user picks |
+| Weekly summary | once a week, on a day and hour the user picks (off by default): net, what worked, what cost money, and one thing to improve; opens that week |
 | Daily summary | end-of-day P&L, trade count, win rate |
 | Economic calendar | about an hour before a **high-impact USD** event — Hebrew event name, Israel time, forecast, previous value and a volatility warning; opens the calendar |
 | Unusual price move | only when price **and** volume break out together and corroborating coverage explains it |

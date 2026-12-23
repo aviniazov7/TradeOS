@@ -26,6 +26,7 @@ import ExchangeLogo from '../shared/ExchangeLogo';
 import Reveal from '../shared/Reveal';
 import { formatCurrency } from '../../utils/formatters';
 import { exchangeLabel, isUnsetExchange } from '../../utils/constants';
+import WeeklyStrip from '../weekly/WeeklyStrip';
 import { useDemoMode } from '../../hooks/useDemoMode';
 import { overlayDemo } from '../../utils/demoData';
 import { winLossRatio } from '../../utils/homeStats';
@@ -566,6 +567,7 @@ export default function Dashboard() {
           </div>
 
           <HomeKpis kpi={kpi} hidden={hideBalances} />
+          <WeeklyStrip trades={allTrades} hidden={hideBalances} />
 
           <div className="split">
             <TradeAgentCard trades={allTrades} />

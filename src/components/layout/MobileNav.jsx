@@ -14,7 +14,7 @@ import {
 // Backtest / plans / portfolio stay one tap away in the menu (header burger).
 //   match — extra path prefixes that light the tab up (pages living under it)
 const mobileItems = [
-  { to: '/', label: 'בית', icon: LayoutDashboard },
+  { to: '/', label: 'בית', icon: LayoutDashboard, match: ['/weekly'] },
   { to: '/journal', label: 'יומן', icon: BookOpen },
   { to: '/trade-ai', label: 'TradeAI', icon: Bot },
   { to: '/market', label: 'שוק', icon: Activity, match: ['/news', '/polymarket'] },
@@ -30,7 +30,7 @@ export default function MobileNav() {
 
   const activeIndex = (() => {
     const match = mobileItems.findIndex(
-      (i) => i.to !== '/' && [i.to, ...(i.match || [])].some((p) => pathname.startsWith(p))
+      (i) => [i.to, ...(i.match || [])].some((p) => p !== '/' && pathname.startsWith(p))
     );
     if (match !== -1) return match;
     return pathname === '/' ? 0 : -1;

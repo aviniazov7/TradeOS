@@ -93,6 +93,13 @@ export async function ensurePushRegistered() {
   return true;
 }
 
+/** Is this browser subscribed to push right now? */
+export async function hasPushSubscription() {
+  if (!pushSupported()) return false;
+  const reg = await navigator.serviceWorker.ready;
+  return !!(await reg.pushManager.getSubscription());
+}
+
 // Remove this browser's push subscription.
 export async function unsubscribeFromPush() {
   if (!pushSupported()) return;
@@ -359,4 +366,29 @@ export async function sendTestPush() {
   if (!res.ok) throw new Error(data.error || 'שליחת ההתראה נכשלה');
   console.log('[push/test] result:', data);
   return data;
+}
+
+// Send the user's own weekly summary to all of their devices now. `week` is
+// its Sunday. The Worker builds it from the stored trades with the same code
+// the page uses. `supported` is false on a Worker from before the weekly
+// summary: it answers an unknown path with a line of text.
+export async function sendWeeklyPush(week) {
+  const res = await fetch(`${WORKER_BASE}/push/weekly`, {
+    method: 'POST',
+    headers: await authHeader(),
+    body: JSON.stringify({ week }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(data?.error || 'שליחת הסיכום נכשלה');
+  return data?.ok ? { ...data, supported: true } : { supported: false };
+}
+
+/** Why a push reached no device, in the user's words. Null when it reached one. */
+export function pushProblem({ sent, total, results, hasVapid }) {
+  if (sent > 0) return null;
+  if (!hasVapid) return 'חסר מפתח חתימה בשרת (VAPID). פנה למפתח.';
+  if (total === 0) return 'המכשיר לא נרשם. כבה והפעל התראות מחדש.';
+  const { status, body } = results?.[0] || {};
+  const reason = status ? `שגיאה ${status}${body ? `: ${body}` : ''}` : 'השליחה נכשלה';
+  return `רשום ${total} מכשירים אך השליחה נכשלה: ${reason}`;
 }

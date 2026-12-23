@@ -1,10 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { BellRing, Loader2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
-import { setUserSetting } from '../../services/firestoreService';
-import { pushSupported, subscribeToPush, getNotifySchedule, saveNotifySchedule } from '../../services/pushService';
-import { withScheduleDefaults } from '../../utils/notifySchedule';
+import { useNotifySchedule } from '../../hooks/useNotifySchedule';
+import { usePushDevice } from '../../hooks/usePushDevice';
 
 // Switch for the "high-impact USD event in about an hour" push, right where the
 // economic calendar is. It is the same preference as the profile's
@@ -12,52 +11,27 @@ import { withScheduleDefaults } from '../../utils/notifySchedule';
 // places. Turning it on also registers this device for push, asking the
 // browser's permission first, so one tap is enough.
 export default function CalendarAlertToggle() {
-  const { user } = useAuth();
-  const uid = user?.uid;
-  const supported = pushSupported();
-  const [schedule, setSchedule] = useState(null);
-  const [permission, setPermission] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'denied');
+  const uid = useAuth().user?.uid;
+  const device = usePushDevice();
+  const supported = device.state !== 'unsupported';
+  const { status, schedule, save, retry } = useNotifySchedule(supported ? uid : '');
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (!supported || !uid) return undefined;
-    let cancelled = false;
-    getNotifySchedule()
-      .then((s) => { if (!cancelled) setSchedule(withScheduleDefaults(s)); })
-      .catch(() => { if (!cancelled) setSchedule(withScheduleDefaults(null)); });
-    return () => { cancelled = true; };
-  }, [supported, uid]);
 
   if (!uid) return null;
 
-  const wanted = schedule?.calendar?.enabled === true;
-  const on = wanted && permission === 'granted';
-
-  const persist = async (next) => {
-    const saved = await saveNotifySchedule(next);
-    setSchedule(withScheduleDefaults(saved || next));
-    // Keep the Firestore mirror the profile page reads in step (best effort).
-    setUserSetting(uid, 'notifications', { schedule: next }, true).catch(() => {});
-  };
+  const on = schedule?.calendar?.enabled === true && (device.state === 'on' || device.state === 'checking');
 
   const turnOn = async () => {
-    let perm = permission;
-    if (perm !== 'granted') {
-      perm = await Notification.requestPermission();
-      setPermission(perm);
-    }
-    if (perm !== 'granted') {
+    if (!(await device.enable())) {
       toast.error('כדי לקבל את ההתראה צריך לאשר התראות לאתר בהגדרות הדפדפן');
       return;
     }
-    await subscribeToPush();
-    await persist({ ...withScheduleDefaults(schedule), calendar: { enabled: true } });
-    setUserSetting(uid, 'notifications', { pushEnabled: true }, true).catch(() => {});
+    await save({ calendar: { enabled: true } });
     toast.success('תקבל התראה שעה לפני כל אירוע USD חשוב');
   };
 
   const turnOff = async () => {
-    await persist({ ...withScheduleDefaults(schedule), calendar: { enabled: false } });
+    await save({ calendar: { enabled: false } });
     toast('ההתראה על אירועים כלכליים כובתה');
   };
 
@@ -83,12 +57,17 @@ export default function CalendarAlertToggle() {
         <div className="text-xs text-text-muted leading-relaxed">
           {!supported
             ? 'הדפדפן הזה לא תומך בהתראות. באייפון: הוסף את TradeOS למסך הבית ופתח משם.'
-            : permission === 'denied'
+            : device.state === 'blocked'
               ? 'ההתראות חסומות בדפדפן. אפשר אותן בהגדרות האתר כדי להפעיל.'
-              : 'מגיעה לטלפון בעברית: שם האירוע, השעה בישראל, התחזית והנתון הקודם, עם אזהרה מתנודתיות.'}
+              : status === 'failed'
+                ? 'לא הצלחנו לטעון את ההגדרה.'
+                : 'מגיעה לטלפון בעברית: שם האירוע, השעה בישראל, התחזית והנתון הקודם, עם אזהרה מתנודתיות.'}
         </div>
       </div>
-      {supported && permission !== 'denied' && (
+      {supported && device.state !== 'blocked' && status === 'failed' && (
+        <button type="button" onClick={retry} className="shrink-0 cursor-pointer text-sm font-semibold text-accent-primary">נסה שוב</button>
+      )}
+      {supported && device.state !== 'blocked' && status !== 'failed' && (
         <button type="button" onClick={toggle} disabled={busy || !schedule} role="switch" aria-checked={on}
           aria-label="התראה שעה לפני אירוע USD חשוב"
           className="shrink-0 cursor-pointer disabled:opacity-60">
