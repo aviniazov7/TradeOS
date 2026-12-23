@@ -5,7 +5,8 @@
  * itself stays in calculations.js — these only shape the INPUTS fed to it.
  */
 import { initialStopLoss, isStopOnRiskSide } from './calculations';
-import { getContractSpec, WYCKOFF_TRIGGER_NAMES } from './constants';
+import { getContractSpec, isCfdSpec, WYCKOFF_TRIGGER_NAMES } from './constants';
+import { paidPointValue } from './mtStatement';
 
 const num = (v) => {
   const n = parseFloat(v);
@@ -393,6 +394,40 @@ export function saveLastTradeChoices(journalId, choices = {}, storage = globalTh
 export function parseInstrumentSize(raw, spec) {
   const n = spec?.kind === 'cfd' ? parseFloat(raw) : parseInt(raw, 10);
   return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+/**
+ * The contract behind the form's instrument. Our list decides, except for a
+ * trade a broker priced: while its instrument stays the same it keeps the
+ * contract it came with. Its point value is in the account's money (a yen pair
+ * in dollars), an index can have another size, and the instrument may not be in
+ * our list at all. CME contracts are the same everywhere, so they stay ours.
+ */
+export function formContractSpec(pair, trade = null) {
+  const listed = getContractSpec(pair);
+  const own = trade?.pnlFromExchange != null ? trade.contract : null;
+  if (!own || !pair || pair !== (trade.pair || trade.symbol || own.symbol)) return listed;
+  if (listed && !isCfdSpec(listed)) return listed;
+  if (!(num(own.pointValue) > 0) || !(num(own.tickSize) > 0)) return listed;
+
+  let pointValue = num(own.pointValue);
+  if (listed?.currency && listed.currency !== 'USD' && pointValue === listed.pointValue) {
+    // A report imported before the point value was taken from what the broker
+    // paid: the profit is in dollars and the point value still in yen.
+    pointValue = paidPointValue({
+      direction: trade.direction, entryPrice: num(trade.entryPrice), exitPrice: num(trade.exitPrice),
+      lots: num(own.contracts), profit: num(trade.pnlFromExchange),
+    });
+    if (!pointValue) return listed;
+  }
+  const kind = own.kind || listed?.kind;
+  return {
+    symbol: own.symbol || pair,
+    pointValue,
+    tickSize: num(own.tickSize),
+    ...(kind ? { kind } : {}),
+    ...(listed && pointValue === listed.pointValue ? { note: listed.note } : {}),
+  };
 }
 
 /**

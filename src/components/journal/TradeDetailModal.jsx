@@ -10,7 +10,7 @@ import {
   formatDuration,
   formatDateTime,
 } from '../../utils/formatters';
-import { MISTAKE_LABELS, getContractSpec, isCfdSpec } from '../../utils/constants';
+import { CLOSE_REASON_LABELS, MISTAKE_LABELS, getContractSpec, isCfdSpec } from '../../utils/constants';
 import { setupLabel, tradeSetups } from '../../utils/setupStats';
 import { asStringList } from '../../utils/tradeLists';
 import { readCustomValue } from '../../utils/customTradeFields';
@@ -102,7 +102,8 @@ export default function TradeDetailModal({
     v > 0 ? 'text-profit' : v < 0 ? 'text-loss' : 'text-breakeven';
 
   const isFutures = trade.assetClass === 'futures_cme';
-  const isCfd = isCfdSpec(getContractSpec(trade.contract?.symbol || trade.pair || trade.symbol));
+  // A broker's own instrument (BTCUSD as a CFD) is in lots too, though it is not in our list.
+  const isCfd = isCfdSpec(trade.contract) || isCfdSpec(getContractSpec(trade.contract?.symbol || trade.pair || trade.symbol));
   const sizeCount = trade.contract?.contracts ?? trade.quantity ?? null;
   const formatLots = (v) => {
     const n = num(v);
@@ -304,8 +305,14 @@ export default function TradeDetailModal({
             { label: 'טריגר', value: trade.trigger || null },
             { label: 'טווח זמן', value: trade.timeframe || null },
             { label: 'סשן', value: trade.session || null },
+            { label: 'איך נסגרה', value: status === 'closed' ? CLOSE_REASON_LABELS[trade.closeReason] || null : null },
           ]}
         />
+        {trade.accountCurrency && (
+          <p className="text-[11px] text-text-muted px-1">
+            החשבון אצל הברוקר ב-<bdi>{trade.accountCurrency}</bdi>. הסכומים בעסקה הזאת במטבע הזה, בלי המרה לדולר.
+          </p>
+        )}
       </div>
 
       {status === 'closed' && <TradeExcursion key={trade.id} trade={trade} />}

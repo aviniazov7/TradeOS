@@ -1,7 +1,8 @@
 // In-memory Firestore REST double for the public API and MCP tests.
-// runQuery honors equality filters, orderBy (including entryDate + __name__),
-// and an exclusive startAt cursor. Documents missing an orderBy field other
-// than __name__ are omitted, matching Firestore.
+// runQuery honors equality and IN filters, orderBy (including entryDate +
+// __name__), and an exclusive startAt cursor. Documents missing an orderBy
+// field other than __name__ are omitted, matching Firestore. batchWrite applies
+// each write on its own and honors the "must not exist" precondition.
 
 import { vi } from 'vitest';
 import { decodeFields } from './firestoreValues.js';
@@ -21,8 +22,13 @@ export function memoryFirestore(projectId) {
   function matches(data, where) {
     if (!where) return true;
     if (where.compositeFilter) return where.compositeFilter.filters.every((f) => matches(data, f));
-    const field = where.fieldFilter.field.fieldPath;
-    return data[field] === where.fieldFilter.value.stringValue;
+    const { field: { fieldPath: field }, op, value } = where.fieldFilter;
+    if (op === 'IN') {
+      const wanted = value.arrayValue.values;
+      if (wanted.length > 30) throw new Error('Firestore takes at most 30 values in one IN filter');
+      return wanted.some((v) => data[field] === v.stringValue);
+    }
+    return data[field] === value.stringValue;
   }
 
   function natural(left, right) {
@@ -73,6 +79,18 @@ export function memoryFirestore(projectId) {
     const method = init.method || 'GET';
     const u = new URL(url);
     const path = rel(url);
+    if (u.pathname.endsWith(':batchWrite')) {
+      const { writes } = JSON.parse(init.body);
+      const root = nameOf('');
+      const status = writes.map((write) => {
+        if (!write.update.name.startsWith(root)) return { code: 3, message: 'invalid document name' };
+        const key = write.update.name.slice(root.length);
+        if (write.currentDocument?.exists === false && docs.has(key)) return { code: 6, message: 'Document already exists' };
+        docs.set(key, write.update.fields);
+        return {};
+      });
+      return response(200, { writeResults: status.map(() => ({})), status });
+    }
     if (u.pathname.endsWith(':runQuery')) {
       const q = JSON.parse(init.body).structuredQuery;
       const collectionId = q.from[0].collectionId;
