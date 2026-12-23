@@ -53,6 +53,7 @@ A trading journal and analytics platform for crypto, stocks and futures traders:
 
 ### Analytics & backtesting
 - Equity, session (Israel time), day-of-week and duration analysis; Sharpe, Sortino, Calmar, drawdown and recovery.
+- **What if** ("מה היה קורה אם", a view in the journal's analytics tab): replays the closed trades as if a rule had been on, and shows the difference in money, the two equity lines, and the trades behind it. The engine is `src/utils/whatIf.js`: it judges each trade only by what was known when it opened, and suggests a rule only when it paid in both halves of the period.
 - Separate **backtest journals** with their own analytics and a shareable strategy view. The public API and MCP can read them, plus trading plans, morning/evening journals, and live-journal risk rules. Stats accept `groupBy=session|setup|weekday|hour`. Writes stay on live journals. Business ledger and notebook stay off the API. See [docs/API.md](docs/API.md) and [docs/MCP.md](docs/MCP.md).
 
 ### Portfolio, plans and tax

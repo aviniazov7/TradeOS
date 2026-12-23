@@ -19,7 +19,11 @@ export function getSessionFromDate(value, { fallback = FALLBACK_LABEL } = {}) {
   if (!value) return '';
   const d = value?.toDate ? value.toDate() : value instanceof Date ? value : new Date(value);
   if (!d || isNaN(d.getTime())) return fallback;
-  const h = israelHour(d);
+  return sessionAtHour(israelHour(d));
+}
+
+/** The session at an hour (0-23) of Israel's clock. */
+export function sessionAtHour(h) {
   if (h >= 14 && h < 18) return 'London/NY Overlap';
   if (h >= 9 && h < 14) return 'London';
   if (h >= 18 && h < 23) return 'New York';

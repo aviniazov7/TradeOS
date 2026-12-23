@@ -10,6 +10,10 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 - #836 The 24h change of crypto prices that come from Yahoo now covers 24 hours. It was measured from the last midnight UTC, against a close Yahoo rounds to 6 decimals, so a coin under a cent could be several points off (SHIB read +4% when it was up 1%). It is now measured from the 15-minute candle that ended 24 hours before the quote.
 - #837 Staging no longer shares its edge cache with production. Every Worker on the account used the same `caches.default`, so production could serve prices, candles and a news brief that staging had saved, and shared its locks and rate counters. The staging Worker now keeps its entries in its own cache. Production and the alerts cron are unchanged.
 
+### Added
+
+- #842 "What would have happened if" ("מה היה קורה אם"), a second view in the journal's analytics tab. The user picks a rule and sees in money what it would have added to, or cost, the trades that are already closed: stop after losses in a row, after a daily loss or profit, or after a number of trades; trade only in some hours; honor the stop; risk the same amount every time; or leave out an asset, direction, weekday, session, strategy, trigger, timeframe, tag or mistake. Rules can be combined. The screen first offers the rules that would have helped this trader most, and only ones that paid in both halves of the period. A rule uses only what was known when each trade was opened. Daily loss, trades per day and trading hours can be carried into the journal's own risk rules, where they are stored only on save.
+
 ### Changed
 
 - #839 The preview of a shared TradeOS link (WhatsApp, Telegram, X) has a new title, description and image. The title and the image say "trading performance analysis" in Hebrew, where the image used to say "Smart Trading Journal". The share button in the profile sends the same title. The address of the image now carries the start of the file's hash, so messengers that kept the old picture fetch the new one.

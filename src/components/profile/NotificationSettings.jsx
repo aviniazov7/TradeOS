@@ -4,7 +4,7 @@ import { Bell, BellRing, BellOff, Send, NotebookPen, BarChart3, CalendarClock, C
 import { SCHEDULE_DEFAULTS, withScheduleDefaults } from '../../utils/notifySchedule';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
-import SelectDropdown from '../shared/SelectDropdown';
+import TimeSelect from '../shared/TimeSelect';
 import { subscribeToUserSetting, setUserSetting } from '../../services/firestoreService';
 import {
   pushSupported, subscribeToPush, unsubscribeFromPush, sendTestPush,
@@ -23,31 +23,11 @@ function MiniToggle({ on }) {
   );
 }
 
-// Half-hour steps — the worker cron ticks every 10 minutes, so round times
-// always land inside a tick window and the list stays short and scannable.
-const TIME_OPTIONS = Array.from({ length: 48 }, (_, i) => {
-  const t = `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`;
-  return { value: t, label: t };
-});
-
-// Styled time picker (SelectDropdown, like every other picker in the app) —
-// the native <input type="time"> looked dated and inconsistent per browser.
-// A legacy free-typed value (e.g. 00:21) is kept as an extra option so it
-// still displays until the user picks a new one.
-function TimeSelect({ value, onChange }) {
-  const options = TIME_OPTIONS.some((o) => o.value === value)
-    ? TIME_OPTIONS
-    : [{ value, label: value }, ...TIME_OPTIONS];
-  return (
-    <div className="w-24">
-      <SelectDropdown compact value={value} onChange={(v) => v && onChange(v)} options={options} />
-    </div>
-  );
-}
-
 // Scheduled pushes (journal reminder / daily summary / economic calendar).
 // The worker's cron is driven by /notify-settings; Firestore keeps a mirror
 // under notifications.schedule so other devices/hooks can read the state.
+// The cron ticks every 10 minutes, so TimeSelect's half-hour steps always land
+// inside a tick window.
 function ScheduleSection({ user }) {
   const [schedule, setSchedule] = useState(null);
   const [saving, setSaving] = useState(false);
