@@ -4,10 +4,11 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { createRoot } from 'react-dom/client';
 import ReplayGuide from './ReplayGuide';
 
-// The parts of a pretend simulator, each a box on a screen of 1512 by 945.
+// The parts of a pretend simulator, each a box on a screen of 1512 by 945. The
+// name of the window is on a phone only.
 const BOXES = {
-  charts: [78, 208, 1098, 667], window: [79, 209, 697, 36], play: [1351, 892, 128, 36], pace: [1102, 892, 241, 36], jump: [299, 892, 173, 36],
-  trade: [1184, 208, 304, 667], ai: [1380, 225, 60, 28], indicators: [1270, 225, 80, 28], display: [1200, 225, 60, 28], draw: [24, 208, 46, 411], screen: [113, 892, 178, 36],
+  charts: [48, 44, 1464, 853], window: [49, 45, 697, 36], timeframe: [250, 6, 300, 32], indicators: [690, 6, 130, 32], windows: [822, 6, 90, 32], display: [1180, 6, 90, 32],
+  draw: [0, 44, 48, 411], play: [8, 904, 128, 32], pace: [148, 904, 241, 32], jump: [401, 904, 290, 32], trade: [1080, 904, 170, 32], ai: [1360, 6, 60, 32], screen: [1370, 904, 134, 32],
 };
 let root;
 let onTab;
@@ -27,7 +28,8 @@ const mouse = (type, id) => {
 };
 
 function open(props = {}) {
-  document.body.innerHTML = `<button id="help">?</button>${Object.keys(BOXES).filter((id) => id !== 'window').map((id) => `<div data-guide="${id}">${id === 'charts' ? '<div data-guide="window"></div>' : ''}</div>`).join('')}`;
+  const phone = props.wide === false;
+  document.body.innerHTML = `<button id="help">?</button>${Object.keys(BOXES).filter((id) => id !== 'window').map((id) => `<div data-guide="${id}">${phone && id === 'charts' ? '<div data-guide="window"></div>' : ''}</div>`).join('')}`;
   document.getElementById('help').focus();
   root = createRoot(document.body.appendChild(document.createElement('div')));
   act(() => root.render(<ReplayGuide many wide onTab={onTab} onClose={onClose} {...props} />));
@@ -48,20 +50,29 @@ describe('the guide of the simulator', () => {
   it('starts with the charts, and lights the part it talks about', () => {
     open();
     expect(title()).toBe('הגרפים');
-    expect(guide().textContent).toContain('1/11');
-    expect(ring()).toEqual([72, 202, 1110, 679]);
+    expect(guide().textContent).toContain('1/12');
+    expect(ring()).toEqual([42, 38, 1466, 865]);
     press('ArrowLeft'); // the next one, the way Hebrew is read
-    expect(title()).toBe('הכותרת של החלון');
-    expect(ring()).toEqual([73, 203, 709, 48]);
+    expect(title()).toBe('טווח זמן');
+    expect(ring()).toEqual([244, 4, 312, 40]); // all of it in sight, also next to the edge
     press('ArrowRight');
     press('ArrowRight'); // there is nothing before the first
     expect(title()).toBe('הגרפים');
   });
 
+  it('goes over the bar from left to right, and then over the bar at the bottom', () => {
+    open({ news: true });
+    const seen = [title()];
+    while (seen.length < 13) { press('ArrowLeft'); seen.push(title()); }
+    expect(seen).toEqual(['הגרפים', 'טווח זמן', 'אינדיקטורים', 'חלונות', 'הגדרות', 'כלי ציור', 'הפעלה וצעדים', 'צעד ומהירות', 'קפיצה בזמן', 'עסקה', 'חדשות כלכליות', 'AI', 'סימולציה חדשה']);
+    // Only the news are inside a panel. The rest are in sight all the time.
+    expect(onTab.mock.calls).toEqual([['trade']]);
+  });
+
   it('goes straight to a part that is clicked, and shows what can be clicked', () => {
     open();
     mouse('pointermove', 'draw');
-    expect(box(hover())).toEqual([18, 202, 58, 423]);
+    expect(box(hover())).toEqual([4, 38, 50, 423]);
     mouse('click', 'draw');
     expect(title()).toBe('כלי ציור');
     expect(hover()).toBeNull();
@@ -70,13 +81,14 @@ describe('the guide of the simulator', () => {
     expect(hover()).toBeNull();
     mouse('click', null);
     expect(title()).toBe('כלי ציור');
-    // The name of a window is a part of its own inside the charts.
-    mouse('click', 'window');
-    expect(title()).toBe('הכותרת של החלון');
   });
 
-  it('opens the tab it talks about', () => {
-    open();
+  it('opens the tab it talks about on a phone, where they are all in one panel', () => {
+    open({ wide: false });
+    // The name of the window is a part of its own inside the charts.
+    mouse('click', 'window');
+    expect(title()).toBe('החלון שעל המסך');
+    expect(onTab).not.toHaveBeenCalled();
     mouse('click', 'ai');
     expect(title()).toBe('AI');
     press('ArrowLeft');
@@ -102,15 +114,27 @@ describe('the guide of the simulator', () => {
   });
 
   it('says only what is true on this screen', () => {
+    const text = () => guide().textContent;
+    const again = (props) => { act(() => root.unmount()); open(props); };
     open();
+    expect(text()).toContain('גוררים מהנקודות');
+    for (let i = 0; i < 6; i += 1) press('ArrowLeft');
+    expect(title()).toBe('הפעלה וצעדים');
+    expect(text()).toContain('במקלדת');
+    again({ many: false });
+    expect(text()).not.toContain('גוררים');
+    // A phone shows one window at a time and has no keyboard.
+    again({ wide: false });
+    expect(text()).toContain('1/11');
+    expect(text()).not.toContain('גוררים');
     press('ArrowLeft');
-    expect(guide().textContent).toContain('גוררים מהנקודות');
-    act(() => root.unmount());
-    open({ many: false, wide: false });
+    expect(text()).toContain('עוברים בין החלונות');
     press('ArrowLeft');
-    expect(guide().textContent).not.toContain('גוררים');
+    expect(title()).toBe('הפעלה וצעדים');
+    expect(text()).not.toContain('במקלדת');
+    again({ wide: false, many: false });
     press('ArrowLeft');
-    expect(guide().textContent).not.toContain('במקלדת');
+    expect(text()).not.toContain('בין החלונות');
   });
 
   it('skips a part that is not on the screen', () => {
@@ -118,6 +142,6 @@ describe('the guide of the simulator', () => {
     BOXES.draw = [0, 0, 0, 0];
     open();
     BOXES.draw = draw;
-    expect(guide().textContent).toContain('1/10');
+    expect(guide().textContent).toContain('1/11');
   });
 });

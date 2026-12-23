@@ -56,3 +56,11 @@ export function priceTicks(low, high, count = 5) {
   for (let n = Math.ceil(low / step); n * step <= high; n += 1) ticks.push(n * step);
   return ticks;
 }
+
+/** The rounder ones among the prices of an axis: 49,000 between 48,800 and 49,200. */
+export function roundPrices(prices) {
+  const step = Math.min(...prices.slice(1).map((price, i) => Math.abs(price - prices[i])));
+  if (!(step > 0 && step < Infinity)) return [];
+  const round = 10 ** Math.ceil(Math.log10(step * 4) - 1e-9);
+  return prices.filter((price) => Math.abs(price / round - Math.round(price / round)) < 1e-6);
+}

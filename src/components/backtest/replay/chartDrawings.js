@@ -3,7 +3,8 @@
 // with a finger. These are the same shapes with a wider reach.
 
 import { registerOverlay } from 'klinecharts';
-import { FONT, INK, alpha, priceText } from './chartTheme';
+import { axisTag } from './chartAxes';
+import { FONT, alpha, priceText } from './chartTheme';
 
 export const DRAWINGS = [
   { name: 'drawHorizontal', label: 'קו אופקי', points: 1 },
@@ -89,15 +90,9 @@ function figures(params) {
   ];
 }
 
-const priceTag = ({ chart, overlay, coordinates }) => {
+const priceTag = ({ chart, overlay, coordinates, bounding }) => {
   const price = overlay.points[0]?.value;
-  if (!Number.isFinite(price)) return [];
-  const color = overlay.extendData?.color || DRAWING_COLORS[0];
-  return [{
-    type: 'text', ignoreEvent: true,
-    attrs: { x: 0, y: coordinates[0].y, text: priceText(price, chart.getSymbol()?.pricePrecision), align: 'left', baseline: 'middle' },
-    styles: { style: 'fill', color: INK, size: 11, family: FONT, backgroundColor: color, borderSize: 0, borderRadius: 2, paddingLeft: 4, paddingRight: 4, paddingTop: 3, paddingBottom: 3 },
-  }];
+  return Number.isFinite(price) ? [axisTag({ chart, bounding, y: coordinates[0].y, price, color: overlay.extendData?.color || DRAWING_COLORS[0] })] : [];
 };
 
 export function registerDrawings() {

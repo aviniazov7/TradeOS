@@ -25,7 +25,7 @@ describe('readReplayPrefs', () => {
   it('comes back the same after a save', () => {
     const prefs = readReplayPrefs(null);
     const changed = {
-      ...prefs, layout: 2, speed: 10, look: { ...prefs.look, up: '#112233', candles: 'ohlc' },
+      ...prefs, layout: 2, speed: 10, look: { ...prefs.look, up: '#112233', candles: 'ohlc', mark: false },
       arrange: { 2: '2h', 3: '3r', 4: '4b' }, sizes: { '3r': { cols: [0.25, 0.75], rows: [0.5, 0.5] } },
       order: { targets: [{ r: 2.5, percent: 50 }, { r: 6, percent: 50 }], toEntry: false }, news: { on: true, all: false, attach: false },
     };
@@ -49,6 +49,11 @@ describe('readReplayPrefs', () => {
     // A chart with no size at all would be out of sight.
     expect(prefs.sizes).toEqual({ '2v': { cols: [0.5, 0.5], rows: [1] }, '3b': { cols: [0.25, 0.75], rows: [0.4, 0.6] } });
     expect(prefs.order).toEqual({ targets: [{ r: 0.1, percent: 100 }, { r: 3, percent: 50 }], toEntry: true });
+  });
+
+  it('writes the name of a chart behind its candles, until the user turns that off', () => {
+    expect(readReplayPrefs(null).look.mark).toBe(true);
+    expect(readReplayPrefs({ v: 1, look: { grid: false } }).look).toMatchObject({ grid: false, mark: true }); // saved before there was one
   });
 
   it('shows economic news and adds them to trades, until the user turns that off', () => {

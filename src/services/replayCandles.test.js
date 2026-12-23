@@ -62,6 +62,21 @@ describe('replay price sources', () => {
     expect(await get(btc.sources[0])).toBeInstanceOf(ReplayDataError);
   });
 
+  it('calls a symbol unknown only when Bybit says so', async () => {
+    const said = async (retCode, retMsg) => {
+      fetch.mockResolvedValueOnce(reply({ retCode, retMsg }));
+      return (await fetchReplayCandles({ source: btc.sources[0], kind: 'crypto', tf: '5m', from: T, to: T + MIN }).catch((e) => e)).code;
+    };
+    expect(await said(10001, 'params error: The requested symbol is invalid.')).toBe('symbol');
+    expect(await said(10029, 'the requested symbol is not whitelisted')).toBe('symbol');
+    // Too many requests, in the three ways it says it.
+    for (const code of [10006, 10018, 10429]) expect(await said(code, 'Too many visits!'), code).toBe('busy');
+    // Trouble of a moment. The candles are asked for again, and nobody hears that Bitcoin is not on Bybit.
+    expect(await said(10016, 'Internal error')).toBe('network');
+    expect(await said(10001, 'Invalid period!')).toBe('network');
+    expect(await said(10001)).toBe('network');
+  });
+
   it('asks the Worker for gold and rounds its prices', async () => {
     fetchCandles.mockResolvedValue({ interval: 5, candles: [{ t: T, o: 4123.2001953125, h: 4125, l: 4120.5, c: 4124.7998046875 }] });
     const candles = await fetchReplayCandles({ source: gold.sources[0], kind: 'metal', decimals: 2, tf: '5m', from: T, to: T + 10 * MIN });

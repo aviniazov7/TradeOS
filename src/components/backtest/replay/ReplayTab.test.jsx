@@ -11,7 +11,7 @@ const state = vi.hoisted(() => ({ account: new Map(), offline: false, charts: []
 
 vi.mock('./replayChart', () => ({
   createReplayChart: (dom, options) => {
-    const chart = Object.fromEntries(['tick', 'reload', 'setTimeframe', 'setIndicators', 'setLook', 'setTrade', 'setTrades', 'setLevels', 'setNews', 'setDrawings', 'startDrawing', 'cancelDrawing', 'showHover', 'leave', 'toEnd', 'dispose'].map((n) => [n, vi.fn()]));
+    const chart = Object.fromEntries(['tick', 'reload', 'setTimeframe', 'setIndicators', 'setLook', 'setTrade', 'setTrades', 'setLevels', 'setNews', 'setDrawings', 'startDrawing', 'cancelDrawing', 'showHover', 'leave', 'setMovable', 'dispose'].map((n) => [n, vi.fn()]));
     state.charts.push({ ...chart, options });
     return chart;
   },
@@ -27,6 +27,8 @@ vi.mock('../../../services/aiCoachService', () => ({ askSimulatorCoach: vi.fn() 
 vi.mock('../../../hooks/useAiUsage', () => ({ useAiUsage: () => ({ loading: false, used: 3, limit: 200, premium: true, unlimited: false, refresh: () => {} }) }));
 vi.mock('../../../services/coingeckoApi', () => ({ searchCoins: async () => [] }));
 vi.mock('react-hot-toast', () => ({ default: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
+// happy-dom has no full screen of a browser.
+Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
 // Around the start of the simulation, at 15:00: claims half an hour before it, inflation
 // five minutes after it, and a rate cut that was on no calendar.
 vi.mock('../../../data/econNews.json', () => {
@@ -71,6 +73,10 @@ const clock = () => find('replay-clock').textContent;
 /** The charts on the screen. */
 const panes = () => [...document.querySelectorAll('section[aria-label^="גרף "]')];
 const framed = () => panes().filter((el) => el.getAttribute('aria-current') === 'true').map((el) => el.getAttribute('aria-label'));
+/** What is open at the side of the charts, and over them. */
+const side = () => document.querySelector('aside[aria-label="פאנל הסימולטור"]')?.querySelector('h3').textContent ?? null;
+const over = () => find('tool-window')?.getAttribute('aria-label') ?? null;
+const key = async (name, target = document.activeElement) => { const e = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }); await act(async () => { target.dispatchEvent(e); }); return e.defaultPrevented; };
 const touch = (el) => act(async () => { el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 })); });
 
 async function open(changes) {
@@ -78,7 +84,7 @@ async function open(changes) {
   props = {
     journalId: 'j1', savedPairs: ['BTCUSDT'], firstPair: 'BTCUSDT', trades: [],
     lists: { strategies: { all: ['Break'], add() {}, remove() {} }, triggers: { all: [], add() {}, remove() {} } },
-    onSaveTrade: vi.fn(async () => {}), onUpdateTrade: vi.fn(async () => {}), onShowTrade: vi.fn(), ...changes,
+    onSaveTrade: vi.fn(async () => {}), onUpdateTrade: vi.fn(async () => {}), onShowTrade: vi.fn(), onLeave: vi.fn(), ...changes,
   };
   root = createRoot(document.body.appendChild(document.createElement('div')));
   const render = (more) => act(async () => { root.render(<ReplayTab {...Object.assign(props, more)} />); });
@@ -87,11 +93,15 @@ async function open(changes) {
   return render;
 }
 const leave = async () => { await act(async () => root.unmount()); root = null; document.body.innerHTML = ''; };
-async function prepare(side) {
-  await click('התחל סימולציה');
+async function pickStrategy() {
   await act(async () => { [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'בחר...').click(); });
   await act(async () => { [...document.querySelectorAll('[data-popover] button, [data-popover] [role="option"]')].find((b) => b.textContent.trim() === 'Break').click(); });
-  await click(side);
+}
+/** From the bar at the bottom: the panel of the trade opens by itself. */
+async function prepare(direction) {
+  await click('התחל סימולציה');
+  await click(direction);
+  await pickStrategy();
 }
 const sectionsText = '**חוזקות**\n• המגמה איתך\n**חולשות**\n• הסטופ צמוד\n**המלצות לפעולה**\n• חכה לסגירת נר';
 
@@ -122,21 +132,110 @@ describe('the simulator', () => {
     expect(state.charts[0].tick).toHaveBeenCalled();
   });
 
-  it('puts a frame around the chart the user works in, and its indicators open with it', async () => {
+  it('gives the charts the whole window, and opens the rest only when it is asked for', async () => {
     await open();
     await click('התחל סימולציה');
-    expect(framed()).toEqual(['גרף 5m']);
+    expect([side(), over()]).toEqual([null, null]);
+    await click('הגדרות');
+    expect([side(), over()]).toEqual([null, 'הגדרות']);
+    await click('אינדיקטורים'); // in the same place
+    expect([side(), over()]).toEqual([null, 'אינדיקטורים']);
+    await click('AI');
+    expect([side(), over()]).toEqual(['AI', 'אינדיקטורים']);
+    await click('עסקה');
+    expect(side()).toBe('עסקה');
+    // The button that opened it closes it too, and so does the X.
+    await click('עסקה');
+    expect(side()).toBeNull();
+    await click('סגירת אינדיקטורים');
+    expect(over()).toBeNull();
+    await click('הגדרות');
+    await key('Escape', document.body);
+    expect(over()).toBeNull();
+    expect(state.charts).toHaveLength(3); // nothing was drawn again for any of it
+  });
+
+  it('is over the bars of the app for as long as it is open, and has a way back to the journal', async () => {
+    await open();
+    const full = () => document.documentElement.hasAttribute('data-replay-full');
+    expect(full()).toBe(false);
+    await click('התחל סימולציה');
+    expect(full()).toBe(true);
+    await click('הפעלה');
+    await click('חזרה ליומן');
+    expect(props.onLeave).toHaveBeenCalledTimes(1);
+    expect(button('הפעלה')).toBeTruthy(); // it does not run on behind the back of the user
+    await leave();
+    expect(full()).toBe(false);
+  });
+
+  it('puts a frame around the chart the user works in, and the bar and the indicators are about it', async () => {
+    await open();
+    await click('התחל סימולציה');
+    const timeframe = () => document.querySelector('[aria-label="טווח הזמן של החלון"]').textContent;
+    expect([framed(), timeframe()]).toEqual([['גרף 5m'], '5m']);
     await touch(find('replay-chart-2'));
-    expect(framed()).toEqual(['גרף 4H']);
+    expect([framed(), timeframe()]).toEqual([['גרף 4H'], '4H']);
     await click('אינדיקטורים');
     expect(document.querySelector('[role="group"][aria-label="חלון"] [aria-pressed="true"]').textContent).toBe('4H');
     await click('30m');
-    expect(framed()).toEqual(['גרף 30m']);
-    // One chart alone needs no frame.
-    await click('תצוגה');
-    await click('חלון אחד');
+    expect([framed(), timeframe()]).toEqual([['גרף 30m'], '30m']);
+    // Another timeframe for that chart, and only for it.
+    await click('טווח הזמן של החלון');
+    await act(async () => { [...document.querySelectorAll('[data-popover] [role="option"], [data-popover] button')].find((b) => b.textContent.trim() === '1H').click(); });
+    await wait(50);
+    expect(panes().map((el) => el.getAttribute('aria-label'))).toEqual(['גרף 5m', 'גרף 1H', 'גרף 4H']);
+    expect(framed()).toEqual(['גרף 1H']);
+    // One chart alone needs no frame, and there is nowhere to move it.
+    await click('חלונות');
+    await click('חלון אחד, חלון אחד');
     expect(panes()).toHaveLength(1);
     expect(framed()).toEqual([]);
+    expect(state.charts[0].setMovable).toHaveBeenLastCalledWith(false);
+    expect(document.querySelector('[data-popover]')).toBeNull(); // the menu closed by itself
+  });
+
+  it('has one crosshair for all the charts: the one under the pointer moves the others', async () => {
+    await open();
+    await click('התחל סימולציה');
+    const [a, b, c] = state.charts;
+    const told = () => [a, b, c].map((chart) => { const calls = chart.showHover.mock.calls.map(([point]) => point); chart.showHover.mockClear(); return calls; });
+    const point = { at: START - FIVE, price: 60010 };
+    told();
+    a.options.on.hover(point);
+    a.options.on.hover(point);
+    expect(told()).toEqual([[null], [point, point], [point, point]]); // the pointer itself is on the first one
+    // It moves on to the second one, and only then does the first say that it is gone.
+    const next = { at: START - 3 * FIVE, price: 60020 };
+    b.options.on.hover(next);
+    a.options.on.hover(null);
+    expect(told()).toEqual([[next], [null], [next]]);
+    b.options.on.hover(null);
+    expect(told()).toEqual([[null], [], [null]]);
+  });
+
+  it('takes the crosshair off the others when its chart is taken away', async () => {
+    await open();
+    await click('התחל סימולציה');
+    const [a, , c] = state.charts;
+    c.options.on.hover({ at: START, price: 1 });
+    a.showHover.mockClear();
+    await click('חלונות');
+    await click('2 חלונות, זה לצד זה');
+    expect(panes()).toHaveLength(2);
+    expect(a.showHover).toHaveBeenLastCalledWith(null);
+  });
+
+  it('changes or removes an indicator from its name on the chart', async () => {
+    await open();
+    await click('התחל סימולציה');
+    const names = () => state.charts[0].setIndicators.mock.lastCall[0].map((x) => x.id);
+    const before = state.charts[0].setIndicators.mock.lastCall[0];
+    await act(async () => { state.charts[0].options.on.indicator(before[0].key, 'edit'); });
+    expect(over()).toBe('אינדיקטורים');
+    await act(async () => { state.charts[0].options.on.indicator(before[0].key, 'remove'); });
+    await wait(50);
+    expect(names()).toEqual(before.slice(1).map((x) => x.id));
   });
 
   it('moves the big chart to the other side with its size, and opens that way the next time', async () => {
@@ -145,9 +244,14 @@ describe('the simulator', () => {
     const grid = () => document.querySelector('[data-pane]').parentElement.style;
     // The arrangement on the screen, with the timeframes in their places.
     const screen = () => panes().reduce((text, el) => text.replaceAll(el.closest('[data-pane]').style.gridArea, el.getAttribute('aria-label').slice(4)), grid().gridTemplateAreas);
-    const move = async (tf, key) => {
-      const grip = document.querySelector(`[aria-label="גרף ${tf}"] button[data-grip]`);
-      await act(async () => { grip.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); });
+    for (const chart of state.charts) expect(chart.setMovable).toHaveBeenLastCalledWith(true);
+    // The handle is in the words of the chart (see chartLegend.test.js). Here the chart is a pretend one.
+    const move = async (tf, name) => {
+      const chart = document.querySelector(`[aria-label="גרף ${tf}"] [data-testid^="replay-chart-"]`);
+      const grip = chart.appendChild(Object.assign(document.createElement('button'), { type: 'button' }));
+      grip.dataset.grip = '';
+      await key(name, grip);
+      grip.remove();
     };
     expect(screen()).toBe('"5m 30m" "5m 4H"');
     const columns = grid().gridTemplateColumns.split(' ');
@@ -163,27 +267,28 @@ describe('the simulator', () => {
     vi.resetModules();
     await open();
     expect(screen()).toBe('"4H 5m" "30m 5m"');
-    // The pictures in the settings show where they are now, and can change it too.
-    await click('תצוגה');
-    expect(button('גדול מימין').getAttribute('aria-pressed')).toBe('true');
-    await click('גדול למעלה');
+    // The pictures in the menu show where they are now, and can change it too.
+    await click('חלונות');
+    expect(button('3 חלונות, גדול מימין').getAttribute('aria-pressed')).toBe('true');
+    await click('3 חלונות, גדול למעלה');
     expect(screen()).toBe('"5m 5m" "4H 30m"');
   });
 
   it('changes how the charts look, one line for each setting', async () => {
     await open();
     await click('התחל סימולציה');
-    await click('תצוגה');
+    await click('הגדרות');
     const grid = button('קווי רשת');
     expect([grid.getAttribute('role'), grid.getAttribute('aria-checked')]).toEqual(['switch', 'true']);
     // Space turns the switch it is on, and plays from anywhere else. The arrows step.
-    const press = async (target, key) => { const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }); await act(async () => { target.dispatchEvent(e); }); return e.defaultPrevented; };
-    expect(await press(grid, ' ')).toBe(false);
+    expect(await key(' ', grid)).toBe(false);
     expect(button('הפעלה')).toBeTruthy();
-    expect(await press(grid, 'ArrowRight')).toBe(true);
+    expect(await key('ArrowRight', grid)).toBe(true);
     await click('קווי רשת');
     expect(grid.getAttribute('aria-checked')).toBe('false');
-    for (const chart of state.charts) expect(chart.setLook).toHaveBeenLastCalledWith(expect.objectContaining({ grid: false }));
+    for (const chart of state.charts) expect(chart.setLook).toHaveBeenLastCalledWith(expect.objectContaining({ grid: false, mark: true }));
+    await click('שם הנכס ברקע');
+    for (const chart of state.charts) expect(chart.setLook).toHaveBeenLastCalledWith(expect.objectContaining({ mark: false }));
     // The hour of a level is not asked for when the level is off.
     const until = () => document.querySelector('[aria-label="עד איזו שעה למדוד את היום"]');
     expect(until().value).toBe('15:00');
@@ -191,31 +296,52 @@ describe('the simulator', () => {
     expect(until()).toBeNull();
   });
 
-  it('explains the screen from the question mark, tab by tab, and goes back to where it was', async () => {
+  it('explains the screen from the question mark, and goes back to where it was', async () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ top: 100, left: 100, width: 50, height: 40, bottom: 140, right: 150 });
     await open();
     await click('התחל סימולציה');
-    await click('תצוגה');
+    await click('AI');
+    await click('הגדרות');
     await click('הפעלה');
     button('מדריך').focus();
     await click('מדריך');
     const guide = () => find('replay-guide');
-    const title = () => guide().querySelector('h2').textContent;
-    const panel = () => document.querySelector('aside').dataset.guide;
     const at = clock();
     await wait(3000);
     expect(clock()).toBe(at); // the simulation waits
+    expect(over()).toBeNull(); // the window would hide what is explained
     const seen = [];
     for (let i = 0; i < 20 && guide(); i += 1) {
-      seen.push([title(), panel()]);
+      seen.push([guide().querySelector('h2').textContent, side()]);
       await act(async () => { guide().querySelector('[data-next]').click(); });
     }
     expect(seen).toEqual([
-      ['הגרפים', 'display'], ['הכותרת של החלון', 'display'], ['הפעלה וצעדים', 'display'], ['צעד ומהירות', 'display'], ['קפיצה בזמן', 'display'],
-      ['עסקה', 'trade'], ['חדשות כלכליות', 'trade'], ['AI', 'ai'], ['אינדיקטורים', 'indicators'], ['תצוגה', 'display'], ['כלי ציור', 'display'], ['מסך מלא וסימולציה חדשה', 'display'],
+      ['הגרפים', 'AI'], ['טווח זמן', 'AI'], ['אינדיקטורים', 'AI'], ['חלונות', 'AI'], ['הגדרות', 'AI'], ['כלי ציור', 'AI'], ['הפעלה וצעדים', 'AI'], ['צעד ומהירות', 'AI'], ['קפיצה בזמן', 'AI'],
+      ['עסקה', 'AI'], ['חדשות כלכליות', 'עסקה'], ['AI', 'עסקה'], ['סימולציה חדשה', 'עסקה'],
+    ]);
+    expect(side()).toBe('AI');
+    expect(document.activeElement).toBe(button('מדריך'));
+    vi.restoreAllMocks();
+  });
+
+  it('explains a phone tab by tab', async () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ top: 100, left: 100, width: 50, height: 40, bottom: 140, right: 150 });
+    window.happyDOM.setViewport({ width: 390, height: 800 });
+    await open();
+    await click('התחל סימולציה');
+    await click('הגדרות');
+    await click('מדריך');
+    const panel = () => document.querySelector('aside').dataset.guide;
+    const seen = [];
+    for (let i = 0; i < 20 && find('replay-guide'); i += 1) {
+      seen.push([find('replay-guide').querySelector('h2').textContent, panel()]);
+      await act(async () => { find('replay-guide').querySelector('[data-next]').click(); });
+    }
+    expect(seen).toEqual([
+      ['הגרפים', 'display'], ['החלון שעל המסך', 'display'], ['הפעלה וצעדים', 'display'], ['צעד ומהירות', 'display'], ['קפיצה בזמן', 'display'],
+      ['עסקה', 'trade'], ['חדשות כלכליות', 'trade'], ['AI', 'ai'], ['אינדיקטורים', 'indicators'], ['הגדרות', 'display'], ['כלי ציור', 'display'], ['מסך מלא וסימולציה חדשה', 'display'],
     ]);
     expect(panel()).toBe('display');
-    expect(document.activeElement).toBe(button('מדריך'));
     vi.restoreAllMocks();
   });
 
@@ -224,13 +350,61 @@ describe('the simulator', () => {
     await open();
     await click('התחל סימולציה');
     expect(panes().map((el) => el.getAttribute('aria-label'))).toEqual(['גרף 5m']);
-    expect(document.querySelector('[data-grip]')).toBeNull();
+    expect(state.charts[0].setMovable).toHaveBeenLastCalledWith(false);
     expect(framed()).toEqual([]);
     await click('4H');
     expect(panes().map((el) => el.getAttribute('aria-label'))).toEqual(['גרף 4H']);
-    await click('תצוגה');
+    await click('הגדרות');
     expect(document.querySelector('[aria-label="כמה חלונות"]')).not.toBeNull();
     expect(document.querySelector('[aria-label="סידור החלונות"]')).toBeNull();
+    // The app around it stays, until the full screen is asked for.
+    const full = () => document.documentElement.hasAttribute('data-replay-full');
+    expect(full()).toBe(false);
+    await click('מסך מלא');
+    expect(full()).toBe(true);
+    await key('Escape', document.body);
+    expect(full()).toBe(false);
+  });
+
+  it('takes a trade from the bar at the bottom, and the panel is there only for as long as it is needed', async () => {
+    await open();
+    await click('התחל סימולציה');
+    const quick = () => find('quick-trade');
+    const now = async (name) => { await act(async () => { [...quick().querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') || b.textContent).trim() === name).click(); }); await wait(50); };
+    await now('לונג');
+    expect(side()).toBe('עסקה'); // for the stop and the targets
+    expect(find('replay-draft')).not.toBeNull();
+    // Its stop was dragged and the panel closed. The same button brings the panel back, with that stop.
+    const stop = () => state.charts[0].setTrade.mock.lastCall[0].lines.find((l) => l.id === 'stop').price;
+    const first = stop();
+    await act(async () => { state.charts[0].options.on.line('stop', first - 100, true); });
+    await click('סגירת עסקה');
+    expect(side()).toBeNull();
+    await now('לונג');
+    expect([side(), stop()]).toEqual(['עסקה', first - 100]);
+    await now('ביטול העסקה');
+    expect([side(), find('replay-draft')]).toEqual([null, null]);
+    // The user opened it, so it stays.
+    await click('עסקה');
+    await now('שורט');
+    await key('Escape', document.body);
+    expect([side(), find('replay-draft')]).toEqual(['עסקה', null]);
+    await click('עסקה');
+
+    await now('שורט');
+    await pickStrategy();
+    await click('פתח שורט');
+    await click('סגירת עסקה');
+    expect(quick().textContent).toContain('שורט');
+    await click('נר קדימה');
+    expect(quick().textContent).toMatch(/\+[\d.]+R/); // the market goes down
+    await now('סגור הכל');
+    expect(props.onSaveTrade.mock.calls[0][0]).toMatchObject({ direction: 'short', result: 'win', exitReason: 'manual' });
+    // How it ended opens by itself, and is gone when it was read.
+    expect(find('replay-summary')).not.toBeNull();
+    await click('סגור את הסיכום');
+    expect(side()).toBeNull();
+    expect(quick().getAttribute('aria-label')).toBe('עסקה חדשה');
   });
 
   it('saves a trade by itself when the stop closes it', async () => {
@@ -280,6 +454,7 @@ describe('the simulator', () => {
     const CUT = 'החלטת ריבית פתאומית של הפד';
     /** They are in a file of their own, so they come a moment after the charts. A real moment: a file is not read by the pretend clock. */
     const loaded = async () => {
+      if (side() !== 'עסקה') await click('עסקה');
       for (let i = 0; i < 200 && !find('news-today'); i += 1) await act(async () => { await new Promise(realImmediate); });
       expect(find('news-today')).not.toBeNull();
     };
@@ -371,16 +546,14 @@ describe('the simulator', () => {
       await open();
       await click('התחל סימולציה');
       await loaded();
-      await click('תצוגה');
+      await click('הגדרות');
       await click('רק החשובות');
       expect(state.charts[0].setNews.mock.lastCall[0].map((e) => e.kind)).toEqual(['cpi', 'cpi', 'fomcExtra']);
       await click('לסמן על הגרף');
       expect(state.charts[0].setNews.mock.lastCall[0]).toEqual([]);
       expect(button('רק החשובות')).toBeUndefined();
-      await click('עסקה');
       expect(find('news-today')).toBeNull();
-      await act(async () => { [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'בחר...').click(); });
-      await act(async () => { [...document.querySelectorAll('[data-popover] button, [data-popover] [role="option"]')].find((b) => b.textContent.trim() === 'Break').click(); });
+      await pickStrategy();
       await click('לונג');
       await click('פתח לונג');
       expect(await untilSaved()).not.toHaveProperty('news');
@@ -446,14 +619,16 @@ describe('the simulator', () => {
     await prepare('שורט'); // the way the market goes, so it stays open
     await click('פתח שורט');
     await click('נר קדימה');
-    const before = { clock: clock(), trade: find('replay-open-trade').textContent };
+    const now = async () => { if (!side()) await click('עסקה'); return { clock: clock(), trade: find('replay-open-trade').textContent, quick: find('quick-trade').textContent }; };
+    const before = await now();
     expect(before.clock).toBe('22/11/2026 15:05');
     await leave(); // what was still waiting is sent now
     localStorage.clear();
     vi.resetModules();
     state.charts = [];
     await open();
-    expect({ clock: clock(), trade: find('replay-open-trade').textContent }).toEqual(before);
+    expect(find('quick-trade').textContent).toBe(before.quick); // in sight before anything is opened
+    expect(await now()).toEqual(before);
     expect(state.charts).toHaveLength(3);
   });
 

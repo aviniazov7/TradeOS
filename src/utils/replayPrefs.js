@@ -32,7 +32,7 @@ export const REPLAY_LAYOUTS = [
 export const layoutsFor = (count) => REPLAY_LAYOUTS.filter((l) => paneCount(l) === count);
 const chosenLayout = (count, id) => layoutsFor(count).find((l) => l.id === id) || layoutsFor(count)[0];
 
-// `main` sits on the candles, the others open a strip below them. `volume`
+// `main` sits on the candles (the volume along their bottom), the others open a strip below them. `volume`
 // needs a source that reports volume. `tf` takes a second, higher timeframe.
 export const INDICATORS = [
   { id: 'ema', name: 'EMA', label: 'ממוצע נע EMA', main: true, params: [{ label: 'אורך', value: 50, min: 2, max: 500 }], color: '#f59e0b' },
@@ -40,7 +40,7 @@ export const INDICATORS = [
   { id: 'hema', name: 'EMA', label: 'EMA מטווח זמן גבוה', main: true, tf: true, params: [{ label: 'אורך', value: 50, min: 2, max: 500 }], color: '#22d3ee' },
   { id: 'boll', name: 'BB', label: 'רצועות בולינגר', main: true, params: [{ label: 'אורך', value: 20, min: 2, max: 500 }, { label: 'סטיות', value: 2, min: 0.5, max: 5, step: 0.5 }], color: '#60a5fa' },
   { id: 'vwap', name: 'VWAP', label: 'VWAP יומי', main: true, volume: true, params: [], color: '#f472b6' },
-  { id: 'vol', name: 'VOL', label: 'נפח מסחר', volume: true, params: [], color: null },
+  { id: 'vol', name: 'VOL', label: 'נפח מסחר', main: true, volume: true, params: [], color: null },
   { id: 'rsi', name: 'RSI', label: 'RSI', params: [{ label: 'אורך', value: 14, min: 2, max: 200 }], color: '#a78bfa' },
   { id: 'macd', name: 'MACD', label: 'MACD', params: [{ label: 'מהיר', value: 12, min: 2, max: 200 }, { label: 'איטי', value: 26, min: 2, max: 500 }, { label: 'אות', value: 9, min: 1, max: 100 }], color: '#38bdf8' },
   { id: 'stoch', name: 'Stoch', label: 'סטוכסטי', params: [{ label: '%K', value: 14, min: 1, max: 200 }, { label: 'החלקה', value: 1, min: 1, max: 50 }, { label: '%D', value: 3, min: 1, max: 50 }], color: '#38bdf8' },
@@ -72,7 +72,8 @@ const DEFAULTS = {
     { tf: '4H', indicators: [{ key: 'b', id: 'ema', params: [50], color: '#f59e0b' }] },
     { tf: '1D', indicators: [] },
   ],
-  look: { up: null, down: null, background: null, grid: true, candles: 'candle_solid' },
+  // `mark` is the name of the chart, large and faint behind the candles.
+  look: { up: null, down: null, background: null, grid: true, candles: 'candle_solid', mark: true },
   levels: { previous: true, today: true, until: 15 * 60 },
   // Economic news: shown at all, also the ones that move the market less, and
   // added to a trade when they come out while it is open.
@@ -133,6 +134,7 @@ export function readReplayPrefs(data) {
       background: hexOr(d.look?.background, null),
       grid: flag(d.look?.grid, true),
       candles: CANDLE_TYPES.some((c) => c.value === d.look?.candles) ? d.look.candles : DEFAULTS.look.candles,
+      mark: flag(d.look?.mark, true),
     },
     levels: {
       previous: flag(d.levels?.previous, true),

@@ -26,7 +26,7 @@ vi.mock('../../services/coingeckoApi', () => ({ searchCoins: vi.fn(async () => [
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('./replay/ReplayTab', () => {
   state.loadedCharts += 1;
-  return { default: ({ journalId }) => <div data-testid="replay-tab">{journalId}</div> };
+  return { default: ({ journalId, onLeave }) => <div data-testid="replay-tab">{journalId}<button type="button" data-testid="leave" onClick={onLeave} /></div> };
 });
 
 import BacktestTracker from './BacktestTracker';
@@ -72,6 +72,17 @@ describe('the simulator tab', () => {
     expect(find('replay-tab').textContent).toBe('j1');
     expect(tab().querySelector('svg')).toBeNull();
     expect(find('simulator-locked')).toBeNull();
+  });
+
+  it('covers the header of the page while it is open, and leaves to the trades', async () => {
+    await openSimulator({ profile: { plan: 'premium' }, isPremium: true });
+    await vi.waitFor(async () => { await act(async () => {}); expect(find('replay-tab')).not.toBeNull(); });
+    // Out of sight and out of the way of the Tab key: index.css hides it.
+    expect(tab().closest('.under-replay')).not.toBeNull();
+    expect(find('replay-tab').closest('.under-replay')).toBeNull();
+    await act(async () => { find('leave').click(); });
+    expect(find('replay-tab')).toBeNull();
+    expect([...document.querySelectorAll('[role="tab"][aria-selected="true"]')].map((b) => b.textContent.trim())).not.toContain('סימולטור');
   });
 
   it('exports a trade with an AI review as one row', async () => {

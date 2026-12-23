@@ -8,8 +8,8 @@ const event = (kind, at) => ({ id: `${kind}@${at}`, kind, at, values: [], previo
 const at = (text) => Date.parse(`2026-12-${text}Z`);
 
 /** 5 minute candles from 15:00, 8px each. `times` can be anything else. */
-function marks(events, { count = 40, times = Array.from({ length: count }, (_, i) => START + i * 5 * MIN), clock = Infinity, tf = '5m', kind = 'crypto', from = 0, to = times.length, size = 8 } = {}) {
-  return newsMarks({ events, clock, tf, kind, from, to, opens: { count: times.length, at: (i) => times[i] }, x: (i) => i * size, measure: (text) => 20 + text.length * 6 });
+function marks(events, { count = 40, times = Array.from({ length: count }, (_, i) => START + i * 5 * MIN), clock = Infinity, tf = '5m', kind = 'crypto', from = 0, to = times.length, size = 8, width } = {}) {
+  return newsMarks({ events, clock, tf, kind, from, to, opens: { count: times.length, at: (i) => times[i] }, x: (i) => i * size, measure: (text) => 20 + text.length * 6, width });
 }
 const short = (list) => list.map((m) => [m.text, m.x]);
 
@@ -44,6 +44,20 @@ describe('the news under the candles', () => {
       placed.slice(1).forEach((m, i) => expect(m.x - m.width / 2).toBeGreaterThanOrEqual(placed[i].x + placed[i].width / 2));
       expect(placed.flatMap((m) => m.events)).toHaveLength(60);
     }
+  });
+
+  it('move in from the edge of the chart, whole, and still point at their candle', () => {
+    const side = (minute, width) => marks([event('claims', START + minute * MIN)], { width }).map((m) => [m.x, m.middle, m.width]);
+    // 'Claims' is 56px wide: it needs 28 to each side, and two more to the edge.
+    expect(side(5, 320)).toEqual([[8, 30, 56]]);
+    expect(side(60, 320)).toEqual([[96, 96, 56]]);
+    expect(side(195, 320)).toEqual([[312, 290, 56]]);
+    // A candle that is out of the chart has none.
+    expect(side(195, 300)).toEqual([]);
+    // Pushed in, it can be where another one stands. They share one pill then.
+    const both = [event('cpi', START), event('claims', START + 35 * MIN)];
+    expect(short(marks(both, { size: 12 }))).toEqual([['CPI', 0], ['Claims', 84]]);
+    expect(short(marks(both, { size: 12, width: 480 }))).toEqual([['CPI +1', 0]]);
   });
 
   it('that came while the market rested stand under its first candle', () => {

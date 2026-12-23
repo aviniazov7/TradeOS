@@ -5,6 +5,11 @@ export const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Heebo", 
 /** A chart narrower than this (px) has no room for every number. */
 export const NARROW = 420;
 
+/** Where the words of the axes stand (px): from the left on the price axis, from the top on the time axis. */
+export const AXIS = { pad: 6, top: 8, height: 26 };
+/** The box of a number on an axis. */
+export const TAG = { style: 'fill', size: 11, family: FONT, borderSize: 0, borderRadius: 2, paddingLeft: AXIS.pad, paddingRight: AXIS.pad, paddingTop: 4, paddingBottom: 4 };
+
 /** 74752 → '74,752.00', like the numbers of the price axis. */
 export const priceText = (price, decimals = 2) => price.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 
@@ -48,17 +53,13 @@ export function readChartColors(look, root = document.documentElement) {
   };
 }
 
-/**
- * Colors → KLineChart styles. `narrow`: a pane with no room for every number.
- * `levels`: the day's high and low are already written on it.
- */
-export function chartStyles(colors, look, { narrow = false, levels = false } = {}) {
+/** Colors → KLineChart styles. The words over the chart are not its own: see chartLegend.js. */
+export function chartStyles(colors, look) {
   const { up, down, soft, text, grid, edge } = colors;
-  const words = { family: FONT, size: 11, color: soft };
+  const words = { family: FONT, size: 11 };
   const gridLine = { show: true, size: 1, color: grid, style: 'solid' };
-  const axis = { axisLine: { show: true, color: edge, size: 1 }, tickLine: { show: false }, tickText: { ...words, color: text } };
-  const cross = { line: { color: soft, size: 1 }, text: { ...words, color: '#ffffff', backgroundColor: colors.tag, borderColor: colors.tag } };
-  const mark = { show: !narrow && !levels, color: soft, textFamily: FONT, textSize: 10 };
+  const axis = { axisLine: { show: true, color: edge, size: 1 }, tickLine: { show: false, length: 0 } };
+  const cross = { line: { color: soft, size: 1 }, text: { ...TAG, color: '#ffffff', backgroundColor: colors.tag, borderColor: colors.tag } };
   return {
     grid: { show: look.grid, horizontal: gridLine, vertical: gridLine },
     candle: {
@@ -74,29 +75,22 @@ export function chartStyles(colors, look, { narrow = false, levels = false } = {
         point: { show: false },
       },
       priceMark: {
-        high: mark,
-        low: mark,
-        last: { upColor: up, downColor: down, noChangeColor: soft, text: { family: FONT, size: 11, color: INK } },
+        high: { show: false },
+        low: { show: false },
+        // The line is the library's, the tag is ours: it stands clear of the tags of a trade.
+        last: { upColor: up, downColor: down, noChangeColor: soft, line: { style: 'dashed', dashedValue: [1, 3], size: 1 }, text: { show: false } },
       },
-      tooltip: {
-        title: { show: false },
-        legend: {
-          ...words, marginLeft: 6, marginRight: 0, marginTop: 2,
-          template: [
-            { title: 'open', value: '{open}' }, { title: 'high', value: '{high}' }, { title: 'low', value: '{low}' },
-            { title: 'close', value: '{close}' }, ...(narrow ? [] : [{ title: '', value: '{change}' }]),
-          ],
-        },
-      },
+      tooltip: { showRule: 'none' },
     },
     indicator: {
-      bars: [{ style: 'fill', borderSize: 0, upColor: alpha(up, 0.55), downColor: alpha(down, 0.55), noChangeColor: soft }],
-      tooltip: { title: { ...words, marginLeft: 6, marginRight: 4 }, legend: { ...words, marginLeft: 0, marginRight: 6 } },
+      bars: [{ style: 'fill', borderSize: 0, upColor: alpha(up, 0.4), downColor: alpha(down, 0.4), noChangeColor: soft }],
+      tooltip: { showRule: 'none' },
     },
-    xAxis: axis,
-    yAxis: axis,
+    xAxis: { ...axis, size: AXIS.height, tickText: { ...words, color: text, marginStart: AXIS.top - axis.axisLine.size } },
+    yAxis: { ...axis, tickText: { ...words, color: text, marginStart: AXIS.pad - axis.axisLine.size, marginEnd: AXIS.pad } },
     separator: { size: 1, color: edge },
-    crosshair: { horizontal: cross, vertical: cross },
+    // `wide` is ours: see registerReplayParts.
+    crosshair: { horizontal: { ...cross, text: { ...cross.text, wide: true } }, vertical: cross },
     overlay: {
       point: { color: colors.accent, borderColor: alpha(colors.accent, 0.35), activeColor: colors.accent, activeBorderColor: alpha(colors.accent, 0.35) },
       line: { color: colors.accent, size: 1 },

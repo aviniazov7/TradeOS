@@ -1,8 +1,8 @@
-import { GripVertical, RotateCcw } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import SelectDropdown from '../../shared/SelectDropdown';
 import { useMedia } from '../../terminal/terminalHooks';
 import { CANDLE_TYPES, LOOK_PRESETS } from '../../../utils/replayPrefs';
-import { WindowCount, WindowLayouts } from './WindowFields';
+import { WindowCount } from './WindowFields';
 import { readChartColors } from './chartTheme';
 import { ClockField, ColorField, Group, Row, Segments, Toggle } from './fields';
 
@@ -16,9 +16,9 @@ const Candles = ({ up, down }) => (
 
 const Credit = ({ href, children }) => <a dir="ltr" href={href} target="_blank" rel="noopener noreferrer" className="whitespace-nowrap hover:text-accent-primary hover:underline">{children}</a>;
 
-/** The windows, how the charts look, and what is marked on them by itself. */
+/** How the charts look, and what is marked on them by itself. On a computer the windows have a menu of their own. */
 export default function DisplayPanel({ prefs, setPrefs, onPanes }) {
-  const many = useMedia('(min-width: 1024px)') && prefs.layout > 1;
+  const wide = useMedia('(min-width: 1024px)');
   const { look, levels, news } = prefs;
   const setLook = (patch) => setPrefs({ look: { ...look, ...patch } });
   const setLevels = (patch) => setPrefs({ levels: { ...levels, ...patch } });
@@ -26,10 +26,11 @@ export default function DisplayPanel({ prefs, setPrefs, onPanes }) {
   const colors = readChartColors(look);
   return (
     <div className="space-y-5">
-      <Group title="חלונות" hint={many && <>אפשר גם לגרור חלון לצד אחר מהנקודות <GripVertical aria-hidden className="inline w-3.5 h-3.5 -mx-0.5 align-[-3px]" /> שבפינה שלו.</>}>
-        <Row label="כמה חלונות"><WindowCount short prefs={prefs} onChange={onPanes} className="w-40" /></Row>
-        {many && <div className="py-3"><WindowLayouts prefs={prefs} onChange={onPanes} /></div>}
-      </Group>
+      {!wide && (
+        <Group title="חלונות">
+          <Row label="כמה חלונות"><WindowCount short prefs={prefs} onChange={onPanes} className="w-40" /></Row>
+        </Group>
+      )}
       <Group title="מראה הגרף">
         <Row label="סוג הנרות">
           <SelectDropdown compact ariaLabel="סוג הנרות" value={look.candles} onChange={(candles) => setLook({ candles })} options={CANDLE_TYPES} className="w-32" />
@@ -58,6 +59,7 @@ export default function DisplayPanel({ prefs, setPrefs, onPanes }) {
           <ColorField label="צבע רקע" value={colors.background} onChange={(background) => setLook({ background })} />
         </Row>
         <Toggle checked={look.grid} onChange={(grid) => setLook({ grid })}>קווי רשת</Toggle>
+        <Toggle checked={look.mark} onChange={(mark) => setLook({ mark })}>שם הנכס ברקע</Toggle>
       </Group>
       <Group title="רמות שמסומנות לבד">
         <Toggle checked={levels.previous} onChange={(previous) => setLevels({ previous })}>גבוה ונמוך של אתמול</Toggle>

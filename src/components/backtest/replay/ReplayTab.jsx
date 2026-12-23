@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import toast from 'react-hot-toast';
 import { Loader2, RotateCcw } from 'lucide-react';
 import { useReplaySession } from '../../../hooks/useReplaySession';
 import { openReplay } from '../../../services/openReplay';
@@ -9,6 +8,7 @@ import { readSavedReplay } from '../../../utils/replaySession';
 import { defaultStart } from '../../../utils/replayStart';
 import ReplaySetup from './ReplaySetup';
 import ReplayWorkspace from './ReplayWorkspace';
+import { tell } from './tell';
 import { useStableCallbacks } from './useStableCallbacks';
 
 // The last replay stays in memory, so coming back from another tab of the page
@@ -54,7 +54,7 @@ const reason = (err, otherwise) => {
   return otherwise;
 };
 
-function Replay({ session, trades, savedPairs, firstPair, lists, onSaveTrade, onUpdateTrade, onShowTrade }) {
+function Replay({ session, trades, savedPairs, firstPair, lists, onSaveTrade, onUpdateTrade, onShowTrade, onLeave }) {
   const { prefs, setPrefs, savePlace } = session;
   const [saved] = useState(() => readSavedReplay(session.place));
   const savedTags = { strategy: saved?.strategy || '', trigger: saved?.trigger || '' };
@@ -79,7 +79,7 @@ function Replay({ session, trades, savedPairs, firstPair, lists, onSaveTrade, on
     done: ({ replay, timeframes }) => {
       keep(saved.runId, replay);
       show(timeframes);
-      if (timeframes.join() !== saved.timeframes.join()) toast('לתאריך הזה כבר אין מחירים בטווח הזמן הנמוך, אז עלינו לטווח גבוה יותר');
+      if (timeframes.join() !== saved.timeframes.join()) tell('לתאריך הזה כבר אין מחירים בטווח הזמן הנמוך, אז עלינו לטווח גבוה יותר');
       setRunning({ replay, runId: saved.runId, start: { drawings: saved.drawings, tags: savedTags, news: saved.news, timeframes } });
     },
     failed: (err) => setLost(reason(err, 'משהו השתבש')),
@@ -124,7 +124,7 @@ function Replay({ session, trades, savedPairs, firstPair, lists, onSaveTrade, on
     return (
       <ReplayWorkspace
         key={runId} replay={replay} runId={runId} start={running.start} prefs={prefs} setPrefs={setPrefs} trades={trades} lists={lists}
-        onPlace={onPlace} onSaveTrade={onSaveTrade} onUpdateTrade={onUpdateTrade} onShowTrade={onShowTrade}
+        onPlace={onPlace} onSaveTrade={onSaveTrade} onUpdateTrade={onUpdateTrade} onShowTrade={onShowTrade} onLeave={onLeave}
         onNew={() => {
           setRunning((r) => ({ ...r, start: newest.current || r.start }));
           setChoosing(true);

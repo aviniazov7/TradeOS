@@ -762,9 +762,11 @@ input[type="number"] {
   white-space: nowrap;
 }
 
-/* The backtest replay in full screen: the app's own bars step aside. Dialogs,
-   menus and the accessibility button stay above it. */
-html[data-replay-full] [data-app-chrome] {
+/* The simulator over the whole window: the app's own bars, and the header of the
+   page under it, step aside for the eye and for the keyboard. Dialogs, menus and
+   the accessibility button stay above it. */
+html[data-replay-full] [data-app-chrome],
+html[data-replay-full] .under-replay {
   display: none;
 }
 

@@ -33,7 +33,7 @@ A trade keeps its own copy (`news: [{ kind, at, values, previous }]`), so an old
 | Fed decisions and minutes | [Meeting calendar](https://huggingface.co/datasets/pushbuildteam/fomc-meeting-calendar), and the Fed's statements for the range | CC0, public domain |
 | Other central banks, and PCE and GDP dates to come | The banks' own announcements and calendars, [TradingLookup](https://tradinglookup.com/economic-calendar/) and [Forexuro](https://forexuro.com) | CC BY 4.0 |
 
-The Hebrew names and the importance (`high`, `top`) are ours. The credits are in the simulator's display settings and in `public/third-party-notices.txt`. Do not copy from Forex Factory: its terms forbid it.
+The Hebrew names and the importance (`high`, `top`) are ours. The credits are in the simulator's settings and in `public/third-party-notices.txt`. Do not copy from Forex Factory: its terms forbid it.
 
 ## Updating it
 

@@ -8,7 +8,6 @@ import { ticketError } from './replayEngine';
 const candles = Array.from({ length: 12 }, (_, i) => ({ t: i, o: 100, h: 101, l: 99, c: 100 }));
 const long = (extra = {}) => ({ direction: 'long', entry: null, stop: 98, targets: [{ r: 3, percent: 100 }], toEntry: true, ...extra });
 const twoTargets = [{ r: 2, percent: 40 }, { r: 3, percent: 60 }];
-const plain = (text) => text.replace(/[\u2066-\u2069]/g, '');
 
 describe('structureStop', () => {
   it('sits behind the last swing low of a long and the swing high of a short', () => {
@@ -130,8 +129,8 @@ describe('tradeView', () => {
     expect(lines.map((l) => l.id)).toEqual(['entry', 'stop', 'target:0', 'target:1']);
     expect(lines.map((l) => targetIndex(l.id))).toEqual([null, null, 0, 1]);
     expect(lines.every((l) => l.draggable)).toBe(true);
-    expect(plain(lines[1].text)).toBe('סטופ -1R');
-    expect(plain(lines[2].text)).toBe('TP1 40% +2R');
+    // Apart, so a browser has nothing to put in the wrong order.
+    expect(lines.map((l) => [l.words, l.number])).toEqual([['כניסה עכשיו', ''], ['סטופ', '-1R'], ['TP1', '40% +2R'], ['TP2', '60% +3R']]);
     expect(box).toEqual({ at: 5000, entry: 100, stop: 98, target: 106 });
   });
 
@@ -139,7 +138,7 @@ describe('tradeView', () => {
     const position = { direction: 'long', entry: 100, entryAt: 1000, risk: 2, stop: 101, targets: [{ price: 106, fraction: 1 }] };
     const { lines, box } = tradeView({ ...base, position });
     expect(lines[0].draggable).toBe(false);
-    expect(plain(lines[1].text)).toBe('סטופ +0.5R');
+    expect(lines.map((l) => [l.words, l.number])).toEqual([['כניסה', ''], ['סטופ', '+0.5R'], ['יעד', '+3R']]);
     expect(lines[2].id).toBe('target:0');
     expect(box.at).toBe(1000);
   });

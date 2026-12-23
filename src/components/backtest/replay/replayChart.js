@@ -2,12 +2,16 @@
 // replay's clock, indicators, the lines of the trade, levels, news and drawings.
 
 import { dispose, init } from 'klinecharts';
-import { priceRange, spreadLabels } from '../../../utils/chartScale';
+import { priceRange, roundPrices } from '../../../utils/chartScale';
 import { newsOnTimeframe } from '../../../utils/econNews';
+import { firstOpen } from '../../../utils/newsMarks';
 import { TF_MS, nextCandles } from '../../../utils/replayMarket';
 import { indicatorType } from '../../../utils/replayPrefs';
+import { timeTicks } from '../../../utils/timeTicks';
+import { priceTags, textWidth } from './chartAxes';
+import { createEndButton, createLegend, createWatermark, setLegendSize } from './chartLegend';
 import { chartDate, registerReplayParts } from './chartParts';
-import { NARROW, alpha, chartStyles, readChartColors } from './chartTheme';
+import { alpha, chartStyles, priceText, readChartColors } from './chartTheme';
 
 const CANDLES = 'candle_pane';
 const PERIOD = {
@@ -16,20 +20,25 @@ const PERIOD = {
   '1D': { type: 'day', span: 1 }, '1W': { type: 'week', span: 1 },
 };
 const SECOND_LINE = '#f59e0b';
-const NEWS_AHEAD = 120; // candles after the last one, where news that are still ahead can stand
-const TAG_REACH = 15; // closer to the middle of a price tag than this (px), a number of the axis is partly under it
+const AHEAD = 120; // candles after the last one that have a place on the chart: for dates, and news that are still ahead
+const TAG_REACH = 16; // closer to the middle of a price tag than this (px), a number of the axis is partly under it
 
+const stripOf = (key) => `strip:${key}`;
 const toBar = (c) => ({ timestamp: c.t, open: c.o, high: c.h, low: c.l, close: c.c, ...(c.v == null ? {} : { volume: c.v }) });
 
 /** What an indicator looks like on a pane of `tf`, or null when it has nothing to show there. */
 export function indicatorOnPane(item, tf) {
   const type = indicatorType(item.id);
-  if (!type) return null;
-  if (item.id !== 'hema') return { ...item, main: Boolean(type.main), name: `replay_${item.id}`, title: undefined };
-  // The same timeframe: a plain EMA. A lower one has no meaning on this pane.
-  if (TF_MS[item.tf] < TF_MS[tf]) return null;
-  if (item.tf === tf) return { ...item, main: true, name: 'replay_ema' };
-  return { ...item, main: true, name: 'replay_hema', title: `EMA ${item.tf} ` };
+  // A lower timeframe has no meaning on this pane.
+  if (!type || TF_MS[item.tf] < TF_MS[tf]) return null;
+  const higher = item.id === 'hema' && item.tf !== tf;
+  return {
+    ...item,
+    main: Boolean(type.main),
+    // On its own timeframe it is a plain EMA.
+    name: `replay_${item.id === 'hema' && !higher ? 'ema' : item.id}`,
+    label: item.id === 'vol' ? 'נפח' : [type.name, ...(higher ? [item.tf] : []), ...item.params].join(' '),
+  };
 }
 
 function indicatorLines({ id, color }) {
@@ -39,43 +48,75 @@ function indicatorLines({ id, color }) {
   return [solid(color || SECOND_LINE)];
 }
 
+// The numbers of an indicator that are written in the corner, in the order of its lines.
+const NUMBERS = { boll: ['upper', 'middle', 'lower'], macd: ['macd', 'signal'], stoch: ['k', 'd'], vol: ['volume'] };
+const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
+function numberText(id, value, digits) {
+  if (id === 'vol') return compact.format(value);
+  if (id === 'rsi' || id === 'stoch') return value.toFixed(1);
+  return priceText(value, id === 'macd' ? Math.max(2, digits) : digits);
+}
+
 /**
  * @param replay   from createReplay, already prepared
  * @param reach    how close the pointer must be to a line to drag it (px)
- * @param on       { line(id, price, final), drawn(drawing), moved(drawing), select(id | null), remove(id), hover(point | null),
+ * @param on       { line(id, price, final), drawn(drawing), moved(drawing), select(id | null), remove(id),
+ *                   hover({ at, price } | null) the candle the pointer is on, and its price unless it is on a strip,
+ *                   indicator(key, 'edit' | 'remove') a button beside its numbers,
  *                   news({ key, events, x, top, bottom } | null, pressed) with the place of the mark in the window }
  */
 export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on = {} }) {
   registerReplayParts();
-  const { kind } = replay.market;
+  const { kind, symbol } = replay.market;
+  const digits = replay.state().decimals ?? 2;
   let tf = timeframe;
   let choice = look;
   let colors = readChartColors(look);
-  let narrow = dom.clientWidth < NARROW;
   let push = null;
   let generation = 0;
   let disposed = false;
   let progress = null;
   const shown = new Map(); // indicator key → its last settings
   const layers = { trade: { lines: [], box: null }, levels: [], trades: [], news: [] };
-  const styles = () => chartStyles(colors, choice, { narrow, levels: layers.levels.length > 0 });
   let drawings = [];
   let room = {};
 
+  // KLineChart counts the time of what is still ahead by the clock alone, over
+  // nights and weekends too. `opens` knows when each candle really opens.
+  function openAt(timestamp) {
+    const list = chart.getDataList();
+    const last = list[list.length - 1]?.timestamp;
+    return timestamp > last ? opens().at(list.length - 1 + Math.round((timestamp - last) / TF_MS[tf])) ?? timestamp : timestamp;
+  }
   const chart = init(dom, {
-    locale: 'he',
     hotkey: { enabled: false },
-    styles: styles(),
+    styles: chartStyles(colors, choice),
     // 0.0000123 stays as it is. The default folds the zeros.
     decimalFold: { threshold: 30 },
-    formatter: { formatDate: ({ timestamp, template }) => chartDate(timestamp, template, tf, kind) },
+    formatter: { formatDate: ({ timestamp }) => chartDate(openAt(timestamp), tf, kind) },
   });
   dom.style.background = colors.background;
 
-  chart.setSymbol({ ticker: replay.market.symbol, pricePrecision: replay.state().decimals ?? 2, volumePrecision: 0 });
+  chart.setSymbol({ ticker: symbol, pricePrecision: digits, volumePrecision: 0 });
   chart.setPeriod(PERIOD[tf]);
-  chart.setOffsetRightDistance(dom.clientWidth < 500 ? 70 : 110);
+  // Room beside the last candle for the labels of a trade.
+  chart.setOffsetRightDistance(dom.clientWidth < 500 ? 88 : 110);
   chart.setBarSpace(dom.clientWidth < 500 ? 6 : 8);
+
+  /** When every candle opens, with the next ones after the last. */
+  let ahead = {};
+  function opens() {
+    const list = chart.getDataList();
+    const last = list[list.length - 1]?.timestamp;
+    if (ahead.last !== last || ahead.tf !== tf) ahead = { last, tf, list: last === undefined ? [] : nextCandles(last, tf, kind, AHEAD) };
+    return { count: list.length + ahead.list.length, at: (i) => (i < list.length ? list[i]?.timestamp : ahead.list[i - list.length]) };
+  }
+
+  // ── The axes ────────────────────────────────────────────────────────────
+
+  // Round prices and new days are bold, so replayBold writes them. The axis
+  // itself knows one weight for all.
+  const bold = { prices: [], times: [] };
 
   // The price axis follows the candles. See priceRange.
   let fit = [];
@@ -99,13 +140,36 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
     // The numbers of the axis make way for the tags of the last price and of
     // the trade. Half a number next to a tag cannot be read.
     createTicks: ({ range, bounding, defaultTicks }) => {
-      const pixel = (price) => (1 - (price - range.realFrom) / range.realRange) * bounding.height;
-      const tags = [...spreadLabels(layers.trade.lines.map((l) => pixel(l.price))), ...chart.getDataList().slice(-1).map((k) => pixel(k.close))];
-      return defaultTicks.filter(({ coord }) => tags.every((y) => Math.abs(coord - y) >= TAG_REACH));
+      const { ys } = priceTags(chart, (price) => (1 - (price - range.realFrom) / range.realRange) * bounding.height);
+      const round = roundPrices(defaultTicks.map((t) => Number(t.value)));
+      const free = defaultTicks.filter(({ coord }) => ys.every((y) => Math.abs(coord - y) >= TAG_REACH));
+      bold.prices = free.filter((t) => round.includes(Number(t.value)));
+      return free.map((t) => (bold.prices.includes(t) ? { ...t, text: '' } : t));
     },
   });
   // KLineChart makes the numbers again when the range changes. A new price does not always change it.
   const refreshAxis = () => chart.overrideYAxis({ paneId: CANDLES });
+
+  let times = {};
+  chart.overrideXAxis({
+    createTicks: ({ bounding: { width } }) => {
+      const all = opens();
+      const barSpace = chart.getBarSpace().bar;
+      const key = [tf, barSpace, all.count, all.at(0), ahead.last].join();
+      if (key !== times.key) times = { key, ticks: timeTicks({ opens: all, tf, kind, barSpace }) };
+      const { realFrom, realTo } = chart.getVisibleRange();
+      const ticks = [];
+      for (const { index, text, strong } of times.ticks) {
+        if (index < realFrom || index > realTo) continue;
+        const coord = chart.convertToPixel({ dataIndex: index }).x;
+        const half = textWidth(text, 11, strong ? 700 : 'normal') / 2 + 2;
+        // A date that is cut at the edge of the chart is another date.
+        if (coord >= half && coord <= width - half) ticks.push({ coord, value: all.at(index), text, strong });
+      }
+      bold.times = ticks.filter((t) => t.strong);
+      return ticks.map((t) => (t.strong ? { ...t, text: '' } : t));
+    },
+  });
 
   chart.setDataLoader({
     getBars({ type, timestamp, callback }) {
@@ -159,18 +223,20 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
         name: 'replayLine',
         lock: !l.draggable,
         zLevel: 100,
+        fixedZLevel: true,
         // No time: it can only move up and down.
         points: [{ value: l.price }],
-        extendData: { color: tone(l.tone), text: l.text, dashed: l.dashed, grab: l.draggable ? reach : 0 },
+        extendData: { color: tone(l.tone), parts: [l.number, l.words].filter(Boolean), dashed: l.dashed, grab: l.draggable ? reach : 0 },
         onRightClick: keep,
         onPressedMoving: ({ overlay }) => { dragging = true; on.line?.(l.id, overlay.points[0].value, false); },
         onPressedMoveEnd: ({ overlay }) => { dragging = false; on.line?.(l.id, overlay.points[0].value, true); },
       })),
+      ...(lines.length ? [{ id: 'trade:labels', name: 'replayLabels', lock: true, zLevel: 101, points: [{ value: 0 }] }] : []),
     ]);
-    // Make room for the lines, but never move the prices under a dragged one.
     const prices = lines.map((l) => l.price);
-    if (dragging || prices.join() === fit.join()) return;
-    fit = prices;
+    if (prices.join() === fit.join()) return;
+    // Make room for the lines, but never move the prices under a dragged one.
+    if (!dragging) fit = prices;
     refreshAxis();
   }
 
@@ -187,25 +253,19 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
   })));
 
   let news = { all: [], open: null };
-  let ahead = {};
   let pointed = null; // the mark under the pointer
   // Read again on every redraw, so a step forward needs nothing but its candle.
-  function newsView() {
-    const list = chart.getDataList();
-    const last = list[list.length - 1]?.timestamp;
-    if (ahead.last !== last || ahead.tf !== tf) ahead = { last, tf, opens: last === undefined ? [] : nextCandles(last, tf, kind, NEWS_AHEAD) };
-    return {
-      events: layers.news, clock: replay.state().clock, tf, kind, ahead: ahead.opens, open: news.open, reach,
-      colors: { high: colors.loss, medium: colors.medium, text: colors.text, pill: colors.background, edge: colors.edge },
-    };
-  }
+  const newsView = () => ({
+    events: layers.news, clock: replay.state().clock, tf, kind, opens: opens(), open: news.open, reach,
+    colors: { high: colors.loss, medium: colors.medium, text: colors.text, pill: colors.background, edge: colors.edge },
+  });
   function tellNews(mark, pressed) {
     if (!pressed && (mark?.key ?? null) === pointed) return;
     pointed = mark?.key ?? null;
     // The lines of the crosshair would run over the name of the mark.
     if (!pressed) chart.setStyles({ crosshair: { show: !mark } });
     const box = dom.getBoundingClientRect();
-    on.news?.(mark && { key: mark.key, events: mark.events, x: box.left + mark.x, top: box.top + mark.top, bottom: box.top + mark.top + mark.height }, pressed);
+    on.news?.(mark && { key: mark.key, events: mark.events, x: box.left + mark.middle, top: box.top + mark.top, bottom: box.top + mark.top + mark.height }, pressed);
   }
   function drawNews() {
     layers.news = newsOnTimeframe(news.all, tf);
@@ -247,6 +307,7 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
       if (keys.get(key)?.name === old.name) continue;
       chart.removeIndicator({ id: key });
       shown.delete(key);
+      strips.delete(key);
     }
     for (const item of wanted) {
       const text = JSON.stringify(item);
@@ -254,57 +315,177 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
       const settings = {
         id: item.key,
         name: item.name,
+        shortName: item.label,
         calcParams: item.params,
         styles: { lines: indicatorLines(item) },
-        ...(item.title ? { shortName: item.title } : {}),
+        ...(item.id === 'macd' ? { precision: Math.max(2, digits) } : {}),
         extendData: item.name === 'replay_hema' ? { tf: item.tf, kind, higher: () => replay.candles(item.tf) } : { kind },
       };
       if (shown.has(item.key)) {
         chart.overrideIndicator(settings);
       } else {
-        const paneId = item.main ? CANDLES : `strip:${item.key}`;
+        const paneId = item.main ? CANDLES : stripOf(item.key);
         chart.createIndicator({ ...settings, paneId }, item.main);
         if (!item.main) chart.setPaneOptions({ id: paneId, height: Math.min(120, Math.max(60, Math.round(dom.clientHeight * 0.18))), minHeight: 44 });
       }
-      shown.set(item.key, { name: item.name, text, main: item.main });
+      shown.set(item.key, { ...item, text });
     }
     makeRoom();
+    drawCross();
   }
 
-  // Pixels: room for the numbers at the top, which take a second row for
-  // indicators that sit on the candles, and for the news at the bottom.
+  // Pixels: room at the top for the words in the corner, but not more than a
+  // quarter of the chart, and at the bottom for the volume and the news.
   function makeRoom() {
-    const gap = { top: [...shown.values()].some((item) => item.main) ? 64 : 46, bottom: layers.news.length ? 38 : 22 };
+    const { height = 0 } = chart.getSize(CANDLES, 'main') || {};
+    const volume = [...shown.values()].some((item) => item.id === 'vol');
+    const gap = {
+      top: Math.max(30, Math.min(legend.height + 8, Math.round(height / 4))),
+      bottom: (layers.news.length ? 38 : 22) + (volume ? Math.round(height * 0.08) : 0),
+    };
     if (gap.top === room.top && gap.bottom === room.bottom) return;
     room = gap;
     chart.overrideYAxis({ paneId: CANDLES, gap });
   }
 
+  // ── The crosshair, here and on the other charts ─────────────────────────
+
+  let other = null; // { at, price } where the pointer is on another chart
+  const indexAt = (t) => { const i = firstOpen(opens(), t + 1) - 1; return i < 0 ? null : i; };
+
+  // KLineChart tells where its crosshair goes, and not that it went away or
+  // that the candles moved under it. So it is read when the chart is painted.
+  function ownCross() {
+    const { x, y, paneId } = chart.getChartStore().getCrosshair();
+    return Number.isFinite(x) && typeof paneId === 'string' ? { index: chart.convertFromPixel({ x }, { paneId: CANDLES }).dataIndex, y, paneId } : null;
+  }
+
+  const spot = () => {
+    const index = other && indexAt(other.at);
+    return { index, price: other?.price ?? null, time: index === null ? '' : chartDate(opens().at(index), tf, kind) };
+  };
+  function drawCross() {
+    const strips = [...shown.values()].filter((item) => !item.main).map((item) => stripOf(item.key));
+    sync('cross', other ? [CANDLES, ...strips].map((paneId) => ({
+      id: `cross:${paneId}`, name: 'replayCross', paneId, lock: true, zLevel: 200, points: [{ value: 0 }],
+      extendData: { main: paneId === CANDLES, line: colors.soft, tag: colors.tag, spot },
+    })) : []);
+  }
+
+  let told = '';
+  function tellPlace(cross) {
+    const at = cross ? opens().at(cross.index) : undefined;
+    const point = at === undefined ? null : {
+      at, price: cross.paneId === CANDLES ? Number(chart.convertFromPixel({ y: cross.y }, { paneId: CANDLES }).value.toFixed(digits)) : null,
+    };
+    const text = point ? `${point.at}:${point.price}` : '';
+    if (text === told) return;
+    told = text;
+    on.hover?.(point);
+  }
+
+  // ── The words over the chart ────────────────────────────────────────────
+
+  let legend = { width: 0, height: 0 };
+  const pressed = (key, what) => on.indicator?.(key, what);
+  const corner = createLegend(chart.getDom(CANDLES, 'main'), pressed);
+  const name = createWatermark(chart.getDom(CANDLES, 'main'));
+  const end = createEndButton(chart.getDom(CANDLES, 'main'), () => chart.scrollToRealTime());
+  const strips = new Map(); // indicator key → the words of its strip
+
+  function rowOf(item, index, up) {
+    const result = chart.getIndicators({ id: item.key })[0]?.result[index];
+    const lines = indicatorLines(item);
+    return {
+      key: item.key,
+      name: item.label,
+      values: (NUMBERS[item.id] || ['value'])
+        .map((key, i) => ({ value: result?.[key], color: item.id === 'vol' ? up : lines[i].color }))
+        .filter(({ value }) => Number.isFinite(value))
+        .map(({ value, color }) => ({ text: numberText(item.id, value, digits), color })),
+    };
+  }
+
+  /** The first line over the chart: its name, the four prices and the change. Where they do not fit, the prices go under the name, and in a narrow window two by two. */
+  function headline(candle, before, color, width) {
+    const title = (...words) => ({ text: [symbol, tf, ...words].join(' · '), bold: true });
+    if (!candle) return [[title()]];
+    const prices = [['O', candle.open], ['H', candle.high], ['L', candle.low], ['C', candle.close]].map(([label, price]) => ({ label, text: priceText(price, digits), color }));
+    const change = candle.close - before;
+    const sign = change > 0 ? '+' : '';
+    const moved = { text: `${sign}${priceText(change, digits)} (${sign}${((change / before) * 100).toFixed(2)}%)`, color };
+    const fits = (parts) => textWidth(parts.map(({ label = '', text }) => label + text).join(''), 11, 600) + parts.length * 8 + 30 <= width;
+    const line = [title(replay.source.label), ...prices, moved];
+    if (fits(line)) return [line];
+    return [[title(), moved], ...(fits(prices) ? [prices] : [prices.slice(0, 2), prices.slice(2)])];
+  }
+
+  /** The numbers of the candle the pointer is on, here or on another chart, or else of the last one. */
+  function writeLegend(cross) {
+    const { width = 0 } = chart.getSize(CANDLES, 'main') || {};
+    const list = chart.getDataList();
+    const wanted = cross ? cross.index : other ? indexAt(other.at) : null;
+    const index = wanted === null ? list.length - 1 : Math.max(0, Math.min(list.length - 1, wanted));
+    const candle = list[index];
+    const color = !candle || candle.close === candle.open ? colors.soft : candle.close > candle.open ? colors.up : colors.down;
+    const lines = headline(candle, list[index - 1]?.close ?? candle?.open, color, width);
+    const look = { color: colors.text, background: alpha(colors.background, 0.65), width };
+    const items = [...shown.values()];
+    const size = corner.show({ ...look, lines, list: items.filter((item) => item.main).map((item) => rowOf(item, index, color)) });
+    for (const item of items.filter((x) => !x.main)) {
+      if (!strips.has(item.key)) strips.set(item.key, createLegend(chart.getDom(stripOf(item.key), 'main'), pressed));
+      strips.get(item.key).show({ ...look, lines: [], list: [rowOf(item, index, color)] });
+    }
+    if (!size) return;
+    legend = size;
+    setLegendSize(chart, size);
+    makeRoom();
+    refreshAxis();
+  }
+
+  function writeName() {
+    const { width = 0, height = 0 } = chart.getSize(CANDLES, 'main') || {};
+    name.show({ text: choice.mark === false ? '' : `${symbol}, ${tf}`, color: alpha(colors.text, 0.07), width, height });
+  }
+
+  let fitted = '';
+  function painted() {
+    // KLineChart fits itself to its box on its own.
+    const { width, height } = chart.getSize(CANDLES, 'main');
+    if (fitted !== `${width}x${height}`) {
+      fitted = `${width}x${height}`;
+      makeRoom();
+      writeName();
+    }
+    const cross = ownCross();
+    tellPlace(cross);
+    writeLegend(cross);
+    end.show(chart.getVisibleRange().to < chart.getDataList().length);
+  }
+
+  const drawAxes = () => sync('axes', [
+    { id: 'axes:paint', name: 'replayPaint', extendData: { painted } },
+    { id: 'axes:bold', name: 'replayBold', zLevel: 0, extendData: { color: colors.text, marks: () => bold } },
+    { id: 'axes:last', name: 'replayLast', zLevel: 99, extendData: { up: colors.up, down: colors.down, flat: colors.soft } },
+  ].map((o) => ({ lock: true, points: [{ value: 0 }], ...o })));
+
   function applyLook() {
     colors = readChartColors(choice);
-    chart.setStyles(styles());
+    chart.setStyles(chartStyles(colors, choice));
     dom.style.background = colors.background;
+    drawAxes();
     drawTrade();
     drawLevels();
     drawTrades();
     drawNews();
+    drawCross();
+    writeName();
   }
   // The site's theme button changes a class on <html>.
   const theme = new MutationObserver(applyLook);
   theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-  const size = new ResizeObserver(() => {
-    if (narrow === dom.clientWidth < NARROW) return;
-    narrow = !narrow;
-    applyLook();
-  });
-  size.observe(dom);
-
-  chart.subscribeAction('onCrosshairChange', (cross) => {
-    if (!on.hover || !Number.isFinite(cross?.x)) return;
-    const inCandles = cross.paneId === CANDLES;
-    const point = chart.convertFromPixel([{ x: cross.x, y: inCandles ? cross.y : undefined }], { paneId: CANDLES })[0];
-    on.hover({ timestamp: point?.timestamp, value: inCandles ? point?.value : null });
-  });
+  drawAxes();
+  writeName();
 
   function cancelDrawing() {
     if (!progress) return;
@@ -349,39 +530,35 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
       // by the setIndicators call that follows.
       for (const key of shown.keys()) chart.removeIndicator({ id: key });
       shown.clear();
+      strips.clear();
       chart.setPeriod(PERIOD[tf]);
       drawNews();
+      writeName();
     },
     setIndicators,
     setLook(next) { choice = next; applyLook(); },
     setTrade(view) { layers.trade = view; drawTrade(); },
-    setLevels(levels) {
-      const other = !levels.length !== !layers.levels.length;
-      layers.levels = levels;
-      if (other) chart.setStyles(styles());
-      drawLevels();
-    },
+    setLevels(levels) { layers.levels = levels; drawLevels(); },
     setTrades(trades) { layers.trades = trades; drawTrades(); },
     /** The news of the symbol, and the key of the mark that is open. */
     setNews(all, open = null) { news = { all, open }; drawNews(); },
     setDrawings(list) { drawings = list; drawDrawings(); },
     startDrawing,
     cancelDrawing,
-    /** Show the crosshair of another pane, or hide it. */
+    /** The pointer is on this candle and price of another chart, or on none. */
     showHover(point) {
-      const at = Number.isFinite(point?.timestamp)
-        ? chart.convertToPixel([{ timestamp: point.timestamp, ...(Number.isFinite(point.value) ? { value: point.value } : {}) }], { paneId: CANDLES })[0]
-        : null;
-      if (!at || !(at.x >= 0 && at.x <= dom.clientWidth)) { chart.executeAction('onCrosshairChange', undefined); return; }
-      chart.executeAction('onCrosshairChange', { x: at.x, y: Number.isFinite(at.y) ? at.y : -10, paneId: CANDLES });
+      // A finger leaves the crosshair where it was.
+      if (point && ownCross()) chart.executeAction('onCrosshairChange', undefined);
+      other = point;
+      drawCross();
     },
     /** The pointer went out of the chart, perhaps straight from a mark. */
     leave() { tellNews(null, false); },
-    toEnd() { chart.scrollToRealTime(); },
+    /** The window can be moved to another place. */
+    setMovable(on) { corner.setGrip(on); },
     dispose() {
       disposed = true;
       theme.disconnect();
-      size.disconnect();
       dispose(dom);
     },
   };

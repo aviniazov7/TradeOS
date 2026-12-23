@@ -47,6 +47,14 @@ describe('drawing tools', () => {
     expect(texts.at(-1)).toBe('1  100.0');
   });
 
+  it('writes the price of a horizontal line on its color, across the axis', () => {
+    const tag = (value) => shapes.drawHorizontal.createYAxisFigures({
+      chart, bounding: { width: 72, height: 200 }, coordinates: [{ x: 0, y: 40 }], overlay: { points: [{ value }], extendData: { color: '#ff9f0a' } },
+    });
+    expect(tag(48402.79)).toMatchObject([{ attrs: { x: 0, y: 40, width: 72, text: '48,402.8' }, styles: { backgroundColor: '#ff9f0a' } }]);
+    expect(tag(undefined)).toEqual([]);
+  });
+
   it('drops a label that would cover the one before it', () => {
     expect(labelled([{ y: 0 }, { y: 5 }, { y: 12 }, { y: 20 }, { y: 40 }]).map((r) => r.y)).toEqual([0, 12, 40]);
   });

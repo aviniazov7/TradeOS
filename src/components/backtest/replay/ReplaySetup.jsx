@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import DatePicker from 'react-datepicker';
+import { he } from 'date-fns/locale';
 import { Play, Shuffle } from 'lucide-react';
 import PairSearch from '../../journal/PairSearch';
 import SelectDropdown from '../../shared/SelectDropdown';
@@ -72,7 +73,9 @@ export default function ReplaySetup({ initial, prefs, setPrefs, savedPairs, busy
                 selected={new Date(clock)}
                 onChange={(date) => date && setClock(date.getTime())}
                 maxDate={new Date()}
+                locale={he}
                 showTimeSelect
+                timeCaption="שעה"
                 timeFormat="HH:mm"
                 timeIntervals={15}
                 dateFormat="dd/MM/yyyy HH:mm"

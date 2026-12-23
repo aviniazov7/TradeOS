@@ -290,6 +290,7 @@ export default function BacktestTracker() {
       {/* The shared page header: the backtest journal (switcher) under the
           title, its views as tabs, and the actions. */}
       <PageHeader
+        className="under-replay"
         icon={FlaskConical}
         title="בקטסט"
         titleAside={<BacktestSwitcher compact />}
@@ -543,6 +544,7 @@ export default function BacktestTracker() {
             onSaveTrade={saveReplayTrade}
             onUpdateTrade={updateBacktest}
             onShowTrade={(id) => setDetailTrade(backtests.find((b) => b.id === id) || null)}
+            onLeave={() => setTab('records')}
           />
         </Suspense>
       )}

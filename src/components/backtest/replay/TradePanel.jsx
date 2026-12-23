@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeftRight, Check, Sparkles, TrendingDown, TrendingUp, X } from 'lucide-react';
+import { ArrowLeftRight, Check, Sparkles, X } from 'lucide-react';
 import StrategySelector from '../../shared/StrategySelector';
 import { calculateWinRate } from '../../../utils/calculations';
 import { bestR, stopKind, ticketError, totalR, worstR } from '../../../utils/replayEngine';
@@ -9,16 +9,14 @@ import { formatDuration } from '../../../utils/formatters';
 import TradePlan from './TradePlan';
 import { priceText } from './chartTheme';
 import { fieldBox, panelTitle } from './fields';
+import { tradeSide } from './tradeSide';
 import { NewsChips } from '../TradeNews';
 
 const primary = 'w-full h-10 rounded-lg text-sm font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-default';
 const quiet = 'h-9 px-2 rounded-lg border border-border-primary bg-bg-tertiary text-xs font-semibold text-text-secondary hover:text-text-primary hover:border-border-hover transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-default';
 const toneOf = (r) => (r > 0 ? 'text-profit' : r < 0 ? 'text-loss' : 'text-text-secondary');
-const side = (direction) => (direction === 'long'
-  ? { name: 'לונג', Icon: TrendingUp, tint: 'bg-long/15 text-long', solid: 'bg-long text-white hover:bg-long/85' }
-  : { name: 'שורט', Icon: TrendingDown, tint: 'bg-short/15 text-short', solid: 'bg-short text-white hover:bg-short/85' });
 
-function R({ value, className = '' }) {
+export function R({ value, className = '' }) {
   return <span dir="ltr" className={`num-ltr ${toneOf(value)} ${className}`}>{shortR(value)}</span>;
 }
 
@@ -29,8 +27,8 @@ const Fact = ({ label, children }) => (
   </div>
 );
 
-const Side = ({ direction }) => {
-  const { name, Icon, tint } = side(direction);
+export const Side = ({ direction }) => {
+  const { name, Icon, tint } = tradeSide(direction);
   return <span className={`inline-flex items-center gap-1 h-7 px-2 rounded-lg text-xs font-bold ${tint}`}><Icon className="w-3.5 h-3.5" />{name}</span>;
 };
 
@@ -44,7 +42,7 @@ function Draft({ draft, setDraft, view, onOrderPrefs, missingTag, onPlace, onCan
   const { price, decimals } = view;
   const order = draftOrder(draft, price, decimals);
   const problem = ticketError(order);
-  const { name, solid } = side(draft.direction);
+  const { name, solid } = tradeSide(draft.direction);
   const move = (line) => (value) => setDraft(moveDraft(draft, line, value, price, decimals));
   // A typed plan is where the next trade starts from. A dragged line is not.
   const setRows = (rows) => {
@@ -198,7 +196,7 @@ export default function TradePanel({ view, draft, setDraft, onStart, onPlace, on
       {idle && (
         <div className="grid grid-cols-2 gap-2">
           {['long', 'short'].map((direction) => {
-            const { name, Icon, solid } = side(direction);
+            const { name, Icon, solid } = tradeSide(direction);
             return (
               <button key={direction} type="button" disabled={price == null} onClick={() => onStart(direction)} className={`${primary} ${solid} inline-flex items-center justify-center gap-1.5`}>
                 <Icon className="w-4 h-4" /> {name}

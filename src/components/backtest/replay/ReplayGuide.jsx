@@ -29,10 +29,10 @@ function rectOf(el) {
  * The guide of the simulator: a light goes over the screen, part by part, and
  * says what each one does. A click on any part goes straight to it.
  * @param news    the news of the day are in the panel
- * @param onTab   (tab) open a tab of the panel, for a step that is in it
+ * @param onTab   (tab) open a panel, for a step that is in it
  */
 export default function ReplayGuide({ many, wide, news, onTab, onClose }) {
-  const [steps] = useState(() => guideSteps({ many, touch: !wide, news }).filter(({ id, tab }) => tab || isTourTargetVisible(partOf(id))));
+  const [steps] = useState(() => guideSteps({ many, wide, news }).filter(({ id, tab }) => tab || isTourTargetVisible(partOf(id))));
   const [index, setIndex] = useState(0);
   const [frame, setFrame] = useState(null);
   const [hover, setHover] = useState(null); // the part under the mouse: { id, rect }

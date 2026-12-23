@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { X } from 'lucide-react';
 import { clockText, readClock } from '../../../utils/clockTime';
 
 // Small inputs shared by the replay's panels.
@@ -48,6 +49,16 @@ export function NumberField({ min = 0, max = Infinity, empty, value, ...rest }) 
 export function ClockField({ value, onCommit, ...rest }) {
   return <CommitField {...rest} value={clockText(value)} parse={readClock} onCommit={onCommit} inputMode="numeric" maxLength={5} />;
 }
+
+/** The line above a panel or a window of the simulator: its name, and the way to close it. */
+export const PanelBar = ({ title, onClose, className = '', ...bar }) => (
+  <div className={`shrink-0 h-11 pr-4 pl-1.5 flex items-center justify-between border-b border-border-primary ${className}`} {...bar}>
+    <h3 className="text-sm font-bold text-text-primary">{title}</h3>
+    <button type="button" onClick={onClose} title="סגירה" aria-label={`סגירת ${title}`} className="w-8 h-8 grid place-items-center rounded-md text-text-muted hover:text-text-primary hover:bg-bg-tertiary transition-colors cursor-pointer">
+      <X className="w-4 h-4" />
+    </button>
+  </div>
+);
 
 const row = 'w-full min-h-11 py-1.5 flex items-center justify-between gap-3 text-sm text-text-primary';
 

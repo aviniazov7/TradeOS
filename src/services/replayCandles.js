@@ -13,6 +13,11 @@ const BYBIT_KLINE = 'https://api.bybit.com/v5/market/kline';
 const BINANCE_KLINE = 'https://data-api.binance.vision/api/v3/klines';
 const TIMEOUT_MS = 12000;
 
+// What Bybit says inside an answer that is fine for HTTP. Only the codes that
+// name the symbol mean it is not listed: the rest are troubles of a moment.
+const BYBIT_BUSY = [10006, 10018, 10429];
+const isUnknownSymbol = ({ retCode, retMsg }) => retCode === 10029 || (retCode === 10001 && /symbol/i.test(retMsg));
+
 const BYBIT_CODE = {
   '1m': '1', '5m': '5', '15m': '15', '30m': '30', '1H': '60', '2H': '120', '4H': '240', '1D': 'D', '1W': 'W',
 };
@@ -68,8 +73,9 @@ async function fromBybit(source, tf, from, to) {
     + `&interval=${BYBIT_CODE[tf]}&start=${from}&end=${to - 1}&limit=1000`,
   );
   if (!ok || !body) throw new ReplayDataError('network', 'Bybit לא ענתה');
-  if (body.retCode === 10006) throw new ReplayDataError('busy', 'יותר מדי בקשות לבורסה');
-  if (body.retCode !== 0) throw new ReplayDataError('symbol', 'הנכס לא קיים ב-Bybit');
+  if (BYBIT_BUSY.includes(body.retCode)) throw new ReplayDataError('busy', 'יותר מדי בקשות לבורסה');
+  if (isUnknownSymbol(body)) throw new ReplayDataError('symbol', 'הנכס לא קיים ב-Bybit');
+  if (body.retCode !== 0) throw new ReplayDataError('network', 'Bybit לא ענתה');
   // Newest first, every value a string: [start, open, high, low, close, volume, turnover]
   return (body.result?.list || []).map((k) => toCandle(k[0], k[1], k[2], k[3], k[4], k[5])).reverse();
 }

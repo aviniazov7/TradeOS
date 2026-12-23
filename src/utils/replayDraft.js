@@ -127,11 +127,13 @@ export function moveDraft(draft, line, value, price, decimals) {
 
 export const ORDER_LABEL = { market: 'כניסה עכשיו', stop: 'כניסה בפריצה', limit: 'כניסה בלימיט' };
 
-// Right-to-left words with the number kept in its own direction.
-const label = (words, number) => `\u2067${words}${number ? ` \u2066${number}\u2069` : ''}\u2069`;
 const percentOf = (fraction) => (fraction < 0.995 ? `${Math.round(fraction * 100)}% ` : '');
 
-/** { lines, box } for the chart, or an empty view when there is no trade. */
+/**
+ * { lines, box } for the chart, or an empty view when there is no trade. The
+ * words of a line and its number are apart, because a chart writes them one by
+ * one: as one text their order would be up to the browser.
+ */
 export function tradeView({ draft, ticket, position, price, clock, decimals }) {
   const open = position || ticket;
   const order = !open && draft ? draftOrder(draft, price, decimals) : null;
@@ -145,12 +147,12 @@ export function tradeView({ draft, ticket, position, price, clock, decimals }) {
     lines: [
       {
         id: 'entry', price: trade.entry, tone: 'entry', draggable: !position, dashed: !position,
-        text: label(position ? 'כניסה' : ORDER_LABEL[type]),
+        words: position ? 'כניסה' : ORDER_LABEL[type], number: '',
       },
-      { id: 'stop', price: trade.stop, tone: 'stop', draggable: true, dashed: false, text: label('סטופ', rText(trade.stop)) },
+      { id: 'stop', price: trade.stop, tone: 'stop', draggable: true, dashed: false, words: 'סטופ', number: rText(trade.stop) },
       ...trade.targets.map((t, i) => ({
         id: `target:${i}`, price: t.price, tone: 'target', draggable: true, dashed: false,
-        text: label(trade.targets.length > 1 ? `TP${i + 1}` : 'יעד', `${percentOf(t.fraction)}${rText(t.price)}`),
+        words: trade.targets.length > 1 ? `TP${i + 1}` : 'יעד', number: `${percentOf(t.fraction)}${rText(t.price)}`,
       })),
     ],
     box: { at: position ? position.entryAt : clock, entry: trade.entry, stop: trade.stop, target: furthest },

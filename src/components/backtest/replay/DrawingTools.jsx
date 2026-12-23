@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { AlignJustify, Equal, Magnet, Minus, MousePointer2, MoveUpRight, Square, Trash2, TrendingUp } from 'lucide-react';
-import { useCloseOnEscape } from '../../../hooks/useCloseOnEscape';
 import { DRAWINGS, DRAWING_COLORS } from './chartDrawings';
+import { useClickAway } from './useClickAway';
 
 const ICONS = {
   drawHorizontal: Minus, drawTrend: TrendingUp, drawRay: MoveUpRight, drawChannel: Equal, drawFib: AlignJustify, drawZone: Square,
@@ -9,20 +9,14 @@ const ICONS = {
 // On a phone the ten of them share the width, so none is cut off.
 const button = (on) => `flex-1 lg:flex-none max-w-9 lg:w-9 h-9 grid place-items-center rounded-lg transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-default ${on ? 'bg-accent-primary/15 text-accent-primary' : 'text-text-secondary hover:text-text-primary hover:bg-bg-tertiary'}`;
 
-/** The drawing toolbar: a column beside the charts, or a row above them on a phone. */
+/** The drawing toolbar: a column along the side of the screen, or a row under the chart on a phone. */
 export default function DrawingTools({ active, onPick, color, onColor, magnet, onMagnet, selected, onDelete, count }) {
   const [picking, setPicking] = useState(false);
   const menu = useRef(null);
-  useCloseOnEscape(picking, () => setPicking(false));
-  useEffect(() => {
-    if (!picking) return undefined;
-    const away = (e) => { if (!menu.current?.contains(e.target)) setPicking(false); };
-    document.addEventListener('pointerdown', away);
-    return () => document.removeEventListener('pointerdown', away);
-  }, [picking]);
+  useClickAway(menu, picking, () => setPicking(false));
 
   return (
-    <div role="toolbar" aria-label="כלי ציור" data-guide="draw" className="flex lg:flex-col items-center justify-between gap-0.5 lg:gap-1 p-1 rounded-xl border border-border-primary bg-bg-tertiary/40">
+    <div role="toolbar" aria-label="כלי ציור" data-guide="draw" className="flex lg:flex-col items-center justify-between lg:justify-start gap-0.5 lg:gap-1 p-1 max-lg:rounded-xl max-lg:border max-lg:border-border-primary max-lg:bg-bg-tertiary/40">
       <button type="button" className={button(!active)} aria-pressed={!active} onClick={() => onPick(null)} title="סמן" aria-label="סמן">
         <MousePointer2 className="w-4 h-4" />
       </button>
