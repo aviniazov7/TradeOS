@@ -66,7 +66,7 @@ A trading journal and analytics platform for crypto, stocks and futures traders:
 
 ### Market, news and AI
 - **Market**: crypto and the capital market. An asset-class filter (`?asset=`) opens indices (S&P 500 sector map, large-cap movers), commodities, a US Treasury yield curve with the 10Y-2Y and 10Y-3M spreads, and forex. Crypto keeps global stats (including 24h volume change), Fear & Greed, altcoin season, gainers/losers, heatmap, funding / open interest / long-short ratios and a live liquidation stream. **"כסף גדול"** (`?tab=money`) shows SEC Form 4 insider buys and sells for stocks and whale tracking for crypto. Polymarket is Premium. Every panel shows an error state with retry when a source fails.
-- **News**: one feed for the whole market with an asset-class filter, and an **economic calendar** with a switch for the "high-impact USD event in an hour" push. When the calendar's source does not answer, the page and the push use the official release dates ([docs/ECONOMIC_CALENDAR.md](docs/ECONOMIC_CALENDAR.md)). Headlines are translated to Hebrew through the shared TradeAI quota. When that quota is spent the feed stays in the original English, with no error.
+- **News**: one feed for the whole market with an asset-class filter, and an **economic calendar** with a switch for the "high-impact USD event in an hour" push. Headlines are translated to Hebrew through the shared TradeAI quota. When that quota is spent the feed stays in the original English, with no error.
 - **TradeAI**: chat, a chart analyzer and the AI coach, plus news translation and the coin-page project description. Every one of those model calls draws from one daily quota (the `AI_QUOTA` Durable Object): 20/day on the free plan, 200/day on Premium. The quota is checked before the provider is called, and a failed call is refunded. A spent quota hides the coin-page AI description. The separate free coach allowance of 5 runs/month is gone — coach uses this same quota. Numbers in AI answers stay left-to-right inside Hebrew text; all AI HTML is sanitized.
 
 ### Landing page and demo
@@ -88,7 +88,7 @@ Everything is **Web Push** (VAPID, encrypted payloads) keyed by user id — no e
 | Trade events | position opened / TP hit / SL hit (from exchange sync) |
 | Journal reminder | daily, at a time the user picks |
 | Daily summary | end-of-day P&L, trade count, win rate |
-| Economic calendar | about an hour before a **high-impact USD** event — Hebrew event name, Israel time, forecast and previous value (when the source has them) and a volatility warning; opens the calendar |
+| Economic calendar | about an hour before a **high-impact USD** event — Hebrew event name, Israel time, forecast and previous value (when the source has them) and a volatility warning; opens the calendar. When the source does not answer, this push and the calendar page use the official release dates ([docs/ECONOMIC_CALENDAR.md](docs/ECONOMIC_CALENDAR.md)) |
 | Unusual price move | only when price **and** volume break out together and corroborating coverage explains it |
 | Premium expiry | 3 days before and on the day |
 | Admin messages | one-off or bulk, sent by an admin |
