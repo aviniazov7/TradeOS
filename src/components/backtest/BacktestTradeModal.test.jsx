@@ -91,6 +91,58 @@ describe('BacktestTradeModal layout', () => {
     expect(seen.maxWidth).toBe('max-w-lg lg:max-w-6xl');
   });
 
+  describe('with economic news', () => {
+    const news = [
+      { kind: 'claims', at: '2026-11-12T13:30:00.000Z', values: [], previous: [212] }, // came out after the trade was closed
+      { kind: 'cpi', at: '2026-11-11T13:30:00.000Z', values: [0.3, 3.1, 0.2, 2.8], previous: [0.4, 3, null, 2.9] },
+    ];
+    const START = Date.parse('2026-11-11T12:00:00Z');
+    const replayed = {
+      ...BASE, pair: 'XAUUSD', source: 'replay', timeframe: '5m', entryPrice: 110, stopLoss: 105, exitPrice: 125, orderType: 'market', exitReason: 'manual', news,
+      date: '2026-11-11T13:00:00.000Z', exitDate: '2026-11-11T14:10:00.000Z',
+      chart: packCandles({ tf: '5m', decimals: 1, candles: Array.from({ length: 30 }, (_, i) => ({ t: START + i * 300000, o: 100 + i, h: 102 + i, l: 99 + i, c: 101 + i })) }),
+    };
+    const list = () => view.el.querySelector('[data-testid="trade-news"]');
+    const items = () => [...list().querySelectorAll('li')].map((li) => li.textContent);
+
+    it('says what came out, when, and what it was before', () => {
+      render(replayed);
+      const [cpi, claims] = items();
+      for (const text of ['מדד המחירים לצרכן', 'CPI', 'USD', 'חשיבות גבוהה', '30 דק׳ אחרי הכניסה', '0.3%', '3.1%', '0.4%']) expect(cpi).toContain(text);
+      // Nobody can say "the result" of what had not come out: only what was known then.
+      expect(claims).toContain('23 שעות אחרי היציאה');
+      expect(claims).toContain('212K');
+      expect(claims).not.toContain('תוצאה');
+    });
+
+    it('is under the chart, which marks the ones that are in it and leaves them room', async () => {
+      render(replayed);
+      const charts = view.el.querySelector('[data-testid="backtest-charts"]');
+      expect([...charts.children].at(-1)).toBe(list());
+      const chart = charts.querySelector('[data-testid="trade-chart"]');
+      expect([...chart.querySelectorAll('g[data-news]')].map((g) => g.dataset.news)).toEqual(['CPI']);
+      const height = chart.className;
+      await view.unmount();
+      render({ ...replayed, news: [] });
+      expect(view.el.querySelector('[data-testid="trade-chart"]').className).not.toBe(height);
+    });
+
+    it('is with the details when the trade has no chart', () => {
+      render({ ...BASE, date: '2026-11-11T13:00:00.000Z', news });
+      expect(view.el.querySelector('[data-testid="backtest-charts"]')).toBeNull();
+      expect(items()).toHaveLength(2);
+    });
+
+    it('is not there when the trade has none, or what was saved cannot be read', async () => {
+      render(BASE);
+      expect(list()).toBeNull();
+      await view.unmount();
+      render({ ...replayed, news: [{ kind: 'gone', at: 'x' }, null] });
+      expect(list()).toBeNull();
+      expect(view.el.querySelectorAll('g[data-news]')).toHaveLength(0);
+    });
+  });
+
   it('shows none of that for a trade written by hand', () => {
     render(BASE);
     expect(view.el.querySelector('[data-testid="backtest-replay-cells"]')).toBeNull();

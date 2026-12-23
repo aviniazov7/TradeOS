@@ -10,7 +10,37 @@ Copyright (c) 2019 lihu
 TradingView Lightweight Charts
 Copyright (с) 2019 TradingView, Inc. https://www.tradingview.com
 
-The licence, as it comes with KLineChart:
+The economic news of the backtest are facts published by government agencies
+and central banks. They were collected with the help of the tables below, and
+then joined into one table with a format, names and grades of our own. Missing
+numbers were added from the official releases.
+
+ZipLime US Economic Events
+(https://huggingface.co/datasets/ZipLime/us-economic-events), used under the
+Apache License, Version 2.0. Its NOTICE file:
+
+ZipLime US Economic Events
+Copyright 2026 ZipLime
+
+Source data: news releases of the U.S. Bureau of Labor Statistics, the Bureau
+of Economic Analysis, the U.S. Census Bureau and the Employment and Training
+Administration of the U.S. Department of Labor, together with those agencies'
+published release schedules. All US Government works in the public domain.
+
+This dataset adds the release timestamp read from each release's own embargo
+line, an indicator registry, vintage tracking across releases, and validation.
+Those additions are licensed under Apache-2.0 (see LICENSE).
+
+No agency endorses, certifies or verifies this dataset. Values are reproduced
+as they were originally published and are therefore superseded, by design,
+wherever the agency has since revised them.
+
+Dates of coming releases and of rate decisions come from the economic calendars
+of TradingLookup (https://tradinglookup.com/economic-calendar/) and Forexuro
+(https://forexuro.com), both used under the Creative Commons Attribution 4.0
+International licence (https://creativecommons.org/licenses/by/4.0/).
+
+The Apache License, as it comes with KLineChart:
 
                                  Apache License
                            Version 2.0, January 2004

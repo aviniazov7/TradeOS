@@ -22,6 +22,7 @@ import LoadingSpinner from '../shared/LoadingSpinner';
 import CoinIcon from '../shared/CoinIcon';
 import Modal from '../shared/Modal';
 import BacktestTradeModal from './BacktestTradeModal';
+import { NewsChips, NewsPicker } from './TradeNews';
 import SimulatorLocked from './SimulatorLocked';
 import PairSearch from '../journal/PairSearch';
 import TimeframeSelector from '../shared/TimeframeSelector';
@@ -29,6 +30,7 @@ import StrategySelector from '../shared/StrategySelector';
 import { SESSIONS, getSessionClasses } from '../../utils/constants';
 import { resolveTypedSymbol } from '../../utils/pairCatalog';
 import { defaultBacktestPair, backtestTradeSnapshot, sessionForDate } from '../../utils/backtestForm';
+import { NEWS, fittingNews, readTradeNews, savedNews } from '../../utils/econNews';
 import { formatDate, formatDateShort, formatTime } from '../../utils/formatters';
 import { formatRText } from '../../utils/signedNumbers';
 import { downloadCsv, stampedName } from '../../utils/csv';
@@ -50,7 +52,7 @@ const makeDefaultForm = (pair = 'BTCUSDT') => ({
   pair, direction: 'long', strategy: '', trigger: '',
   timeframe: '4H', session: '', date: new Date().toISOString(),
   maxR: '', stopDistancePct: '', rResult: '', result: 'win',
-  entryChartUrl: '', managementChartUrl: '', notes: '',
+  entryChartUrl: '', managementChartUrl: '', notes: '', news: [], exitDate: '',
 });
 
 const defaultFilters = { search: '', direction: '', result: '', strategy: '', session: '' };
@@ -167,6 +169,8 @@ export default function BacktestTracker() {
       entryChartUrl: bt.entryChartUrl || '',
       managementChartUrl: bt.managementChartUrl || '',
       notes: bt.notes || '',
+      news: bt.news || [],
+      exitDate: bt.exitDate || '',
     });
     setFormOpen(true);
     setMobileStep(0);
@@ -205,6 +209,7 @@ export default function BacktestTracker() {
       entryChartUrl: form.entryChartUrl,
       managementChartUrl: form.managementChartUrl,
       notes: form.notes,
+      news: fittingNews(form).map((e) => savedNews(e)),
     };
     try {
       if (editingId) {
@@ -258,15 +263,18 @@ export default function BacktestTracker() {
     return sort.dir === 'desc' ? arr.reverse() : arr;
   }, [filtered, sort]);
 
+  // A column for the news only when there is something to see in it.
+  const anyNews = useMemo(() => filtered.some((b) => readTradeNews(b).length > 0), [filtered]);
+
   const toggleSort = (key) =>
     setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'desc' }));
 
   const exportCSV = () => {
     if (!filtered.length) return;
-    const headers = ['תאריך', 'זוג', 'כיוון', 'טריגר', 'אסטרטגיה', 'TF', 'סשן', 'Max R', 'Stop %', 'R Result', 'תוצאה', 'הערות'];
+    const headers = ['תאריך', 'זוג', 'כיוון', 'טריגר', 'אסטרטגיה', 'TF', 'סשן', 'Max R', 'Stop %', 'R Result', 'תוצאה', 'הערות', 'חדשות'];
     downloadCsv(stampedName('backtest'), headers, sortedFiltered.map((bt) => [
       bt.date, bt.pair, bt.direction, bt.trigger, bt.strategy, bt.timeframe, bt.session,
-      bt.maxR, bt.stopDistancePct, bt.rResult, bt.result, bt.notes,
+      bt.maxR, bt.stopDistancePct, bt.rResult, bt.result, bt.notes, readTradeNews(bt).map((e) => NEWS[e.kind].code).join(', '),
     ]));
     toast.success('הקובץ הורד');
   };
@@ -401,6 +409,7 @@ export default function BacktestTracker() {
                         {bt.rResult != null ? formatRText(bt.rResult) : '–'}
                       </span>
                     </div>
+                    {bt.news?.length > 0 && <div className="mt-2"><NewsChips trade={bt} max={4} /></div>}
                   </div>
                 ))}
               </div>
@@ -419,6 +428,7 @@ export default function BacktestTracker() {
                       <th className="text-right pb-2.5 font-medium">אסטרטגיה</th>
                       <th className="text-right pb-2.5 font-medium">TF</th>
                       <th className="text-right pb-2.5 font-medium">סשן</th>
+                      {anyNews && <th className="text-right pb-2.5 ps-2 font-medium">חדשות</th>}
                       <SortableTh label="Max R" col="maxR" tip="ה-R המקסימלי שהעסקה הגיעה אליו לפני הסגירה" sort={sort} onSort={toggleSort} />
                       <SortableTh label="Stop %" col="stopDistancePct" sort={sort} onSort={toggleSort} />
                       <SortableTh label="R Result" col="rResult" tip="תוצאת ה-R הסופית של העסקה" sort={sort} onSort={toggleSort} />
@@ -451,6 +461,7 @@ export default function BacktestTracker() {
                             </span>
                           ) : <span className="text-text-muted text-xs">–</span>}
                         </td>
+                        {anyNews && <td className="py-2.5 ps-2 text-text-muted text-xs">{bt.news?.length > 0 ? <NewsChips trade={bt} max={2} /> : '–'}</td>}
                         <td dir="ltr" className="num-ltr py-2.5 text-text-primary text-xs text-right">{bt.maxR ? `${bt.maxR.toFixed(1)}` : '–'}</td>
                         <td dir="ltr" className="num-ltr py-2.5 text-text-primary text-xs text-right">{bt.stopDistancePct ? `${bt.stopDistancePct.toFixed(2)}%` : '–'}</td>
                         <td dir="ltr" className={`num-ltr py-2.5 text-xs font-medium text-right ${(bt.rResult || 0) >= 0 ? 'text-profit' : 'text-loss'}`}>
@@ -675,6 +686,7 @@ export default function BacktestTracker() {
                   ))}
                 </div>
               </div>
+              <NewsPicker trade={form} onChange={(news) => update('news', news)} labelClass={labelClass} />
             </div>
 
             {/* Left Column */}

@@ -40,7 +40,7 @@ function open(on = {}) {
   let shown = 20;
   const replay = {
     market: { kind: 'crypto', symbol: 'BTCUSDT' },
-    state: () => ({ decimals: 2 }),
+    state: () => ({ decimals: 2, clock: shown * FIVE }),
     candles: (_tf, from = 0) => all.slice(10, shown).filter((c) => c.t >= from),
     loadOlder: vi.fn(async (_tf, before) => ({ candles: all.slice(0, 10).filter((c) => c.t < before), more: false })),
   };
@@ -133,6 +133,85 @@ describe('one chart of the simulator', () => {
     expect(lib.chart.setStyles).not.toHaveBeenCalled();
     pane.setLevels([]);
     expect([marks().high.show, marks().low.show]).toEqual([true, true]);
+  });
+
+  describe('with economic news', () => {
+    const event = (kind, i) => ({ id: `${kind}@${i}`, kind, at: i * FIVE, values: [], previous: [] });
+    const NEWS = [event('claims', 12), event('cpi', 25)];
+    const drawn = () => lib.chart.overlays.find((o) => o.id === 'news');
+    const view = () => drawn().extendData.view();
+    const gap = () => lib.chart.overrideYAxis.mock.calls.map(([options]) => options.gap).filter(Boolean).at(-1);
+
+    it('leaves them room at the bottom, and takes it back when there are none', () => {
+      const { pane } = open();
+      pane.setIndicators([]);
+      expect(gap()).toEqual({ top: 46, bottom: 22 });
+      pane.setNews(NEWS);
+      expect(view().events.map((e) => e.kind)).toEqual(['claims', 'cpi']);
+      expect(gap()).toEqual({ top: 46, bottom: 38 });
+      pane.setNews([]);
+      expect(drawn()).toBeUndefined();
+      expect(gap()).toEqual({ top: 46, bottom: 22 });
+    });
+
+    it('shows only the ones that matter on its timeframe', () => {
+      const { pane } = open();
+      pane.setNews(NEWS);
+      pane.setTimeframe('1D');
+      expect(view()).toMatchObject({ tf: '1D' });
+      expect(view().events.map((e) => e.kind)).toEqual(['cpi']);
+      pane.setTimeframe('1W');
+      expect(drawn()).toBeUndefined();
+    });
+
+    it('knows what is still ahead every time it is drawn, without being told again', () => {
+      const { pane, forward } = open(); // the last candle is number 19
+      pane.setNews(NEWS);
+      expect([view().clock, view().ahead[0]].map((t) => t / FIVE)).toEqual([20, 20]);
+      lib.chart.calls = [];
+      forward(2);
+      pane.tick();
+      expect([view().clock, view().ahead[0]].map((t) => t / FIVE)).toEqual([22, 22]);
+      expect(lib.chart.calls.some(([, id]) => id === 'news')).toBe(false);
+    });
+
+    it('tells which mark the pointer is on, once, with its place in the window', () => {
+      const news = vi.fn();
+      const { pane } = open({ news });
+      pane.setNews(NEWS);
+      lib.chart.setStyles.mockClear();
+      const mark = { key: 'cpi@25', events: [NEWS[1]], x: 300, top: 280, height: 16, width: 40 };
+      drawn().onMouseMove({ figure: { mark } });
+      drawn().onMouseMove({ figure: { mark } });
+      expect(news.mock.calls).toEqual([[{ key: 'cpi@25', events: [NEWS[1]], x: 300, top: 280, bottom: 296 }, false]]);
+      // The crosshair does not run over the name of the mark.
+      expect(lib.chart.setStyles.mock.calls).toEqual([[{ crosshair: { show: false } }]]);
+      drawn().onMouseLeave();
+      expect(news).toHaveBeenLastCalledWith(null, false);
+      expect(lib.chart.setStyles).toHaveBeenLastCalledWith({ crosshair: { show: true } });
+      drawn().onClick({ figure: { mark } });
+      expect(news).toHaveBeenLastCalledWith(expect.objectContaining({ key: 'cpi@25' }), true);
+    });
+
+    it('lets go of a mark when the pointer jumps out of the chart', () => {
+      const news = vi.fn();
+      const { pane } = open({ news });
+      pane.setNews(NEWS);
+      pane.leave();
+      expect(news).not.toHaveBeenCalled();
+      drawn().onMouseMove({ figure: { mark: { key: 'cpi@25', events: [], x: 1, top: 1, height: 16 } } });
+      pane.leave();
+      expect(news).toHaveBeenLastCalledWith(null, false);
+      expect(lib.chart.setStyles).toHaveBeenLastCalledWith({ crosshair: { show: true } });
+    });
+
+    it('marks the one that is open', () => {
+      const { pane } = open();
+      pane.setNews(NEWS, 'cpi@25');
+      expect(view().open).toBe('cpi@25');
+      pane.setNews(NEWS);
+      expect(view().open).toBeNull();
+    });
   });
 
   it('hands a finished drawing over to all the charts', async () => {

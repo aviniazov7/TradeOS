@@ -3,11 +3,13 @@ import { ExternalLink, Pencil, Trash2, TrendingUp, TrendingDown } from 'lucide-r
 import Modal from '../shared/Modal';
 import CoinIcon from '../shared/CoinIcon';
 import TradeChart from './TradeChart';
+import { TradeNewsList } from './TradeNews';
 import { formatDateTime, formatDuration } from '../../utils/formatters';
 import { EXIT_REASONS } from '../../utils/replaySession';
 import { shortR } from '../../utils/replayDraft';
 import { safeHttpUrl } from '../../utils/urls';
 import { formatRText } from '../../utils/signedNumbers';
+import { readTradeNews } from '../../utils/econNews';
 
 // A TradingView snapshot short-link (tradingview.com/x/SLUG) exposes its image
 // at s3.tradingview.com/snapshots/<first-char-lowercase>/SLUG.png — derive it so
@@ -54,7 +56,8 @@ function Cell({ label, value }) {
   return (
     <div className="bg-bg-tertiary/50 rounded-lg p-2.5 min-w-0">
       <div className="text-[10px] text-text-muted">{label}</div>
-      <div className="text-sm font-bold text-text-primary mt-0.5 truncate">{value ?? '–'}</div>
+      {/* A name in English that is too long is cut at its own end. */}
+      <div dir="auto" className="text-sm font-bold text-text-primary text-right mt-0.5 truncate">{value || '–'}</div>
     </div>
   );
 }
@@ -115,6 +118,8 @@ export default function BacktestTradeModal({ trade, isOpen, onClose, onEdit, onD
   const hasCharts = charts.length > 0 || Boolean(bt.chart);
   // On desktop the charts share the window height so nothing scrolls:
   // the space left after the modal header, padding and each chart's label.
+  // With news under it, the chart leaves them room.
+  const chartHeight = charts.length ? 'h-64 lg:h-[22rem]' : readTradeNews(bt).length ? 'h-72 lg:h-[clamp(18rem,calc(100dvh-27rem),34rem)]' : 'h-72 lg:h-[min(34rem,calc(100dvh-12rem))]';
   const maxImgHeight = charts.length > 1 ? 'calc((100dvh - 15rem) / 2)' : 'calc(100dvh - 12rem)';
 
   const details = (
@@ -144,6 +149,7 @@ export default function BacktestTradeModal({ trade, isOpen, onClose, onEdit, onD
         {fromReplay && <Cell label="סוג כניסה" value={ENTRY_KIND[bt.orderType]} />}
       </div>
       {fromReplay && <ReplayCells trade={bt} />}
+      {!hasCharts && <TradeNewsList trade={bt} />}
 
       {/* Notes. Long notes scroll inside their box on desktop, not the window. */}
       {bt.notes && (
@@ -173,10 +179,11 @@ export default function BacktestTradeModal({ trade, isOpen, onClose, onEdit, onD
           className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-5 lg:items-start">
           {details}
           <div data-testid="backtest-charts" className="space-y-3 min-w-0">
-            {bt.chart && <TradeChart trade={bt} className={charts.length ? 'h-64 lg:h-[22rem]' : 'h-72 lg:h-[min(34rem,calc(100dvh-12rem))]'} />}
+            {bt.chart && <TradeChart trade={bt} className={chartHeight} />}
             {charts.map((c) => (
               <ChartPreview key={c.label} url={c.url} label={c.label} accent={c.accent} maxImgHeight={maxImgHeight} />
             ))}
+            <TradeNewsList trade={bt} wide />
           </div>
         </div>
       ) : details}

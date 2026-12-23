@@ -11,7 +11,7 @@ const state = vi.hoisted(() => ({ account: new Map(), offline: false, charts: []
 
 vi.mock('./replayChart', () => ({
   createReplayChart: (dom, options) => {
-    const chart = Object.fromEntries(['tick', 'reload', 'setTimeframe', 'setIndicators', 'setLook', 'setTrade', 'setTrades', 'setLevels', 'setDrawings', 'startDrawing', 'cancelDrawing', 'showHover', 'toEnd', 'dispose'].map((n) => [n, vi.fn()]));
+    const chart = Object.fromEntries(['tick', 'reload', 'setTimeframe', 'setIndicators', 'setLook', 'setTrade', 'setTrades', 'setLevels', 'setNews', 'setDrawings', 'startDrawing', 'cancelDrawing', 'showHover', 'leave', 'toEnd', 'dispose'].map((n) => [n, vi.fn()]));
     state.charts.push({ ...chart, options });
     return chart;
   },
@@ -27,10 +27,21 @@ vi.mock('../../../services/aiCoachService', () => ({ askSimulatorCoach: vi.fn() 
 vi.mock('../../../hooks/useAiUsage', () => ({ useAiUsage: () => ({ loading: false, used: 3, limit: 200, premium: true, unlimited: false, refresh: () => {} }) }));
 vi.mock('../../../services/coingeckoApi', () => ({ searchCoins: async () => [] }));
 vi.mock('react-hot-toast', () => ({ default: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
+// Around the start of the simulation, at 15:00: claims half an hour before it, inflation
+// five minutes after it, and a rate cut that was on no calendar.
+vi.mock('../../../data/econNews.json', () => {
+  const at = (day, hour, minute) => `${new Date(2026, 10, day, hour, minute).toISOString().slice(0, 16)}Z`;
+  return { default: { updated: '2026-12-22', from: { USD: '2010-05-01', other: '2024-01-01' }, events: {
+    claims: [[at(15, 14, 30), 190], [at(22, 14, 30), 200]],
+    cpi: [[at(1, 15, 5), 0.4, 3, 0.1, 2.9], [at(22, 15, 5), 0.3, 3.1, 0.2, 2.8]],
+    fomcExtra: [[at(22, 15, 8), 3.75, 4]],
+  } } };
+});
 
 import { askSimulatorCoach } from '../../../services/aiCoachService';
 import { ReplayDataError } from '../../../services/replayCandles';
 
+const realImmediate = globalThis.setImmediate;
 const NOW = Date.parse('2026-12-22T09:00:00Z');
 const FIVE = TF_MS['5m'];
 // Where a new simulation starts by default: 30 days back, at 15:00 on this device.
@@ -201,7 +212,7 @@ describe('the simulator', () => {
     }
     expect(seen).toEqual([
       ['הגרפים', 'display'], ['הכותרת של החלון', 'display'], ['הפעלה וצעדים', 'display'], ['צעד ומהירות', 'display'], ['קפיצה בזמן', 'display'],
-      ['עסקה', 'trade'], ['AI', 'ai'], ['אינדיקטורים', 'indicators'], ['תצוגה', 'display'], ['כלי ציור', 'display'], ['מסך מלא וסימולציה חדשה', 'display'],
+      ['עסקה', 'trade'], ['חדשות כלכליות', 'trade'], ['AI', 'ai'], ['אינדיקטורים', 'indicators'], ['תצוגה', 'display'], ['כלי ציור', 'display'], ['מסך מלא וסימולציה חדשה', 'display'],
     ]);
     expect(panel()).toBe('display');
     expect(document.activeElement).toBe(button('מדריך'));
@@ -261,6 +272,161 @@ describe('the simulator', () => {
     expect(JSON.stringify(sent)).not.toMatch(/2026/);
     await click('שמור בהערות של העסקה');
     expect(props.onUpdateTrade).toHaveBeenCalledWith(record.replayId, { notes: 'נכנסתי מהר\n\nתחקור AI\nמה עשית טוב:\n• המגמה איתך\nמה פחות טוב:\n• הסטופ צמוד\nלעסקה הבאה:\n• חכה לסגירת נר' });
+  });
+
+  describe('with economic news', () => {
+    const CLAIMS = 'תביעות אבטלה שבועיות';
+    const CPI = 'מדד המחירים לצרכן';
+    const CUT = 'החלטת ריבית פתאומית של הפד';
+    /** They are in a file of their own, so they come a moment after the charts. A real moment: a file is not read by the pretend clock. */
+    const loaded = async () => {
+      for (let i = 0; i < 200 && !find('news-today'); i += 1) await act(async () => { await new Promise(realImmediate); });
+      expect(find('news-today')).not.toBeNull();
+    };
+    /** The list of today: the text of each row. */
+    const today = () => [...find('news-today').querySelectorAll('li')].map((li) => li.textContent);
+    /** The ones that are on the trade. */
+    const onTrade = () => [...find('news-today').querySelectorAll('[aria-pressed="true"]')].map((b) => b.getAttribute('aria-label').split(':')[0]);
+    const untilSaved = async () => { for (let i = 0; i < 12 && !props.onSaveTrade.mock.calls.length; i += 1) await click('נר קדימה'); return props.onSaveTrade.mock.calls[0][0]; };
+    const card = () => find('news-card');
+    /** What the chart says when the pointer is on the mark of a release, or on none. */
+    const point = async (kind, pressed = false) => {
+      const [chart] = state.charts;
+      const events = chart.setNews.mock.lastCall[0].filter((e) => e.kind === kind && e.at > START - TF_MS['1H']);
+      await act(async () => { chart.options.on.news(kind && { key: events[0].id, events, x: 300, top: 500, bottom: 516 }, pressed); });
+      await wait(250);
+    };
+
+    it('lists the news of the day, and tells no result before its time', async () => {
+      await open();
+      await click('התחל סימולציה');
+      await loaded();
+      expect(today()).toHaveLength(2);
+      expect(today()[0]).toContain(CLAIMS);
+      expect(today()[0]).toContain('200K');
+      expect(today()[1]).toContain('בעוד 5 דק׳');
+      // The charts get them all. What is still ahead is hidden by the clock, on the chart itself.
+      expect(state.charts[0].setNews.mock.lastCall[0].map((e) => e.kind)).toEqual(['cpi', 'claims', 'claims', 'cpi', 'fomcExtra']);
+      await click('נר קדימה');
+      expect(clock()).toContain('15:05'); // the very minute of the release
+      expect(today()).toHaveLength(2); // and nobody knows about the cut
+      expect(find('news-today').textContent).not.toMatch(/0\.3%|3\.1%/);
+      await click('נר קדימה');
+      expect(today()[1]).toContain('0.3%');
+      expect(today()[1]).toContain('3.1%');
+      expect(today()[2]).toContain(CUT);
+    });
+
+    it('adds what comes out during a trade by itself, and saves it with what it said', async () => {
+      const render = await open();
+      await prepare('שורט');
+      await loaded();
+      // The hour before the entry counts too.
+      expect(onTrade()).toEqual([CLAIMS]);
+      await click(`${CLAIMS}: בעסקה`);
+      expect(onTrade()).toEqual([]);
+      await click('פתח שורט');
+      const record = await untilSaved();
+      // Both came inside the candle that it closed in.
+      expect(record).toMatchObject({ result: 'win', exitDate: new Date(START + FIVE).toISOString() });
+      expect(record.news).toEqual([
+        { kind: 'cpi', at: new Date(START + FIVE).toISOString(), values: [0.3, 3.1, 0.2, 2.8], previous: [0.4, 3, 0.1, 2.9] },
+        { kind: 'fomcExtra', at: new Date(START + 8 * 60000).toISOString(), values: [3.75, 4], previous: [] },
+      ]);
+      // The trade is in the journal now, and the list changes it there.
+      const saved = { ...record, id: record.replayId };
+      await render({ trades: [saved] });
+      expect(find('trade-news-chips').textContent).toContain('CPI');
+      expect(onTrade()).not.toContain(CLAIMS);
+      await click(`${CLAIMS}: בעסקה`);
+      expect(props.onUpdateTrade).toHaveBeenLastCalledWith(record.replayId, { news: [expect.objectContaining({ kind: 'claims', values: [200], previous: [190] }), ...record.news] });
+      await click(`${CPI}: בעסקה`);
+      expect(props.onUpdateTrade).toHaveBeenLastCalledWith(record.replayId, { news: record.news.slice(1) });
+    });
+
+    it('keeps the choice of the user when the page is opened again, until the next trade', async () => {
+      await open();
+      await prepare('שורט');
+      await loaded();
+      await click(`${CPI}: בעסקה`); // still ahead: it can be added before it is out
+      await click(`${CLAIMS}: בעסקה`);
+      expect(onTrade()).toEqual([CPI]);
+      await click('פתח שורט');
+      await leave();
+      vi.resetModules();
+      state.charts = [];
+      await open();
+      await loaded();
+      expect(onTrade()).toEqual([CPI]);
+      await click('סגור את כל מה שפתוח');
+      const [record] = props.onSaveTrade.mock.calls[0];
+      // It did not come out while the trade was open, so its result is not told.
+      expect(record.news).toEqual([expect.objectContaining({ kind: 'cpi', values: [] })]);
+      await click('סגור את הסיכום');
+      await click('שורט');
+      expect(onTrade()).toEqual([CLAIMS]);
+    });
+
+    it('are gone when the user turns them off, from the charts, the list and the trades', async () => {
+      await open();
+      await click('התחל סימולציה');
+      await loaded();
+      await click('תצוגה');
+      await click('רק החשובות');
+      expect(state.charts[0].setNews.mock.lastCall[0].map((e) => e.kind)).toEqual(['cpi', 'cpi', 'fomcExtra']);
+      await click('לסמן על הגרף');
+      expect(state.charts[0].setNews.mock.lastCall[0]).toEqual([]);
+      expect(button('רק החשובות')).toBeUndefined();
+      await click('עסקה');
+      expect(find('news-today')).toBeNull();
+      await act(async () => { [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'בחר...').click(); });
+      await act(async () => { [...document.querySelectorAll('[data-popover] button, [data-popover] [role="option"]')].find((b) => b.textContent.trim() === 'Break').click(); });
+      await click('לונג');
+      await click('פתח לונג');
+      expect(await untilSaved()).not.toHaveProperty('news');
+    });
+
+    it('opens a card from a mark on the chart: a look on hover, and it stays after a press', async () => {
+      await open();
+      await prepare('לונג');
+      await loaded();
+      await point('cpi');
+      expect(card().textContent).toContain(CPI);
+      expect(card().textContent).toContain('יוצא בעוד 5 דק׳');
+      expect(card().textContent).not.toContain('3.1%');
+      expect(state.charts[0].setNews.mock.lastCall[1]).toContain('cpi@');
+      await point(null);
+      expect(card()).toBeNull();
+      expect(state.charts[0].setNews.mock.lastCall[1]).toBeNull();
+      await point('cpi', true);
+      await point(null);
+      expect(card()).not.toBeNull();
+      await act(async () => { card().querySelector('[aria-pressed]').click(); });
+      expect(onTrade()).toContain(CPI);
+      await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
+      expect(card()).toBeNull();
+      expect(find('replay-draft')).not.toBeNull(); // only the card was closed
+      // A step moves the mark away from under its card.
+      await point('claims', true);
+      expect(card()).not.toBeNull();
+      await click('נר קדימה');
+      expect(card()).toBeNull();
+    });
+
+    it('stops the simulation for a press on a mark, and does not open cards while it plays', async () => {
+      await open();
+      await click('התחל סימולציה');
+      await loaded();
+      await click('הפעלה');
+      await point('claims');
+      expect(card()).toBeNull();
+      await point('claims', true);
+      expect(button('הפעלה')).toBeTruthy();
+      expect(card().textContent).toContain(CLAIMS);
+      const at = clock();
+      await wait(3000);
+      expect(clock()).toBe(at);
+    });
   });
 
   it('says why when the AI does not answer', async () => {

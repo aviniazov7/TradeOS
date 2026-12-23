@@ -4,7 +4,7 @@ import { useMedia } from '../../terminal/terminalHooks';
 import { CANDLE_TYPES, LOOK_PRESETS } from '../../../utils/replayPrefs';
 import { WindowCount, WindowLayouts } from './WindowFields';
 import { readChartColors } from './chartTheme';
-import { ClockField, ColorField, Group, Row, Toggle } from './fields';
+import { ClockField, ColorField, Group, Row, Segments, Toggle } from './fields';
 
 /** One candle that went up and one that went down, in the colors of a preset. */
 const Candles = ({ up, down }) => (
@@ -14,14 +14,15 @@ const Candles = ({ up, down }) => (
   </svg>
 );
 
-const Credit = ({ href, children }) => <a href={href} target="_blank" rel="noopener noreferrer" className="hover:text-accent-primary hover:underline">{children}</a>;
+const Credit = ({ href, children }) => <a dir="ltr" href={href} target="_blank" rel="noopener noreferrer" className="whitespace-nowrap hover:text-accent-primary hover:underline">{children}</a>;
 
-/** The windows, how the charts look, and the levels marked by themselves. */
+/** The windows, how the charts look, and what is marked on them by itself. */
 export default function DisplayPanel({ prefs, setPrefs, onPanes }) {
   const many = useMedia('(min-width: 1024px)') && prefs.layout > 1;
-  const { look, levels } = prefs;
+  const { look, levels, news } = prefs;
   const setLook = (patch) => setPrefs({ look: { ...look, ...patch } });
   const setLevels = (patch) => setPrefs({ levels: { ...levels, ...patch } });
+  const setNews = (patch) => setPrefs({ news: { ...news, ...patch } });
   const colors = readChartColors(look);
   return (
     <div className="space-y-5">
@@ -63,13 +64,25 @@ export default function DisplayPanel({ prefs, setPrefs, onPanes }) {
         <Toggle checked={levels.today} onChange={(today) => setLevels({ today })}>גבוה ונמוך של היום</Toggle>
         {levels.today && <Row label="היום נמדד עד"><ClockField label="עד איזו שעה למדוד את היום" value={levels.until} onCommit={(until) => setLevels({ until })} className="!w-20 !h-8" /></Row>}
       </Group>
+      <Group title="חדשות כלכליות" hint={news.on && 'נתוני ארה״ב והחלטות ריבית, עד היום האחרון שבטבלה שלנו. מה שעוד לא יצא בסימולציה מוצג בלי התוצאה.'}>
+        <Toggle checked={news.on} onChange={(on) => setNews({ on })}>לסמן על הגרף</Toggle>
+        {news.on && (
+          <Row label="אילו חדשות">
+            <Segments label="אילו חדשות" value={news.all} onChange={(all) => setNews({ all })} options={[{ value: true, label: 'כולן' }, { value: false, label: 'רק החשובות' }]} className="[&>button]:flex-auto" />
+          </Row>
+        )}
+        {news.on && <Toggle checked={news.attach} onChange={(attach) => setNews({ attach })}>להוסיף לבד לעסקה פתוחה</Toggle>}
+      </Group>
       <Group title='הכפתור "יום הבא"'>
         <Row label="עוצר בשעה"><ClockField label="שעת הקפיצה ליום הבא" value={prefs.jump} onCommit={(jump) => setPrefs({ jump })} className="!w-20 !h-8" /></Row>
       </Group>
-      {/* The licence of the chart library asks for this. The full text is in /third-party-notices.txt. */}
-      <p className="text-[11px] text-text-muted">
-        הגרפים מצוירים עם <Credit href="https://klinecharts.com">KLineChart</Credit>, על בסיס <Credit href="https://www.tradingview.com">TradingView Lightweight Charts</Credit>
-      </p>
+      {/* The licences of the chart library and of the news table ask for this. The full text is in /third-party-notices.txt. */}
+      <div className="space-y-1 text-[11px] text-text-muted">
+        <p>הגרפים מצוירים עם <Credit href="https://klinecharts.com">KLineChart</Credit>, על בסיס <Credit href="https://www.tradingview.com">TradingView Lightweight Charts</Credit></p>
+        <p>
+          נתוני החדשות: פרסומים רשמיים, דרך <Credit href="https://huggingface.co/datasets/ZipLime/us-economic-events">ZipLime (Apache-2.0)</Credit>, <Credit href="https://tradinglookup.com/economic-calendar/">TradingLookup (CC BY 4.0)</Credit> ו-<Credit href="https://forexuro.com">Forexuro (CC BY 4.0)</Credit>
+        </p>
+      </div>
     </div>
   );
 }

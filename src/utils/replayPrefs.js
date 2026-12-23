@@ -74,6 +74,9 @@ const DEFAULTS = {
   ],
   look: { up: null, down: null, background: null, grid: true, candles: 'candle_solid' },
   levels: { previous: true, today: true, until: 15 * 60 },
+  // Economic news: shown at all, also the ones that move the market less, and
+  // added to a trade when they come out while it is open.
+  news: { on: true, all: true, attach: true },
   jump: 15 * 60,
   speed: 2,
   draw: { color: '#2997ff', magnet: true },
@@ -136,6 +139,7 @@ export function readReplayPrefs(data) {
       today: flag(d.levels?.today, true),
       until: Math.round(between(d.levels?.until, 0, 1439, DEFAULTS.levels.until)),
     },
+    news: { on: flag(d.news?.on, true), all: flag(d.news?.all, true), attach: flag(d.news?.attach, true) },
     jump: Math.round(between(d.jump, 0, 1439, DEFAULTS.jump)),
     speed: SPEEDS.includes(d.speed) ? d.speed : DEFAULTS.speed,
     draw: { color: hexOr(d.draw?.color, DEFAULTS.draw.color), magnet: flag(d.draw?.magnet, DEFAULTS.draw.magnet) },

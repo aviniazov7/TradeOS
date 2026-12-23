@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { NEWS } from '../../utils/econNews';
 import { formatDateShort, formatTime } from '../../utils/formatters';
 import { TF_MS } from '../../utils/replayMarket';
 import { tradeChartLayout } from '../../utils/tradeChartLayout';
 
-const COLOR = { profit: 'var(--status-profit)', loss: 'var(--status-loss)', accent: 'var(--accent)' };
+const COLOR = { profit: 'var(--status-profit)', loss: 'var(--status-loss)', accent: 'var(--accent)', high: 'var(--status-loss)', medium: 'var(--news-medium)' };
 
 /** The chart a replay trade was taken on, as it was saved with the trade. */
 export default function TradeChart({ trade, className = '' }) {
@@ -40,6 +41,9 @@ export default function TradeChart({ trade, className = '' }) {
             {formatDateShort(t.t)}{daily ? '' : ` ${formatTime(t.t)}`}
           </text>
         ))}
+        {chart.news.map((n) => (
+          <line key={n.key} x1={n.x} x2={n.x} y1="0" y2={n.top} stroke={n.high ? COLOR.high : COLOR.medium} strokeOpacity="0.5" strokeDasharray="2 3" />
+        ))}
         {chart.risk && <rect {...chart.risk} fill={COLOR.loss} fillOpacity="0.12" />}
         {chart.reward && <rect {...chart.reward} fill={COLOR.profit} fillOpacity="0.12" />}
         {chart.candles.map((c) => {
@@ -61,6 +65,14 @@ export default function TradeChart({ trade, className = '' }) {
         <polyline points={[chart.entry, ...chart.exits].map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke="currentColor" strokeDasharray="3 3" />
         <path d={chart.entry.up ? 'M0 4l6 9H-6z' : 'M0 -4l6 -9H-6z'} transform={`translate(${chart.entry.x} ${chart.entry.y})`} fill={COLOR.accent} />
         {chart.exits.map((e, i) => <circle key={i} cx={e.x} cy={e.y} r="4" fill="var(--color-bg-primary)" stroke={COLOR.accent} strokeWidth="2" />)}
+        {chart.news.map((n) => (
+          <g key={n.key} data-news={n.text}>
+            <title>{n.events.map((e) => `${formatTime(e.at)} ${NEWS[e.kind].name}`).join('\n')}</title>
+            <rect x={n.left} y={n.top} width={n.width} height={n.height} rx={n.height / 2} fill="var(--color-bg-primary)" stroke="currentColor" strokeOpacity="0.4" />
+            <circle cx={n.left + 8.5} cy={n.top + n.height / 2} r="3" fill={n.high ? COLOR.high : COLOR.medium} />
+            <text x={n.left + 14 + (n.width - 21) / 2} y={n.top + n.height / 2} textAnchor="middle" dominantBaseline="central" fontSize="10" fontWeight="600" fill="var(--color-text-primary)">{n.text}</text>
+          </g>
+        ))}
       </svg>
       <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-bg-tertiary/80 text-[11px] font-semibold text-text-secondary">{tf}</span>
     </div>

@@ -44,6 +44,7 @@ export function readChartColors(look, root = document.documentElement) {
     loss: cssVar(style, '--status-loss', '#ff453a'),
     accent: cssVar(style, '--accent', '#2997ff'),
     warning: cssVar(style, '--status-warning', '#ff9f0a'),
+    medium: cssVar(style, '--news-medium', '#ff9f0a'),
   };
 }
 

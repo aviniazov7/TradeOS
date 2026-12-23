@@ -81,6 +81,6 @@ describe('the simulator tab', () => {
     await openSimulator({ profile: { plan: 'free' }, isPremium: false });
     await act(async () => { document.querySelector('[aria-label="ייצוא CSV"]').click(); });
     const [, row] = (await save.mock.calls[0][0].text()).split(/\n(?=2026)/);
-    expect(row).toBe('2026-11-22T13:00:00.000Z,BTCUSDT,long,,Break,,,,,0,breakeven,"נכנסתי מהר\n\nתחקור AI\n• הסטופ צמוד, מתחת לנר"');
+    expect(row).toBe('2026-11-22T13:00:00.000Z,BTCUSDT,long,,Break,,,,,0,breakeven,"נכנסתי מהר\n\nתחקור AI\n• הסטופ צמוד, מתחת לנר",');
   });
 });

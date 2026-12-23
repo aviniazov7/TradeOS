@@ -30,6 +30,21 @@ describe('a replayed trade as a backtest record', () => {
     expect(Object.keys(record).length).toBeLessThan(50);
   });
 
+  it('keeps the economic news that go with it, with what was known when it closed', () => {
+    const at = Date.parse('2026-11-11T13:30Z');
+    const news = [
+      { id: 'cpi', kind: 'cpi', at, values: [0.4, 3.7], previous: [0.2, null] },
+      { id: 'fomc', kind: 'fomc', at: at + 5.5 * 3600000, values: [4, 4.25], previous: [3.75, 4] },
+    ];
+    const position = closeByHand(enterAtMarket(trade({ targets: [] }), 4100, ENTRY), 1, 4105, ENTRY + 600000);
+    const record = (more) => replayTradeRecord({ position, symbol: 'XAUUSD', timeframe: '5m', decimals: 2, clock: ENTRY + 600000, ...more });
+    expect(record({ news }).news).toEqual([
+      { kind: 'cpi', at: '2026-11-11T13:30:00.000Z', values: [0.4, 3.7], previous: [0.2, null] },
+      { kind: 'fomc', at: '2026-11-11T19:00:00.000Z', values: [], previous: [3.75, 4] },
+    ]);
+    expect(record()).not.toHaveProperty('news');
+  });
+
   it('calls a loss a loss and a flat trade breakeven', () => {
     const record = (price) => replayTradeRecord({ position: closeByHand(enterAtMarket(trade({ targets: [] }), 4100, ENTRY), 1, price, ENTRY + 1), symbol: 'XAUUSD', timeframe: '5m', decimals: 2 });
     expect(record(4095)).toMatchObject({ rResult: -1, result: 'loss', takeProfit: null, exitReason: 'manual' });

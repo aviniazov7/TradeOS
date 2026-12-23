@@ -3,20 +3,25 @@
 // not load the chart library.
 
 import { priceRange, priceTicks, spreadLabels } from './chartScale';
-import { TF_MS } from './replayMarket';
+import { readTradeNews } from './econNews';
+import { newsMarks } from './newsMarks';
+import { TF_MS, resolveReplayMarket } from './replayMarket';
 import { unpackCandles } from './replaySnapshot';
 
 const AXIS = 76; // prices, on the right
 const FOOT = 22; // dates, below
 const LABEL_GAP = 18;
 const TIME_GAP = 130;
+const PILL = 16; // the height of the name of a news release, under its candle
+// About how wide a name is there: no page is needed to measure it.
+const nameWidth = (text) => [...text].reduce((sum, c) => sum + (/[A-Z+]/.test(c) ? 7.3 : /[Iil1 ]/.test(c) ? 3.2 : 6), 0);
 
 const isPrice = (v) => Number.isFinite(v) && v > 0;
 
 /**
  * @param trade   a record made by replayTradeRecord
  * @returns null when no chart was saved with it, else
- *   { tf, decimals, plot: { width, height }, candles, box, lines, marks, ticks, times }
+ *   { tf, decimals, plot: { width, height }, candles, risk, reward, lines, entry, exits, news, ticks, times }
  */
 export function tradeChartLayout(trade, { width, height }) {
   const saved = unpackCandles(trade?.chart);
@@ -34,9 +39,16 @@ export function tradeChartLayout(trade, { width, height }) {
   const [low, high] = [range.from - pad, range.to + pad];
 
   const plot = { width: width - AXIS, height: height - FOOT };
-  const y = (price) => ((high - price) / (high - low)) * plot.height;
   const step = plot.width / (candles.length + 2);
   const x = (i) => (i + 0.5) * step;
+  const news = newsMarks({
+    events: readTradeNews(trade), clock: Infinity, tf, kind: resolveReplayMarket(trade.pair)?.kind,
+    opens: { count: candles.length, at: (i) => candles[i].t }, from: 0, to: candles.length - 1,
+    x, measure: (text) => Math.ceil(nameWidth(text)) + 22,
+  });
+  // The candles leave room for the names below them.
+  const floor = plot.height - (news.length ? PILL + 8 : 0);
+  const y = (price) => ((high - price) / (high - low)) * floor;
   // The candle a moment falls in. The exit can be the very end of the last one.
   const indexAt = (when) => {
     const at = new Date(when).getTime();
@@ -69,6 +81,7 @@ export function tradeChartLayout(trade, { width, height }) {
     lines: inside.map((l, i) => ({ ...l, y: y(l.price), labelY: labels[i] })),
     entry: { x: x(indexAt(trade.date)), y: y(trade.entryPrice), up: trade.direction !== 'short' },
     exits: exits.map((e) => ({ x: x(indexAt(e.date)), y: y(Math.min(high, Math.max(low, e.price))) })),
+    news: news.map((n) => ({ ...n, left: Math.max(2, Math.min(plot.width - n.width - 2, n.x - n.width / 2)), top: floor + 4, height: PILL })),
     ticks: priceTicks(low, high).map((price) => ({ price, y: y(price) })).filter((t) => labels.every((l) => Math.abs(l - t.y) > LABEL_GAP * 0.7)),
     times: candles.map((c, i) => ({ t: c.t, x: x(i) })).filter((_, i) => i % every === Math.floor(every / 2)),
   };

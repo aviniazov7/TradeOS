@@ -16,18 +16,20 @@ const keepFocus = (e) => e.preventDefault();
  * @param id      stays with the chart when it moves to another place
  * @param tool    { id, name, color, magnet } while a drawing is being placed here
  * @param active  the chart being worked in: it has a frame around it
+ * @param news    economic news of the symbol, and `openNews` is the key of the mark whose card is open
  * @param movable it can be dragged to another place (see ResizableGrid)
- * @param on      a stable object: the callbacks of createReplayChart with hover(id, point),
+ * @param on      a stable object: the callbacks of createReplayChart with hover(id, point) and news(id, mark, pressed),
  *                and activate(id), timeframe(id, tf), press(id), register(id, chart | null)
  */
-function ReplayPane({ replay, id, tf, indicators, look, hasVolume, trade, trades, levels, drawings, tool, title, active, movable, on }) {
+function ReplayPane({ replay, id, tf, indicators, look, hasVolume, trade, trades, levels, news, openNews, drawings, tool, title, active, movable, on }) {
   const frame = useRef(null);
   const box = useRef(null);
   const chart = useRef(null);
 
   useEffect(() => {
     const made = createReplayChart(box.current, {
-      replay, timeframe: tf, look, reach: isTouch() ? 16 : 7, on: { ...on, hover: (point) => on.hover(id, point) },
+      replay, timeframe: tf, look, reach: isTouch() ? 16 : 7,
+      on: { ...on, hover: (point) => on.hover(id, point), news: (mark, pressed) => on.news(id, mark, pressed) },
     });
     chart.current = made;
     on.register(id, made);
@@ -53,6 +55,7 @@ function ReplayPane({ replay, id, tf, indicators, look, hasVolume, trade, trades
   useEffect(() => { chart.current.setTrade(trade); }, [trade]);
   useEffect(() => { chart.current.setTrades(trades); }, [trades]);
   useEffect(() => { chart.current.setLevels(levels); }, [levels]);
+  useEffect(() => { chart.current.setNews(news, openNews); }, [news, openNews]);
   useEffect(() => { chart.current.setDrawings(drawings); }, [drawings]);
   useEffect(() => {
     if (tool) chart.current.startDrawing(tool);
@@ -97,7 +100,7 @@ function ReplayPane({ replay, id, tf, indicators, look, hasVolume, trade, trades
         ref={box}
         data-testid={`replay-chart-${id}`}
         onPointerDownCapture={() => on.press(id)}
-        onPointerLeave={() => on.hover(id, null)}
+        onPointerLeave={() => { chart.current?.leave(); on.hover(id, null); }}
         className={`relative flex-1 min-h-0 touch-none ${tool ? 'cursor-crosshair' : ''}`}
       />
     </section>

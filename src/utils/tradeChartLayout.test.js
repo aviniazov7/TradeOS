@@ -44,6 +44,35 @@ describe('the picture of a saved trade', () => {
     expect(chart.exits).toHaveLength(1);
   });
 
+  describe('with economic news', () => {
+    const news = (...items) => items.map(([kind, i]) => ({ kind, at: iso(i), values: [], previous: [] }));
+    const layout = (list, patch) => tradeChartLayout(trade({ pair: 'XAUUSD', news: list, ...patch }), size);
+
+    it('marks each under the candle it came in, below all the candles', () => {
+      const chart = layout(news(['cpi', 18], ['claims', 18], ['homes', 30.4]));
+      expect(chart.news.map((n) => [n.text, n.high, n.x])).toEqual([['CPI +1', true, chart.candles[18].x], ['Homes', false, chart.candles[30].x]]);
+      for (const n of chart.news) {
+        expect(n.top + n.height).toBeLessThanOrEqual(chart.plot.height);
+        for (const c of chart.candles) expect(c.low).toBeLessThan(n.top);
+      }
+    });
+
+    it('keeps the names inside the chart', () => {
+      const chart = layout(news(['cpi', 0], ['fomc', 39]));
+      expect(chart.news).toHaveLength(2);
+      for (const n of chart.news) {
+        expect(n.left).toBeGreaterThanOrEqual(0);
+        expect(n.left + n.width).toBeLessThanOrEqual(chart.plot.width);
+      }
+    });
+
+    it('is the same picture as before when none of them is in it', () => {
+      const plain = tradeChartLayout(trade({ pair: 'XAUUSD' }), size);
+      expect(plain.news).toEqual([]);
+      expect(layout(news(['cpi', -20], ['claims', 90]))).toEqual(plain);
+    });
+  });
+
   it('is empty when no chart was saved', () => {
     expect(tradeChartLayout(trade({ chart: null }), size)).toBeNull();
     expect(tradeChartLayout(trade({ entryPrice: undefined }), size)).toBeNull();

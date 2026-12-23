@@ -55,6 +55,7 @@ export function backtestTradeSnapshot(form) {
     entryChartUrl: form?.entryChartUrl || '',
     managementChartUrl: form?.managementChartUrl || '',
     notes: form?.notes || '',
+    news: (form?.news || []).map((n) => `${n?.kind}@${n?.at}`),
   });
 }
 

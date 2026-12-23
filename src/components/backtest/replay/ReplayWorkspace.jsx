@@ -4,6 +4,7 @@ import { Sparkles } from 'lucide-react';
 import ConfirmDialog from '../../shared/ConfirmDialog';
 import ResizableGrid from '../../terminal/ResizableGrid';
 import { useMedia } from '../../terminal/terminalHooks';
+import { MAX_TRADE_NEWS, readTradeNews, toggledNews } from '../../../utils/econNews';
 import { formatDate } from '../../../utils/formatters';
 import { MIN_RUN_TRADES } from '../../../utils/replayCoach';
 import { changeAt, draftOrder, finishedTrade, moveDraft, startDraft, targetIndex, tradeView, withDrag } from '../../../utils/replayDraft';
@@ -14,6 +15,8 @@ import { currentLayout, currentSizes, helperTimeframes, movedPrefs, planMove, sh
 import DisplayPanel from './DisplayPanel';
 import DrawingTools from './DrawingTools';
 import IndicatorPanel from './IndicatorPanel';
+import NewsCard from './NewsCard';
+import NewsToday from './NewsToday';
 import ReplayControls from './ReplayControls';
 import ReplayGuide from './ReplayGuide';
 import ReplayPane from './ReplayPane';
@@ -21,10 +24,12 @@ import SimulatorCoach from './SimulatorCoach';
 import TradePanel, { TradeSummary } from './TradePanel';
 import { Segments } from './fields';
 import { useDrawings, useOnChange } from './useDrawings';
+import { useNewsCard } from './useNewsCard';
 import { useReplayKeys } from './useReplayKeys';
 import { useReplayPlayer } from './useReplayPlayer';
 import { useReplayTrades } from './useReplayTrades';
 import { useSimulatorCoach } from './useSimulatorCoach';
+import { useSimulatorNews } from './useSimulatorNews';
 import { useStableCallbacks } from './useStableCallbacks';
 
 const NONE = [];
@@ -46,8 +51,8 @@ function explain(err) {
 
 /**
  * One running replay: the charts, the player and the trade.
- * @param start   { drawings, tags } it opens with
- * @param onPlace ({ drawings, tags, timeframes }, urgent) the place to come back to changed
+ * @param start   { drawings, tags, news } it opens with
+ * @param onPlace ({ drawings, tags, news, timeframes }, urgent) the place to come back to changed
  */
 export default function ReplayWorkspace({ replay, runId, start, prefs, setPrefs, trades, lists, onPlace, onSaveTrade, onUpdateTrade, onShowTrade, onNew }) {
   const { market } = replay;
@@ -63,6 +68,7 @@ export default function ReplayWorkspace({ replay, runId, start, prefs, setPrefs,
   const [tags, setTags] = useState(start.tags);
   const charts = useRef([]);
   const pen = useDrawings(start.drawings, prefs.draw);
+  const news = useSimulatorNews({ symbol: market.symbol, prefs: prefs.news, start: start.news });
 
   const panes = prefs.panes.slice(0, prefs.layout);
   const active = Math.max(0, panes.findIndex((p) => p.id === activeId));
@@ -73,10 +79,11 @@ export default function ReplayWorkspace({ replay, runId, start, prefs, setPrefs,
   // ── Saving ────────────────────────────────────────────────────────────
   // A step only marks the place as changed. An order, a trade, a drawing or a
   // pause is sent within a second.
-  const saver = useReplayTrades({ replay, runId, tags, trades, onSave: onSaveTrade, onUpdate: onUpdateTrade });
-  const place = (urgent) => onPlace({ drawings: pen.drawings, tags, timeframes }, urgent);
+  const saver = useReplayTrades({ replay, runId, tags, newsOf: news.during, trades, onSave: onSaveTrade, onUpdate: onUpdateTrade });
+  const place = (urgent) => onPlace({ drawings: pen.drawings, tags, news: news.picks, timeframes }, urgent);
   useOnChange(pen.drawings, () => place(true));
   useOnChange(tags, () => place(true));
+  useOnChange(news.picks, () => place(true));
   useOnChange(timeframes.join(), () => place(true));
 
   const player = useReplayPlayer(replay, {
@@ -87,6 +94,7 @@ export default function ReplayWorkspace({ replay, runId, start, prefs, setPrefs,
   });
   const { view } = player;
   const { price, clock, decimals, ticket, position } = view;
+  const newsCard = useNewsCard({ replay, playing: player.playing, pause: player.pause });
 
   const happened = useStableCallbacks({
     change: ({ type, events = NONE }) => {
@@ -104,6 +112,7 @@ export default function ReplayWorkspace({ replay, runId, start, prefs, setPrefs,
   const begin = (direction) => {
     if (price == null || ticket || position) return;
     saver.clear();
+    if (!draft) news.restart();
     setDraft(startDraft({ direction, price, decimals, order: prefs.order, candles: replay.candles(finest, clock - 40 * TF_MS[finest]) }));
   };
   const submit = (order) => {
@@ -146,6 +155,7 @@ export default function ReplayWorkspace({ replay, runId, start, prefs, setPrefs,
     press: pen.press,
     activate: setActiveId,
     hover: (id, point) => charts.current.forEach((chart, i) => { if (i !== id) chart?.showHover(point); }),
+    news: newsCard.show,
     timeframe: (id, tf) => changePanes({ panes: prefs.panes.map((p) => (p.id === id ? { ...p, tf } : p)) }),
     register: (id, chart) => { charts.current[id] = chart; },
   });
@@ -175,6 +185,19 @@ export default function ReplayWorkspace({ replay, runId, start, prefs, setPrefs,
   const can = { market: price != null, setup: Boolean(order) && !ticketError(order.trade), trade: Boolean(last), run: runTrades.length >= MIN_RUN_TRADES };
   const askAi = (question) => { player.pause(); setPanel('ai'); coach.ask(question); };
   const saveNote = (id, notes) => onUpdateTrade(id, { notes }).catch((err) => { toast.error('ההערה לא נשמרה'); throw err; });
+  const summing = Boolean(saver.last) && !order; // the trade that just closed is on the panel
+
+  // ── The news of the trade: the one being taken, or the one that just closed ──
+  const tradeNews = (order && news.during({ from: position?.entryAt ?? clock, to: clock })) || (summing && saver.saved ? readTradeNews(last) : null);
+  const hasNews = (event) => tradeNews.some((e) => e.id === event.id);
+  const newsTarget = tradeNews && {
+    has: hasNews,
+    full: tradeNews.length >= MAX_TRADE_NEWS,
+    toggle: (event) => {
+      if (order) news.pick(event, !hasNews(event));
+      else onUpdateTrade(last.replayId, { news: toggledNews(last, event, clock) }).catch(() => toast.error('העסקה לא עודכנה'));
+    },
+  };
 
   // ── Moving in time ────────────────────────────────────────────────────
   const goTo = (to) => player.run(async () => {
@@ -212,11 +235,12 @@ export default function ReplayWorkspace({ replay, runId, start, prefs, setPrefs,
       <ReplayPane
         key={id} id={id} replay={replay} tf={tf} indicators={indicators} look={prefs.look} hasVolume={hasVolume}
         trade={trade} trades={marks} drawings={pen.drawings} levels={TF_MS[tf] <= TF_MS['1H'] ? levels : NONE} tool={pen.toolFor(id)}
+        news={news.list} openNews={newsCard.card?.pane === id ? newsCard.card.key : null}
         title={i === 0 || !wide ? `${market.symbol} · ${replay.source.label}` : ''} active={many && i === active} movable={many} on={on}
       />
     );
   };
-  const summary = saver.last && !editing && !position && !ticket && (
+  const summary = summing && (
     <TradeSummary
       key={saver.last.replayId} record={last} saved={saver.saved} failed={saver.failed} onRetry={saver.retry} onDismiss={saver.clear}
       onNote={(notes) => saveNote(last.replayId, notes).catch(() => {})} onShow={() => onShowTrade(last.replayId)} onAsk={() => askAi('trade')}
@@ -276,6 +300,7 @@ export default function ReplayWorkspace({ replay, runId, start, prefs, setPrefs,
               view={{ ...view, ...moving }} draft={draft} setDraft={setDraft} onStart={begin} onPlace={submit} onCancelDraft={() => setDraft(null)}
               onOrderPrefs={(patch) => setPrefs((p) => ({ order: { ...p.order, ...patch } }))}
               tags={tags} onTags={(patch) => setTags((t) => ({ ...t, ...patch }))} lists={lists} runTrades={runTrades} actions={actions} summary={summary} onAsk={() => askAi('setup')}
+              news={news.ready && <NewsToday list={news.today(clock)} covered={news.covered(clock)} clock={clock} trade={newsTarget} attach={prefs.news.attach} />}
             />
           )}
           {panel === 'ai' && (
@@ -289,7 +314,8 @@ export default function ReplayWorkspace({ replay, runId, start, prefs, setPrefs,
         </div>
       </aside>
 
-      {guide && <ReplayGuide many={many} wide={wide} onTab={setPanel} onClose={() => { setPanel(guide); setGuide(null); }} />}
+      {newsCard.card && <NewsCard key={newsCard.card.key} card={newsCard.card} clock={clock} trade={newsTarget} onHold={newsCard.hold} onLeave={newsCard.leave} onClose={newsCard.close} />}
+      {guide && <ReplayGuide many={many} wide={wide} news={news.ready} onTab={setPanel} onClose={() => { setPanel(guide); setGuide(null); }} />}
       <ConfirmDialog
         isOpen={clearing} onClose={() => setClearing(false)} onConfirm={pen.clear}
         title="למחוק את כל הציורים?" message={`${pen.drawings.length} ציורים יימחקו מהסימולציה הזו.`}

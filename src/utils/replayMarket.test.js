@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   REPLAY_TIMEFRAMES, TF_MS, aggregateCandles, baseTimeframe, bucketEnd, bucketStart, dayStart, decimalsFromCandles,
-  fitTimeframes, historyStart, nativeTimeframes, newYorkOffset, replayTimeframe, resolveReplayMarket, timeframeChain, tradingDate, tradingWeekday,
+  fitTimeframes, historyStart, marketOpen, nativeTimeframes, newYorkOffset, nextCandles, replayTimeframe, resolveReplayMarket, timeframeChain, tradingDate,
+  tradingWeekday,
 } from './replayMarket';
 
 const utc = (text) => Date.parse(`${text}Z`);
@@ -165,5 +166,32 @@ describe('fitTimeframes', () => {
     expect(fitTimeframes(['5m', '30m', '4H'], gold.sources[0], 'metal', utc('2026-08-01T10:00'), now)).toEqual(['1H', '1H', '4H']);
     expect(fitTimeframes(['1m', '5m'], gold.sources[0], 'metal', utc('2026-11-10T10:00'), now)).toEqual(['5m', '5m']);
     expect(fitTimeframes(['5m', '1W'], gold.sources[0], 'metal', utc('2015-08-03T10:00'), now)).toEqual(['1D', '1W']);
+  });
+});
+
+describe('the candles still ahead', () => {
+  const text = (list) => list.map((t) => new Date(t).toISOString().slice(0, 16));
+
+  it('go on around the clock for crypto', () => {
+    expect(text(nextCandles(utc('2026-11-14T23:50'), '5m', 'crypto', 3))).toEqual(['2026-11-14T23:55', '2026-11-15T00:00', '2026-11-15T00:05']);
+    expect(marketOpen(utc('2026-11-14T12:00'), 'crypto')).toBe(true);
+  });
+
+  it('skip the nightly rest and the weekend of gold', () => {
+    // It rests from 17:00 to 18:00 in New York: 22:00 to 23:00 UTC in winter.
+    expect(text(nextCandles(utc('2026-11-12T21:30'), '30m', 'metal', 2))).toEqual(['2026-11-12T23:00', '2026-11-12T23:30']);
+    // Friday's last candle, then Sunday evening.
+    expect(text(nextCandles(utc('2026-11-13T21:30'), '30m', 'metal', 1))).toEqual(['2026-11-15T23:00']);
+    expect(text(nextCandles(utc('2026-11-12T23:00'), '1D', 'metal', 2))).toEqual(['2026-11-15T23:00', '2026-11-16T23:00']);
+  });
+
+  it('skip the weekend of forex, which has no rest at night', () => {
+    expect(text(nextCandles(utc('2026-11-12T21:00'), '1H', 'forex', 2))).toEqual(['2026-11-12T22:00', '2026-11-12T23:00']);
+    expect(text(nextCandles(utc('2026-11-13T21:00'), '1H', 'forex', 1))).toEqual(['2026-11-15T22:00']);
+  });
+
+  it('jump from the close of a stock to the next open', () => {
+    expect(text(nextCandles(utc('2026-11-12T20:30'), '1H', 'stock', 2))).toEqual(['2026-11-13T14:30', '2026-11-13T15:30']);
+    expect(text(nextCandles(utc('2026-11-13T20:55'), '5m', 'stock', 1))).toEqual(['2026-11-16T14:30']);
   });
 });

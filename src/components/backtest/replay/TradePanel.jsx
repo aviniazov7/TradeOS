@@ -9,6 +9,7 @@ import { formatDuration } from '../../../utils/formatters';
 import TradePlan from './TradePlan';
 import { priceText } from './chartTheme';
 import { fieldBox, panelTitle } from './fields';
+import { NewsChips } from '../TradeNews';
 
 const primary = 'w-full h-10 rounded-lg text-sm font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-default';
 const quiet = 'h-9 px-2 rounded-lg border border-border-primary bg-bg-tertiary text-xs font-semibold text-text-secondary hover:text-text-primary hover:border-border-hover transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-default';
@@ -155,6 +156,7 @@ function Summary({ record, saved, failed, onRetry, onNote, onShow, onDismiss, on
         <Fact label="הכי נגדך"><R value={-record.maeR} /></Fact>
         <Fact label="משך">{formatDuration((Date.parse(record.exitDate) - Date.parse(record.date)) / 3600000)}</Fact>
       </div>
+      <NewsChips trade={record} max={6} />
       {failed ? (
         <button type="button" className={`${quiet} w-full !text-loss`} onClick={onRetry}>העסקה לא נשמרה. נסה שוב</button>
       ) : (
@@ -187,8 +189,8 @@ function RunStats({ trades }) {
   );
 }
 
-/** Everything about the trade: open it, manage it, close it, sum it up. */
-export default function TradePanel({ view, draft, setDraft, onStart, onPlace, onCancelDraft, onOrderPrefs, tags, onTags, lists, runTrades, actions, summary, onAsk }) {
+/** Everything about the trade: open it, manage it, close it, sum it up. `news` is the list of today. */
+export default function TradePanel({ view, draft, setDraft, onStart, onPlace, onCancelDraft, onOrderPrefs, tags, onTags, lists, runTrades, actions, summary, news, onAsk }) {
   const { ticket, position, price } = view;
   const idle = !draft && !ticket && !position;
   return (
@@ -217,6 +219,7 @@ export default function TradePanel({ view, draft, setDraft, onStart, onPlace, on
         <StrategySelector label="טריגר כניסה" value={tags.trigger} onChange={(trigger) => onTags({ trigger })} strategies={lists.triggers.all} onAdd={lists.triggers.add} onRemove={lists.triggers.remove}
           addLabel="טריגר מותאם" inputPlaceholder="שם טריגר..." emptyText="אין טריגרים" placeholder="בחר טריגר..." />
       </div>
+      {news}
       <RunStats trades={runTrades} />
     </div>
   );

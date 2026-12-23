@@ -2,6 +2,7 @@
 // record, and the place it stopped at, so tomorrow it opens where it was left.
 
 import { sessionForDate } from './backtestForm';
+import { savedNews } from './econNews';
 import { averageExit, bankedR, bestR, followR, worstR } from './replayEngine';
 import { REPLAY_TIMEFRAMES, TF_MS, resolveReplayMarket } from './replayMarket';
 
@@ -23,8 +24,9 @@ export const EXIT_REASONS = {
  * A closed replay position → the document in users/{uid}/backtests.
  * The first group of fields is what the manual form saves, so the table, the
  * filters and the statistics treat both the same way.
+ * @param news  the economic news that go with it, as they are known at `clock`
  */
-export function replayTradeRecord({ position, symbol, timeframe, strategy, trigger, decimals, feed, runId, chart, follow }) {
+export function replayTradeRecord({ position, symbol, timeframe, strategy, trigger, decimals, feed, runId, chart, follow, news = [], clock }) {
   const r = r2(bankedR(position));
   const last = position.exits[position.exits.length - 1];
   const s = position.direction === 'short' ? -1 : 1;
@@ -69,6 +71,7 @@ export function replayTradeRecord({ position, symbol, timeframe, strategy, trigg
     // the replay moves on after the exit.
     potentialR: r2(follow ? followR(follow) : bestR(position)),
     chart: chart || null,
+    ...(news.length ? { news: news.map((e) => savedNews(e, clock)) } : {}),
   };
 }
 

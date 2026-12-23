@@ -245,6 +245,30 @@ export function bucketEnd(start, tf, kind) {
   return Math.min(end, nextDayStart(dayStart(start, kind), kind));
 }
 
+// How long after its open a day trades: futures rest for its last hour, and US
+// stocks close at 16:00. Holidays are not known here.
+const DAY_LENGTH = { metal: 23 * HOUR, index: 23 * HOUR, future: 23 * HOUR, stock: 6.5 * HOUR };
+
+/** Whether this kind of market trades at `ms`. */
+export function marketOpen(ms, kind) {
+  if (!openOf(kind).ny) return true;
+  const weekday = tradingWeekday(ms, kind);
+  return weekday !== 0 && weekday !== 6 && ms - dayStart(ms, kind) < (DAY_LENGTH[kind] || Infinity);
+}
+
+/** When the next `count` candles after the one that opened at `start` open, over nights and weekends. */
+export function nextCandles(start, tf, kind, count) {
+  const opens = [];
+  let t = start;
+  while (opens.length < count) {
+    t = bucketEnd(t, tf, kind);
+    // Every rest ends with the open of a day.
+    while (!marketOpen(t, kind)) t = nextDayStart(dayStart(t, kind), kind);
+    opens.push(t);
+  }
+  return opens;
+}
+
 /** Merge ascending candles into `tf` candles. Volume is kept when present. */
 export function aggregateCandles(candles, tf, kind) {
   const out = [];

@@ -10,16 +10,17 @@ const NOTICEABLE_R = 0.1;
  * would it have gone" number up to date while the replay moves on.
  *
  * @param tags     { strategy, trigger } chosen in the panel
+ * @param newsOf   ({ from, to }) → the economic news of a trade that was open between them
  * @param trades   the journal's trades, live
  * @param onSave   (record) → promise
  * @param onUpdate (id, fields) → promise
  * @returns { last, saved, failed, retry, clear, settle }
  */
-export function useReplayTrades({ replay, runId, tags, trades, onSave, onUpdate }) {
+export function useReplayTrades({ replay, runId, tags, newsOf, trades, onSave, onUpdate }) {
   const [last, setLast] = useState(null);
   const [failed, setFailed] = useState(false);
   const latest = useRef({});
-  useEffect(() => { latest.current = { tags, trades, onSave, onUpdate }; });
+  useEffect(() => { latest.current = { tags, newsOf, trades, onSave, onUpdate }; });
   const written = useRef(new Map()); // trade id → potentialR in the account
 
   const save = useCallback((record) => {
@@ -43,7 +44,7 @@ export function useReplayTrades({ replay, runId, tags, trades, onSave, onUpdate 
     }
   }, [replay]);
 
-  useEffect(() => replay.onChange(({ events = [], followed = [], decimals }) => {
+  useEffect(() => replay.onChange(({ events = [], followed = [], decimals, clock }) => {
     if (followed.length) settle(followed);
     const closed = events.find((e) => e.type === 'closed');
     if (!closed) return;
@@ -57,6 +58,9 @@ export function useReplayTrades({ replay, runId, tags, trades, onSave, onUpdate 
       feed: replay.source.label,
       timeframe: position.timeframe,
       ...latest.current.tags,
+      // Up to the end of the candle it closed in: the news of that candle may be what closed it.
+      clock,
+      news: latest.current.newsOf({ from: position.entryAt, to: clock }),
       chart: tradeChart({ tf: position.timeframe, entryAt: position.entryAt, exitAt: closed.at, decimals, candlesOf: replay.candles }),
     }));
   }), [replay, runId, save, settle]);

@@ -23,13 +23,14 @@ const Loading = ({ text }) => (
 );
 
 /** What is saved so a replay can be opened again at the same candle. */
-const placeOf = (replay, runId, { drawings, tags, timeframes }) => ({
+const placeOf = (replay, runId, { drawings, tags, news, timeframes }) => ({
   symbol: replay.market.symbol,
   source: { id: replay.source.id, symbol: replay.source.symbol, category: replay.source.category || null },
   runId,
   timeframes,
   ...replay.snapshot(),
   drawings,
+  news,
   ...tags,
 });
 
@@ -57,14 +58,14 @@ function Replay({ session, trades, savedPairs, firstPair, lists, onSaveTrade, on
   const { prefs, setPrefs, savePlace } = session;
   const [saved] = useState(() => readSavedReplay(session.place));
   const savedTags = { strategy: saved?.strategy || '', trigger: saved?.trigger || '' };
-  // { replay, runId, start: { drawings, tags, timeframes } }
+  // { replay, runId, start: { drawings, tags, news, timeframes } }
   const [running, setRunning] = useState(null);
   const [choosing, setChoosing] = useState(!saved);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState(null);
   const [lost, setLost] = useState(null); // why the saved replay did not open
   const [attempt, setAttempt] = useState(0);
-  const newest = useRef(null); // the running replay's { drawings, tags, timeframes }
+  const newest = useRef(null); // the running replay's own { drawings, tags, news, timeframes }
 
   const show = (timeframes) => {
     if (shownTimeframes(prefs).join() === timeframes.join()) return;
@@ -79,7 +80,7 @@ function Replay({ session, trades, savedPairs, firstPair, lists, onSaveTrade, on
       keep(saved.runId, replay);
       show(timeframes);
       if (timeframes.join() !== saved.timeframes.join()) toast('לתאריך הזה כבר אין מחירים בטווח הזמן הנמוך, אז עלינו לטווח גבוה יותר');
-      setRunning({ replay, runId: saved.runId, start: { drawings: saved.drawings, tags: savedTags, timeframes } });
+      setRunning({ replay, runId: saved.runId, start: { drawings: saved.drawings, tags: savedTags, news: saved.news, timeframes } });
     },
     failed: (err) => setLost(reason(err, 'משהו השתבש')),
   });

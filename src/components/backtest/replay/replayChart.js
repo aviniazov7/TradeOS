@@ -1,9 +1,10 @@
 // One chart pane of the replay, with no React in it: candles up to the
-// replay's clock, indicators, the lines of the trade, levels and drawings.
+// replay's clock, indicators, the lines of the trade, levels, news and drawings.
 
 import { dispose, init } from 'klinecharts';
 import { priceRange, spreadLabels } from '../../../utils/chartScale';
-import { TF_MS } from '../../../utils/replayMarket';
+import { newsOnTimeframe } from '../../../utils/econNews';
+import { TF_MS, nextCandles } from '../../../utils/replayMarket';
 import { indicatorType } from '../../../utils/replayPrefs';
 import { chartDate, registerReplayParts } from './chartParts';
 import { NARROW, alpha, chartStyles, readChartColors } from './chartTheme';
@@ -15,6 +16,7 @@ const PERIOD = {
   '1D': { type: 'day', span: 1 }, '1W': { type: 'week', span: 1 },
 };
 const SECOND_LINE = '#f59e0b';
+const NEWS_AHEAD = 120; // candles after the last one, where news that are still ahead can stand
 const TAG_REACH = 15; // closer to the middle of a price tag than this (px), a number of the axis is partly under it
 
 const toBar = (c) => ({ timestamp: c.t, open: c.o, high: c.h, low: c.l, close: c.c, ...(c.v == null ? {} : { volume: c.v }) });
@@ -40,7 +42,8 @@ function indicatorLines({ id, color }) {
 /**
  * @param replay   from createReplay, already prepared
  * @param reach    how close the pointer must be to a line to drag it (px)
- * @param on       { line(id, price, final), drawn(drawing), moved(drawing), select(id | null), remove(id), hover(point | null) }
+ * @param on       { line(id, price, final), drawn(drawing), moved(drawing), select(id | null), remove(id), hover(point | null),
+ *                   news({ key, events, x, top, bottom } | null, pressed) with the place of the mark in the window }
  */
 export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on = {} }) {
   registerReplayParts();
@@ -54,9 +57,10 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
   let disposed = false;
   let progress = null;
   const shown = new Map(); // indicator key → its last settings
-  const layers = { trade: { lines: [], box: null }, levels: [], trades: [] };
+  const layers = { trade: { lines: [], box: null }, levels: [], trades: [], news: [] };
   const styles = () => chartStyles(colors, choice, { narrow, levels: layers.levels.length > 0 });
   let drawings = [];
+  let room = {};
 
   const chart = init(dom, {
     locale: 'he',
@@ -182,6 +186,40 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
     extendData: { color: tone(t.tone), text: t.text, long: t.long },
   })));
 
+  let news = { all: [], open: null };
+  let ahead = {};
+  let pointed = null; // the mark under the pointer
+  // Read again on every redraw, so a step forward needs nothing but its candle.
+  function newsView() {
+    const list = chart.getDataList();
+    const last = list[list.length - 1]?.timestamp;
+    if (ahead.last !== last || ahead.tf !== tf) ahead = { last, tf, opens: last === undefined ? [] : nextCandles(last, tf, kind, NEWS_AHEAD) };
+    return {
+      events: layers.news, clock: replay.state().clock, tf, kind, ahead: ahead.opens, open: news.open, reach,
+      colors: { high: colors.loss, medium: colors.medium, text: colors.text, pill: colors.background, edge: colors.edge },
+    };
+  }
+  function tellNews(mark, pressed) {
+    if (!pressed && (mark?.key ?? null) === pointed) return;
+    pointed = mark?.key ?? null;
+    // The lines of the crosshair would run over the name of the mark.
+    if (!pressed) chart.setStyles({ crosshair: { show: !mark } });
+    const box = dom.getBoundingClientRect();
+    on.news?.(mark && { key: mark.key, events: mark.events, x: box.left + mark.x, top: box.top + mark.top, bottom: box.top + mark.top + mark.height }, pressed);
+  }
+  function drawNews() {
+    layers.news = newsOnTimeframe(news.all, tf);
+    sync('news', layers.news.length ? [{
+      id: 'news', name: 'replayNews', lock: true, zLevel: 4, fixedZLevel: true, onRightClick: keep,
+      points: [{ value: 0 }], // it finds its own places
+      extendData: { view: newsView },
+      onMouseMove: ({ figure }) => tellNews(figure?.mark, false),
+      onMouseLeave: () => tellNews(null, false),
+      onClick: ({ figure }) => { if (figure?.mark) tellNews(figure.mark, true); },
+    }] : []);
+    makeRoom();
+  }
+
   const savedPoints = (overlay) => overlay.points.map((p) => ({ t: p.timestamp, v: Number(p.value.toFixed(replay.state().decimals ?? 2)) }));
   const handlers = (color) => ({
     extendData: { color, reach },
@@ -228,11 +266,18 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
         chart.createIndicator({ ...settings, paneId }, item.main);
         if (!item.main) chart.setPaneOptions({ id: paneId, height: Math.min(120, Math.max(60, Math.round(dom.clientHeight * 0.18))), minHeight: 44 });
       }
-      shown.set(item.key, { name: item.name, text });
+      shown.set(item.key, { name: item.name, text, main: item.main });
     }
-    // Pixels: room for the numbers at the top, which take a second row for
-    // indicators that sit on the candles.
-    chart.overrideYAxis({ paneId: CANDLES, gap: { top: wanted.some((item) => item.main) ? 64 : 46, bottom: 22 } });
+    makeRoom();
+  }
+
+  // Pixels: room for the numbers at the top, which take a second row for
+  // indicators that sit on the candles, and for the news at the bottom.
+  function makeRoom() {
+    const gap = { top: [...shown.values()].some((item) => item.main) ? 64 : 46, bottom: layers.news.length ? 38 : 22 };
+    if (gap.top === room.top && gap.bottom === room.bottom) return;
+    room = gap;
+    chart.overrideYAxis({ paneId: CANDLES, gap });
   }
 
   function applyLook() {
@@ -242,6 +287,7 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
     drawTrade();
     drawLevels();
     drawTrades();
+    drawNews();
   }
   // The site's theme button changes a class on <html>.
   const theme = new MutationObserver(applyLook);
@@ -304,6 +350,7 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
       for (const key of shown.keys()) chart.removeIndicator({ id: key });
       shown.clear();
       chart.setPeriod(PERIOD[tf]);
+      drawNews();
     },
     setIndicators,
     setLook(next) { choice = next; applyLook(); },
@@ -315,6 +362,8 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
       drawLevels();
     },
     setTrades(trades) { layers.trades = trades; drawTrades(); },
+    /** The news of the symbol, and the key of the mark that is open. */
+    setNews(all, open = null) { news = { all, open }; drawNews(); },
     setDrawings(list) { drawings = list; drawDrawings(); },
     startDrawing,
     cancelDrawing,
@@ -326,6 +375,8 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
       if (!at || !(at.x >= 0 && at.x <= dom.clientWidth)) { chart.executeAction('onCrosshairChange', undefined); return; }
       chart.executeAction('onCrosshairChange', { x: at.x, y: Number.isFinite(at.y) ? at.y : -10, paneId: CANDLES });
     },
+    /** The pointer went out of the chart, perhaps straight from a mark. */
+    leave() { tellNews(null, false); },
     toEnd() { chart.scrollToRealTime(); },
     dispose() {
       disposed = true;

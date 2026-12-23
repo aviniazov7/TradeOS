@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useCloseOnEscape } from '../../../hooks/useCloseOnEscape';
 import { UI_TOUR_SHADE, isTourTargetVisible, tourCardPosition, tourTargetRect } from '../../../utils/uiTour';
 import Spotlight from '../../shared/Spotlight';
-import { GUIDE_TABS, guideSteps } from './guideSteps';
+import { guideSteps } from './guideSteps';
 
 const EDGE = 4;
 const CARD = 200; // px, until the card is measured
@@ -28,10 +28,11 @@ function rectOf(el) {
 /**
  * The guide of the simulator: a light goes over the screen, part by part, and
  * says what each one does. A click on any part goes straight to it.
- * @param onTab   (tab) open a tab of the panel, for the step about it
+ * @param news    the news of the day are in the panel
+ * @param onTab   (tab) open a tab of the panel, for a step that is in it
  */
-export default function ReplayGuide({ many, wide, onTab, onClose }) {
-  const [steps] = useState(() => guideSteps({ many, touch: !wide }).filter(({ id }) => isTourTargetVisible(partOf(id))));
+export default function ReplayGuide({ many, wide, news, onTab, onClose }) {
+  const [steps] = useState(() => guideSteps({ many, touch: !wide, news }).filter(({ id, tab }) => tab || isTourTargetVisible(partOf(id))));
   const [index, setIndex] = useState(0);
   const [frame, setFrame] = useState(null);
   const [hover, setHover] = useState(null); // the part under the mouse: { id, rect }
@@ -42,7 +43,7 @@ export default function ReplayGuide({ many, wide, onTab, onClose }) {
   const go = (to) => {
     if (to < 0 || to >= steps.length) return;
     setHover(null);
-    if (GUIDE_TABS.includes(steps[to].id)) onTab(steps[to].id);
+    if (steps[to].tab) onTab(steps[to].tab);
     setIndex(to);
   };
 
