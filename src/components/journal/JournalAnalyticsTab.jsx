@@ -65,7 +65,7 @@ function MetricList({ title, items }) {
 }
 
 // The two views of this tab, in the same box as the page's own tabs.
-const VIEWS = [{ id: 'stats', label: 'סטטיסטיקה' }, { id: 'whatif', label: 'מה היה קורה אם' }];
+const VIEWS = [{ id: 'stats', label: 'סטטיסטיקה' }, { id: 'whatif', label: 'שיפורים' }];
 
 function ViewSwitch({ value, onChange }) {
   return (

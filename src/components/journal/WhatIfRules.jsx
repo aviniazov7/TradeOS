@@ -129,7 +129,7 @@ export default function WhatIfRules({ rules, onChange, amounts, suggestions, opt
         <div className="mt-2">
           <Rule title="לעצור אחרי הפסדים ברצף" on={rules.lossStreak.on} onChange={(on) => set('lossStreak', { on })}>
             <NumberStepper value={rules.lossStreak.count} min={1} max={20} onChange={setCount('lossStreak')} className="h-10 w-32" />
-            <span>הפסדים ברצף באותו יום</span>
+            <span>{Number(rules.lossStreak.count) === 1 ? 'הפסד באותו יום' : 'הפסדים ברצף באותו יום'}</span>
           </Rule>
           <Rule title="לעצור אחרי הפסד יומי" on={rules.dayLoss.on} onChange={toggleAmount('dayLoss')}>
             <Amount value={rules.dayLoss.amount} label="סכום ההפסד היומי" onChange={(amount) => set('dayLoss', { amount })} />
@@ -140,7 +140,7 @@ export default function WhatIfRules({ rules, onChange, amounts, suggestions, opt
           </Rule>
           <Rule title="להגביל את מספר העסקאות ביום" on={rules.dayTrades.on} onChange={(on) => set('dayTrades', { on })}>
             <NumberStepper value={rules.dayTrades.count} min={1} max={99} onChange={setCount('dayTrades')} className="h-10 w-32" />
-            <span>עסקאות ביום</span>
+            <span>{Number(rules.dayTrades.count) === 1 ? 'עסקה ביום' : 'עסקאות ביום'}</span>
             {onUseRule && rules.dayTrades.count > 0 && <UseRule onClick={() => onUseRule({ maxTradesPerDay: Number(rules.dayTrades.count) })} />}
           </Rule>
           <Rule title="לסחור רק בשעות מסוימות" on={rules.hours.on} onChange={(on) => set('hours', { on })}>

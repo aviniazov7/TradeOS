@@ -16,7 +16,7 @@ function save(journalId, rules) {
   try { localStorage.setItem(storageKey(journalId), JSON.stringify(rules)); } catch { /* private mode */ }
 }
 
-// "מה היה קורה אם": pick a rule and see what it would have done to the trades
+// "שיפורים": pick a rule and see what it would have done to the trades
 // that are already closed. The money stays in view while the rules scroll:
 // above them on a phone, beside them on a desktop.
 export default function WhatIfPanel({ trades, journalId, onUseRule }) {
@@ -30,7 +30,7 @@ export default function WhatIfPanel({ trades, journalId, onUseRule }) {
 
   return (
     <section
-      aria-label="מה היה קורה אם"
+      aria-label="שיפורים"
       data-testid="what-if"
       className="mb-4 flex flex-col gap-4 lg:grid lg:grid-cols-[360px_minmax(0,1fr)]"
     >

@@ -12,7 +12,7 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ### Added
 
-- #842 "What would have happened if" ("מה היה קורה אם"), a second view in the journal's analytics tab. The user picks a rule and sees in money what it would have added to, or cost, the trades that are already closed: stop after losses in a row, after a daily loss or profit, or after a number of trades; trade only in some hours; honor the stop; risk the same amount every time; or leave out an asset, direction, weekday, session, strategy, trigger, timeframe, tag or mistake. Rules can be combined. The screen first offers the rules that would have helped this trader most, and only ones that paid in both halves of the period. A rule uses only what was known when each trade was opened. Daily loss, trades per day and trading hours can be carried into the journal's own risk rules, where they are stored only on save.
+- #842 Improvements ("שיפורים"), a second view in the journal's analytics tab. The user picks a rule and sees in money what it would have added to, or cost, the trades that are already closed: stop after losses in a row, after a daily loss or profit, or after a number of trades; trade only in some hours; honor the stop; risk the same amount every time; or leave out an asset, direction, weekday, session, strategy, trigger, timeframe, tag or mistake. Rules can be combined. The screen first offers the rules that would have helped this trader most, and only ones that paid in both halves of the period. A rule uses only what was known when each trade was opened. Daily loss, trades per day and trading hours can be carried into the journal's own risk rules, where they are stored only on save.
 
 ### Changed
 

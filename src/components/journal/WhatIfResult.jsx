@@ -94,7 +94,7 @@ function Curve({ curve, active }) {
         <ResponsiveContainer width="100%" height={220}>
           <LineChart data={data} margin={{ top: 6, right: 4, bottom: 0, left: 8 }}>
             <CartesianGrid vertical={false} stroke="var(--color-border-primary)" />
-            <XAxis dataKey="key" tick={chartTick} axisLine={false} tickLine={false} minTickGap={32} tickFormatter={(key) => data.find((p) => p.key === key)?.label || ''} />
+            <XAxis dataKey="key" tick={chartTick} axisLine={false} tickLine={false} tickMargin={8} minTickGap={32} tickFormatter={(key) => data.find((p) => p.key === key)?.label || ''} />
             <YAxis tick={chartTick} axisLine={false} tickLine={false} orientation="right" width={56} tickFormatter={compactUsd} domain={domain} ticks={ticks} />
             <ReferenceLine y={0} stroke="var(--color-border-hover)" />
             <Tooltip contentStyle={tooltipStyle} labelStyle={{ color: 'var(--color-text-secondary)' }} itemStyle={{ color: 'var(--color-text-primary)' }}

@@ -5,7 +5,7 @@ import { mistakeLabel, tagLabel } from './tagMistakeStats';
 import { isolateLtr } from './formatters';
 import { asStringList } from './tradeLists';
 
-// "מה היה קורה אם": walk the closed trades in the order they were opened, as if
+// "שיפורים": walk the closed trades in the order they were opened, as if
 // a rule had been on from the first one, and compare the money. Pure: no React,
 // no Firestore.
 //

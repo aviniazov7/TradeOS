@@ -214,7 +214,7 @@ export default function TradeJournal() {
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  // A rule picked in "מה היה קורה אם", waiting in the settings for a save.
+  // A rule picked in "שיפורים", waiting in the settings for a save.
   const [ruleDraft, setRuleDraft] = useState(null);
   const [shareOpen, setShareOpen] = useState(false);
   // Zero-journals recovery — the switcher (and its create button) is hidden

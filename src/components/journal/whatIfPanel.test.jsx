@@ -75,7 +75,7 @@ describe('what would have happened if', () => {
     await mount({ view: 'stats', onViewChange });
     expect(byId('stats-headline')).toBeTruthy();
     expect(byId('what-if')).toBeNull();
-    await click(button('מה היה קורה אם'));
+    await click(button('שיפורים'));
     expect(onViewChange).toHaveBeenCalledWith('whatif');
   });
 
@@ -123,7 +123,11 @@ describe('what would have happened if', () => {
     await mount({ view: 'whatif' });
     await click(byLabel('לעצור אחרי הפסדים ברצף'));
     const stepper = document.querySelector('[data-testid="what-if-rules"] input[type="number"]');
+    expect(byId('what-if-rules').textContent).toContain('הפסדים ברצף באותו יום');
     await type(stepper, '1');
+    // One is not "in a row".
+    expect(byId('what-if-rules').textContent).toContain('הפסד באותו יום');
+    expect(byId('what-if-rules').textContent).not.toContain('הפסדים ברצף באותו יום');
     const list = button('עסקאות שלא היו נפתחות (20)');
     expect(list.getAttribute('aria-expanded')).toBe('false');
     await click(list);
