@@ -204,7 +204,7 @@ export default function PerformanceBreakdownCard({ data, className = 'rounded-2x
 
   return (
     <section className={`border border-border-primary bg-bg-secondary p-4 md:p-5 ${className}`} aria-labelledby="breakdown-title" data-testid="performance-breakdown">
-      <h3 id="breakdown-title" className="text-sm font-semibold text-text-primary">פילוח ביצועים</h3>
+      <h3 id="breakdown-title" className="text-sm font-semibold text-text-primary">ניתוח ביצועים</h3>
       <p className="mb-4 mt-0.5 text-[11px] text-text-muted">איפה אתה מרוויח ואיפה אתה מפסיד</p>
 
       <DimensionPicker value={dimension} onChange={(id) => { setChosen(id); setShowAll(false); }} />

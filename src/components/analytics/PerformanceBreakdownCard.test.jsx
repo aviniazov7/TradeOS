@@ -47,6 +47,7 @@ afterEach(() => { view?.unmount(); view = null; });
 describe('the numbers', () => {
   it('shows all eight for every group, in the table and on a phone', () => {
     show(MIXED);
+    expect(view.el.querySelector('h3').textContent).toBe('ניתוח ביצועים');
     const headers = [...view.el.querySelectorAll('thead th')].map((th) => th.textContent);
     expect(headers).toEqual(['Market Regime', 'סימון', 'עסקאות', 'אחוז הצלחה', 'מקדם רווח', 'תוחלת', 'סך R', 'ממוצע R', 'ירידה מקסימלית', 'רצף הפסדים מקסימלי']);
     expect(cells('Trending')).toEqual(['Trending', 'חיובי', '12', '100.0%', '∞', '+1.50R', '+18.00R', '+1.50R', '0.00R', '0']);
