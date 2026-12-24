@@ -23,6 +23,7 @@ import { fetchSpotTickersAsBinance, fetchLinearTickers, fetchAccountRatio } from
 import CoinIcon from '../shared/CoinIcon';
 import Reveal from '../shared/Reveal';
 import RollingNumber from '../shared/RollingNumber';
+import { onRefresh } from '../../utils/pageRefresh';
 
 const WORKER_URL = import.meta.env.VITE_WORKER_URL || '';
 const CG_PROXY = WORKER_URL + '/cg';
@@ -940,7 +941,8 @@ export default function MarketOverview() {
       fetchAll();
       fetchDerivatives();
     }, 60_000);
-    return () => clearInterval(intervalRef.current);
+    const offRefresh = onRefresh(() => Promise.all([fetchAll(), fetchDerivatives()]));
+    return () => { clearInterval(intervalRef.current); offRefresh(); };
   }, [fetchAll, fetchDerivatives, activeTab]);
 
   // "Try again" on an empty panel: show loading and refetch everything now.

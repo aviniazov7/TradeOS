@@ -9,6 +9,7 @@ vi.mock('../../services/newsService', () => ({
 }));
 
 import { fetchNewsImpact } from '../../services/newsService';
+import { refreshData } from '../../utils/pageRefresh';
 
 const QUIET = 'אף נכס לא עבר כרגע את הסף של תנועה חריגה';
 
@@ -55,6 +56,18 @@ describe('WhyItMoved', () => {
     expect(el.textContent).toContain('Ether ETF flows turn positive');
     expect(el.textContent).not.toContain(QUIET);
     expect(el.querySelector('ul.space-y-2')).toBeNull();
+  });
+
+  it('loads again when the page is pulled down, and stays when that fails', async () => {
+    const talk = (title) => ({ findings: [], loudest: [{ key: 'ticker:eth', title, sourceCount: 4, ageMin: 12 }], windowMin: 240 });
+    fetchNewsImpact.mockResolvedValue(talk('First'));
+    const el = await render();
+    fetchNewsImpact.mockResolvedValue(talk('Second'));
+    await act(async () => { await refreshData(); });
+    expect(el.textContent).toContain('Second');
+    fetchNewsImpact.mockRejectedValue(new Error('offline'));
+    await act(async () => { await refreshData(); });
+    expect(el.textContent).toContain('Second');
   });
 
   it('stays silent when the read fails', async () => {

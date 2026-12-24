@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { fetchLeaderboard } from '../services/polymarketService';
 import { scoreLeaderboard } from '../utils/polymarketScore';
 import { POLYMARKET as C } from '../config/polymarket';
+import { onRefresh } from '../utils/pageRefresh';
 
 // Module-level cache so switching tabs / remounting doesn't refetch. Keyed by
 // category. Loading all 200 wallets up front meant four SEQUENTIAL calls before
@@ -21,31 +22,34 @@ export function usePolymarketLeaderboard(category = 'overall') {
 
   useEffect(() => {
     const controller = new AbortController();
-    const fresh = nonce === 0 && cache.data && cache.category === category && Date.now() - cache.at < C.CACHE_TTL_MS;
-    if (fresh) {
-      setRows(cache.data);
-      setLoaded(cache.loaded);
-      setCursor(cache.cursor);
-      setLoading(false);
-      return () => controller.abort();
-    }
-    setLoading(true);
-    setError('');
-    fetchLeaderboard({ category, limit: C.LEADERBOARD_PAGE, signal: controller.signal })
+    const load = () => fetchLeaderboard({ category, limit: C.LEADERBOARD_PAGE, signal: controller.signal })
       .then(({ rows: raw, nextCursor }) => {
         const scored = scoreLeaderboard(raw);
         cache = { at: Date.now(), category, data: scored, loaded: raw.length, cursor: nextCursor };
         setRows(scored);
         setLoaded(raw.length);
         setCursor(nextCursor);
-        setLoading(false);
-      })
-      .catch((e) => {
-        if (e.name === 'AbortError') return;
-        setError('טעינת הנתונים מ-Polymarket נכשלה. נסה שוב בעוד רגע.');
+        setError('');
         setLoading(false);
       });
-    return () => controller.abort();
+    const offRefresh = onRefresh(load);
+    const stop = () => { offRefresh(); controller.abort(); };
+    const fresh = nonce === 0 && cache.data && cache.category === category && Date.now() - cache.at < C.CACHE_TTL_MS;
+    if (fresh) {
+      setRows(cache.data);
+      setLoaded(cache.loaded);
+      setCursor(cache.cursor);
+      setLoading(false);
+      return stop;
+    }
+    setLoading(true);
+    setError('');
+    load().catch((e) => {
+      if (e.name === 'AbortError') return;
+      setError('טעינת הנתונים מ-Polymarket נכשלה. נסה שוב בעוד רגע.');
+      setLoading(false);
+    });
+    return stop;
   }, [category, nonce]);
 
   // Pull the next page and re-score across the whole cohort (the score is

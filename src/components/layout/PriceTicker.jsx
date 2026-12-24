@@ -9,6 +9,7 @@ import TickerLogo from './TickerLogo';
 import { TICKER_STOCKS } from '../../utils/stocks';
 import { tickerView } from '../../utils/priceTicker';
 import { TICKER_CRYPTO_FALLBACK, loadTopCryptoSymbols } from '../../utils/tickerSymbols';
+import { onRefresh } from '../../utils/pageRefresh';
 
 /**
  * Quotes in one part of the moving strip. The strip is thousands of pixels wide, and
@@ -66,7 +67,8 @@ export default function PriceTicker() {
       .catch(() => {});
     load();
     const iv = setInterval(load, 60000);
-    return () => { cancelled = true; clearInterval(iv); };
+    const offRefresh = onRefresh(load);
+    return () => { cancelled = true; clearInterval(iv); offRefresh(); };
   }, [showCrypto, goldAttempt]);
 
   // Each source renders independently as soon as its data is in. We only show

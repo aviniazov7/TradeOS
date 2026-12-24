@@ -1,5 +1,4 @@
-import { useEffect, useId, useState } from 'react';
-import { cameFromPull, forgetPull } from '../../utils/pullToRefresh';
+import { useId } from 'react';
 
 const LINE = 'M12 34 L22 24 L26 28 L36 16';
 
@@ -9,8 +8,6 @@ const LINE = 'M12 34 L22 24 L26 28 L36 16';
  */
 export function HeaderMark() {
   const lineId = `bm-line-${useId().replace(/:/g, '')}`;
-  const [climbs] = useState(cameFromPull);
-  useEffect(forgetPull, []);
   const line = { d: LINE, pathLength: 1, fill: 'none', stroke: `url(#${lineId})`, strokeWidth: 4.5, strokeLinecap: 'round', strokeLinejoin: 'round' };
   return (
     <div className="flex items-center gap-2">
@@ -22,7 +19,7 @@ export function HeaderMark() {
         </defs>
         {/* Where the line is going, seen only while it is on its way. */}
         <path {...line} className="brand-line-track" />
-        <path {...line} className={`brand-line ${climbs ? 'brand-line-once' : ''}`} data-testid="brand-line" />
+        <path {...line} className="brand-line" data-testid="brand-line" />
       </svg>
       <div className="text-base font-extrabold leading-tight text-text-primary" dir="ltr">TradeOS</div>
     </div>

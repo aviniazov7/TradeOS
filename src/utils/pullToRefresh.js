@@ -4,7 +4,8 @@
 
 /** All of the line is hidden. A little more than its length, so its round end is hidden too. */
 const HIDDEN = 1.05;
-const CLIMB = 'tradeos_climb';
+/** One climb of the line, the length of `brand-climb` in index.css. */
+export const CLIMB_MS = 650;
 
 const root = () => document.documentElement;
 
@@ -14,23 +15,19 @@ export function showPull(share) {
   root().style.setProperty('--brand-line', String(Number((HIDDEN * (1 - Math.min(Math.max(share, 0), 1))).toFixed(3))));
 }
 
-/** The line climbs again and again until the page is replaced, and once more on the new page. */
+/** The line climbs again and again until `endPull`. */
 export function showRefreshing() {
   root().dataset.pull = 'refreshing';
   root().style.removeProperty('--brand-line');
-  try { sessionStorage.setItem(CLIMB, '1'); } catch { /* private mode */ }
 }
 
-/** Let go too early: the line goes on to its place by itself. */
+/** The line is in its place. After a pull that was let go too early, it goes there by itself. */
 export function endPull() {
   delete root().dataset.pull;
   root().style.removeProperty('--brand-line');
 }
 
-/** True on the page that a pull has just loaded. */
-export function cameFromPull() {
-  try { return sessionStorage.getItem(CLIMB) === '1'; } catch { return false; }
-}
-export function forgetPull() {
-  try { sessionStorage.removeItem(CLIMB); } catch { /* private mode */ }
+/** How long until the line is whole again, so that it does not stop in the middle of a climb. */
+export function restOfClimb(sinceMs) {
+  return Math.max(1, Math.ceil(sinceMs / CLIMB_MS)) * CLIMB_MS - sinceMs;
 }

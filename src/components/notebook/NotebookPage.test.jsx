@@ -8,6 +8,7 @@ import NotebookPage from './NotebookPage';
 import Sidebar from '../layout/Sidebar';
 import GlobalSearch from '../layout/GlobalSearch';
 import { createMemoryNotebookStore } from '../../services/notebookStore';
+import { refreshData } from '../../utils/pageRefresh';
 import { displayNotebookDay } from './notebookView';
 
 const NOW = new Date('2026-03-20T12:00:00Z');
@@ -281,6 +282,21 @@ describe('מחברת', () => {
     expect(document.querySelector('[data-testid="notebook-add"]').disabled).toBe(true);
     expect(text()).toContain('שדרג ל-Premium');
     expect(document.querySelectorAll('[data-testid^="notebook-entry-"]').length).toBe(20);
+    await view.cleanup();
+  });
+
+  it('shows a note from another device when the page is pulled down, and keeps the notes when that fails', async () => {
+    const store = createMemoryNotebookStore(sample);
+    const view = await mount(
+      <NotebookPage demo={false} isPremium journals={JOURNALS} now={NOW} store={store} />,
+    );
+    await store.save({ ...sample[0], id: 'other', title: 'מהמחשב' });
+    expect(text()).not.toContain('מהמחשב');
+    await act(async () => { await refreshData(); });
+    expect(text()).toContain('מהמחשב');
+    store.list = async () => { throw new Error('offline'); };
+    await act(async () => { await refreshData(); });
+    expect(text()).toContain('מהמחשב');
     await view.cleanup();
   });
 

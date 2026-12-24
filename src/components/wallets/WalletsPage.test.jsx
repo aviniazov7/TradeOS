@@ -5,6 +5,9 @@ import { createRoot } from 'react-dom/client';
 import { LazyMotion, domAnimation } from 'framer-motion';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import WalletsPage from './WalletsPage';
+import { getUserSetting } from '../../services/firestoreService';
+import { fetchWalletData } from '../../services/walletService';
+import { refreshData } from '../../utils/pageRefresh';
 
 vi.mock('../../contexts/AuthContext', () => {
   const user = { uid: 'u1' };
@@ -69,6 +72,21 @@ describe('wallet add form', () => {
       currentTime: 0,
       playState: 'finished',
     });
+  });
+
+  it('reads the balance again when the page is pulled down, and keeps it when that fails', async () => {
+    getUserSetting.mockResolvedValueOnce({ list: [{ id: 'w1', address: '0x1', label: 'Main' }] });
+    fetchWalletData.mockResolvedValueOnce({ totalUsd: 100, chains: [], tokens: [] });
+    const view = await mount('/portfolio?tab=wallets');
+    expect(document.body.textContent).toContain('$100.00');
+    fetchWalletData.mockResolvedValueOnce({ totalUsd: 120, chains: [], tokens: [] });
+    await act(async () => { await refreshData(); });
+    expect(document.body.textContent).toContain('$120.00');
+    fetchWalletData.mockRejectedValueOnce(new Error('offline'));
+    await act(async () => { await refreshData(); });
+    expect(document.body.textContent).toContain('$120.00');
+    expect(document.body.textContent).not.toContain('offline');
+    await view.cleanup();
   });
 
   it('opens from the holdings header flag and closes without leaving the tab', async () => {

@@ -4,6 +4,7 @@ import { fetchNewsImpact } from '../../services/newsService';
 import { LRM } from '../../utils/formatters';
 import { decodeHtmlEntities } from '../../utils/htmlEntities';
 import { safeHttpUrl } from '../../utils/urls';
+import { onRefresh } from '../../utils/pageRefresh';
 
 const AGE = (min) => (min < 60 ? `לפני ${min} דק׳` : `לפני ${Math.round(min / 60)} שע׳`);
 
@@ -77,10 +78,10 @@ export default function WhyItMoved() {
 
   useEffect(() => {
     let cancelled = false;
-    fetchNewsImpact()
-      .then((d) => { if (!cancelled) setData(d); })
-      .catch(() => { if (!cancelled) setData(null); });
-    return () => { cancelled = true; };
+    const load = () => fetchNewsImpact().then((d) => { if (!cancelled) setData(d); });
+    load().catch(() => { if (!cancelled) setData(null); });
+    const offRefresh = onRefresh(load);
+    return () => { cancelled = true; offRefresh(); };
   }, []);
 
   if (data === undefined) return <div className="h-24 rounded-2xl bg-bg-secondary animate-pulse mb-5" />;

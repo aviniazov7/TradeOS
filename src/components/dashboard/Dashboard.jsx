@@ -38,6 +38,7 @@ import { declaredStartCapital } from '../../utils/portfolioPerformance';
 import { fetchGlobalMarket } from '../../services/globalMarket';
 import { fetchNewsFeed } from '../../services/newsService';
 import { readSessionCache, writeSessionCache } from '../../utils/sessionCache';
+import { onRefresh } from '../../utils/pageRefresh';
 import { pageVariants, pageTransition } from '../../utils/animations';
 
 
@@ -241,7 +242,8 @@ export default function Dashboard() {
     };
     fetchMarket();
     const interval = setInterval(() => fetchMarket(), 5 * 60 * 1000);
-    return () => { controller.abort(); clearTimeout(retryTimer); clearInterval(interval); };
+    const offRefresh = onRefresh(() => fetchMarket());
+    return () => { controller.abort(); clearTimeout(retryTimer); clearInterval(interval); offRefresh(); };
   }, [marketAttempt]);
 
   useEffect(() => {
@@ -268,14 +270,15 @@ export default function Dashboard() {
     };
     fetchNews();
     const interval = setInterval(() => fetchNews(), 15 * 60 * 1000);
-    return () => { controller.abort(); clearTimeout(retryTimer); clearInterval(interval); };
+    const offRefresh = onRefresh(() => fetchNews());
+    return () => { controller.abort(); clearTimeout(retryTimer); clearInterval(interval); offRefresh(); };
   }, [newsAttempt]);
 
   // Fear & Greed index (alternative.me, CORS-open, daily value).
   const [fng, setFng] = useState(() => readSessionCache('fng', 60 * 60 * 1000));
   useEffect(() => {
     const controller = new AbortController();
-    fetch('https://api.alternative.me/fng/?limit=1', { signal: controller.signal })
+    const load = () => fetch('https://api.alternative.me/fng/?limit=1', { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
         if (j?.data?.[0]) {
@@ -284,7 +287,9 @@ export default function Dashboard() {
         }
       })
       .catch(() => { /* optional widget */ });
-    return () => controller.abort();
+    load();
+    const offRefresh = onRefresh(load);
+    return () => { controller.abort(); offRefresh(); };
   }, []);
 
   // Per-journal stats

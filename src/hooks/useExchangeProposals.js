@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { syncExchangeTrades, syncOpenPositions } from '../services/exchangeService';
+import { onRefresh } from '../utils/pageRefresh';
 
 // Exchanges the Worker can pull trades from via API (the rest are CSV-only).
 const SYNCABLE = new Set(['bybit', 'mexc', 'okx', 'bitget', 'hyperliquid']);
@@ -89,6 +90,7 @@ export function useExchangeProposals(exchangeId, { enabled = true } = {}) {
   }, [cacheKey, load]);
 
   const refresh = useCallback(() => load(true), [load]);
+  useEffect(() => onRefresh(refresh), [refresh]);
 
   return { rows, loading, error, lastSyncedAt, refresh, active };
 }

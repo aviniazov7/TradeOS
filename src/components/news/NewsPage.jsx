@@ -29,6 +29,7 @@ import SelectDropdown from '../shared/SelectDropdown';
 import PageHeader from '../shared/PageHeader';
 import CalendarAlertToggle from './CalendarAlertToggle';
 import CalendarNotice from './CalendarNotice';
+import { onRefresh } from '../../utils/pageRefresh';
 
 // Feed text arrives with HTML entities (S&amp;P, Bitcoin&#8217;s) and in either
 // language. plaintext bidi orders each line by its own first strong character,
@@ -328,6 +329,7 @@ export function EconomicCalendar() {
 
   useEffect(() => {
     fetchCalendar();
+    return onRefresh(fetchCalendar);
   }, [fetchCalendar]);
 
   // Translate the unique English event titles to Hebrew, in small batches.
@@ -781,11 +783,12 @@ function AiBrief({ asset }) {
 
   useEffect(() => {
     let cancelled = false;
-    fetchMarketDigest()
-      .then((d) => { if (!cancelled) setDigest(d); })
+    const load = () => fetchMarketDigest().then((d) => { if (!cancelled) setDigest(d); });
+    load()
       .catch(() => {})
       .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
+    const offRefresh = onRefresh(load);
+    return () => { cancelled = true; offRefresh(); };
   }, []);
 
   // The digest prompt asks for Hebrew, but a model slip leaves the headline
@@ -965,10 +968,12 @@ function NewsFeed({ asset, onAssetChange }) {
   const [topic, setTopic] = useState('all');
   const [error, setError] = useState(null);
   const [heMap, setHeMap] = useState(loadHeCache); // link -> { title, desc } (Hebrew)
+  // The list on the screen stays there while the next one loads, and when it does not come.
+  // The placeholder and the error are for an empty page.
+  const hasList = useRef(false);
 
   const fetchNews = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+    if (!hasList.current) setLoading(true);
 
     try {
       const items = await fetchMarketNews();
@@ -999,13 +1004,12 @@ function NewsFeed({ asset, onAssetChange }) {
         })
         .sort((a, b) => ts(b.pubDate) - ts(a.pubDate));
 
-      if (allArticles.length === 0) {
-        setError('\u05DC\u05D0 \u05D4\u05E6\u05DC\u05D7\u05E0\u05D5 \u05DC\u05D8\u05E2\u05D5\u05DF \u05D7\u05D3\u05E9\u05D5\u05EA. \u05E0\u05E1\u05D4 \u05E9\u05D5\u05D1 \u05DE\u05D0\u05D5\u05D7\u05E8 \u05D9\u05D5\u05EA\u05E8.');
-      }
+      if (allArticles.length === 0) throw new Error('empty news feed');
       setArticles(allArticles);
+      setError(null);
+      hasList.current = true;
     } catch {
-      setArticles([]);
-      setError('\u05DC\u05D0 \u05D4\u05E6\u05DC\u05D7\u05E0\u05D5 \u05DC\u05D8\u05E2\u05D5\u05DF \u05D7\u05D3\u05E9\u05D5\u05EA. \u05E0\u05E1\u05D4 \u05E9\u05D5\u05D1 \u05DE\u05D0\u05D5\u05D7\u05E8 \u05D9\u05D5\u05EA\u05E8.');
+      if (!hasList.current) setError('לא הצלחנו לטעון חדשות. נסה שוב מאוחר יותר.');
     } finally {
       setLoading(false);
     }
@@ -1014,7 +1018,8 @@ function NewsFeed({ asset, onAssetChange }) {
   useEffect(() => {
     fetchNews();
     const interval = setInterval(fetchNews, 5 * 60 * 1000);
-    return () => clearInterval(interval);
+    const offRefresh = onRefresh(fetchNews);
+    return () => { clearInterval(interval); offRefresh(); };
   }, [fetchNews]);
 
   // Translate the freshest articles to Hebrew in small batches. The worker
@@ -1204,7 +1209,7 @@ function NewsFeed({ asset, onAssetChange }) {
                 <div className="space-y-2.5">
                   {group.items.map((article, i) => (
                     <m.a
-                      key={`${article.link}-${i}`}
+                      key={article.link === '#' ? `#${i}` : article.link}
                       href={article.link}
                       target="_blank"
                       rel="noopener noreferrer"

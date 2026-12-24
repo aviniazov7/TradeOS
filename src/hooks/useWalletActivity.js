@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { fetchActivity } from '../services/polymarketService';
 import { useKeyedState } from './useKeyedState';
+import { onRefresh } from '../utils/pageRefresh';
 
 // A wallet's trade history, fetched on demand. Falsy wallet resets to idle.
 // `enabled=false` skips fetching (so the history tab only loads when opened).
@@ -16,13 +17,14 @@ export function useWalletActivity(wallet, { limit = 100, enabled = true } = {}) 
   useEffect(() => {
     if (!active) return undefined;
     const controller = new AbortController();
-    fetchActivity(wallet, { limit, signal: controller.signal })
-      .then((rows) => setSnap({ activity: rows, loading: false, error: '' }))
-      .catch((e) => {
-        if (e.name === 'AbortError') return;
-        setSnap((s) => ({ ...s, loading: false, error: 'טעינת ההיסטוריה נכשלה.' }));
-      });
-    return () => controller.abort();
+    const load = () => fetchActivity(wallet, { limit, signal: controller.signal })
+      .then((rows) => setSnap({ activity: rows, loading: false, error: '' }));
+    load().catch((e) => {
+      if (e.name === 'AbortError') return;
+      setSnap((s) => ({ ...s, loading: false, error: 'טעינת ההיסטוריה נכשלה.' }));
+    });
+    const offRefresh = onRefresh(load);
+    return () => { offRefresh(); controller.abort(); };
   }, [active, wallet, limit, setSnap]);
 
   return snap;

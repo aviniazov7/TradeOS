@@ -3,11 +3,15 @@ import { act } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot } from 'react-dom/client';
 import PullToRefresh from './PullToRefresh';
+import { onRefresh } from '../../utils/pageRefresh';
+import { CLIMB_MS } from '../../utils/pullToRefresh';
 
 beforeAll(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   // The component only listens for touches on touch devices.
   if (!('ontouchstart' in window)) window.ontouchstart = null;
+  // One test needs the tag of the main script, which is not run.
+  window.happyDOM.settings.handleDisabledFileLoadingAsSuccess = true;
 });
 
 let root = null;
@@ -24,8 +28,8 @@ async function mount() {
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
-  await act(async () => { root.render(<PullToRefresh><p>content</p></PullToRefresh>); });
-  return host.querySelector('p').parentElement;
+  await act(async () => { root.render(<PullToRefresh><article>content</article></PullToRefresh>); });
+  return host.querySelector('article').parentElement;
 }
 
 function touch(type, y) {
@@ -64,13 +68,19 @@ describe('PullToRefresh', () => {
       await act(async () => { touch('touchstart', 100); });
       for (const y of stops) await act(async () => { touch('touchmove', 100 + y); });
     };
+    const letGo = () => act(async () => { touch('touchend'); });
+    const wait = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
     let reload;
+    let answer;
+    let load;
+    let stop;
     beforeEach(() => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-      sessionStorage.clear();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
       reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {});
+      load = vi.fn(() => new Promise((done) => { answer = done; }));
+      stop = onRefresh(load);
     });
-    afterEach(() => { vi.useRealTimers(); reload.mockRestore(); });
+    afterEach(() => { stop(); vi.useRealTimers(); vi.unstubAllGlobals(); reload.mockRestore(); document.head.innerHTML = ''; });
 
     it('climbs with the finger, and is whole when letting go refreshes', async () => {
       await mount();
@@ -90,32 +100,77 @@ describe('PullToRefresh', () => {
     it('goes back to its place when the finger lets go too early', async () => {
       await mount();
       await pullTo(120);
-      await act(async () => { touch('touchend'); });
+      await letGo();
       expect(html.dataset.pull).toBeUndefined();
       expect(html.style.getPropertyValue('--brand-line')).toBe('');
-      await act(async () => { vi.advanceTimersByTime(2_000); });
-      expect(reload).not.toHaveBeenCalled();
-      expect(sessionStorage.getItem('tradeos_climb')).toBeNull();
+      expect(load).not.toHaveBeenCalled();
     });
 
     it.each([['the finger goes up', () => touch('touchmove', 60)], ['the system takes the touch', () => touch('touchcancel')]])('goes back when %s', async (why, go) => {
       await mount();
-      await pullTo(150);
+      await pullTo(260);
       await act(async () => { go(); });
       expect(html.dataset.pull).toBeUndefined();
-      await act(async () => { touch('touchend'); vi.advanceTimersByTime(2_000); });
+      await letGo();
+      expect(load).not.toHaveBeenCalled();
+    });
+
+    it('climbs until the new data is here, and the page stays the same page', async () => {
+      const content = await mount();
+      const inside = host.querySelector('article');
+      await pullTo(260);
+      await letGo();
+      expect(html.dataset.pull).toBe('refreshing');
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(content.style.transform).toBe('');
+      expect(host.querySelector('[role="status"]').textContent).toBe('הנתונים מתרעננים');
+      await wait(CLIMB_MS * 3 + 100);
+      expect(html.dataset.pull).toBe('refreshing');
+      // The answer comes in the middle of the fourth climb, and the line goes up to its place.
+      await act(async () => { answer(); });
+      expect(html.dataset.pull).toBe('refreshing');
+      await wait(CLIMB_MS - 100);
+      expect(html.dataset.pull).toBeUndefined();
+      expect(host.querySelector('[role="status"]').textContent).toBe('');
+      expect(host.querySelector('article')).toBe(inside);
       expect(reload).not.toHaveBeenCalled();
     });
 
-    it('climbs until the page is replaced, and tells the new page', async () => {
+    it('refreshes once, also when the page is pulled again meanwhile', async () => {
       await mount();
       await pullTo(260);
-      await act(async () => { touch('touchend'); });
-      expect(html.dataset.pull).toBe('refreshing');
-      expect(sessionStorage.getItem('tradeos_climb')).toBe('1');
-      expect(reload).not.toHaveBeenCalled();
-      await act(async () => { vi.advanceTimersByTime(700); });
+      await letGo();
+      await pullTo(260);
+      await letGo();
+      expect(load).toHaveBeenCalledTimes(1);
+      await act(async () => { answer(); });
+      await wait(CLIMB_MS);
+      await pullTo(260);
+      await letGo();
+      expect(load).toHaveBeenCalledTimes(2);
+    });
+
+    it('loads the site again only for a new version of it', async () => {
+      const page = (name) => `<script type="module" crossorigin src="/assets/${name}"></script>`;
+      document.head.innerHTML = page('index-AAA.js');
+      vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, text: async () => page('index-BBB.js') })));
+      await mount();
+      await pullTo(260);
+      await letGo();
       expect(reload).toHaveBeenCalledTimes(1);
+      expect(html.dataset.pull).toBe('refreshing');
+    });
+
+    it('is quiet when the page is left before the answer', async () => {
+      await mount();
+      await pullTo(260);
+      await letGo();
+      await act(async () => { root.unmount(); });
+      root = null;
+      expect(html.dataset.pull).toBeUndefined();
+      await act(async () => { answer(); });
+      await wait(CLIMB_MS);
+      expect(html.dataset.pull).toBeUndefined();
     });
 
     it('takes the place of the circle, which stays for a tablet', async () => {
@@ -123,6 +178,14 @@ describe('PullToRefresh', () => {
       const circle = host.querySelector('[data-testid="pull-circle"]').className.split(' ');
       expect(circle).toContain('hidden');
       expect(circle).toContain('md:flex');
+      const seen = () => host.querySelector('[data-testid="pull-circle"]').style.opacity;
+      expect(seen()).toBe('0');
+      await pullTo(260);
+      await letGo();
+      expect(seen()).toBe('1');
+      await act(async () => { answer(); });
+      await wait(CLIMB_MS);
+      expect(seen()).toBe('0');
     });
   });
 

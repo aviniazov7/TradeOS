@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getConnectedExchanges } from '../services/exchangeService';
+import { onRefresh } from '../utils/pageRefresh';
 
 // null while the worker call is in flight, then the ids of the connected
 // exchanges (possibly empty). Callers must not treat "unknown" as "not
@@ -10,10 +11,11 @@ export function useConnectedExchanges() {
 
   useEffect(() => {
     let cancelled = false;
-    getConnectedExchanges()
-      .then((ids) => { if (!cancelled) setList(Array.isArray(ids) ? ids : []); })
-      .catch(() => { if (!cancelled) setList([]); });
-    return () => { cancelled = true; };
+    const load = () => getConnectedExchanges()
+      .then((ids) => { if (!cancelled) setList(Array.isArray(ids) ? ids : []); });
+    load().catch(() => { if (!cancelled) setList([]); });
+    const offRefresh = onRefresh(load);
+    return () => { cancelled = true; offRefresh(); };
   }, []);
 
   return list;

@@ -1,13 +1,12 @@
 import { useRef, useState, useCallback, useEffect } from 'react';
 import { RefreshCw } from 'lucide-react';
-import { endPull, showPull, showRefreshing } from '../../utils/pullToRefresh';
+import { newVersionIsOut, refreshData } from '../../utils/pageRefresh';
+import { endPull, restOfClimb, showPull, showRefreshing } from '../../utils/pullToRefresh';
 
 const THRESHOLD = 80;
 const MAX_PULL = 120;
 /** A smaller pull is a tap or the start of a scroll. */
 const START = 10;
-/** Long enough for the line in the header to climb once. */
-const RELOAD_MS = 650;
 
 // Walk up from the content wrapper to find the nearest vertically
 // scrollable ancestor. In this app the scroll happens inside a div with
@@ -34,7 +33,7 @@ export default function PullToRefresh({ children }) {
   // transition while pulling, and eases back once released.
   const [isPulling, setIsPulling] = useState(false);
   const contentRef = useRef(null);
-  const reloadTimerRef = useRef(null);
+  const open = useRef(false);
 
   const isAtTop = () => {
     const scroller = getScrollParent(contentRef.current);
@@ -69,20 +68,30 @@ export default function PullToRefresh({ children }) {
     else endPull();
   }, [refreshing]);
 
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    showRefreshing();
+    const start = Date.now();
+    const data = refreshData();
+    if (await newVersionIsOut()) {
+      window.location.reload();
+      return;
+    }
+    await data;
+    await new Promise((done) => { setTimeout(done, restOfClimb(Date.now() - start)); });
+    if (!open.current) return;
+    setRefreshing(false);
+    endPull();
+  }, []);
+
   const handleTouchEnd = useCallback(() => {
     if (!pulling.current) return;
     pulling.current = false;
     setIsPulling(false);
-    if (pullDistance >= THRESHOLD) {
-      setRefreshing(true);
-      setPullDistance(THRESHOLD * 0.5);
-      showRefreshing();
-      reloadTimerRef.current = setTimeout(() => window.location.reload(), RELOAD_MS);
-    } else {
-      setPullDistance(0);
-      endPull();
-    }
-  }, [pullDistance]);
+    setPullDistance(0);
+    if (pullDistance >= THRESHOLD) refresh();
+    else endPull();
+  }, [pullDistance, refresh]);
   // The system took the touch (a call, the app switcher): nobody let go of the page.
   const handleTouchCancel = useCallback(() => {
     if (!pulling.current) return;
@@ -110,8 +119,10 @@ export default function PullToRefresh({ children }) {
     };
   }, [handleTouchStart, handleTouchMove, handleTouchEnd, handleTouchCancel]);
 
-  // Cancel a pending reload if we unmount before it (route change).
-  useEffect(() => () => { clearTimeout(reloadTimerRef.current); endPull(); }, []);
+  useEffect(() => {
+    open.current = true;
+    return () => { open.current = false; endPull(); };
+  }, []);
 
   const progress = Math.min(pullDistance / THRESHOLD, 1);
 
@@ -121,7 +132,7 @@ export default function PullToRefresh({ children }) {
       <div
         data-testid="pull-circle"
         className="fixed top-[5.5rem] left-0 right-0 z-40 hidden md:flex justify-center pointer-events-none transition-opacity duration-200 lg:hidden"
-        style={{ opacity: pullDistance > START ? 1 : 0, transform: `translateY(${pullDistance * 0.3}px)` }}
+        style={{ opacity: refreshing || pullDistance > START ? 1 : 0, transform: `translateY(${pullDistance * 0.3}px)` }}
       >
         <div className="bg-bg-secondary border border-border-primary rounded-full p-2 shadow-lg">
           <RefreshCw
@@ -130,6 +141,7 @@ export default function PullToRefresh({ children }) {
           />
         </div>
       </div>
+      <p className="sr-only" role="status">{refreshing ? 'הנתונים מתרעננים' : ''}</p>
       {/* Content with pull offset */}
       <div
         ref={contentRef}

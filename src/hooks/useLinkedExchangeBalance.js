@@ -4,6 +4,7 @@ import { getUserSetting } from '../services/firestoreService';
 import { fetchExchangeBalance } from '../services/exchangeService';
 import { isUnsetExchange } from '../utils/constants';
 import { useKeyedState } from './useKeyedState';
+import { onRefresh } from '../utils/pageRefresh';
 
 const REFRESH_MS = 60_000; // refetch every minute
 
@@ -51,7 +52,8 @@ export function useLinkedExchange(exchangeId) {
 
     tick();
     timer = setInterval(tick, REFRESH_MS);
-    return () => { cancelled = true; if (timer) clearInterval(timer); };
+    const offRefresh = onRefresh(tick);
+    return () => { cancelled = true; if (timer) clearInterval(timer); offRefresh(); };
   }, [uid, wanted, setState]);
 
   return state;
@@ -124,7 +126,8 @@ export function useLinkedJournals(journals) {
 
     tick();
     timer = setInterval(tick, REFRESH_MS);
-    return () => { cancelled = true; if (timer) clearInterval(timer); };
+    const offRefresh = onRefresh(tick);
+    return () => { cancelled = true; if (timer) clearInterval(timer); offRefresh(); };
   }, [active, uid, exchangeIdsKey, journalsKey, setState]);
 
   return state;

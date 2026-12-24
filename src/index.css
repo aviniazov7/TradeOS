@@ -555,7 +555,6 @@ input[type="range"]::-moz-range-thumb {
 html[data-pull] .brand-line-track { opacity: 0.22; }
 html[data-pull='pulling'] .brand-line { transition-duration: 0.1s; }
 html[data-pull='refreshing'] .brand-line { animation: brand-climb 0.65s ease-in-out infinite; }
-.brand-line-once { animation: brand-climb 0.8s ease-out 0.15s backwards; }
 @keyframes brand-climb {
   from { stroke-dashoffset: 1.05; }
   80%, to { stroke-dashoffset: 0; }

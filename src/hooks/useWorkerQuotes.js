@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { fetchSpotQuotes } from '../services/bybitDirect';
+import { onRefresh } from '../utils/pageRefresh';
 
 const WORKER_BASE = import.meta.env.VITE_WORKER_URL || 'https://trade-os.tradeos.workers.dev';
 
@@ -65,9 +66,11 @@ export function useWorkerQuotes(path, symbols = [], { enabled = true, intervalMs
 
     fetchQuotes();
     const interval = setInterval(fetchQuotes, intervalMs);
+    const offRefresh = onRefresh(fetchQuotes);
     return () => {
       cancelled = true;
       clearInterval(interval);
+      offRefresh();
       abortRef.current?.abort();
     };
   }, [path, symbolsKey, enabled, intervalMs, timeoutMs, attempt]);
