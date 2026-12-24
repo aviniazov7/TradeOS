@@ -1,14 +1,10 @@
 import { useMemo } from 'react';
-import { getPeriodStart, toDate } from '../utils/period';
+import { backtestsInPeriod, toDate } from '../utils/period';
 import { localDayKey, winRateOf, calculateMaxStreaks } from '../utils/calculations';
 
 export function useBacktestStats(backtests, period = 'all') {
   return useMemo(() => {
-    // Filter by period
-    const periodStart = getPeriodStart(period);
-    const filtered = periodStart
-      ? backtests.filter((b) => toDate(b.date || b.createdAt) >= periodStart)
-      : backtests;
+    const filtered = backtestsInPeriod(backtests, period);
 
     if (!filtered.length) {
       return {

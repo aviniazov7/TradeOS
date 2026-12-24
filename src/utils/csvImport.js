@@ -7,6 +7,7 @@
 
 import { CFD_INSTRUMENTS, DEFAULT_LEVERAGE, FUTURES_CONTRACTS } from './constants';
 import { customFromCsvRow } from './customTradeFields';
+import { costFields } from './tradeCosts';
 
 // Header aliases per field, in PRIORITY order: when a file has two columns
 // that both fit a field, the earlier alias wins (e.g. gross P&L over net).
@@ -26,6 +27,8 @@ export const COLUMN_MAP = {
   positionSize: ['positionsize', 'size', 'sizeusd', 'notional', 'value', 'amount', 'גודל עסקה', 'גודל'],
   leverage: ['leverage', 'lev', 'מינוף'],
   fees: ['fees', 'fee', 'commission', 'commissions', 'עמלות', 'עמלה'],
+  // With the broker's sign: a minus was charged, a plus was paid to the trader.
+  swap: ['swap', 'swaps', 'סוואפ'],
   // Brokers that report realized profit directly — used verbatim instead of
   // recomputing from price×qty (wrong when contract sizes vary). Treated as
   // GROSS of fees (netPnl = profit − fees), so gross aliases come first.
@@ -365,6 +368,7 @@ export function buildImportTrades(rows = [], mapping = {}, opts = {}) {
     const feesNum = parseNumber(get('fees'));
     // Rebates arrive as negative fees; the rules require fees ≥ 0.
     const fees = Number.isFinite(feesNum) ? Math.abs(feesNum) : 0;
+    const swapNum = parseNumber(get('swap'));
     const rawLeverage = Math.round(parseNumber(get('leverage'))) || DEFAULT_LEVERAGE;
     const leverage = assetClass === 'crypto' ? Math.min(200, Math.max(1, rawLeverage)) : 1;
     const exitDate = parseDate(get('exitDate'));
@@ -383,7 +387,7 @@ export function buildImportTrades(rows = [], mapping = {}, opts = {}) {
       quantity,
       positionSize: spec ? entryPrice * spec.pointValue * quantity : entryPrice * quantity,
       leverage,
-      fees,
+      ...(Number.isFinite(swapNum) ? costFields(fees, -swapNum) : { fees }),
       ...(spec ? {
         contract: { symbol: spec.symbol, pointValue: spec.pointValue, tickSize: spec.tickSize, contracts: quantity },
       } : {}),

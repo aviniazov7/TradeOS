@@ -177,6 +177,13 @@ function ServiceDetails({ service, ...p }) {
       </p>
     );
   }
+  if (service.id === 'calendar') {
+    return (
+      <p className="text-sm text-text-secondary leading-relaxed">
+        הרשימה מגיעה מ-Forex Factory ומתרעננת כל שעתיים. כשהמקור לא עונה, היומן וההתראה לטלפון עובדים לפי הלוחות הרשמיים: רק האירועים הגדולים, בלי תחזיות.
+      </p>
+    );
+  }
   return (
     <p className="text-sm text-text-secondary leading-relaxed">
       {health.pushConfigured ? 'מפתחות ההתראות מוגדרים. כל משתמש שאישר התראות יקבל אותן.' : 'חסר VAPID_JWK ב-Worker: אי אפשר לשלוח התראות לטלפון.'}

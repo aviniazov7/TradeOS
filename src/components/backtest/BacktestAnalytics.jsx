@@ -8,6 +8,9 @@ import { SESSION_COLORS } from '../../utils/constants';
 import { LRM } from '../../utils/formatters';
 import { formatRText } from '../../utils/signedNumbers';
 import { chartTick } from '../../utils/chartTicks';
+import { backtestsInPeriod } from '../../utils/period';
+import { backtestRiskRows } from '../../utils/riskAnalysis';
+import RiskAnalysisCard from '../analytics/RiskAnalysisCard';
 
 function RValue({ value, className = '' }) {
   return <span dir="ltr" className={`num-ltr tabular-nums ${className}`}>{formatRText(value) ?? '–'}</span>;
@@ -18,6 +21,7 @@ const COLORS = ['#22c55e', '#ef4444', '#eab308'];
 
 export default function BacktestAnalytics({ backtests, period = 'all' }) {
   const stats = useBacktestStats(backtests, period);
+  const riskRows = useMemo(() => backtestRiskRows(backtestsInPeriod(backtests, period)), [backtests, period]);
 
   const cardClass = 'bg-bg-secondary border border-border-primary rounded-xl p-4';
   const rColor = (v) => v >= 0 ? 'text-profit' : 'text-loss';
@@ -89,7 +93,7 @@ export default function BacktestAnalytics({ backtests, period = 'all' }) {
               <ResponsiveContainer width="100%" height={200}>
                 <BarChart data={stats.dailyR}>
                   <XAxis dataKey="date" tick={chartTick} axisLine={false} tickLine={false} reversed />
-                  <YAxis tick={{ fill: 'var(--color-text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} orientation="right" />
+                  <YAxis tick={{ fill: 'var(--color-text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} orientation="right" tickFormatter={(v) => `${LRM}${v}`} />
                   <Tooltip contentStyle={tooltipStyle} formatter={(val) => [`${LRM}${formatR(val)}`, 'R Result']} />
                   <Bar dataKey="r" radius={[4, 4, 0, 0]} animationDuration={800}>
                     {stats.dailyR.map((entry, i) => (
@@ -125,6 +129,8 @@ export default function BacktestAnalytics({ backtests, period = 'all' }) {
           )}
         </div>
       )}
+
+      <RiskAnalysisCard rows={riskRows} noR="אפשר להשלים בעסקה את השדה R Result." className="rounded-xl mb-6" />
 
       {/* Performance tables — two-column grid so strategy/pair and
           session/monthly sit side by side instead of stacking full-width. */}

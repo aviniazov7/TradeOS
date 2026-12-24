@@ -158,4 +158,31 @@ describe('journal risk rules settings', () => {
     expect(toast).toHaveBeenCalledWith('במצב דמו כללי הסיכון לא נשמרים.');
     await view.unmount();
   });
+
+  it('opens with a rule from "what if" filled in, keeps the other rules, and writes it only on save', async () => {
+    state.journal = { ...freshJournal(), riskRules: { weeklyLoss: { enabled: true, amount: 900 } } };
+    const view = await render({ ruleDraft: { maxTradesPerDay: 3 } });
+    expect(document.querySelector('[data-testid="journal-risk-max-trades-on"]').checked).toBe(true);
+    expect(document.querySelector('[data-testid="journal-risk-max-trades"]').value).toBe('3');
+    expect(state.updateJournal).not.toHaveBeenCalled();
+    await save();
+    expect(state.updateJournal.mock.calls[0][1].riskRules).toMatchObject({
+      weeklyLoss: { enabled: true, amount: 900 },
+      maxTradesPerDay: { enabled: true, count: 3 },
+    });
+    await view.unmount();
+  });
+
+  it('takes a daily loss and trading hours the same way', async () => {
+    const loss = await render({ ruleDraft: { dailyLoss: 250 } });
+    expect(document.querySelector('[data-testid="journal-daily-loss-alert"]').checked).toBe(true);
+    await save();
+    expect(state.updateJournal.mock.calls[0][1].dailyLossAlert).toMatchObject({ enabled: true, amount: 250 });
+    await loss.unmount();
+    state.updateJournal.mockClear();
+    const hours = await render({ ruleDraft: { tradingHours: { start: '09:00', end: '18:00' } } });
+    await save();
+    expect(state.updateJournal.mock.calls[0][1].riskRules.tradingHours).toEqual({ enabled: true, start: '09:00', end: '18:00' });
+    await hours.unmount();
+  });
 });

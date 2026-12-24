@@ -6,6 +6,7 @@ import {
   buildPairResults,
   categoryForSymbol,
   cryptoQuantityPnl,
+  formatCost,
   formatQuoteAmount,
   formatSymbolPrice,
   normalizeCustomSymbol,
@@ -146,5 +147,29 @@ describe('price precision is not USDT-crypto for CFD and forex', () => {
     expect(cryptoQuantityPnl('EURUSD')).toBe(false);
     expect(cryptoQuantityPnl('NAS100')).toBe(false);
     expect(cryptoQuantityPnl('EURUSD.R')).toBe(false);
+  });
+});
+
+describe('formatCost', () => {
+  const plain = (text) => text.replace(/[\u200e\u200f\u2066-\u2069]/g, '');
+
+  it('shows a charge with a minus and a credit with a plus', () => {
+    expect(plain(formatCost(0.5))).toBe('-$0.50');
+    expect(plain(formatCost(-0.4))).toBe('+$0.40');
+    expect(plain(formatCost(0))).toBe('$0.00');
+    expect(plain(formatCost(1234.5, 'USD'))).toBe('-$1,234.50');
+  });
+
+  it('keeps the small part of a coin commission', () => {
+    expect(plain(formatCost(0.0034))).toBe('-$0.0034');
+  });
+
+  it('names the currency of a pair that is not in dollars', () => {
+    expect(plain(formatCost(100, 'JPY'))).toMatch(/^[-−]100\.00 JPY$/);
+    expect(plain(formatCost(-100, 'JPY'))).toBe('+100.00 JPY');
+  });
+
+  it('is one left-to-right run inside Hebrew text', () => {
+    expect(formatCost(0.5)).toMatch(/^\u2066.*\u2069$/);
   });
 });

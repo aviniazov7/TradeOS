@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { JOURNAL_CSV_HEADERS, journalCsvHeaders, journalCsvRow, exitsSummary, grossPnl, signedR, tradeUnits } from './tradeExport';
-import { signedTradeR, tradeNetPercent } from './calculations';
+import { computeTradeFields, signedTradeR, tradeNetPercent } from './calculations';
 import { toCsv } from './csv';
 import { parseCSV, autoMapColumns, buildImportTrades } from './csvImport';
 
@@ -37,6 +37,35 @@ describe('journal CSV export', () => {
     expect(col(journalCsvRow({ ...crypto, setups: ['LPS', 'breakout'] }), 'סטאפ')).toBe('LPS | breakout');
     expect(col(journalCsvRow({ ...crypto, trigger: 'LPSY' }), 'סטאפ')).toBe('LPSY');
     expect(col(journalCsvRow({ ...crypto, setups: ['LPS'], trigger: 'Spring' }), 'סטאפ')).toBe('LPS');
+  });
+
+  it('writes the commission and the swap apart, the swap with the sign of the broker', () => {
+    const split = journalCsvRow({ ...crypto, commission: 2, swap: 3, fees: 5, netPnl: 95 });
+    expect(col(split, 'עמלות')).toBe(2);
+    expect(col(split, 'סוואפ')).toBe(-3);
+    expect(col(split, 'רווח/הפסד נטו')).toBe(95);
+    // Paid more than charged: `fees` can only say 0, the two columns say it all.
+    const credit = journalCsvRow({ ...crypto, commission: 2, swap: -3, fees: 0, netPnl: 101 });
+    expect(col(credit, 'רווח ברוטו') - col(credit, 'עמלות') + col(credit, 'סוואפ')).toBe(col(credit, 'רווח/הפסד נטו'));
+    // A trade that knows only its total has no swap to show.
+    expect(col(journalCsvRow(crypto), 'עמלות')).toBe(2);
+    expect(col(journalCsvRow(crypto), 'סוואפ')).toBe('');
+    expect(grossPnl({ netPnl: 101, commission: 2, swap: -3, fees: 0 })).toBe(100);
+  });
+
+  it('reads its own commission and swap back', () => {
+    const trades = [
+      { ...crypto, commission: 2, swap: 3, fees: 5, netPnl: 95 },
+      { ...crypto, pair: 'ETHUSDT', commission: 2, swap: -3, fees: 0, netPnl: 101 },
+      { ...crypto, pair: 'SOLUSDT' },
+    ];
+    const { headers, rows } = parseCSV(toCsv(JOURNAL_CSV_HEADERS, trades.map((t) => journalCsvRow(t))));
+    const back = buildImportTrades(rows, autoMapColumns(headers), { assetClass: 'crypto' }).trades;
+    expect(back.map((t) => computeTradeFields(t).netPnl)).toEqual([95, 101, 98]);
+    expect(back[0]).toMatchObject({ commission: 2, swap: 3, fees: 5 });
+    expect(back[1]).toMatchObject({ commission: 2, swap: -3, fees: 0 });
+    expect(back[2].fees).toBe(2);
+    expect(back[2]).not.toHaveProperty('swap');
   });
 
   it('uses contracts for futures and shares for stocks', () => {
@@ -142,7 +171,7 @@ describe('journal CSV export', () => {
       'תאריך', 'תאריך סגירה', 'זוג', 'סוג נכס', 'כיוון', 'כניסה', 'סגירה', 'סטופ לוס', 'סטופ מקורי',
       'כמות', 'יחידת כמות', 'גודל עסקה', 'מינוף', 'יציאות', 'רווח ברוטו', 'עמלות', 'רווח/הפסד נטו',
       '%', 'R', 'אסטרטגיה', 'טווח זמן', 'סטטוס', 'מקור', 'סיבת כניסה', 'הערות', 'תגיות',
-      'רגש לפני', 'רגש אחרי', 'טעויות', 'ביטחון', 'סטאפ',
+      'רגש לפני', 'רגש אחרי', 'טעויות', 'ביטחון', 'סטאפ', 'סוואפ',
     ]);
     const csv = toCsv(JOURNAL_CSV_HEADERS, stagingTrades.map((t) => journalCsvRow(t)));
     const { headers, rows } = parseCSV(csv);

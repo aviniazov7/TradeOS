@@ -28,7 +28,7 @@ A trading journal and analytics platform for crypto, stocks and futures traders:
 
 ### Trading journal
 - Three asset classes — crypto, stocks and CME futures — with their own forms, fees and risk maths. Several journals per user (free plan: 2).
-- Single-screen **trade ticket**: entry, stop, targets, scale-in fills, exits with per-target percentages, trade plan checklist and adherence, up to four TradingView chart links (snapshot preview when the link is a `tradingview.com/x/` share), notes, tags, strategy and timeframe memory. Older chart screenshots saved as Firestore data URLs still display, read-only.
+- Single-screen **trade ticket**: entry, stop, targets, scale-in fills, exits with per-target percentages, commission and swap (or the net P&L the broker shows, and the commission is worked out from it), trade plan checklist and adherence, up to four TradingView chart links (snapshot preview when the link is a `tradingview.com/x/` share), notes, tags, strategy and timeframe memory. Older chart screenshots saved as Firestore data URLs still display, read-only.
 - Automatic P&L, ROI, **R-multiple** (against the *original* stop), fees from per-journal **commission presets**, **MAE / MFE** excursion, partial exits and break-even moves.
 - Optional **market context** on every trade and backtest trade: market regime, session, setup type (with your own) and direction bias. The statistics page and the backtest dashboard split the results by each of them, and by asset, strategy, direction and timeframe, and conclude nothing from a group under 10 trades.
 - Filters (pair, strategy, result, tag, dates) that persist across reloads; monthly calendar with daily P&L; CSV import/export; MetaTrader 4/5 HTML statement import (closed trades, saved as CFD/forex with the statement's P&L, commission and swap); duplicate detection; 5-second undo for deletes.
@@ -54,7 +54,9 @@ A trading journal and analytics platform for crypto, stocks and futures traders:
 - **Weekly summary** (`/weekly`, from a line on the home page): the week's net and days, what worked, what cost money, and one habit to change, found over eight weeks of closed trades. The page and the push notification run the same code (`src/utils/weeklySummary.js`).
 
 ### Analytics & backtesting
+- **Risk analysis** ("ניתוח סיכון", on the backtest dashboard and in the journal's analytics tab): max drawdown in R and as a percent of the peak, Sharpe and Sortino per trade, the longest losing streak, the worst day and trade, and 1,000 Monte Carlo scenarios drawn from the trader's own R results. Trades without an R are left out and counted, and a small sample (under 20) is marked. The numbers come from `src/utils/riskAnalysis.js`.
 - Equity, session (Israel time), day-of-week and duration analysis; Sharpe, Sortino, Calmar, drawdown and recovery.
+- **Improvements** ("שיפורים", a view in the journal's analytics tab): replays the closed trades as if a rule had been on, and shows the difference in money, the two equity lines, and the trades behind it. The engine is `src/utils/whatIf.js`: it judges each trade only by what was known when it opened, and suggests a rule only when it paid in both halves of the period.
 - Separate **backtest journals** with their own analytics and a shareable strategy view. The public API and MCP can read them, plus trading plans, morning/evening journals, and live-journal risk rules. Stats accept `groupBy=session|setup|weekday|hour`. Writes stay on live journals. Business ledger and notebook stay off the API. See [docs/API.md](docs/API.md) and [docs/MCP.md](docs/MCP.md).
 
 ### Portfolio, plans and tax
@@ -91,7 +93,7 @@ Everything is **Web Push** (VAPID, encrypted payloads) keyed by user id — no e
 | Journal reminder | daily, at a time the user picks |
 | Weekly summary | once a week, on a day and hour the user picks (off by default): net, what worked, what cost money, and one thing to improve; opens that week |
 | Daily summary | end-of-day P&L, trade count, win rate |
-| Economic calendar | about an hour before a **high-impact USD** event — Hebrew event name, Israel time, forecast, previous value and a volatility warning; opens the calendar |
+| Economic calendar | about an hour before a **high-impact USD** event — Hebrew event name, Israel time, forecast and previous value (when the source has them) and a volatility warning; opens the calendar. When the source does not answer, this push and the calendar page use the official release dates ([docs/ECONOMIC_CALENDAR.md](docs/ECONOMIC_CALENDAR.md)) |
 | Unusual price move | only when price **and** volume break out together and corroborating coverage explains it |
 | Premium expiry | 3 days before and on the day |
 | Admin messages | one-off or bulk, sent by an admin |

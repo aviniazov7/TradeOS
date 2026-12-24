@@ -214,6 +214,20 @@ export function systemChecks({ health, globalAi, aiTest, fbUsage }) {
         : failing.length ? `בדיקת חיבור נכשלה: ${failing.join(', ')}` : 'ה-AI קרוב למגבלה היומית',
   });
 
+  // A Worker from before this field sends nothing: no row, not a warning.
+  if (health.calendarAt !== undefined) {
+    const old = !health.calendarAt || Date.now() - health.calendarAt > DAY_MS;
+    services.push({
+      id: 'calendar',
+      name: 'יומן כלכלי',
+      status: old ? 'warn' : 'ok',
+      sub: health.calendarAt
+        ? `הרשימה עודכנה ${relativeActive(health.calendarAt)}`
+        : 'המקור לא ענה השבוע. מוצגים האירועים הגדולים לפי הלוחות הרשמיים',
+      issue: 'היומן הכלכלי לא מתעדכן מהמקור',
+    });
+  }
+
   if (health.quotas?.configured) {
     const rows = cloudflareQuotaRows(health.quotas);
     const max = rows.reduce((m, r) => (r.pct > m.pct ? r : m), { pct: 0 });

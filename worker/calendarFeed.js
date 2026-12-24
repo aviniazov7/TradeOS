@@ -1,17 +1,26 @@
-// Forex Factory's public week feed, fetched only by the Worker.
-// `cf.cacheTtl` + `cacheEverything` also stored 4xx/5xx, so one upstream miss
-// kept /calendar on 502 for the whole TTL and a retry saw the same failure.
-// Successes use the default cache key and only 2xx is stored. A custom
-// cacheKey on another host made the subrequest fail from the Worker while
-// the same URL answered 200 elsewhere. Errors are not cached. A last-good
-// copy in the Cache API is served when the source is down, then a bundled
-// week so a colo that has never stored a success still has something to show.
+// This week's list for the economic calendar, from Forex Factory's public
+// weekly export.
+//
+// The export allows an address two downloads in five minutes. Workers share
+// their outgoing addresses, so other people's Workers use that up and most of
+// our requests are refused. One download that works is therefore kept in KV
+// for the rest of the week, and every location, the page and the push alert
+// read that copy. A list of another week is never served: with none for this
+// week /calendar answers 502, and the page and the alert use the official
+// release dates instead (src/utils/econCalendarWeek.js).
 
-import seedEvents from './calendarSeed.json';
+import { isThisWeek } from '../src/utils/econCalendarWeek.js';
 
 export const CALENDAR_UPSTREAM = 'https://nfs.faireconomy.media/ff_calendar_thisweek.json';
-export const CALENDAR_GOOD_CACHE = 'https://cache.tradeos/calendar-week-v2';
 export const CALENDAR_TIMEOUT_MS = 8000;
+export const CALENDAR_KV_KEY = 'calendar:week';
+// Ask the source again after two hours: about 12 KV writes a day.
+export const CALENDAR_REFRESH_MS = 2 * 60 * 60 * 1000;
+// Older than this, the page says when the list is from.
+export const CALENDAR_STALE_MS = 24 * 60 * 60 * 1000;
+export const CALENDAR_MISS_CACHE = 'https://cache.tradeos/calendar-miss';
+const MISS_SECONDS = 5 * 60;
+const KV_TTL_SECONDS = 8 * 24 * 60 * 60;
 
 // A normal browser profile. The previous TradeOS user-agent was refused by
 // the source when the request came from a Worker.
@@ -21,8 +30,6 @@ export const CALENDAR_HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
   Referer: 'https://www.forexfactory.com/',
 };
-
-export const CALENDAR_SEED = Array.isArray(seedEvents) ? seedEvents : [];
 
 export function calendarTimeoutSignal(ms = CALENDAR_TIMEOUT_MS) {
   const controller = new AbortController();
@@ -57,84 +64,108 @@ export function parseCalendarEvents(text) {
   return events.length ? events : null;
 }
 
-function failureCode(err) {
-  const name = String(err?.name || '');
-  if (name === 'AbortError' || name === 'TimeoutError') return 'timeout';
-  if (err?.code === 'upstream' || err?.code === 'shape' || err?.code === 'timeout' || err?.code === 'unavailable') {
-    return err.code;
-  }
-  return 'unavailable';
-}
-
-function coded(code) {
-  const err = new Error(code);
-  err.code = code;
-  return err;
+// What went wrong, as a short code and the source's status. Never its body.
+function missed(error, status) {
+  return Object.assign(new Error(error), { miss: status ? { error, status } : { error } });
 }
 
 export async function readCalendarUpstream(fetchImpl = fetch, init = calendarFetchInit()) {
   let res;
+  let text;
   try {
     res = await fetchImpl(CALENDAR_UPSTREAM, init);
+    if (res.ok) text = await res.text();
   } catch (err) {
-    throw coded(failureCode(err));
+    throw missed(err?.name === 'AbortError' || err?.name === 'TimeoutError' ? 'timeout' : 'unavailable');
   }
-  if (!res || !res.ok) throw coded('upstream');
-  let text = '';
-  try { text = await res.text(); } catch { throw coded('unavailable'); }
+  if (!res.ok) throw missed('upstream', res.status);
   const events = parseCalendarEvents(text);
-  if (!events) throw coded('shape');
+  // The "too many requests" page can come as a 200 with HTML.
+  if (!events) throw missed('shape', res.status);
   return events;
 }
 
-async function readGoodCache(cache) {
-  if (!cache || typeof cache.match !== 'function') return null;
+/** The list saved in KV as { events, at }, or null when it is not this week's. */
+export async function readSavedCalendar(kv, now = Date.now()) {
+  let saved = null;
+  try { saved = await kv?.get(CALENDAR_KV_KEY, 'json'); } catch { /* same as no copy */ }
+  if (!isThisWeek(saved?.events, now)) return null;
+  return { events: saved.events, at: Number(saved.at) || 0 };
+}
+
+async function saveCalendar(kv, events, at) {
   try {
-    const hit = await cache.match(new Request(CALENDAR_GOOD_CACHE));
-    if (!hit) return null;
-    return parseCalendarEvents(await hit.text());
+    await kv?.put(CALENDAR_KV_KEY, JSON.stringify({ at, events }), { expirationTtl: KV_TTL_SECONDS });
+  } catch (err) {
+    console.error('calendar save', err?.message || err);
+  }
+}
+
+async function readMiss(cache) {
+  try {
+    const hit = await cache?.match(new Request(CALENDAR_MISS_CACHE));
+    return hit ? await hit.json() : null;
   } catch {
     return null;
   }
 }
 
-async function writeGoodCache(cache, events) {
-  if (!cache || typeof cache.put !== 'function') return;
+async function saveMiss(cache, miss) {
   try {
-    await cache.put(new Request(CALENDAR_GOOD_CACHE), new Response(JSON.stringify(events), {
-      headers: { 'Content-Type': 'application/json' },
+    await cache?.put(new Request(CALENDAR_MISS_CACHE), new Response(JSON.stringify(miss), {
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${MISS_SECONDS}` },
     }));
-  } catch { /* the live response still succeeds */ }
+  } catch { /* the next request asks the source again */ }
 }
 
-export async function resolveCalendarFeed({ fetchImpl = fetch, cache = null, init, seed = CALENDAR_SEED } = {}) {
+/**
+ * This week's list: { events, at, error?, status? }. `events` is null when
+ * there is none, `at` is when it was downloaded, and `error` with `status`
+ * say why the source did not answer.
+ *
+ * The source is asked only when the saved list is missing or two hours old.
+ * `cache` makes a location that was refused wait five minutes. The cron passes
+ * none and tries on each of its ticks, ten minutes apart.
+ */
+export async function loadCalendarWeek({ kv, cache = null, now = Date.now(), fetchImpl = fetch, init } = {}) {
+  const saved = await readSavedCalendar(kv, now);
+  if (saved && now - saved.at < CALENDAR_REFRESH_MS) return saved;
+  const fallback = saved || { events: null, at: 0 };
+
+  const recent = await readMiss(cache);
+  if (recent) return { ...fallback, ...recent };
+
   try {
     const events = await readCalendarUpstream(fetchImpl, init || calendarFetchInit());
-    await writeGoodCache(cache, events);
-    return { status: 200, events, stale: false };
+    // On Sunday the export can still be the week that ended.
+    if (!isThisWeek(events, now)) throw missed('old-week');
+    await saveCalendar(kv, events, now);
+    return { events, at: now };
   } catch (err) {
-    const code = failureCode(err);
-    const saved = await readGoodCache(cache);
-    if (saved) return { status: 200, events: saved, stale: true, error: code };
-    const bundled = parseCalendarEvents(JSON.stringify(seed));
-    if (bundled) return { status: 200, events: bundled, stale: true, error: code, seeded: true };
-    return { status: 502, events: null, stale: false, error: code };
+    const miss = err.miss || { error: 'unavailable' };
+    console.warn('calendar source', miss.error, miss.status || '');
+    await saveMiss(cache, miss);
+    return { ...fallback, ...miss };
   }
 }
 
-export function calendarHttpResponse(result, cors) {
-  if (result.status === 200) {
-    const headers = {
+export function calendarHttpResponse({ events, at, error, status }, cors, now = Date.now()) {
+  if (!events) {
+    return new Response(JSON.stringify({ error: error || 'unavailable', status }), {
+      status: 502,
+      headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+    });
+  }
+  const stale = now - at > CALENDAR_STALE_MS;
+  return new Response(JSON.stringify(events), {
+    status: 200,
+    headers: {
       ...cors,
       'Content-Type': 'application/json',
-      'Cache-Control': result.stale ? 'public, max-age=60' : 'public, max-age=300',
-      'Access-Control-Expose-Headers': 'X-Calendar-Stale',
-    };
-    if (result.stale) headers['X-Calendar-Stale'] = '1';
-    return new Response(JSON.stringify(result.events), { status: 200, headers });
-  }
-  return new Response(JSON.stringify({ error: result.error || 'unavailable' }), {
-    status: 502,
-    headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+      'Cache-Control': `public, max-age=${stale ? 60 : 300}`,
+      'Access-Control-Expose-Headers': 'X-Calendar-Stale, X-Calendar-Updated',
+      'X-Calendar-Updated': new Date(at).toISOString(),
+      ...(stale ? { 'X-Calendar-Stale': '1' } : {}),
+    },
   });
 }
