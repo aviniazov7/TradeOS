@@ -1,4 +1,4 @@
-import { useMemo, Suspense } from 'react';
+import { useMemo, useState, Suspense } from 'react';
 import { lazyWithChunkReload as lazy } from '../../utils/chunkReload';
 import { m } from 'framer-motion';
 import { BarChart3 } from 'lucide-react';
@@ -24,6 +24,7 @@ import { staggerContainer, staggerItem } from '../../utils/animations';
 const JournalCharts = lazy(() => import('./JournalCharts'));
 const SessionAnalysisChart = lazy(() => import('../analytics/SessionAnalysisChart'));
 const DayOfWeekChart = lazy(() => import('../analytics/DayOfWeekChart'));
+const WhatIfPanel = lazy(() => import('./WhatIfPanel'));
 
 const tooltipStyle = { background: 'var(--color-bg-overlay)', border: '1px solid var(--color-border-primary)', borderRadius: '12px', fontSize: '12px', color: 'var(--color-text-primary)' };
 // Keyed by slice name, not position: pieData drops empty slices, so an index
@@ -63,13 +64,33 @@ function MetricList({ title, items }) {
   );
 }
 
+// The two views of this tab, in the same box as the page's own tabs.
+const VIEWS = [{ id: 'stats', label: 'סטטיסטיקה' }, { id: 'whatif', label: 'שיפורים' }];
+
+function ViewSwitch({ value, onChange }) {
+  return (
+    <div role="tablist" aria-label="תצוגת האנליטיקה" className="mb-4 flex w-full gap-1 rounded-xl border border-border-primary bg-bg-tertiary p-1 sm:w-fit">
+      {VIEWS.map((v) => (
+        <button key={v.id} type="button" role="tab" aria-selected={value === v.id} onClick={() => onChange(v.id)}
+          className={`h-9 flex-1 cursor-pointer whitespace-nowrap rounded-lg px-4 text-sm font-medium transition-colors sm:flex-none ${
+            value === v.id ? 'bg-accent-primary/15 text-accent-primary' : 'text-text-muted hover:text-text-primary'}`}>
+          {v.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 // The journal's "אנליטיקה" tab. Lazy-loaded by TradeJournal so neither this
 // code nor the analytics computation runs while the user is on the trades tab.
 export default function JournalAnalyticsTab({
   trades, period, onPeriodChange, stats,
   activeJournal, balanceIsLive, displayedCurrentBalance,
   onFilterJump, onAddFirstTrade, customFields = [],
+  view: viewFromUrl, onViewChange, onUseRule,
 }) {
+  const [ownView, setOwnView] = useState('stats');
+  const view = viewFromUrl ?? ownView;
   const periodTrades = useMemo(() => filterTradesByPeriod(trades, period), [trades, period]);
   const analytics = useMemo(() => computeJournalAnalytics(periodTrades), [periodTrades]);
   const setupStats = useMemo(() => computeSetupStats(periodTrades), [periodTrades]);
@@ -115,7 +136,15 @@ export default function JournalAnalyticsTab({
         )
       )}
 
-      {analytics !== null && (
+      {analytics !== null && <ViewSwitch value={view} onChange={onViewChange ?? setOwnView} />}
+
+      {analytics !== null && view === 'whatif' && (
+        <Suspense fallback={<div className={`${cardClass} mb-4 h-96 animate-pulse`} />}>
+          <WhatIfPanel key={activeJournal?.id} trades={periodTrades} journalId={activeJournal?.id} onUseRule={onUseRule} />
+        </Suspense>
+      )}
+
+      {analytics !== null && view !== 'whatif' && (
         <>
           {/* Headline numbers: one row of six on desktop. */}
           <m.section className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-4" variants={staggerContainer} initial="initial" animate="animate" aria-label="סיכום" data-testid="stats-headline">

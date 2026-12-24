@@ -197,14 +197,25 @@ export default function TradeJournal() {
     setOpenExchangeManage(false);
     setSearchParams((prev) => {
       const params = new URLSearchParams(prev);
+      params.delete('view');
       if (next === 'trades') params.delete('tab');
       else params.set('tab', next);
       return params;
     });
   };
+  // The analytics tab has two views: ?tab=analytics, and &view=whatif.
+  const analyticsView = searchParams.get('view') === 'whatif' ? 'whatif' : 'stats';
+  const setAnalyticsView = (next) => setSearchParams((prev) => {
+    const params = new URLSearchParams(prev);
+    if (next === 'whatif') params.set('view', next);
+    else params.delete('view');
+    return params;
+  });
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // A rule picked in "שיפורים", waiting in the settings for a save.
+  const [ruleDraft, setRuleDraft] = useState(null);
   const [shareOpen, setShareOpen] = useState(false);
   // Zero-journals recovery — the switcher (and its create button) is hidden
   // when no journal exists, so the empty state must offer creation itself.
@@ -933,6 +944,9 @@ export default function TradeJournal() {
             onFilterJump={filterAndJump}
             customFields={customFields}
             onAddFirstTrade={() => { setTab('trades'); setFormOpen(true); }}
+            view={analyticsView}
+            onViewChange={setAnalyticsView}
+            onUseRule={(draft) => { setRuleDraft(draft); setSettingsOpen(true); }}
           />
         </Suspense>
       )}
@@ -993,7 +1007,8 @@ export default function TradeJournal() {
           <JournalSettingsModal
             isOpen={settingsOpen}
             demoActive={showingDemo}
-            onClose={() => setSettingsOpen(false)}
+            ruleDraft={ruleDraft}
+            onClose={() => { setSettingsOpen(false); setRuleDraft(null); }}
             onArchive={(name) => { setArchiveTargetName(name); setArchiveAnimating(true); }}
             onImport={() => setImportOpen(true)}
             onExport={exportCSV}

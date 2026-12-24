@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Trash2, Archive, Coins, LineChart, Upload, Download, Share2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Modal from '../shared/Modal';
@@ -65,7 +65,10 @@ function Segmented({ value, onChange, options, ariaLabel }) {
   );
 }
 
-export default function JournalSettingsModal({ isOpen, onClose, onArchive, onImport, onExport, canExport, onShare, demoActive = false }) {
+// ruleDraft: a rule to show already filled in, with the window scrolled to it.
+// Nothing is stored until the form is saved. One of
+//   { dailyLoss } | { maxTradesPerDay } | { tradingHours: { start, end } }
+export default function JournalSettingsModal({ isOpen, onClose, onArchive, onImport, onExport, canExport, onShare, demoActive = false, ruleDraft = null }) {
   const { journals, activeJournal, activeJournalId, updateJournal, deleteJournal, archiveJournal } = useJournalContext();
   const [form, setForm] = useState({ name: '', exchange: '', initialBalance: '', currency: 'USDT', description: '', riskType: 'percent', riskValue: '', assetClass: 'crypto' });
   const [propForm, setPropForm] = useState(() => propFirmToForm(null));
@@ -77,6 +80,13 @@ export default function JournalSettingsModal({ isOpen, onClose, onArchive, onImp
   const [saving, setSaving] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const rulesRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen || !ruleDraft) return undefined;
+    const t = setTimeout(() => rulesRef.current?.scrollIntoView?.({ block: 'start' }), 50);
+    return () => clearTimeout(t);
+  }, [isOpen, ruleDraft]);
 
   useEffect(() => {
     if (activeJournal && isOpen) {
@@ -92,12 +102,15 @@ export default function JournalSettingsModal({ isOpen, onClose, onArchive, onImp
       });
       setPropForm(propFirmToForm(activeJournal.propFirm));
       setCommissions(Object.fromEntries(Object.entries(activeJournal.commissions || {}).map(([k, v]) => [k, v ? String(v) : ''])));
-      const alert = activeJournal.dailyLossAlert;
+      const alert = ruleDraft?.dailyLoss ? { enabled: true, amount: ruleDraft.dailyLoss } : activeJournal.dailyLossAlert;
       setAlertEnabled(alert?.enabled === true);
       setAlertAmount(alert?.amount > 0 ? String(alert.amount) : '');
-      setRiskForm(journalRiskRulesInput(activeJournal.riskRules));
+      const risk = journalRiskRulesInput(activeJournal.riskRules);
+      if (ruleDraft?.maxTradesPerDay) risk.maxTradesPerDay = { enabled: true, count: String(ruleDraft.maxTradesPerDay) };
+      if (ruleDraft?.tradingHours) risk.tradingHours = { enabled: true, ...ruleDraft.tradingHours };
+      setRiskForm(risk);
     }
-  }, [activeJournal, isOpen]);
+  }, [activeJournal, isOpen, ruleDraft]);
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -318,7 +331,7 @@ export default function JournalSettingsModal({ isOpen, onClose, onArchive, onImp
             </Section>
 
             <Section n={3} title="כללי סיכון" testId="journal-settings-section-risk-rules">
-              <div className="space-y-3">
+              <div ref={rulesRef} className="scroll-mt-24 space-y-3">
                 <div className="space-y-2 rounded-xl border border-border-primary p-3">
                   <label className="flex cursor-pointer items-center justify-between gap-3">
                     <span className="text-xs font-semibold text-text-primary">התראת הפסד יומי</span>
