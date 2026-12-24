@@ -7,6 +7,8 @@ import { accountPeriodReturn } from '../../utils/accountReturn';
 import { filterTradesByPeriod, computeJournalAnalytics } from '../../utils/journalAnalytics';
 import { computeSetupStats } from '../../utils/setupStats';
 import SetupStatsTable from './SetupStatsTable';
+import PerformanceBreakdownCard from '../analytics/PerformanceBreakdownCard';
+import { journalBreakdown } from '../../utils/performanceBreakdown';
 import TagMistakeStatsPanel from './TagMistakeStatsPanel';
 import CoinIcon from '../shared/CoinIcon';
 import StrategyPerformanceTable from '../dashboard/StrategyPerformanceTable';
@@ -81,6 +83,8 @@ export default function JournalAnalyticsTab({
     fallbackBalance: balanceIsLive ? displayedCurrentBalance : null,
     period,
   }), [trades, activeJournal?.initialBalance, balanceIsLive, displayedCurrentBalance, period]);
+
+  const breakdown = useMemo(() => journalBreakdown(periodTrades), [periodTrades]);
 
   const streakText = stats.currentStreak.count > 0
     ? `${stats.currentStreak.count} ${stats.currentStreak.type === 'win' ? 'רווחים' : 'הפסדים'}`
@@ -159,6 +163,8 @@ export default function JournalAnalyticsTab({
               formatCurrency={formatCurrency} onFilterJump={onFilterJump}
             />
           </Suspense>
+
+          <PerformanceBreakdownCard data={breakdown} />
 
           {/* By asset beside long vs short, as on the public demo. */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">

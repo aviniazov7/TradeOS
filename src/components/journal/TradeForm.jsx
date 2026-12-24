@@ -14,6 +14,7 @@ import NumberStepper from '../shared/NumberStepper';
 import TimeframeSelector from '../shared/TimeframeSelector';
 import StrategySelector from '../shared/StrategySelector';
 import MultiSelector from '../shared/MultiSelector';
+import MarketContextFields from '../shared/MarketContextFields';
 import { MISTAKE_LABELS, TAG_LABELS, SESSIONS, getContractSpec, instrumentMenuOptions, DEFAULT_LEVERAGE, TRIGGER_LABELS } from '../../utils/constants';
 import { tradeSetups } from '../../utils/setupStats';
 import { asList, asStringList } from '../../utils/tradeLists';
@@ -39,6 +40,7 @@ import {
 import { calculatePnLPercent, calculateRR, calculateNetPnL, calculatePartialPnL, calculateWeightedExitPrice, calculateFuturesContractsPnL, calculateFuturesNotional, initialStopLoss, isStopOnRiskSide, isClosedTrade, safePnl, tradeShownPercent } from '../../utils/calculations';
 import { categoryForSymbol, cryptoQuantityPnl, formatQuoteAmount } from '../../utils/pairCatalog';
 import { getSessionFromDate } from '../../utils/sessions';
+import { EMPTY_CONTEXT, contextToSave, readContext } from '../../utils/tradeContext';
 import { formatCurrency, formatPercent } from '../../utils/formatters';
 import {
   customFormState, customPayload, customSaveProblem, tradeHasCustom,
@@ -88,6 +90,7 @@ const defaultForm = {
   emotionAfter: '',
   mistakes: [],
   session: '',
+  ...EMPTY_CONTEXT,
   chartLinks: [''],
   source: 'manual',
   focusRating: 3,
@@ -496,6 +499,7 @@ function TradeForm({
         // A saved session stays. An empty one is filled the same way the
         // auto-detect effect would, so that fill is part of the clean baseline.
         session: trade.session || (parseDate(trade.entryDate) ? (getSessionFromDate(trade.entryDate) || '') : ''),
+        ...readContext(trade),
         exitDate: parseDate(trade.exitDate),
         exitDateEdited: !!parseDate(trade.exitDate),
         focusRating: trade.focusRating ?? 3,
@@ -1044,13 +1048,15 @@ function TradeForm({
   // is linked. Journal: closed on a new trade, open on edit when anything in
   // it was filled. Scale-ins: open once there are rows.
   const planOpen = planOpenState ?? (isFutures ? !!form.planId : (!!form.planId || planOptions.length > 0));
-  const setupHasContent = !!(form.strategy?.trim() || form.trigger?.trim() || form.setups?.length || form.session || form.orderType === 'limit');
+  const contextAnswers = Object.values(readContext(form)).filter(Boolean);
+  const setupHasContent = !!(form.strategy?.trim() || form.trigger?.trim() || form.setups?.length || form.session || form.orderType === 'limit' || contextAnswers.length);
   const setupOpen = setupOpenState ?? (!!trade && setupHasContent);
   const setupSummary = [
     form.orderType === 'limit' ? 'Limit' : null,
     form.strategy?.trim() || null,
     form.trigger?.trim() || null,
     form.session || null,
+    ...contextAnswers,
   ].filter(Boolean).join(' · ');
   const riskHasContent = (parseFloat(form.stopLoss) > 0) || feesNum > 0 || form.scaleIns.length > 0;
   const riskOpen = riskOpenState ?? (!!trade && riskHasContent);
@@ -1384,6 +1390,7 @@ function TradeForm({
         emotionAfter: form.emotionAfter,
         mistakes: asStringList(form.mistakes),
         session: form.session || '',
+        ...contextToSave(form, trade),
         ...savedLinks.fields,
         // Preserve original source — don't overwrite exchange trades with 'manual'
         source: trade?.source || 'manual',
@@ -1773,6 +1780,7 @@ function TradeForm({
                   ))}
                 </div>
               </Field>
+              <MarketContextFields className="col-span-2 md:col-span-12" value={form} onChange={update} />
               </>
               )}
             </div>

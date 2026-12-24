@@ -1,6 +1,7 @@
 import Modal from '../shared/Modal';
 import TradeScreenshots from './TradeScreenshots';
 import TradingViewPreview from './TradingViewPreview';
+import MarketContextLine from '../shared/MarketContextLine';
 import { tradeChartLinks } from '../../utils/tradingViewLink';
 import {
   formatCurrency,
@@ -308,10 +309,11 @@ export default function TradeDetailModal({
         />
       </div>
 
-      {status === 'closed' && <TradeExcursion key={trade.id} trade={trade} />}
+      {status === 'closed' && <TradeExcursion key={`path-${trade.id}`} trade={trade} />}
 
       {/* 5) Full-width details */}
       <div className="mt-3 space-y-3 text-xs">
+        <MarketContextLine trade={trade} />
         {MENTAL_FIELDS.some((f) => trade[f.key]) && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 bg-bg-tertiary/60 border border-border-primary/60 rounded-xl px-3 py-2">
             <span className="text-[11px] text-text-muted font-semibold">מנטלי</span>
