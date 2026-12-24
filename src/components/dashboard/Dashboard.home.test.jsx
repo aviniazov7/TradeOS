@@ -212,6 +212,18 @@ describe('home dashboard', () => {
     await view.unmount();
   });
 
+  it('names the eye also where only the icon is seen', async () => {
+    localStorage.setItem('tradeos_hideBalances', 'false');
+    const view = await mount();
+    const eye = view.el.querySelector('.masthead__actions .btn--secondary');
+    expect(eye.querySelector('.btn__label').textContent).toBe('הסתר סכומים');
+    expect(eye.getAttribute('aria-label')).toBe('הסתרת סכומים');
+    await act(async () => { eye.click(); });
+    expect(eye.querySelector('.btn__label').textContent).toBe('הצג סכומים');
+    expect(eye.getAttribute('aria-label')).toBe('הצגת סכומים');
+    await view.unmount();
+  });
+
   it('leads to the weekly summary, and hides its amount with the others', async () => {
     localStorage.setItem('tradeos_hideBalances', 'false');
     const view = await mount();
