@@ -19,7 +19,14 @@ function fallNote({ r, peak, percent }) {
   if (r === 0) return 'בלי ירידה מהשיא';
   if (percent === null) return 'עוד לפני שנצבר רווח';
   const share = percent >= 1000 ? 'יותר מ-1,000%' : `${percent.toFixed(0)}%`;
-  return <>{share} מהשיא (<R value={peak} />)</>;
+  // More than 100% looks like a mistake, so the line says where the fall ended.
+  const below = r - peak;
+  return (
+    <>
+      {share} מהשיא (<R value={peak} />)
+      {below >= 0.05 && <span className="block">כל הרווח נמחק, ועוד <bdi dir="ltr">{below.toFixed(1)}R</bdi></span>}
+    </>
+  );
 }
 
 function streakNote({ count, r }) {

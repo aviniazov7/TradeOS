@@ -49,6 +49,15 @@ describe('risk analysis card', () => {
     expect(drawdown).toMatchObject({ r: 4, peak: 7 });
     expect(clean(tile('ירידה מקסימלית'))).toContain('-4.00R');
     expect(clean(tile('ירידה מקסימלית'))).toContain('57% מהשיא (+7.0R)');
+    expect(clean(tile('ירידה מקסימלית'))).not.toContain('נמחק');
+  });
+
+  it('explains a fall of more than the whole profit', async () => {
+    // Up to +3R, and then five losses down to -2R.
+    await mount(<RiskAnalysisCard rows={backtestRiskRows(backtests([2, 1, -1, -1, -1, -1, -1]))} noR="" />);
+    expect(clean(tile('ירידה מקסימלית'))).toContain('-5.00R');
+    expect(clean(tile('ירידה מקסימלית'))).toContain('167% מהשיא (+3.0R)');
+    expect(clean(tile('ירידה מקסימלית'))).toContain('כל הרווח נמחק, ועוד 2.0R');
   });
 
   it('shows Sharpe, Sortino, the losing streak, the worst day and the worst trade', async () => {
