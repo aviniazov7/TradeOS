@@ -178,7 +178,11 @@ async function renewKey(id, ctx) {
   if (limited) return limited;
   const made = await indexNewSecret(ctx, id, MT5_KEY_PREFIX, nowDate(ctx));
   if (!made) return json(ctx.cors, 502, { error: 'failed to store key' });
-  await patchDoc(ctx, own.url, { prefix: made.shown });
+  // The new file is not installed yet, so the screen waits for it again. If the
+  // old one sat in the wrong account, that is over too.
+  await patchDoc(ctx, own.url, {
+    prefix: made.shown, lastSeenAt: null, ...(own.row.problem === 'account' ? { problem: '' } : {}),
+  });
   await dropSecrets(ctx, id, made.hash);
   return json(ctx.cors, 200, { id, key: made.secret });
 }

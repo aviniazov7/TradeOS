@@ -73,6 +73,7 @@ export default function ApiKeysSection() {
   };
 
   const active = keys.filter((key) => !key.revokedAt);
+  const revoking = keys.find((key) => key.id === revokeId);
 
   return (
     <>
@@ -152,7 +153,9 @@ export default function ApiKeysSection() {
         onClose={() => setRevokeId(null)}
         onConfirm={confirmRevoke}
         title="לבטל את המפתח?"
-        message="סוכנים שמשתמשים בו יפסיקו לעבוד מיד."
+        message={revoking?.scope === 'mt5'
+          ? 'MetaTrader 5 יפסיק לשלוח עסקאות ליומן. מה שכבר נכנס נשאר.'
+          : 'סוכנים שמשתמשים בו יפסיקו לעבוד מיד.'}
         confirmText="בטל מפתח"
       />
     </>

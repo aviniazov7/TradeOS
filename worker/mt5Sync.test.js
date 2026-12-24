@@ -427,6 +427,34 @@ describe('a new file for the same connection', () => {
     expect(connection(id).prefix).toBe(next.key.slice(0, 15));
   });
 
+  it('waits for the new file, which the old one cannot answer for', async () => {
+    const { key, id } = await connect();
+    await send(key, { positions: [position(1)] });
+    expect(connection(id)).toMatchObject({ lastSeenAt: NOW, lastTradeAt: NOW, added: 1 });
+    const { key: next } = await (await mt5(`/connections/${id}/key`, {})).json();
+    // Nothing was installed yet, so it is not connected; what came in stays counted.
+    expect(connection(id)).toMatchObject({ lastSeenAt: null, lastTradeAt: NOW, added: 1 });
+    await send(key);
+    expect(connection(id).lastSeenAt).toBeNull();
+    await send(next);
+    expect(connection(id).lastSeenAt).toBe(NOW);
+  });
+
+  it('settles a file that ran in the wrong account, and leaves other problems', async () => {
+    const { key, id } = await connect();
+    await send(key, { positions: [position(1)] });
+    await send(key, { account: { ...ACCOUNT, login: '9999999' } });
+    expect(connection(id).problem).toBe('account');
+    const { key: next } = await (await mt5(`/connections/${id}/key`, {})).json();
+    expect(connection(id).problem).toBe('');
+
+    db.docs.delete('users/user1/journals/gold');
+    await send(next, { positions: [position(2)] });
+    expect(connection(id).problem).toBe('journal');
+    await mt5(`/connections/${id}/key`, {});
+    expect(connection(id).problem).toBe('journal');
+  });
+
   it('belongs to the owner of a live connection', async () => {
     const { id } = await connect();
     const { id: ordinary } = await (await api('/keys', { body: {} })).json();

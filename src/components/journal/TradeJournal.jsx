@@ -57,11 +57,10 @@ import {
   riskBreachDismissToken,
   writeRiskBreachDismissed,
 } from '../../utils/journalRiskNotice';
-import { CRYPTO_JOURNAL_TABS, OTHER_JOURNAL_TABS, resolveJournalTab } from '../../utils/journalTabs';
+import { connectionTab, journalTabs, resolveJournalTab } from '../../utils/journalTabs';
 
-const TAB_LABELS = { trades: 'עסקאות', exchange: 'בורסה', analytics: 'אנליטיקה', calendar: 'לוח שנה' };
-// Phone row: short labels. Four tabs (crypto) or three (stocks/futures) sit on one row.
-const TAB_MOBILE = { trades: 'עסקאות', exchange: 'בורסה', analytics: 'אנליטיקה', calendar: 'לוח שנה' };
+// Short enough for the phone, where four tabs sit on one row.
+const TAB_LABELS = { trades: 'עסקאות', exchange: 'בורסה', broker: 'ברוקר', analytics: 'אנליטיקה', calendar: 'לוח שנה' };
 const defaultFilters = {
   search: '', direction: '', result: '', status: '', strategy: '', setup: '', tag: '', mistake: '',
   timeframe: '', month: '', from: '', to: '', customField: '', customValue: '', customLabel: '',
@@ -86,6 +85,7 @@ const entryDay = (t) => (t.entryDate ? localDayKey(t.entryDate) : '');
 // table. The form alone pulls in react-datepicker (~130 kB), and the analytics
 // tab pulls in recharts (~414 kB).
 const OpenPositionsTab = lazy(() => import('./OpenPositionsTab'));
+const BrokerConnections = lazy(() => import('../exchange/BrokerConnections'));
 const JournalAnalyticsTab = lazy(() => import('./JournalAnalyticsTab'));
 const MonthlyCalendar = lazy(() => import('./MonthlyCalendar'));
 // The trade form is the journal's main action — its chunk is preloaded once
@@ -181,11 +181,11 @@ export default function TradeJournal() {
   // The active tab lives in the URL (?tab=analytics) so a refresh keeps it and
   // the browser's back button steps between tabs. 'trades' is the bare URL.
   const tabParam = searchParams.get('tab');
-  // The בורסה hub (connection + positions + orders) is crypto-only. Stock and
-  // futures journals have no exchange sync. Old ?tab=positions links land here.
-  const isCryptoJournal = (activeJournal?.assetClass || 'crypto') === 'crypto';
-  const journalTabs = isCryptoJournal ? CRYPTO_JOURNAL_TABS : OTHER_JOURNAL_TABS;
-  const tab = resolveJournalTab(tabParam, { crypto: isCryptoJournal });
+  // The בורסה hub (connection + positions + orders) is crypto-only, a futures
+  // journal has ברוקר instead. Old ?tab=positions links land there too.
+  const journalAssetClass = activeJournal?.assetClass || 'crypto';
+  const connectTab = connectionTab(journalAssetClass);
+  const tab = resolveJournalTab(tabParam, journalAssetClass);
   // ?manage=1 (from the home page's connection row) opens the בורסה tab with
   // its connection panel, where more exchanges and brokers connect. One shot:
   // moving to another tab and back shows the tab as usual.
@@ -713,7 +713,7 @@ export default function TradeJournal() {
           : null}
         compactMobile
         tabs={{
-          tabs: journalTabs.map((id) => ({ id, label: TAB_LABELS[id], mobileLabel: TAB_MOBILE[id], count: id === 'trades' ? trades.length : 0 })),
+          tabs: journalTabs(journalAssetClass).map((id) => ({ id, label: TAB_LABELS[id], count: id === 'trades' ? trades.length : 0 })),
           value: tab,
           onChange: setTab,
           layoutKey: 'journal-tab',
@@ -793,22 +793,23 @@ export default function TradeJournal() {
           {filteredTrades.length === 0 && !loading ? (
             trades.length === 0 ? (
               <EmptyState
-                icon={isCryptoJournal ? Link2 : BookOpen}
+                icon={connectTab ? Link2 : BookOpen}
                 title="אין עסקאות עדיין"
-                description={isCryptoJournal
-                  ? 'חבר בורסה והעסקאות ייכנסו לבד, או תעד ידנית, או סייר עם נתוני דמו.'
-                  : 'התחל לתעד את העסקאות שלך למעקב ביצועים'}
-                action={isCryptoJournal ? (
+                description={{
+                  exchange: 'חבר בורסה והעסקאות ייכנסו לבד, או תעד ידנית, או סייר עם נתוני דמו.',
+                  broker: 'חבר את MetaTrader 5 והעסקאות ייכנסו לבד. אפשר גם Interactive Brokers, או לתעד ידנית.',
+                }[connectTab] || 'התחל לתעד את העסקאות שלך למעקב ביצועים'}
+                action={connectTab ? (
                   <div className="flex flex-col items-center gap-2 w-full max-w-xs">
-                    <button type="button" onClick={() => setTab('exchange')}
+                    <button type="button" onClick={() => setTab(connectTab)}
                       className="w-full h-11 inline-flex items-center justify-center gap-1.5 rounded-xl bg-accent-muted hover:bg-accent-primary text-white text-sm font-bold cursor-pointer">
-                      <Link2 className="w-4 h-4" /> חיבור בורסה
+                      <Link2 className="w-4 h-4" /> {connectTab === 'broker' ? 'חיבור ברוקר' : 'חיבור בורסה'}
                     </button>
                     <button type="button" onClick={openNewTrade}
                       className="w-full h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-border-hover text-text-primary text-sm font-bold hover:bg-bg-tertiary cursor-pointer">
                       <Plus className="w-4 h-4" /> עסקה ראשונה
                     </button>
-                    {!demoMode.active && (
+                    {connectTab === 'exchange' && !demoMode.active && (
                       <button type="button" onClick={() => { demoMode.enter(); }}
                         className="h-8 inline-flex items-center gap-1 text-xs text-text-muted hover:text-text-primary cursor-pointer">
                         <FlaskConical className="w-3.5 h-3.5" /> סייר עם נתוני דמו
@@ -816,8 +817,8 @@ export default function TradeJournal() {
                     )}
                   </div>
                 ) : undefined}
-                actionLabel={isCryptoJournal ? undefined : 'הוסף את העסקה הראשונה'}
-                onAction={isCryptoJournal ? undefined : openNewTrade}
+                actionLabel={connectTab ? undefined : 'הוסף את העסקה הראשונה'}
+                onAction={connectTab ? undefined : openNewTrade}
               />
             ) : (
               <EmptyState
@@ -917,6 +918,12 @@ export default function TradeJournal() {
             openManage={openExchangeManage}
             syncedBalance={balanceIsLive ? { exchange: activeJournal?.exchange, balance: liveExchangeBalance, equity: liveExchangeEquity } : null}
           />
+        </Suspense>
+      )}
+
+      {tab === 'broker' && (
+        <Suspense fallback={<TabFallback />}>
+          <BrokerConnections journalId={activeJournalId} trades={realTrades} onImportBulk={addTradesBulk} />
         </Suspense>
       )}
 

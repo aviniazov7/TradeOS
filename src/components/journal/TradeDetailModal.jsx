@@ -315,7 +315,7 @@ export default function TradeDetailModal({
         )}
       </div>
 
-      {status === 'closed' && <TradeExcursion key={trade.id} trade={trade} />}
+      {status === 'closed' && <TradeExcursion key={`path-${trade.id}`} trade={trade} />}
 
       {/* 5) Full-width details */}
       <div className="mt-3 space-y-3 text-xs">

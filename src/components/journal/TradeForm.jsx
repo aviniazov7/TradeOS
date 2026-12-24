@@ -407,11 +407,18 @@ function TradeForm({
         };
       });
       const fromTps = asList(trade.tps).map(p => ({ price: String(p), percent: '', contracts: '', quantity: '', date: null, dateEdited: false, kind: '' }));
-      let loadedAdditionalExits = fromExits.length || fromTps.length
-        ? [...fromExits, ...fromTps]
-        : parseFloat(trade.exitPrice) > 0
-          ? [{ price: String(trade.exitPrice), percent: '100', contracts: isFuturesTrade ? String(trade.contract?.contracts ?? '') : '', quantity: totalQty ? String(+Number(totalQty).toPrecision(10)) : '', date: parseDate(trade.exitDate), dateEdited: !!parseDate(trade.exitDate), kind: '' }]
-          : [];
+      const onlyExit = parseFloat(trade.exitPrice) > 0;
+      let loadedAdditionalExits = [];
+      if (fromExits.length || fromTps.length) {
+        loadedAdditionalExits = [...fromExits, ...fromTps];
+      } else if (onlyExit && isFuturesTrade) {
+        // The futures form has a field for the price that closed the whole
+        // position, so it shows there and not among the partial exits. Its time
+        // is the trade's own close date.
+        loadedAdditionalExits = [{ price: String(trade.exitPrice), date: null, kind: 'price' }];
+      } else if (onlyExit) {
+        loadedAdditionalExits = [{ price: String(trade.exitPrice), percent: '100', contracts: '', quantity: totalQty ? String(+Number(totalQty).toPrecision(10)) : '', date: parseDate(trade.exitDate), dateEdited: !!parseDate(trade.exitDate), kind: '' }];
+      }
       const closeRow = [...loadedAdditionalExits].reverse().find((e) => e.kind === 'stop' || e.kind === 'price');
       loadedAdditionalExits = loadedAdditionalExits.filter((e) => e.kind !== 'stop' && e.kind !== 'price');
       setCloseKind(closeRow?.kind || '');
@@ -1806,7 +1813,7 @@ function TradeForm({
               </Field>
               {isFutures && (
                 <Field label="מחיר יציאה" htmlFor="tt-exit" anchor="tt-field-exitPrice" error={fieldErrors.exitPrice}
-                  hint={closeKind === 'stop' ? 'נסגר בסטופ' : 'ריק = עסקה פתוחה'}>
+                  hint={closeKind === 'stop' ? 'נסגר בסטופ' : recordedExitPercent >= 99.95 ? 'נסגרה ביציאות חלקיות' : 'ריק = עסקה פתוחה'}>
                   <input id="tt-exit" type="number" step="any" value={closeKind === 'stop' ? '' : closePrice}
                     onChange={(e) => setQuickExit(e.target.value)}
                     aria-invalid={fieldErrors.exitPrice ? true : undefined}

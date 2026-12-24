@@ -24,7 +24,7 @@ import StatTile from '../shared/StatTile';
 import SectionTitle from '../shared/SectionTitle';
 import { EXCHANGES, connectMode, connectionGuideNotes, exchangeGlowStyle } from './exchangeConfig';
 import { SyncModal } from './SyncModal';
-import IbkrFlexCard from './IbkrFlexCard';
+import BrokerConnections from './BrokerConnections';
 import { AvailableTile, ExLogo } from './ExchangeTiles';
 import { planJournalExchangeBind } from '../../utils/exchangeBinding';
 import { writeDemoMode } from '../../utils/demoData';
@@ -801,13 +801,7 @@ export default function ExchangeSettings({ journalId: propJournalId, embedded = 
           </section>
         )}
 
-        {/* Brokers: Interactive Brokers syncs through a Flex Query, not API keys. */}
-        <section className="mt-7">
-          <SectionTitle>ברוקרים</SectionTitle>
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-            <IbkrFlexCard uid={uid} journalId={activeJournalId} existingTrades={journalTrades} onImportBulk={addTradesBulk} />
-          </div>
-        </section>
+        <BrokerConnections className="mt-7" journalId={activeJournalId} trades={journalTrades} onImportBulk={addTradesBulk} />
 
         {/* Security footer */}
         <div className="mt-8 flex items-center justify-center gap-2 text-[11px] text-text-muted text-center">
