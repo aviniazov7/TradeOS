@@ -22,7 +22,7 @@ const PAGES = [
   { label: 'סקירת שוק', path: '/market', icon: Activity, kw: 'market שוק' },
   { label: 'כסף גדול', path: '/market?tab=money', icon: Fish, kw: 'whales לווייתנים כסף גדול אינסיידרים בעלי עניין insider sec שוק' },
   { label: 'Polymarket', path: '/market?tab=polymarket', icon: Trophy, kw: 'polymarket פולימרקט הימורים שוק' },
-  { label: 'TradeAI', path: '/trade-ai', icon: Bot, kw: 'ai בינה מלאכותית' },
+  { label: 'TradeAI', path: '/trade-ai', icon: Bot, kw: 'ai בינה מלאכותית שאלה לשאול צ׳אט צ\'אט איפה אני מפסיד איזו אסטרטגיה הכי טובה מה השתנה החודש ניתוח גרף צילום גרף אנליסט ask my data questions chart' },
   { label: 'חדשות', path: '/news', icon: Newspaper, kw: 'news' },
   { label: 'שדרוג Premium', path: '/premium', icon: Crown, kw: 'premium פרימיום שדרוג' },
   { label: 'פרופיל', path: '/profile', icon: User, kw: 'profile הגדרות settings חשבון' },

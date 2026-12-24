@@ -98,6 +98,7 @@ export default function MobileNav() {
       className="lg:hidden fixed left-3 right-3 z-40 pointer-events-none"
       style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)' }}
       aria-label="ניווט ראשי"
+      data-bottom-bar
     >
       <div
         ref={containerRef}

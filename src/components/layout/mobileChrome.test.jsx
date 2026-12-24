@@ -8,6 +8,7 @@ import { MemoryRouter } from 'react-router-dom';
 import Header from './Header';
 import Sidebar from './Sidebar';
 import PageHeader from '../shared/PageHeader';
+import { OPEN_ACCESSIBILITY } from '../../utils/accessibilityMenu';
 
 vi.mock('../../contexts/JournalContext', () => ({
   useJournalContext: () => ({ activeJournal: null, journals: [] }),
@@ -95,6 +96,18 @@ describe('mobile chrome', () => {
     expect(nav.textContent).not.toContain('חיבור בורסאות');
     expect(nav.textContent).not.toContain('מנוע ויקוף');
     expect(nav.querySelector('a[href="/scanner"]')).toBeNull();
+    await view.cleanup();
+  });
+
+  it('opens the accessibility menu from the side menu, and closes the side menu', async () => {
+    const onClose = vi.fn();
+    const opened = vi.fn();
+    window.addEventListener(OPEN_ACCESSIBILITY, opened);
+    const view = await mount(<Sidebar mobileOpen onClose={onClose} />);
+    await act(async () => { [...document.querySelectorAll('aside button')].find((node) => node.textContent.trim() === 'נגישות').click(); });
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalled();
+    window.removeEventListener(OPEN_ACCESSIBILITY, opened);
     await view.cleanup();
   });
 

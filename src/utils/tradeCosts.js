@@ -41,6 +41,16 @@ export function tradeCosts(trade) {
   return { commission: fees, swap: 0, total: fees, split: false };
 }
 
+/**
+ * Commission and swap of all the trades together, in dollars. Below zero means
+ * the trader was paid more than charged. A cost in yen is not dollars (see safePnl).
+ */
+export function sumTradeCosts(trades) {
+  return trades
+    .filter((t) => !t.contract?.currency || t.contract.currency === 'USD')
+    .reduce((sum, t) => sum + tradeCosts(t).total, 0);
+}
+
 /** A number typed as a cost. Brokers print a charge with a minus. */
 const typedCost = (v) => Math.abs(parseFloat(v)) || 0;
 
