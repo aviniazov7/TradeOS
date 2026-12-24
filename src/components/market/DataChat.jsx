@@ -166,13 +166,13 @@ export default function DataChat({ heightClass, trades, loading, journalId, jour
 
   const remaining = !usage.loading && usage.limit ? Math.max(0, usage.limit - usage.used) : null;
   const message = closed || notice;
-  const toolBtn = 'h-9 inline-flex items-center gap-1.5 px-2.5 sm:px-3 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 text-text-secondary hover:text-text-primary bg-bg-tertiary border border-border-primary hover:border-border-hover transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed';
+  const toolBtn = 'h-8 sm:h-9 inline-flex items-center gap-1.5 px-2.5 sm:px-3 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 text-text-secondary hover:text-text-primary bg-bg-tertiary border border-border-primary hover:border-border-hover transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed';
 
   return (
     <div ref={cardRef} className="w-full max-lg:scroll-mb-[calc(env(safe-area-inset-bottom,0px)+5.5rem)]">
       <div className={`relative flex flex-col bg-bg-secondary border border-border-primary rounded-2xl overflow-hidden ${heightClass}`}>
         {/* Toolbar: whose trades the answers are from + history / start over. */}
-        <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-border-primary">
+        <div className="flex items-center justify-between gap-3 px-4 py-1.5 sm:py-2.5 border-b border-border-primary">
           <div className="flex items-center gap-2 min-w-0">
             <span className="w-2 h-2 rounded-full bg-profit shrink-0" style={{ boxShadow: '0 0 8px var(--color-profit)' }} />
             <span className="text-sm font-semibold text-text-primary truncate">{journalName ? <>התשובות מתוך <bdi>{journalName}</bdi></> : 'התשובות מהעסקאות שלך'}</span>
@@ -225,7 +225,7 @@ export default function DataChat({ heightClass, trades, loading, journalId, jour
         />
 
         {/* Questions with their answers / welcome */}
-        <div ref={boxRef} aria-live="polite" className={`flex-1 overflow-y-auto overscroll-contain px-3 sm:px-5 py-5 space-y-5 relative ${items.length ? '' : 'flex flex-col'}`}>
+        <div ref={boxRef} aria-live="polite" className={`flex-1 overflow-y-auto overscroll-contain px-3 sm:px-5 py-3 space-y-4 sm:py-5 sm:space-y-5 relative ${items.length ? '' : 'flex flex-col'}`}>
           {items.length === 0 && (
             <div className="flex-1 flex flex-col items-center justify-center text-center gap-5">
               <div className="space-y-1.5">

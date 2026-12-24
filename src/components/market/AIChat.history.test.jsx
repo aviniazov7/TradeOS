@@ -48,6 +48,33 @@ afterEach(async () => {
   localStorage.clear();
 });
 
+describe('a new chat', () => {
+  it('opens at its title, and a saved one at its last answer', async () => {
+    const down = vi.fn();
+    const before = window.HTMLElement.prototype.scrollIntoView;
+    window.HTMLElement.prototype.scrollIntoView = down;
+    try {
+      await act(async () => { root.unmount(); });
+      localStorage.clear();
+      root = createRoot(el);
+      await act(async () => {
+        root.render(<LazyMotion features={domAnimation} strict><AIChat trades={[]} /></LazyMotion>);
+      });
+      expect(down).not.toHaveBeenCalled();
+      await act(async () => { root.unmount(); });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([conversation('a', 'זהב', 1000)]));
+      root = createRoot(el);
+      await act(async () => {
+        root.render(<LazyMotion features={domAnimation} strict><AIChat trades={[]} /></LazyMotion>);
+      });
+      expect(el.textContent).toContain('זהב - תשובה');
+      expect(down).toHaveBeenCalled();
+    } finally {
+      window.HTMLElement.prototype.scrollIntoView = before;
+    }
+  });
+});
+
 describe('the list of conversations', () => {
   it('opens a conversation and closes', async () => {
     await click(button('זהב'));

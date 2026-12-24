@@ -28,6 +28,7 @@ vi.mock('./DataChat', () => ({
 }));
 
 const { useTrades } = await import('../../hooks/useTrades');
+const { useAccessibilityPlace } = await import('../../utils/accessibilityPlace');
 const { default: TradeAIPage } = await import('./TradeAIPage');
 
 let root;
@@ -81,6 +82,20 @@ describe('TradeAI', () => {
     expect(el.textContent).toContain('the chat');
     expect(chat()).toBeNull();
     for (const label of ['צ׳אט', 'הנתונים שלי', 'ניתוח גרפים', 'האנליסט שלך']) expect(el.textContent).toContain(label);
+  });
+
+  it('leaves a phone to the tool: no line of numbers, and a place for the accessibility button', async () => {
+    await open();
+    const line = [...el.querySelectorAll('span')].find((node) => node.textContent.startsWith('הסוכן רואה את'));
+    expect(line.className).toContain('hidden');
+    expect(line.className).toContain('lg:inline');
+    let place = null;
+    const Reader = () => { const at = useAccessibilityPlace(); return <i ref={() => { place = at; }} />; };
+    const other = createRoot(document.createElement('div'));
+    await act(async () => { other.render(<Reader />); });
+    expect(el.contains(place)).toBe(true);
+    expect(place.className).toContain('md:hidden');
+    await act(async () => { other.unmount(); });
   });
 
   it('keeps the tab in the address', async () => {

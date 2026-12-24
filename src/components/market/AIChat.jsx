@@ -146,7 +146,8 @@ export default function AIChat({ heightClass = 'h-[calc(100dvh-13.5rem)] md:h-[c
     setAtBottom(near);
   };
   useEffect(() => {
-    if (!stickRef.current) return;
+    // An empty chat starts at its title, and not at the last of its suggestions.
+    if (!stickRef.current || !messages.some((msg) => msg.role === 'user')) return;
     // 'auto' while tokens stream: a smooth animation cannot keep up with its own
     // restart rate, and the result is a permanently jittering viewport.
     messagesEndRef.current?.scrollIntoView({ behavior: streaming ? 'auto' : 'smooth' });
@@ -339,13 +340,13 @@ export default function AIChat({ heightClass = 'h-[calc(100dvh-13.5rem)] md:h-[c
   };
   const currentTitle = currentConvId ? (conversations.find((c) => c.id === currentConvId)?.title || 'שיחה') : 'שיחה חדשה';
   const remaining = !aiUsage.loading && aiUsage.limit ? Math.max(0, aiUsage.limit - aiUsage.used) : null;
-  const toolBtn = 'h-9 inline-flex items-center gap-1.5 px-2.5 sm:px-3 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 text-text-secondary hover:text-text-primary bg-bg-tertiary border border-border-primary hover:border-border-hover transition-colors cursor-pointer';
+  const toolBtn = 'h-8 sm:h-9 inline-flex items-center gap-1.5 px-2.5 sm:px-3 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 text-text-secondary hover:text-text-primary bg-bg-tertiary border border-border-primary hover:border-border-hover transition-colors cursor-pointer';
 
   return (
     <div className="w-full">
       <div className={`relative flex flex-col bg-bg-secondary border border-border-primary rounded-2xl overflow-hidden ${heightClass}`}>
         {/* Toolbar: which conversation you're in + history / new chat. */}
-        <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-border-primary">
+        <div className="flex items-center justify-between gap-3 px-4 py-1.5 sm:py-2.5 border-b border-border-primary">
           <div className="flex items-center gap-2 min-w-0">
             <span className="w-2 h-2 rounded-full bg-profit shrink-0" style={{ boxShadow: '0 0 8px var(--color-profit)' }} />
             <span className="text-sm font-semibold text-text-primary truncate">{currentTitle}</span>
@@ -386,7 +387,7 @@ export default function AIChat({ heightClass = 'h-[calc(100dvh-13.5rem)] md:h-[c
         )}
 
         {/* Messages / welcome */}
-        <div className={`flex-1 overflow-y-auto overscroll-contain px-3 sm:px-5 py-5 space-y-5 relative ${isEmpty ? 'flex flex-col' : ''}`} onScroll={onMessagesScroll}>
+        <div className={`flex-1 overflow-y-auto overscroll-contain px-3 sm:px-5 py-3 space-y-4 sm:py-5 sm:space-y-5 relative ${isEmpty ? 'flex flex-col' : ''}`} onScroll={onMessagesScroll}>
           {isEmpty ? (
             // No avatar here: the TradeAI page header above already shows it.
             <div className="flex-1 flex flex-col items-center justify-center text-center gap-5">

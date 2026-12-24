@@ -7,6 +7,8 @@ import { useJournalContext } from '../../contexts/JournalContext';
 import { useTrades } from '../../hooks/useTrades';
 import { useLinkedExchangeBalance } from '../../hooks/useLinkedExchangeBalance';
 import { useDashboardStats } from '../../hooks/useDashboardStats';
+import { useRoomBelow } from '../../hooks/useRoomBelow';
+import { setAccessibilityPlace } from '../../utils/accessibilityPlace';
 import { isClosedTrade } from '../../utils/calculations';
 import { LRM } from '../../utils/formatters';
 import PageHeader from '../shared/PageHeader';
@@ -32,7 +34,9 @@ const fmtK = (v) => {
 // One clean page like the rest of the app: the shared header (with the tabs in
 // it, as on the news and market pages) and the selected tool filling the rest
 // of the screen. The trader's own numbers sit in one quiet line instead of a
-// row of cards — they're on the home page already.
+// row of cards — they're on the home page already. A phone and a tablet have no
+// room for that line. On a phone the header is as small as the journal's, and the
+// tool gets the rest.
 export default function TradeAIPage() {
   // The tab is in the address, as on the news page, so search can open one.
   const [params, setParams] = useSearchParams();
@@ -82,44 +86,49 @@ export default function TradeAIPage() {
     };
   }, []);
 
-  // The tool fills the screen under the header: screen − app header − page
-  // padding − this page's header, and below lg also − the bottom nav.
-  const heightClass = 'h-[calc(100dvh-23rem-env(safe-area-inset-bottom))] min-h-[22rem] md:h-[calc(100dvh-21.5rem-env(safe-area-inset-bottom))] md:min-h-[26rem] lg:h-[calc(100dvh-15.5rem)]';
+  // The tool fills the screen under the header, down to the bottom bar.
+  const { ref: toolRef, room, slack } = useRoomBelow();
+  const heightClass = 'h-[var(--tool-room,calc(100dvh-20rem))] min-h-72';
 
   return (
-    <m.div variants={pageVariants} initial="initial" animate="animate" exit="exit" transition={pageTransition} className="max-w-5xl mx-auto">
+    <m.div variants={pageVariants} initial="initial" animate="animate" exit="exit" transition={pageTransition}
+      className="max-w-5xl mx-auto" style={{ marginBottom: -slack }}>
       <PageHeader
+        compactMobile
         avatar={<AgentAvatar size="w-full h-full" />}
         title="TradeAI"
-        subtitle={contextLine}
+        subtitle={<span className="hidden lg:inline">{contextLine}</span>}
         tabs={{ tabs: TABS, value: tab, onChange: setTab, layoutKey: 'tradeai-tab' }}
+        actions={<span ref={setAccessibilityPlace} className="md:hidden" />}
       />
 
-      {tab === 'chat' && (
-        <AIChat
-          heightClass={heightClass}
-          trades={trades}
-          journalId={activeJournalId}
-          journalName={activeJournal?.name || ''}
-        />
-      )}
-      {dataOpened && (
-        <div hidden={tab !== 'data'}>
-          <DataChat
-            key={user?.uid}
+      <div ref={toolRef} style={room === null ? undefined : { '--tool-room': `${room}px` }}>
+        {tab === 'chat' && (
+          <AIChat
             heightClass={heightClass}
             trades={trades}
-            loading={tradesLoading || journalsLoading}
             journalId={activeJournalId}
             journalName={activeJournal?.name || ''}
-            active={tab === 'data'}
           />
-        </div>
-      )}
-      {tab === 'analyze' && <ChartAnalyzer heightClass={heightClass} />}
-      {/* Mounted only while selected, so the two Firestore reads inside
-          AnalystInsights cost nothing on the other tabs. */}
-      {tab === 'analyst' && <AnalystTab heightClass={heightClass} trades={trades} />}
+        )}
+        {dataOpened && (
+          <div hidden={tab !== 'data'}>
+            <DataChat
+              key={user?.uid}
+              heightClass={heightClass}
+              trades={trades}
+              loading={tradesLoading || journalsLoading}
+              journalId={activeJournalId}
+              journalName={activeJournal?.name || ''}
+              active={tab === 'data'}
+            />
+          </div>
+        )}
+        {tab === 'analyze' && <ChartAnalyzer heightClass={heightClass} />}
+        {/* Mounted only while selected, so the two Firestore reads inside
+            AnalystInsights cost nothing on the other tabs. */}
+        {tab === 'analyst' && <AnalystTab heightClass={heightClass} trades={trades} />}
+      </div>
     </m.div>
   );
 }
