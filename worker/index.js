@@ -63,6 +63,7 @@ import { digestFromArticles } from './newsDigestFallback.js';
 import { resolveCryptoQuotes } from './cryptoQuotes.js';
 import { edgeCache, setEdgeCacheHost } from './edgeCache.js';
 import { safeNotificationPath } from './pushNavigate.js';
+import { cleanSubscription, isPushService } from './pushService.js';
 import { parseAltcoinSeasonIndex, fetchAltSeasonSeries, computeAltSeasonIndex } from './altcoinSeason.js';
 import { handlePublicApi } from './publicApi.js';
 import { exchangeRelayStub, linkedExchangeBalance, readExchangeBalanceWithRelay, UnsupportedExchangeError } from './exchangeBalance.js';
@@ -295,12 +296,13 @@ async function sendWebPush(env, subscription, data) {
   if (!env.VAPID_JWK) return { status: 0, body: 'no VAPID_JWK' };
   const endpoint = subscription.endpoint;
   const { p256dh, auth } = subscription.keys || {};
-  if (!endpoint || !p256dh || !auth) return { status: 0, body: 'bad subscription' };
+  if (!isPushService(endpoint) || !p256dh || !auth) return { status: 0, body: 'bad subscription' };
   try {
     const body = await encryptPush(p256dh, auth, JSON.stringify(data));
     const audience = new URL(endpoint).origin;
     const res = await fetch(endpoint, {
       method: 'POST',
+      redirect: 'manual',
       headers: {
         'Authorization': await vapidAuthHeader(env, audience),
         'Content-Encoding': 'aes128gcm',
@@ -324,7 +326,8 @@ async function sendWebPush(env, subscription, data) {
 // one is sent to whether or not it is in the list.
 async function sendPushToUser(env, uid, data, asking = null) {
   const list = await env.ALERTS_KV.list({ prefix: `push:${uid}:` });
-  const own = typeof asking?.endpoint === 'string' ? `push:${uid}:${hashStr(asking.endpoint)}` : null;
+  const device = cleanSubscription(asking);
+  const own = device ? `push:${uid}:${hashStr(device.endpoint)}` : null;
   const names = new Set(list.keys.map((k) => k.name));
   if (own) names.add(own);
   let sent = 0;
@@ -333,7 +336,7 @@ async function sendPushToUser(env, uid, data, asking = null) {
   // used to navigate the open PWA off-origin. The service worker checks again.
   const payload = { ...data, url: safeNotificationPath(data?.url) };
   for (const name of names) {
-    const sub = name === own ? asking : await env.ALERTS_KV.get(name, 'json');
+    const sub = name === own ? device : await env.ALERTS_KV.get(name, 'json');
     if (!sub) continue;
     const { status, body } = await sendWebPush(env, sub, payload);
     results.push(body ? { status, body } : { status });
@@ -4897,8 +4900,8 @@ async function handleRequest(request, env) {
     const token = (request.headers.get('Authorization') || '').replace('Bearer ', '');
     const uid = await verifyFirebaseToken(token);
     if (!uid) return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401, headers: { ...cors, 'Content-Type': 'application/json' } });
-    const { subscription } = await request.json().catch(() => ({}));
-    if (!subscription?.endpoint) return new Response(JSON.stringify({ error: 'missing subscription' }), { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } });
+    const subscription = cleanSubscription((await request.json().catch(() => null))?.subscription);
+    if (!subscription) return new Response(JSON.stringify({ error: 'bad subscription' }), { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } });
     // One KV entry per endpoint (hashed) so multiple devices each get pushes.
     const key = `push:${uid}:${hashStr(subscription.endpoint)}`;
     // Every app open re-registers the device; only WRITE when the stored

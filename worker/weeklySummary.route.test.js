@@ -12,7 +12,7 @@ import { encodeFields } from './firestoreValues.js';
 const PROJECT = 'tradeos-91a58';
 const UID = 'WeeklyUser1234567890abcd';
 const ORIGIN = 'https://tradeoslive.web.app';
-const DEVICE = 'https://push.example/device-1';
+const DEVICE = 'https://web.push.apple.com/device-1';
 // Sunday 20/12/2026, 08:00 in Israel.
 const SUNDAY = Date.UTC(2026, 11, 20, 6, 0, 0);
 const plain = (s) => s.replace(/[\u200e\u200f\u2066-\u2069]/g, '');
@@ -98,7 +98,7 @@ beforeEach(() => {
     }),
   };
   outside = {
-    trades: [trade('a', '2026-12-14', 120), trade('b', '2026-12-15', -40, { mistakes: ['moved_sl'] })], tradesStatus: 200, pushStatus: 201, queries: [], messages: [],
+    trades: [trade('a', '2026-12-14', 120), trade('b', '2026-12-15', -40, { mistakes: ['moved_sl'] })], tradesStatus: 200, pushStatus: 201, queries: [], messages: [], asked: [],
   };
   vi.stubGlobal('fetch', async (url, init) => {
     const to = String(url);
@@ -108,6 +108,7 @@ beforeEach(() => {
       outside.queries.push(JSON.parse(init.body));
       return Response.json(outside.trades, { status: outside.tradesStatus });
     }
+    if (init?.headers?.['Content-Encoding'] === 'aes128gcm') outside.asked.push(to);
     if (to === DEVICE) {
       outside.messages.push(await openMessage(init.body));
       return new Response(null, { status: outside.pushStatus });
@@ -173,6 +174,27 @@ describe('POST /push/weekly', () => {
     for (const subscription of ['x', 7, [], {}, { endpoint: 5 }, null]) {
       expect((await call('/push/test', { body: { subscription } })).json, JSON.stringify(subscription)).toMatchObject({ sent: 1, total: 1 });
     }
+  });
+
+  it('sends only to the push services of browsers', async () => {
+    const other = { ...phone.subscription, endpoint: 'https://example.com/device-1' };
+    expect((await call('/push/subscribe', { body: { subscription: other } })).status).toBe(400);
+    expect([...kv.store.keys()]).toEqual([`push:${UID}:1`]);
+    // Asked for by the browser, or kept from before.
+    for (const path of ['/push/test', '/push/weekly']) {
+      expect((await call(path, { body: { subscription: other } })).json).toMatchObject({ sent: 1, total: 1 });
+    }
+    kv.store.set(`push:${UID}:2`, { value: JSON.stringify(other) });
+    expect((await call('/push/test')).json).toMatchObject({ sent: 1, total: 2 });
+    expect(outside.asked).toEqual(Array(3).fill(DEVICE));
+  });
+
+  it('keeps of a subscription only what it needs for sending', async () => {
+    const { subscription } = phone;
+    expect((await call('/push/subscribe', { body: { subscription: { ...subscription, more: 'x'.repeat(5000) } } })).status).toBe(200);
+    const kept = [...kv.store].filter(([name]) => name !== `push:${UID}:1`).map(([, { value }]) => JSON.parse(value));
+    expect(kept).toEqual([{ ...subscription, expirationTime: null }]);
+    expect((await call('/push/subscribe', { body: { subscription } })).json).toEqual({ ok: true, unchanged: true });
   });
 
   it('sends the week a summary is about today when none was asked, or the body is junk', async () => {
