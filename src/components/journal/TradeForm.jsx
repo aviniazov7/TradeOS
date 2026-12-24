@@ -36,7 +36,7 @@ import {
   canMoveStopToBreakeven, breakevenStopValue, closeDateWithoutExitPrice, dropAutoCloseDate,
   riskBudgetCheck, riskToStop, riskSizedNotional, stopDistancePct, rMultiple, plannedRewardRisk,
 } from '../../utils/tradeFormHelpers';
-import { calculatePnLPercent, calculateRR, calculateNetPnL, calculatePartialPnL, calculateWeightedExitPrice, calculateFuturesContractsPnL, calculateFuturesNotional, initialStopLoss, isStopOnRiskSide, isClosedTrade, safePnl, tradeShownPercent } from '../../utils/calculations';
+import { calculatePnLPercent, calculateRR, calculateNetPnL, calculatePartialPnL, calculateWeightedExitPrice, calculateFuturesContractsPnL, calculateFuturesNotional, initialStopLoss, isStopOnRiskSide, isClosedTrade, safePnl, tradeShownPercent, usesQuantityMath } from '../../utils/calculations';
 import { categoryForSymbol, cryptoQuantityPnl, formatQuoteAmount } from '../../utils/pairCatalog';
 import { getSessionFromDate } from '../../utils/sessions';
 import { formatCurrency, formatPercent } from '../../utils/formatters';
@@ -672,6 +672,8 @@ function TradeForm({
   const quoteCurrency = contractSpec?.currency || (cryptoQuantityPnl(form.pair) ? 'USD' : '');
   const marketCategory = categoryForSymbol(form.pair);
   const isCfd = contractSpec?.kind === 'cfd';
+  // Coins in dollars and shares: price move times size is the P&L.
+  const quantityMath = usesQuantityMath(form);
   const contractsNum = isFutures ? parseInstrumentSize(form.contracts, contractSpec) : 0;
   // Stocks: plain cash equity — size in shares, no leverage, dollar fees.
   const isStocks = form.assetClass === 'stocks';
@@ -936,7 +938,7 @@ function TradeForm({
     if (!allExits.length) return null;
     // Forex, gold CFDs and indices are not a USDT coin. Without a lot spec
     // there is no honest dollar P&L — don't multiply the price gap by size.
-    if (!cryptoQuantityPnl(form.pair)) return null;
+    if (!quantityMath) return null;
 
     // For exchange-imported trades, trust the exchange-reported P&L (quantity may be in contracts, not base asset)
     const isImported = form.pnlFromExchange != null;
@@ -952,7 +954,7 @@ function TradeForm({
     const netPnl = calculateNetPnL(pnl, fees);
 
     return { pnl, pnlPercent, rrRatio, netPnl };
-  }, [form.direction, form.pair, avgEntry, liveExits, riskStopLoss, totalUnits, feesValue,
+  }, [form.direction, quantityMath, avgEntry, liveExits, riskStopLoss, totalUnits, feesValue,
       form.leverage, form.pnlFromExchange, form.pnlPercent, isFutures, contractSpec, totalContracts, isStocks]);
 
   // Trading plans: the active ones, plus the plan this trade is already
@@ -1549,7 +1551,7 @@ function TradeForm({
             </span>
           </div>
           <p className="mt-1 text-[11px] text-text-muted truncate">
-            {marketCategory || (isCfd ? 'CFD' : (!cryptoQuantityPnl(form.pair) ? 'CFD' : (ASSET_LABELS[form.assetClass] || 'קריפטו')))} · {form.orderType === 'limit' ? 'Limit' : 'Market'}{form.timeframe ? ` · ${form.timeframe}` : ''}
+            {marketCategory || (isCfd || !(isFutures || quantityMath) ? 'CFD' : (ASSET_LABELS[form.assetClass] || 'קריפטו'))} · {form.orderType === 'limit' ? 'Limit' : 'Market'}{form.timeframe ? ` · ${form.timeframe}` : ''}
           </p>
           <div className="mt-3 flex items-center gap-2">
             <span className={`w-2 h-2 rounded-full shrink-0 ${statusCfg.dot}`} />

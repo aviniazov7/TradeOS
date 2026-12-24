@@ -613,6 +613,15 @@ export function usesContractMath(t) {
   return t?.assetClass === 'futures_cme' || t?.contract?.kind === 'cfd';
 }
 
+/**
+ * True when the price move times the size is already the P&L: a coin quoted in
+ * dollars, or shares of a stock. A lot or a contract needs a point value first
+ * (usesContractMath).
+ */
+export function usesQuantityMath(t) {
+  return t?.assetClass === 'stocks' || cryptoQuantityPnl(t?.pair || t?.symbol);
+}
+
 export function positionUnits(t) {
   const entry = toNum(t?.entryPrice);
   const notional = toNum(t?.positionSize);
@@ -721,7 +730,7 @@ export function computeTradeFields(tradeData) {
       pnl = calculateFuturesPnL(tradeData.direction, tradeData.entryPrice, tradeData.exitPrice, pointValue, contracts);
       rrRatio = calculateRR(tradeData.entryPrice, tradeData.exitPrice, riskStop);
     }
-  } else if (!cryptoQuantityPnl(tradeData.pair || tradeData.symbol)) {
+  } else if (!usesQuantityMath(tradeData)) {
     // No lot spec and the quote is not USDT. A price gap times size is not dollars.
     const exitForRR = exits.length
       ? calculateWeightedExitPrice(exits)
