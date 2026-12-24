@@ -71,6 +71,9 @@ import { handleInsiderLatest } from './insiderTrades.js';
 import { parseStockSymbols, stockQuoteFromChart } from './stockQuotes.js';
 import { cronMinute, cronRound, exchangeKeysForTick, isMainTick } from './cronShards.js';
 import {
+  queueWeeklySummaries, sendQueuedSummaries, weekToSend, weeklyMessage,
+} from './weeklySummary.js';
+import {
   GUIDANCE_COACH_IDENTITY, GUIDANCE_COUPON_DESCRIPTION, GUIDANCE_WYCKOFF_IDENTITY,
 } from '../src/utils/guidanceName.js';
 
@@ -91,6 +94,7 @@ const DEFAULT_SETTINGS = {
   summary: { enabled: false, time: '22:00' },
   calendar: { enabled: false },
   newsImpact: { enabled: false },
+  weekly: { enabled: false, day: 0, time: '08:00' },
 };
 
 // ==================== Helpers ====================
@@ -2141,15 +2145,38 @@ async function checkEconomicCalendar(env, settingsMap) {
   }
 }
 
+// Runs a query over one user's documents. Null when it fails, and it never throws.
+const weeklyQueryFor = (env) => (uid) => async (body) => {
+  try {
+    return await reminderFs(await getFirebaseAdminToken(env), uid, 'runQuery', body);
+  } catch (e) {
+    console.error('weekly summary: firestore read failed', e?.message || e);
+    return null;
+  }
+};
+
 async function handleCron(env, event) {
   // The cron fires every minute (worker/wrangler.toml). Minutes 1-9 of each
-  // 10-minute block only check their shard of the connected exchanges; the
-  // other jobs keep their 10-minute cadence on the main tick.
+  // 10-minute block only check their shard of the connected exchanges and send
+  // the weekly summaries that are due; the other jobs keep their 10-minute
+  // cadence on the main tick.
   const scheduledTime = event?.scheduledTime;
   const minute = cronMinute(scheduledTime);
   if (!isMainTick(minute)) {
-    const keyNames = exchangeKeysForTick(await getPushexchKeys(env), minute, { round: cronRound(scheduledTime) });
-    await checkExchangeClosedTrades(env, keyNames);
+    const round = cronRound(scheduledTime);
+    const keyNames = exchangeKeysForTick(await getPushexchKeys(env), minute, { round });
+    await Promise.all([
+      checkExchangeClosedTrades(env, keyNames),
+      sendQueuedSummaries({
+        kv: env.ALERTS_KV,
+        put: (...args) => kvPutSafe(env, ...args),
+        minute,
+        round,
+        now: Date.now(),
+        queryFor: weeklyQueryFor(env),
+        push: (uid, data) => sendPushToUser(env, uid, data),
+      }).catch((e) => console.error('weekly summary', e?.message || e)),
+    ]);
     return;
   }
   // Heartbeat: record the last cron tick so the admin health panel can confirm
@@ -2186,6 +2213,9 @@ async function handleCron(env, event) {
     checkChurnedPremium(env),
     migrateMarketingEmailConsent(env).catch((e) => console.error('marketing backfill', e?.message || e)),
     checkWeeklyDigest(env),
+    queueWeeklySummaries({
+      kv: env.ALERTS_KV, put: (...args) => kvPutSafe(env, ...args), settingsMap, now: Date.now(),
+    }),
     refreshNewsDigest(env),
     refreshNewsImpact(env),
   ]);
@@ -4396,11 +4426,12 @@ async function handleRequest(request, env) {
     const uid = await verifyFirebaseToken(token);
     if (!uid) return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401, headers: { ...cors, 'Content-Type': 'application/json' } });
     if (request.method === 'GET') {
+      // With the defaults: a section that is missing here is one this Worker does not know.
       const s = await env.ALERTS_KV.get(`usettings:${uid}`, 'json');
-      return new Response(JSON.stringify({ ok: true, settings: s || DEFAULT_SETTINGS }), { headers: { ...cors, 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify({ ok: true, settings: { ...DEFAULT_SETTINGS, ...s } }), { headers: { ...cors, 'Content-Type': 'application/json' } });
     }
     const body = await request.json().catch(() => ({}));
-    const s = sanitizeNotifySettings(body);
+    const s = sanitizeNotifySettings(body, await env.ALERTS_KV.get(`usettings:${uid}`, 'json').catch(() => null));
     // ONE write: the schedule rides along as KV metadata, which the cron reads
     // straight from a list() (loadSettingsMap). The old shared usettings:ALL
     // blob was read-modify-written here and lost updates when two users saved
@@ -4846,6 +4877,24 @@ async function handleRequest(request, env) {
       tag: 'test',
     });
     return new Response(JSON.stringify({ ok: true, ...result, hasVapid: !!env.VAPID_JWK }), { headers: { ...cors, 'Content-Type': 'application/json' } });
+  }
+
+  // The weekly summary, sent now to all of the user's devices. The same
+  // message the cron sends on the day and time they chose.
+  if (request.method === 'POST' && path === '/push/weekly') {
+    const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+    const token = (request.headers.get('Authorization') || '').replace('Bearer ', '');
+    const uid = await verifyFirebaseToken(token);
+    if (!uid) return reply({ error: 'unauthorized' }, 401);
+    if ((await bumpWindow(env, `rl:weekly:${uid}`, 3600)).count > 6) {
+      return reply({ error: 'שלחת את הסיכום כמה פעמים בשעה האחרונה. נסה שוב מאוחר יותר.' }, 429);
+    }
+    const body = await request.json().catch(() => null);
+    const now = Date.now();
+    const message = await weeklyMessage({ week: weekToSend(body?.week, now), now, query: weeklyQueryFor(env)(uid) });
+    if (!message) return reply({ error: 'לא הצלחנו לקרוא את העסקאות. נסה שוב בעוד רגע.' }, 502);
+    const result = message.push ? await sendPushToUser(env, uid, message.push) : { sent: 0, total: 0, results: [], empty: true };
+    return reply({ ok: true, ...result, hasVapid: !!env.VAPID_JWK });
   }
 
   // Store exchange API credentials, encrypted at rest (AES-GCM). This is the

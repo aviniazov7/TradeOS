@@ -196,6 +196,19 @@ describe('home dashboard', () => {
     await view.unmount();
   });
 
+  it('leads to the weekly summary, and hides its amount with the others', async () => {
+    localStorage.setItem('tradeos_hideBalances', 'false');
+    const view = await mount();
+    const strip = view.el.querySelector('[data-testid="weekly-strip"]');
+    expect(strip.getAttribute('href')).toBe('/weekly');
+    expect(strip.textContent).toContain('$');
+    const hide = [...view.el.querySelectorAll('button')].find((b) => b.textContent.includes('הסתר סכומים'));
+    await act(async () => { hide.click(); });
+    expect(strip.textContent).toContain('••••');
+    expect(strip.textContent).not.toContain('$');
+    await view.unmount();
+  });
+
   it('shows the exchange connection near the top, with the live balance in green', async () => {
     localStorage.setItem('tradeos_hideBalances', 'false');
     const view = await mount();

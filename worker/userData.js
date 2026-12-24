@@ -48,7 +48,7 @@ export function samePushSubscription(a, b) {
 export const USETTINGS_PREFIX = 'usettings:';
 export const USETTINGS_LEGACY_ALL = 'usettings:ALL';
 
-export const settingsAnyOn = (s) => !!(s && (s.journal?.enabled || s.summary?.enabled || s.calendar?.enabled || s.newsImpact?.enabled));
+export const settingsAnyOn = (s) => !!(s && (s.journal?.enabled || s.summary?.enabled || s.calendar?.enabled || s.newsImpact?.enabled || s.weekly?.enabled));
 
 /**
  * Build { uid: schedule } from a KV list of usettings:* keys.
@@ -86,12 +86,32 @@ export function buildSettingsMap(keys, legacyAll = {}) {
 // and the cron never saw it enabled.
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-export function sanitizeNotifySettings(body) {
-  const hhmm = (v, dflt) => (typeof v === 'string' && HHMM.test(v) ? v : dflt);
+const hhmm = (v, dflt) => (typeof v === 'string' && HHMM.test(v) ? v : dflt);
+
+// The weekly summary has a day as well (0 is Sunday), and `since`: when this
+// day and time were chosen. The cron sends late when it has to, and this keeps
+// it from sending for an hour that had passed before the user asked for it.
+function weeklySettings(body, stored, now) {
+  const clean = (w) => ({
+    enabled: w?.enabled === true,
+    day: Number.isInteger(w?.day) && w.day >= 0 && w.day <= 6 ? w.day : 0,
+    time: hhmm(w?.time, '08:00'),
+  });
+  const saved = clean(stored?.weekly);
+  // A page from before the weekly summary does not send it. That is not "off".
+  const next = body?.weekly && typeof body.weekly === 'object' ? clean(body.weekly) : saved;
+  const same = next.enabled === saved.enabled && next.day === saved.day && next.time === saved.time;
+  const since = same ? Number(stored?.weekly?.since) || 0 : now;
+  return since ? { ...next, since } : next;
+}
+
+/** `stored` is what is saved now, for what the body leaves out. */
+export function sanitizeNotifySettings(body, stored = null, now = Date.now()) {
   return {
     journal: { enabled: body?.journal?.enabled === true, time: hhmm(body?.journal?.time, '21:00') },
     summary: { enabled: body?.summary?.enabled === true, time: hhmm(body?.summary?.time, '22:00') },
     calendar: { enabled: body?.calendar?.enabled === true },
     newsImpact: { enabled: body?.newsImpact?.enabled === true },
+    weekly: weeklySettings(body, stored, now),
   };
 }

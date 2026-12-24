@@ -26,3 +26,11 @@ describe('global page search, big money', () => {
     }
   });
 });
+
+describe('global page search, weekly summary', () => {
+  it('finds it by what a trader would type', () => {
+    for (const query of ['סיכום שבועי', 'הסיכום השבועי', 'לשפר', 'weekly']) {
+      expect(globalSearchPagePaths(query)).toContain('/weekly');
+    }
+  });
+});
