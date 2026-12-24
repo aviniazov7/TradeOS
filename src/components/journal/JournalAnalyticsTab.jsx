@@ -6,6 +6,7 @@ import { isClosedTrade, saneBalance } from '../../utils/calculations';
 import { accountPeriodReturn } from '../../utils/accountReturn';
 import { filterTradesByPeriod, computeJournalAnalytics } from '../../utils/journalAnalytics';
 import { computeSetupStats } from '../../utils/setupStats';
+import { journalRiskRows } from '../../utils/riskAnalysis';
 import SetupStatsTable from './SetupStatsTable';
 import TagMistakeStatsPanel from './TagMistakeStatsPanel';
 import CoinIcon from '../shared/CoinIcon';
@@ -14,6 +15,7 @@ import MonthlyPerformanceTable from '../dashboard/MonthlyPerformanceTable';
 import TradeHeatmap from '../dashboard/TradeHeatmap';
 import EmptyState from '../shared/EmptyState';
 import JournalRCard from './JournalRCard';
+import RiskAnalysisCard from '../analytics/RiskAnalysisCard';
 import { formatCurrency, formatPercent, formatDuration } from '../../utils/formatters';
 import { profitFactorText } from '../../utils/homeStats';
 import { TAG_LABELS } from '../../utils/constants';
@@ -94,6 +96,7 @@ export default function JournalAnalyticsTab({
   const periodTrades = useMemo(() => filterTradesByPeriod(trades, period), [trades, period]);
   const analytics = useMemo(() => computeJournalAnalytics(periodTrades), [periodTrades]);
   const setupStats = useMemo(() => computeSetupStats(periodTrades), [periodTrades]);
+  const riskRows = useMemo(() => journalRiskRows(periodTrades), [periodTrades]);
   // Same percent as the trades-tab header and the home card for this account
   // and period. A saved opening wins over the live wallet. Dust and a wiped
   // balance stay null ("—"), they are not a 0% return.
@@ -278,6 +281,8 @@ export default function JournalAnalyticsTab({
           </section>
 
           <JournalRCard trades={periodTrades} />
+
+          <RiskAnalysisCard rows={riskRows} noR="R מחושב לפי הסטופ של העסקה." />
 
           <div className="mb-4">
             <TradeHeatmap trades={periodTrades} />

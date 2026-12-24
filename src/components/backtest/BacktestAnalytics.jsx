@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Flame, Snowflake, TrendingUp, TrendingDown } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { useBacktestStats } from '../../hooks/useBacktestStats';
@@ -5,6 +6,9 @@ import { SESSION_COLORS } from '../../utils/constants';
 import { LRM } from '../../utils/formatters';
 import { formatRText } from '../../utils/signedNumbers';
 import { chartTick } from '../../utils/chartTicks';
+import { backtestsInPeriod } from '../../utils/period';
+import { backtestRiskRows } from '../../utils/riskAnalysis';
+import RiskAnalysisCard from '../analytics/RiskAnalysisCard';
 
 function RValue({ value, className = '' }) {
   return <span dir="ltr" className={`num-ltr tabular-nums ${className}`}>{formatRText(value) ?? '–'}</span>;
@@ -15,6 +19,7 @@ const COLORS = ['#22c55e', '#ef4444', '#eab308'];
 
 export default function BacktestAnalytics({ backtests, period = 'all' }) {
   const stats = useBacktestStats(backtests, period);
+  const riskRows = useMemo(() => backtestRiskRows(backtestsInPeriod(backtests, period)), [backtests, period]);
 
   const cardClass = 'bg-bg-secondary border border-border-primary rounded-xl p-4';
   const rColor = (v) => v >= 0 ? 'text-profit' : 'text-loss';
@@ -121,6 +126,8 @@ export default function BacktestAnalytics({ backtests, period = 'all' }) {
           )}
         </div>
       )}
+
+      <RiskAnalysisCard rows={riskRows} noR="אפשר להשלים בעסקה את השדה R Result." className="rounded-xl mb-6" />
 
       {/* Performance tables — two-column grid so strategy/pair and
           session/monthly sit side by side instead of stacking full-width. */}

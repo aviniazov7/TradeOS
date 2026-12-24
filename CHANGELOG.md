@@ -29,6 +29,7 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ### Added
 
+- #847 Risk analysis ("ניתוח סיכון") on the backtest dashboard and in the journal's analytics tab, for the chosen period: max drawdown in R and as a percent of the peak it fell from, Sharpe and Sortino per trade, the longest losing streak, the worst day, the worst trade, and a Monte Carlo simulation. The simulation draws 1,000 scenarios from the trader's own R results and shows the drawdown to expect, how many scenarios end in profit, and where they end. Below 20 trades with an R it says the sample is small. A trade with no R (an old backtest trade saved without one, a journal trade with no stop) is left out and counted, never given a value. No existing number changes.
 - #843 Weekly summary ("הסיכום השבועי", `/weekly`): what worked, what cost money, and one thing to improve, for one week (Sunday to Saturday, Israel time) of all the journals. The one thing is a habit that kept coming back over eight weeks and lost money again this week, with the trades behind it, and the next summary says whether it happened again. The home page has a line that opens it.
 - #843 The weekly summary as a notification, once a week on the day and hour the user picks (off by default). It is built on the server by the same code as the page, so the numbers agree. "Send me now" on the page sends it at once.
 
