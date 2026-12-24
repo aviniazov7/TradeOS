@@ -11,7 +11,7 @@ export const SHARE_FIELD_KEYS = ['trades', 'notes', 'emotions', 'balances', 'tra
 const TRADE_KEYS = [
   'id', 'journalId', 'pair', 'direction', 'status', 'orderType', 'marketType',
   'strategy', 'timeframe', 'session', 'trigger', 'assetClass',
-  'entryPrice', 'exitPrice', 'quantity', 'leverage', 'fees', 'stopLoss',
+  'entryPrice', 'exitPrice', 'quantity', 'leverage', 'fees', 'commission', 'swap', 'stopLoss',
   'takeProfit', 'riskAmount', 'pnl', 'netPnl', 'pnlPercent', 'rrRatio', 'result',
   'entryDate', 'exitDate',
 ];

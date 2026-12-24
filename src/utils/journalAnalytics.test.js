@@ -144,6 +144,10 @@ describe('computeUnrealized', () => {
     expect(computeUnrealized(open({ direction: 'short' }), 110).pnl).toBe(-20);
   });
 
+  it('prices an open share', () => {
+    expect(computeUnrealized(open({ pair: 'AAPL', assetClass: 'stocks', leverage: 1 }), 110)).toEqual({ pnl: 20, percent: 10 });
+  });
+
   it('falls back to positionSize when quantity is missing', () => {
     expect(computeUnrealized(open({ quantity: undefined, positionSize: 300 }), 110).pnl).toBe(30);
   });

@@ -260,6 +260,13 @@ describe('MCP streamable HTTP', () => {
     }));
     expect(repriced.result.structuredContent.trade).toMatchObject({ exitPrice: 120, pnl: 40, netPnl: 37, fees: 3 });
 
+    const costs = await rpc(await mcp(db, {
+      method: 'tools/call',
+      params: { name: 'update_trade', arguments: { id, commission: 1, swap: 0.5 } },
+    }));
+    expect(costs.result.isError).toBe(false);
+    expect(costs.result.structuredContent.trade).toMatchObject({ commission: 1, swap: 0.5, fees: 1.5, netPnl: 38.5 });
+
     const rejected = await rpc(await mcp(db, {
       method: 'tools/call',
       params: { name: 'update_trade', arguments: { id, pnl: 5 } },

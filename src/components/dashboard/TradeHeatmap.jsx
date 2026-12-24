@@ -1,5 +1,5 @@
 import { useMemo, useState, useRef } from 'react';
-import { LRM } from '../../utils/formatters';
+import { formatPnlText } from '../../utils/signedNumbers';
 
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
@@ -77,7 +77,7 @@ export default function TradeHeatmap({ trades }) {
             boxShadow: '0 4px 16px rgba(0,0,0,0.5)',
           }}
         >
-          {tooltip.label} · {LRM}{tooltip.val >= 0 ? '+' : ''}${tooltip.val.toFixed(2)}
+          {tooltip.label} · <bdi dir="ltr">{formatPnlText(tooltip.val)}</bdi>
         </div>
       )}
 
@@ -110,8 +110,8 @@ export default function TradeHeatmap({ trades }) {
                   );
                 })}
               </div>
-              <span className={`text-[9px] w-12 text-left shrink-0 ${totalByDay[d] >= 0 ? 'text-profit' : 'text-loss'}`}>
-                ${totalByDay[d].toFixed(0)}
+              <span className={`text-[9px] w-12 text-left shrink-0 ${totalByDay[d] >= 0 ? 'text-profit' : 'text-loss'}`} dir="ltr" data-testid="heatmap-day-total">
+                {Math.round(totalByDay[d]) ? formatPnlText(totalByDay[d], { decimals: 0 }) : '$0'}
               </span>
             </div>
           ))}

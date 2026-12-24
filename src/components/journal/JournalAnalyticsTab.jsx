@@ -1,4 +1,4 @@
-import { useMemo, Suspense } from 'react';
+import { useMemo, useState, Suspense } from 'react';
 import { lazyWithChunkReload as lazy } from '../../utils/chunkReload';
 import { m } from 'framer-motion';
 import { BarChart3 } from 'lucide-react';
@@ -6,7 +6,10 @@ import { isClosedTrade, saneBalance } from '../../utils/calculations';
 import { accountPeriodReturn } from '../../utils/accountReturn';
 import { filterTradesByPeriod, computeJournalAnalytics } from '../../utils/journalAnalytics';
 import { computeSetupStats } from '../../utils/setupStats';
+import { journalRiskRows } from '../../utils/riskAnalysis';
 import SetupStatsTable from './SetupStatsTable';
+import PerformanceBreakdownCard from '../analytics/PerformanceBreakdownCard';
+import { journalBreakdown } from '../../utils/performanceBreakdown';
 import TagMistakeStatsPanel from './TagMistakeStatsPanel';
 import CoinIcon from '../shared/CoinIcon';
 import StrategyPerformanceTable from '../dashboard/StrategyPerformanceTable';
@@ -14,6 +17,7 @@ import MonthlyPerformanceTable from '../dashboard/MonthlyPerformanceTable';
 import TradeHeatmap from '../dashboard/TradeHeatmap';
 import EmptyState from '../shared/EmptyState';
 import JournalRCard from './JournalRCard';
+import RiskAnalysisCard from '../analytics/RiskAnalysisCard';
 import { formatCurrency, formatPercent, formatDuration } from '../../utils/formatters';
 import { profitFactorText } from '../../utils/homeStats';
 import { TAG_LABELS } from '../../utils/constants';
@@ -24,6 +28,7 @@ import { staggerContainer, staggerItem } from '../../utils/animations';
 const JournalCharts = lazy(() => import('./JournalCharts'));
 const SessionAnalysisChart = lazy(() => import('../analytics/SessionAnalysisChart'));
 const DayOfWeekChart = lazy(() => import('../analytics/DayOfWeekChart'));
+const WhatIfPanel = lazy(() => import('./WhatIfPanel'));
 
 const tooltipStyle = { background: 'var(--color-bg-overlay)', border: '1px solid var(--color-border-primary)', borderRadius: '12px', fontSize: '12px', color: 'var(--color-text-primary)' };
 // Keyed by slice name, not position: pieData drops empty slices, so an index
@@ -63,16 +68,37 @@ function MetricList({ title, items }) {
   );
 }
 
+// The two views of this tab, in the same box as the page's own tabs.
+const VIEWS = [{ id: 'stats', label: 'סטטיסטיקה' }, { id: 'whatif', label: 'שיפורים' }];
+
+function ViewSwitch({ value, onChange }) {
+  return (
+    <div role="tablist" aria-label="תצוגת האנליטיקה" className="mb-4 flex w-full gap-1 rounded-xl border border-border-primary bg-bg-tertiary p-1 sm:w-fit">
+      {VIEWS.map((v) => (
+        <button key={v.id} type="button" role="tab" aria-selected={value === v.id} onClick={() => onChange(v.id)}
+          className={`h-9 flex-1 cursor-pointer whitespace-nowrap rounded-lg px-4 text-sm font-medium transition-colors sm:flex-none ${
+            value === v.id ? 'bg-accent-primary/15 text-accent-primary' : 'text-text-muted hover:text-text-primary'}`}>
+          {v.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 // The journal's "אנליטיקה" tab. Lazy-loaded by TradeJournal so neither this
 // code nor the analytics computation runs while the user is on the trades tab.
 export default function JournalAnalyticsTab({
   trades, period, onPeriodChange, stats,
   activeJournal, balanceIsLive, displayedCurrentBalance,
   onFilterJump, onAddFirstTrade, customFields = [],
+  view: viewFromUrl, onViewChange, onUseRule,
 }) {
+  const [ownView, setOwnView] = useState('stats');
+  const view = viewFromUrl ?? ownView;
   const periodTrades = useMemo(() => filterTradesByPeriod(trades, period), [trades, period]);
   const analytics = useMemo(() => computeJournalAnalytics(periodTrades), [periodTrades]);
   const setupStats = useMemo(() => computeSetupStats(periodTrades), [periodTrades]);
+  const riskRows = useMemo(() => journalRiskRows(periodTrades), [periodTrades]);
   // Same percent as the trades-tab header and the home card for this account
   // and period. A saved opening wins over the live wallet. Dust and a wiped
   // balance stay null ("—"), they are not a 0% return.
@@ -81,6 +107,8 @@ export default function JournalAnalyticsTab({
     fallbackBalance: balanceIsLive ? displayedCurrentBalance : null,
     period,
   }), [trades, activeJournal?.initialBalance, balanceIsLive, displayedCurrentBalance, period]);
+
+  const breakdown = useMemo(() => journalBreakdown(periodTrades), [periodTrades]);
 
   const streakText = stats.currentStreak.count > 0
     ? `${stats.currentStreak.count} ${stats.currentStreak.type === 'win' ? 'רווחים' : 'הפסדים'}`
@@ -115,7 +143,15 @@ export default function JournalAnalyticsTab({
         )
       )}
 
-      {analytics !== null && (
+      {analytics !== null && <ViewSwitch value={view} onChange={onViewChange ?? setOwnView} />}
+
+      {analytics !== null && view === 'whatif' && (
+        <Suspense fallback={<div className={`${cardClass} mb-4 h-96 animate-pulse`} />}>
+          <WhatIfPanel key={activeJournal?.id} trades={periodTrades} journalId={activeJournal?.id} onUseRule={onUseRule} />
+        </Suspense>
+      )}
+
+      {analytics !== null && view !== 'whatif' && (
         <>
           {/* Headline numbers: one row of six on desktop. */}
           <m.section className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-4" variants={staggerContainer} initial="initial" animate="animate" aria-label="סיכום" data-testid="stats-headline">
@@ -159,6 +195,8 @@ export default function JournalAnalyticsTab({
               formatCurrency={formatCurrency} onFilterJump={onFilterJump}
             />
           </Suspense>
+
+          <PerformanceBreakdownCard data={breakdown} />
 
           {/* By asset beside long vs short, as on the public demo. */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
@@ -227,7 +265,7 @@ export default function JournalAnalyticsTab({
                 { label: 'תשואה/הפסדים', value: stats.sortinoRatio === Infinity ? '∞' : stats.sortinoRatio.toFixed(2) },
                 { label: 'התאוששות', value: stats.recoveryFactor.toFixed(2), color: stats.recoveryFactor >= 1 ? 'text-profit' : 'text-loss' },
                 { label: 'סיכון/סיכוי נטו', value: `1:${stats.avgRR.toFixed(2)}` },
-                { label: 'עמלות', value: formatCurrency(-stats.totalFees), color: 'text-loss' },
+                { label: 'עמלות וסוואפ', value: formatCurrency(-stats.totalFees), color: stats.totalFees < 0 ? 'text-profit' : 'text-loss' },
               ]} />
               <MetricList title="רווחים והפסדים" items={[
                 { label: 'ממוצע רווח', value: formatCurrency(analytics.avgWin), color: 'text-profit' },
@@ -249,6 +287,8 @@ export default function JournalAnalyticsTab({
           </section>
 
           <JournalRCard trades={periodTrades} />
+
+          <RiskAnalysisCard rows={riskRows} noR="R מחושב לפי הסטופ של העסקה." />
 
           <div className="mb-4">
             <TradeHeatmap trades={periodTrades} />

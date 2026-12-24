@@ -25,8 +25,9 @@ import { deliverWithGmail, hasGmailPassword, MISSING_SECRET_MESSAGE } from './gm
 import { unsubscribeUrl, verifyUnsubscribe, unsubscribePage, UID_RE } from './unsubscribe.js';
 import { purgeUserResidue } from './accountPurge.js';
 import { handleCspReport } from './cspReport.js';
-import { calendarAlertBody, CALENDAR_ALERT_TITLE } from './calendarAlert.js';
-import { calendarHttpResponse, readCalendarUpstream, resolveCalendarFeed } from './calendarFeed.js';
+import { calendarAlertBody, CALENDAR_ALERT_TITLE, upcomingAlerts } from './calendarAlert.js';
+import { calendarHttpResponse, loadCalendarWeek, readSavedCalendar } from './calendarFeed.js';
+import { officialEvents } from '../src/utils/econCalendarWeek.js';
 import { emailShell, APP_URL, C as EMAIL_C, bg as emailBg, txt as emailTxt, esc as emailEsc, para as emailPara } from './emailTheme.js';
 import { buildDigestEmail, digestInboxText } from './adminDigest.js';
 import { classifyContact, contactDelivered, createAdminInboxDocument } from './adminInbox.js';
@@ -1842,24 +1843,6 @@ async function resolveExchangeCreds(env, uid, exchange) {
   return loadExchangeCreds(env, uid, exchange);
 }
 
-async function fetchEconomicCalendar() {
-  // Cache API replaces the KV-backed cache (saves ~24 KV writes/day). Cron
-  // always runs from one DC, so the per-colo cache is stable across ticks.
-  const calCacheKey = new Request('https://internal.tradeos/kv-cache/calendar');
-  const calCached = await edgeCache.match(calCacheKey).catch(() => null);
-  if (calCached) return calCached.json().catch(() => []);
-  try {
-    const events = await readCalendarUpstream();
-    const filtered = events
-      .filter((e) => e.impact === 'High' && e.country === 'USD')
-      .map((e) => ({ title: e.title, date: e.date, forecast: e.forecast || '', previous: e.previous || '' }));
-    edgeCache.put(calCacheKey, new Response(JSON.stringify(filtered), {
-      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' },
-    })).catch(() => {});
-    return filtered;
-  } catch { return []; }
-}
-
 // ==================== Cron Functions ====================
 
 // ---- Notification schedules -------------------------------------------------
@@ -2114,33 +2097,22 @@ async function checkDailySummaries(env, settingsMap) {
 }
 
 async function checkEconomicCalendar(env, settingsMap) {
-  const now = getIsraelTime();
-  if (now.getMinutes() % 5 !== 0) return;
+  // Before the check for users: this is what keeps the calendar page's list
+  // up to date, also when nobody turned the push on.
+  const week = await loadCalendarWeek({ kv: env.ALERTS_KV });
   const users = Object.entries(settingsMap)
     .filter(([, s]) => s?.calendar?.enabled)
     .map(([uid]) => uid);
   if (!users.length) return;
-  const events = await fetchEconomicCalendar();
-  if (!events.length) return;
-  // Group upcoming events (55–65 min out) by their exact time. Simultaneous
-  // high-impact releases — e.g. "FOMC Statement" + "Federal Funds Rate" at
-  // 21:00 — used to fire ONE push EACH, which lands as spammy duplicates. Now
-  // they collapse into a single "בעוד שעה" alert per time slot (titles joined),
-  // and the sent-marker is per time-slot so a user gets at most one per slot.
-  const slots = new Map(); // minute bucket -> { date, events: [] }
-  for (const event of events) {
-    const diffMin = (new Date(event.date).getTime() - Date.now()) / 60000;
-    if (diffMin < 55 || diffMin > 65) continue;
-    const bucket = Math.floor(new Date(event.date).getTime() / 60000);
-    if (!slots.has(bucket)) slots.set(bucket, { date: event.date, events: [] });
-    slots.get(bucket).events.push(event);
-  }
-  if (!slots.size) return;
-  for (const [bucket, slot] of slots) {
+  const now = Date.now();
+  // The source can miss a whole week. CPI and the Fed's decision still come at
+  // the time they were scheduled for, so the push does not depend on it.
+  const events = week.events || officialEvents(now, now + 2 * 60 * 60 * 1000);
+  for (const slot of upcomingAlerts(events, now)) {
     // Hebrew event names, Israel time, forecast / previous, volatility warning.
     const body = calendarAlertBody(slot.events, slot.date);
     for (const uid of users) {
-      const sentKey = `sent:cal:${uid}:${bucket}`;
+      const sentKey = `sent:cal:${uid}:${slot.bucket}`;
       if (await env.ALERTS_KV.get(sentKey)) continue;
       await sendPushToUser(env, uid, {
         title: CALENDAR_ALERT_TITLE,
@@ -3769,11 +3741,9 @@ async function loadTrustedTranslationSources(env) {
       if (story?.headline) headlines.push(story.headline);
     }
   }
-  const calendarTitles = [];
-  try {
-    const events = await readCalendarUpstream();
-    for (const event of events) if (event?.title) calendarTitles.push(event.title);
-  } catch { /* uncached calendar titles are translated for the caller only */ }
+  // The saved list, not the source: the source allows very few downloads.
+  const week = await readSavedCalendar(env.ALERTS_KV);
+  const calendarTitles = (week?.events || []).map((event) => event.title);
   const sources = trustedTranslationSources({ feedItems, headlines, calendarTitles });
   TRUSTED_TR = { at: Date.now(), sources };
   return sources;
@@ -4522,12 +4492,12 @@ async function handleRequest(request, env) {
     return new Response(JSON.stringify({ ok: true, settings: s }), { headers: { ...cors, 'Content-Type': 'application/json' } });
   }
 
-  // Economic calendar proxy. Forex Factory is fetched here (no browser CORS).
-  // Errors are not cached; a saved week is returned when the source misses.
+  // This week's economic calendar (worker/calendarFeed.js): the list saved in
+  // KV, or 502 when the source has not answered this week.
   if (request.method === 'GET' && path === '/calendar') {
     const cache = typeof caches !== 'undefined' ? edgeCache : null;
-    const result = await resolveCalendarFeed({ cache });
-    return calendarHttpResponse(result, cors);
+    const week = await loadCalendarWeek({ kv: env.ALERTS_KV, cache });
+    return calendarHttpResponse(week, cors);
   }
 
   // News → price attribution. Public read of the cron-prepared blob, same
@@ -6010,6 +5980,7 @@ async function handleRequest(request, env) {
     const cronLast = cronRaw ? parseInt(cronRaw, 10) || null : null;
     const quotas = await fetchCloudflareQuotas(env);
     const aiLastFail = await env.ALERTS_KV.get('ai:lastfail', 'json').catch(() => null);
+    const calendarWeek = await readSavedCalendar(env.ALERTS_KV);
     // Which AI models are actually wired up right now + their daily caps, so
     // the admin panel shows the live routing (Gemini premium vs Groq fallback)
     // without hard-coding model names on the client.
@@ -6039,6 +6010,7 @@ async function handleRequest(request, env) {
       },
       quotas,
       aiLastFail,
+      calendarAt: calendarWeek?.at || null,
     }), { headers: { ...cors, 'Content-Type': 'application/json' } });
   }
 
