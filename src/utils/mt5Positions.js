@@ -11,6 +11,7 @@ import {
   closestPointValue, MT5_SYNC_SOURCE, mt5ExternalId, mtInstrumentFor, mtPlainSymbol, paidPointValue,
 } from './mtStatement';
 import { getSessionFromDate } from './sessions';
+import { costFields } from './tradeCosts';
 
 const MAX_POSITIONS = 40;
 const MAX_DEALS = 500;
@@ -131,10 +132,10 @@ export function positionLegs(deals) {
   const ordered = [...deals].sort((a, b) => a.time - b.time || ticketOrder(a.ticket, b.ticket));
   for (const deal of ordered) {
     const direction = deal.type === 'sell' ? 'short' : 'long';
-    const cost = deal.commission + deal.fee;
+    const commission = deal.commission + deal.fee;
     if (deal.entry === 'in') {
       if (!leg) leg = newLeg(direction);
-      leg.entries.push({ time: deal.time, price: deal.price, volume: deal.volume, cost: cost + deal.swap, sl: deal.sl, tp: deal.tp });
+      leg.entries.push({ time: deal.time, price: deal.price, volume: deal.volume, commission, swap: deal.swap, sl: deal.sl, tp: deal.tp });
       leg.open = tidy(leg.open + deal.volume);
       continue;
     }
@@ -146,7 +147,7 @@ export function positionLegs(deals) {
       const opening = tidy(deal.volume - closing);
       leg.exits.push({
         time: deal.time, price: deal.price, volume: closing, profit: deal.profit,
-        cost: cost * (closing / deal.volume) + deal.swap, sl: 0, tp: 0, reason: deal.reason,
+        commission: commission * (closing / deal.volume), swap: deal.swap, sl: 0, tp: 0, reason: deal.reason,
       });
       legs.push(leg);
       leg = null;
@@ -154,14 +155,14 @@ export function positionLegs(deals) {
         leg = newLeg(direction);
         leg.open = opening;
         leg.entries.push({
-          time: deal.time, price: deal.price, volume: opening, cost: cost * (opening / deal.volume), sl: deal.sl, tp: deal.tp,
+          time: deal.time, price: deal.price, volume: opening, commission: commission * (opening / deal.volume), swap: 0, sl: deal.sl, tp: deal.tp,
         });
       }
       continue;
     }
     leg.exits.push({
       time: deal.time, price: deal.price, volume: Math.min(leg.open, deal.volume), profit: deal.profit,
-      cost: cost + deal.swap, sl: deal.sl, tp: deal.tp, reason: deal.reason,
+      commission, swap: deal.swap, sl: deal.sl, tp: deal.tp, reason: deal.reason,
     });
     leg.open = tidy(leg.open - deal.volume);
     if (leg.open <= DUST) {
@@ -229,11 +230,9 @@ export function tradeFromLeg(position, { leg }, { symbols, currency, clock }) {
   const pointValue = pointValueOf({ leg, entryPrice, exitPrice, lots, info, spec, currency });
   const tickSize = info?.tickSize || (info?.digits ? 10 ** -info.digits : 0) || spec?.tickSize || 0.01;
 
-  // Same rule as the HTML report: costs are fees, a net credit joins the profit.
-  const costs = -(sum(leg.entries, 'cost') + sum(leg.exits, 'cost'));
-  const gross = sum(leg.exits, 'profit');
-  const fees = costs > 0 ? tidy(costs) : 0;
-  const profit = costs > 0 ? tidy(gross) : tidy(gross - costs);
+  // MetaTrader writes a charge with a minus. On a trade a charge is a positive cost.
+  const deals = [...leg.entries, ...leg.exits];
+  const costs = costFields(-sum(deals, 'commission'), -sum(deals, 'swap'));
 
   const fills = mergeParts(leg.entries);
   const exits = mergeParts(leg.exits);
@@ -255,7 +254,7 @@ export function tradeFromLeg(position, { leg }, { symbols, currency, clock }) {
     ...(target > 0 ? { takeProfit: price(target) } : {}),
     quantity: lots,
     leverage: 1,
-    fees,
+    ...costs,
     contract: { symbol: pair, pointValue, tickSize: Number(tickSize.toPrecision(6)), contracts: lots, kind: 'cfd' },
     ...(fills.length > 1 && fills.length <= MAX_PARTS ? {
       entries: fills.map((f) => ({ price: f.price, quantity: f.volume, date: new Date(clock.toUtc(f.time) * 1000) })),
@@ -265,7 +264,7 @@ export function tradeFromLeg(position, { leg }, { symbols, currency, clock }) {
         price: e.price, contracts: e.volume, percent: tidy((e.volume / lots) * 100, 2), date: new Date(clock.toUtc(e.time) * 1000),
       })),
     } : {}),
-    pnlFromExchange: profit,
+    pnlFromExchange: tidy(sum(leg.exits, 'profit')),
     entryDate,
     exitDate: new Date(exitAt * 1000),
     session: getSessionFromDate(entryDate) || '',

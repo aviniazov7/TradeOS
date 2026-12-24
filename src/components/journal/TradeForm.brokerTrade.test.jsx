@@ -20,6 +20,9 @@ vi.mock('../../hooks/useUserTriggers', () => ({
 vi.mock('../../hooks/useUserTags', () => ({
   useUserTags: () => ({ allTags: [], addTag: () => {}, removeTag: () => {} }),
 }));
+vi.mock('../../hooks/useUserSetupTypes', () => ({
+  useUserSetupTypes: () => ({ allSetupTypes: [], addSetupType: () => {}, removeSetupType: () => {} }),
+}));
 vi.mock('../../hooks/useUserSetups', () => ({
   useUserSetups: () => ({ allSetups: [], addSetup: () => {}, removeSetup: () => {} }),
 }));
@@ -142,7 +145,7 @@ describe('editing a trade that came from MetaTrader', () => {
     const { sent, after } = await saveWithNote(trade);
     expect(sent).toMatchObject({
       pair: 'XAUUSD', direction: 'long', status: 'closed', quantity: 0.1, entryPrice: 2650.1, exitPrice: 2660.1,
-      stopLoss: 2651, originalStopLoss: 2645.1, takeProfit: 2660.1, fees: 0.7, pnlFromExchange: 100,
+      stopLoss: 2651, originalStopLoss: 2645.1, takeProfit: 2660.1, commission: 0.7, swap: 0, fees: 0.7, pnlFromExchange: 100,
       source: 'mt5_sync', externalId: 'mt5:900100',
       contract: { symbol: 'XAUUSD', pointValue: 100, tickSize: 0.01, contracts: 0.1, kind: 'cfd' },
     });
@@ -150,6 +153,16 @@ describe('editing a trade that came from MetaTrader', () => {
     expect(signedTradeR(after)).toBeCloseTo(signedTradeR(trade), 6);
     expect(sent.entryDate).toEqual(trade.entryDate);
     expect(sent.exitDate).toEqual(trade.exitDate);
+  });
+
+  it.each([['charged', -1.25, 98.05], ['paid to the trader', 3.4, 102.7]])('shows a swap that was %s, and keeps the net of the broker', async (side, swap, net) => {
+    const trade = syncedTrade({ ...GOLD, closed: { ...GOLD.closed, swap } });
+    expect(trade).toMatchObject({ pnl: 100, netPnl: net });
+    await open(trade);
+    expect(document.getElementById('tt-fees').value).toBe('0.7');
+    expect(document.getElementById('tt-swap').value).toBe(String(Math.abs(swap)));
+    const { after } = await saveWithNote(trade);
+    expect(after).toMatchObject({ pnl: 100, netPnl: net, commission: 0.7, swap: -swap });
   });
 
   it('shows the price it closed at, and not a trade that looks open', async () => {

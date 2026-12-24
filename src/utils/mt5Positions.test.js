@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { brokerClock } from './brokerClock';
-import { initialRiskUsd, safePnl, signedTradeR } from './calculations';
+import { computeTradeFields, initialRiskUsd, safePnl, signedTradeR } from './calculations';
 import { closedLegs, readMt5Message, tradeFromLeg } from './mt5Positions';
 import { buildMtImportTrades } from './mtStatement';
 import { buildStoredTrade } from './tradeDoc';
@@ -150,12 +150,15 @@ describe('costs', () => {
     deals: [deal(inCosts), deal({ time: at('2026-12-23T01:00:00'), type: 'sell', entry: 'out', price: 2655, profit: 50, ...outCosts })],
   }));
 
-  it('adds commission, fee and swap from every deal', () => {
-    expect(pair({ commission: -0.4, fee: -0.1 }, { commission: -0.4, fee: -0.1, swap: -1.25 })).toMatchObject({ fees: 2.25, pnlFromExchange: 50 });
+  it('adds commission, fee and swap from every deal, and keeps the swap apart', () => {
+    expect(pair({ commission: -0.4, fee: -0.1 }, { commission: -0.4, fee: -0.1, swap: -1.25 }))
+      .toMatchObject({ commission: 1, swap: 1.25, fees: 2.25, pnlFromExchange: 50 });
   });
 
-  it('puts a swap that paid more than the commission into the profit, like the HTML report', () => {
-    expect(pair({ commission: -0.4 }, { swap: 3 })).toMatchObject({ fees: 0, pnlFromExchange: 52.6 });
+  it('keeps a swap that paid the trader more than the commission, and the profit as the broker shows it', () => {
+    const trade = pair({ commission: -0.4 }, { swap: 3 });
+    expect(trade).toMatchObject({ commission: 0.4, swap: -3, fees: 0, pnlFromExchange: 50 });
+    expect(computeTradeFields(trade)).toMatchObject({ pnl: 50, netPnl: 52.6 });
   });
 });
 
@@ -224,14 +227,14 @@ describe('netting accounts', () => {
     const result = read({
       deals: [
         deal({ volume: 0.2, price: 2650, sl: 2645, commission: -0.4 }),
-        deal({ time: at('2026-12-22T16:00:00'), type: 'sell', entry: 'inout', volume: 0.5, price: 2656, sl: 2660, tp: 2640, commission: -1, profit: 120 }),
+        deal({ time: at('2026-12-22T16:00:00'), type: 'sell', entry: 'inout', volume: 0.5, price: 2656, sl: 2660, tp: 2640, commission: -1, swap: -0.5, profit: 120 }),
         deal({ time: at('2026-12-22T17:00:00'), type: 'buy', entry: 'out', volume: 0.3, price: 2650, sl: 2660, tp: 2640, commission: -0.6, profit: 180 }),
       ],
     });
     expect(result.trades.map((t) => [t.position, t.index])).toEqual([['900100', 0], ['900100', 1]]);
     const [long, short] = result.trades.map((t) => t.trade);
-    expect(long).toMatchObject({ direction: 'long', quantity: 0.2, entryPrice: 2650, exitPrice: 2656, stopLoss: 2645, pnlFromExchange: 120, fees: 0.8 });
-    expect(short).toMatchObject({ direction: 'short', quantity: 0.3, entryPrice: 2656, exitPrice: 2650, stopLoss: 2660, takeProfit: 2640, pnlFromExchange: 180, fees: 1.2 });
+    expect(long).toMatchObject({ direction: 'long', quantity: 0.2, entryPrice: 2650, exitPrice: 2656, stopLoss: 2645, pnlFromExchange: 120, commission: 0.8, swap: 0.5, fees: 1.3 });
+    expect(short).toMatchObject({ direction: 'short', quantity: 0.3, entryPrice: 2656, exitPrice: 2650, stopLoss: 2660, takeProfit: 2640, pnlFromExchange: 180, commission: 1.2, swap: 0, fees: 1.2 });
     expect(short.entryDate).toEqual(long.exitDate);
   });
 

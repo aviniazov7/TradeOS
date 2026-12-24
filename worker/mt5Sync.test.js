@@ -172,7 +172,7 @@ describe('receiving trades', () => {
     expect(more).toHaveLength(0);
     expect(trade).toMatchObject({
       journalId: 'gold', pair: 'XAUUSD', direction: 'long', status: 'closed', source: 'mt5_sync', externalId: 'mt5:900',
-      entryPrice: 2650, exitPrice: 2655, quantity: 0.1, pnl: 50, netPnl: 49.3, fees: 0.7, result: 'win', riskAmount: 50,
+      entryPrice: 2650, exitPrice: 2655, quantity: 0.1, pnl: 50, netPnl: 49.3, commission: 0.7, swap: 0, fees: 0.7, result: 'win', riskAmount: 50,
       entryDate: '2026-12-23T10:10:00.000Z', exitDate: '2026-12-23T10:40:00.000Z', createdAt: '2026-12-23T10:10:00.000Z',
     });
     expect(connection(id)).toMatchObject({

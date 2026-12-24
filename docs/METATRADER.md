@@ -65,7 +65,9 @@ and says so, because two accounts in one journal are two connections.
 
 ## Money and times
 
-- The profit, commission and swap are the broker's own. The value of a point is
+- The profit, commission and swap are the broker's own, and the swap is kept
+  apart from the commission. A swap that was paid to the trader is a negative
+  cost (`src/utils/tradeCosts.js`). The value of a point is
   worked out in the account's currency from the tick value or from what was
   paid, so the risk of a yen pair is not in yen. Cent accounts are kept in whole
   money, and an account that is not in dollars is marked (`accountCurrency`).

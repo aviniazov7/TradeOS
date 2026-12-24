@@ -16,6 +16,7 @@
 
 import { CFD_INSTRUMENTS } from './constants';
 import { existingImportKeys, parseDate, parseNumber } from './csvImport';
+import { costFields } from './tradeCosts';
 
 const MT_DATE = /^\d{4}\.\d{1,2}\.\d{1,2} \d{1,2}:\d{2}(?::\d{2})?$/;
 const SIDES = { buy: 'long', sell: 'short' };
@@ -230,8 +231,7 @@ export const MT_SKIP_REASON_LABELS = {
 /**
  * Statement rows → trade documents. Each one passes the Firestore trade rule
  * (entry > 0, contracts > 0, stop ≥ 0, fees ≥ 0, a CFD contract block).
- * Commission, taxes and swap become fees; a net credit (positive swap larger
- * than the costs) is added to the profit instead, because fees must be ≥ 0.
+ * The commission (with the taxes) and the swap are kept apart, see tradeCosts.
  * Net P&L always equals the statement's profit + commission + taxes + swap.
  */
 export function buildMtImportTrades(rows = [], opts = {}) {
@@ -265,9 +265,6 @@ export function buildMtImportTrades(rows = [], opts = {}) {
     }
     seen.add(importKey);
 
-    const costs = -(row.commission + row.taxes + row.swap);
-    const fees = costs > 0 ? +costs.toFixed(8) : 0;
-    const profit = costs > 0 ? row.profit : +(row.profit - costs).toFixed(8);
     const stopLoss = row.stopLoss > 0 ? row.stopLoss : 0;
     const lots = row.lots;
     const pointValue = closestPointValue(spec.pointValue, paidPointValue({
@@ -289,9 +286,10 @@ export function buildMtImportTrades(rows = [], opts = {}) {
       quantity: lots,
       positionSize: row.openPrice * pointValue * lots,
       leverage: 1,
-      fees,
+      // A statement writes a charge with a minus. On a trade a charge is a positive cost.
+      ...costFields(-(row.commission + row.taxes), -row.swap),
       contract: { symbol: spec.symbol, pointValue, tickSize: spec.tickSize, contracts: lots },
-      pnlFromExchange: profit,
+      pnlFromExchange: row.profit,
       entryDate,
       exitDate,
       notes: '',
