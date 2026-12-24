@@ -59,7 +59,9 @@ describe('TradeOS.mq5', () => {
   it('names the MetaTrader menus the way the setup screen does', () => {
     expect(program).toContain('Tools > Options > Expert Advisors');
     expect(setup).toContain("['Tools', 'Options', 'Expert Advisors']");
-    for (const text of ['Allow WebRequest for listed URL', 'One step left']) {
+    expect(program).toContain('Help > Check Desktop Updates > Latest Release Version');
+    expect(setup).toContain("['Help', 'Check Desktop Updates', 'Latest Release Version']");
+    for (const text of ['Allow WebRequest for listed URL', 'One step left', 'No connection to TradeOS']) {
       expect(program).toContain(text);
       expect(setup).toContain(text);
     }

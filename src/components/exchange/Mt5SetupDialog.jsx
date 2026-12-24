@@ -104,7 +104,7 @@ function CopyAddress() {
   };
   return (
     <div className="flex items-stretch gap-2" dir="ltr">
-      <code className="flex-1 min-w-0 rounded-lg border border-border-primary bg-bg-primary px-3 py-2 text-xs text-text-primary break-all select-all" data-testid="mt5-address">
+      <code className="flex-1 min-w-0 rounded-lg border border-border-primary bg-bg-primary px-3 py-2 text-left text-xs text-text-primary break-all select-all" data-testid="mt5-address">
         {MT5_ADDRESS}
       </code>
       <button type="button" onClick={copy}
@@ -257,7 +257,7 @@ export default function Mt5SetupDialog({
                   <SelectDropdown label="לאיזה יומן?" value={target.journalId} options={journals.map((j) => ({ value: j.id, label: j.name }))}
                     onChange={(id) => setTarget((t) => ({ ...t, journalId: id }))} placeholder="בחר יומן" />
                   <div>
-                    <span className="block text-xs text-text-secondary mb-1.5">אילו עסקאות?</span>
+                    <span className="block text-xs text-text-muted mb-1">אילו עסקאות?</span>
                     <Choice label="אילו עסקאות" options={FROM_OPTIONS} value={target.from}
                       onChange={(from) => setTarget((t) => ({ ...t, from }))} />
                   </div>
@@ -333,6 +333,13 @@ export default function Mt5SetupDialog({
             <div>
               <dt>על הגרף כתוב <En>One step left</En></dt>
               <dd>הכתובת משלב 4 חסרה או נכתבה אחרת. אחרי התיקון זה מתחבר לבד.</dd>
+            </div>
+            <div>
+              <dt>על הגרף כתוב <En>No connection to TradeOS</En></dt>
+              <dd>
+                בדוק שיש אינטרנט. אם יש, עדכן את MetaTrader, כי בחלק מהגרסאות יש תקלה שחוסמת את החיבור:
+                {' '}<Path items={['Help', 'Check Desktop Updates', 'Latest Release Version']} />
+              </dd>
             </div>
             <div>
               <dt>מה קורה כשהמחשב כבוי?</dt>

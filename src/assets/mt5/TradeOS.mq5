@@ -502,12 +502,16 @@ void NoAnswer(const int error)
   {
    if(error==NOT_ALLOWED)
      {
-      Pause(10,"One step left. In Tools > Options > Expert Advisors, turn on \"Allow WebRequest for listed URL\" and add: "+TRADEOS_ADDRESS);
+      Pause(10,"One step left. In Tools > Options > Expert Advisors,\nturn on \"Allow WebRequest for listed URL\" and add:\n"+TRADEOS_ADDRESS);
       return;
      }
    if(g_failures<5)
       g_failures++;
-   Pause(10*(1<<g_failures),"No connection to TradeOS right now (error "+IntegerToString(error)+"). Trying again soon.");
+   string message="No connection to TradeOS right now (error "+IntegerToString(error)+"). Trying again soon.";
+//--- some builds of MetaTrader cannot open a secure connection to a site like this one
+   if(g_failures>=3)
+      message+="\nIf this stays, update MetaTrader: Help > Check Desktop Updates > Latest Release Version.";
+   Pause(10*(1<<g_failures),message);
   }
 
 //--- one line of the answer: name=value
@@ -538,8 +542,12 @@ void Show(const string message)
    if(g_added>0)
       text+="\nTrades added since it started: "+IntegerToString(g_added);
    Comment(text);
-   if(message!=g_shown)
-      Print("TradeOS: ",message);
+   if(message==g_shown)
+      return;
    g_shown=message;
+//--- a long message has lines on the chart, and is one line in the log
+   string line=message;
+   StringReplace(line,"\n"," ");
+   Print("TradeOS: ",line);
   }
 //+------------------------------------------------------------------+
