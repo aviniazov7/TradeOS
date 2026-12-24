@@ -189,6 +189,28 @@ describe('POST /push/weekly', () => {
     expect(outside.asked).toEqual(Array(3).fill(DEVICE));
   });
 
+  // KV takes one write a second to a key, and has limits for a day. Past them it throws.
+  it('answers the browser that asked also when the storage refuses', async () => {
+    const { subscription } = phone;
+    const refuse = async () => { throw new Error('KV DELETE failed: 429 Too Many Requests'); };
+    kv.store.clear();
+    await call('/push/subscribe', { body: { subscription } });
+    outside.pushStatus = 410;
+    kv.delete = refuse;
+    expect(await call('/push/test', { body: { subscription } })).toMatchObject({ status: 200, json: { sent: 0, total: 1, results: [{ status: 410, own: true }] } });
+
+    outside.pushStatus = 201;
+    for (const part of ['list', 'get']) {
+      const works = kv[part];
+      if (part === 'get') kv.store.set(`push:${UID}:2`, { value: '{}' });
+      kv[part] = (key, type) => (part === 'list' || String(key).startsWith('push:') ? refuse() : works(key, type));
+      expect(await call('/push/test', { body: { subscription } }), part).toMatchObject({ status: 200, json: { sent: 1, results: [{ status: 201, own: true }] } });
+      // With no browser to answer, the error is not hidden.
+      expect((await call('/push/test')).status, part).toBe(500);
+      kv[part] = works;
+    }
+  });
+
   it('keeps of a subscription only what it needs for sending', async () => {
     const { subscription } = phone;
     expect((await call('/push/subscribe', { body: { subscription: { ...subscription, more: 'x'.repeat(5000) } } })).status).toBe(200);

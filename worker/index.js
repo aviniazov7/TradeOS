@@ -323,12 +323,19 @@ async function sendWebPush(env, subscription, data) {
 // Returns { sent, total, results } so callers (e.g. /push/test) can diagnose.
 // `asking` is the subscription of the browser that asked for this message, when
 // one did. KV can take a minute to list a device that was just added, so that
-// one is sent to whether or not it is in the list.
+// one is sent to whether or not it is in the list, and its result says `own`.
 async function sendPushToUser(env, uid, data, asking = null) {
-  const list = await env.ALERTS_KV.list({ prefix: `push:${uid}:` });
   const device = cleanSubscription(asking);
   const own = device ? `push:${uid}:${hashStr(device.endpoint)}` : null;
-  const names = new Set(list.keys.map((k) => k.name));
+  // KV throws at its limits. The browser that asked is known without it, so it
+  // still gets its message. With nobody asking, the caller hears of the error.
+  const orThrow = (e) => {
+    if (!own) throw e;
+    console.error('push devices', e?.message || e);
+    return null;
+  };
+  const list = await env.ALERTS_KV.list({ prefix: `push:${uid}:` }).catch(orThrow);
+  const names = new Set((list?.keys || []).map((k) => k.name));
   if (own) names.add(own);
   let sent = 0;
   const results = [];
@@ -336,12 +343,15 @@ async function sendPushToUser(env, uid, data, asking = null) {
   // used to navigate the open PWA off-origin. The service worker checks again.
   const payload = { ...data, url: safeNotificationPath(data?.url) };
   for (const name of names) {
-    const sub = name === own ? device : await env.ALERTS_KV.get(name, 'json');
+    const sub = name === own ? device : await env.ALERTS_KV.get(name, 'json').catch(orThrow);
     if (!sub) continue;
     const { status, body } = await sendWebPush(env, sub, payload);
-    results.push(body ? { status, body } : { status });
-    if (status === 404 || status === 410) await env.ALERTS_KV.delete(name); // expired
-    else if (status >= 200 && status < 300) sent++;
+    results.push({ status, ...(body && { body }), ...(name === own && { own: true }) });
+    if (status === 404 || status === 410) {
+      // Expired. KV takes one write a second to a key, and a device that has just
+      // registered was written now. Then it stays until the next message.
+      await env.ALERTS_KV.delete(name).catch((e) => console.error('push cleanup', e?.message || e));
+    } else if (status >= 200 && status < 300) sent++;
   }
   return { sent, total: names.size, results };
 }

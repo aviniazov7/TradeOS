@@ -54,6 +54,64 @@ describe('sendWeeklyPush', () => {
   });
 });
 
+// The push service can drop the address of a browser that goes on holding it.
+describe('an address that is gone', () => {
+  const answerOf = (status, more = {}) => ({ ok: true, sent: status === 201 ? 1 : 0, total: 1, results: [{ status, own: true }], hasVapid: true, ...more });
+  let held;
+  let sent;
+  let answers;
+  const subscriptionAt = (endpoint) => ({ toJSON: () => ({ endpoint, keys: { p256dh: 'p', auth: 'a' } }), unsubscribe: async () => { held = null; return true; } });
+  const subscribe = vi.fn();
+
+  beforeEach(() => {
+    held = subscriptionAt('https://push.example/old');
+    sent = [];
+    subscribe.mockReset().mockImplementation(async () => { held = subscriptionAt('https://push.example/new'); return held; });
+    const reg = { pushManager: { getSubscription: async () => held, subscribe } };
+    vi.stubGlobal('window', { PushManager: class {}, dispatchEvent() {} });
+    vi.stubGlobal('navigator', { serviceWorker: { ready: Promise.resolve(reg), getRegistration: async () => reg } });
+    vi.stubGlobal('fetch', vi.fn(async (url, { body }) => {
+      const path = new URL(url).pathname;
+      sent.push([path, JSON.parse(body).subscription?.endpoint.split('/').pop()]);
+      return json(path === '/push/subscribe' ? { ok: true } : answers.shift());
+    }));
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+  });
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it.each([404, 410])('is replaced by a new one, and the message is asked for again (%i)', async (status) => {
+    answers = [answerOf(status), answerOf(201)];
+    expect(pushProblem(await sendTestPush())).toBeNull();
+    expect(sent).toEqual([['/push/test', 'old'], ['/push/subscribe', 'new'], ['/push/test', 'new']]);
+  });
+
+  it('is replaced for the weekly summary too', async () => {
+    answers = [answerOf(410), answerOf(201)];
+    expect(await sendWeeklyPush('2026-12-13')).toMatchObject({ supported: true, sent: 1 });
+    expect(sent.map(([path]) => path)).toEqual(['/push/weekly', '/push/subscribe', '/push/weekly']);
+  });
+
+  it('is replaced once, and then the user hears of it', async () => {
+    answers = [answerOf(410), answerOf(410)];
+    expect(pushProblem(await sendTestPush())).toBe('הרישום של המכשיר פג. כבה והפעל התראות מחדש.');
+    expect(sent.filter(([path]) => path === '/push/test')).toHaveLength(2);
+  });
+
+  it('stays when it is the address of another device that is gone, or another error', async () => {
+    answers = [answerOf(201, { total: 2, results: [{ status: 410 }, { status: 201, own: true }] }), answerOf(403)];
+    await sendTestPush();
+    await sendTestPush();
+    expect(subscribe).not.toHaveBeenCalled();
+    expect(sent).toEqual([['/push/test', 'old'], ['/push/test', 'old']]);
+  });
+
+  it('does not hide the first answer when the browser gives no new one', async () => {
+    subscribe.mockRejectedValue(new Error('blocked'));
+    answers = [answerOf(410)];
+    expect(pushProblem(await sendTestPush())).toMatch(/הרישום של המכשיר פג/);
+  });
+});
+
 describe('pushProblem', () => {
   it('is null once one device got it', () => {
     expect(pushProblem({ sent: 1, total: 3, results: [{ status: 410 }], hasVapid: true })).toBeNull();
