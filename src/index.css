@@ -829,6 +829,15 @@ input[type="number"] {
     inset 0 0 0 1px rgba(15, 23, 42, 0.06);
 }
 
+/* The box of the chat (ChatComposer) has its send button in the corner of the accessibility
+   button. On a phone the button sits right above the box. 5.5rem is the bottom bar and the
+   room around it. */
+@media (max-width: 767px) {
+  html[data-chat-box] .a11y-fab {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 5.5rem + var(--chat-box, 4.125rem));
+  }
+}
+
 /* ─── Phone floating chrome ───
    The push banner (PushNudge) is a near full-width bar just above the tab bar.
    RTL puts its dismiss control on the physical left, which is also where the

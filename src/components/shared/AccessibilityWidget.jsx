@@ -3,7 +3,6 @@ import {
   Accessibility, X, Plus, Minus, Contrast, Link2, Type, Pause, MousePointer2, RotateCcw,
 } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { OPEN_ACCESSIBILITY } from '../../utils/accessibilityMenu';
 
 // Site-wide accessibility menu (Israeli SI 5568 expectation: the site must let
 // users ADJUST it, not just declare it accessible). A small, unobtrusive
@@ -86,13 +85,6 @@ export default function AccessibilityWidget() {
     return () => { window.removeEventListener('scroll', onScroll, true); clearTimeout(t); };
   }, []);
 
-  // The main menu has a way in too.
-  useEffect(() => {
-    const show = () => setOpen(true);
-    window.addEventListener(OPEN_ACCESSIBILITY, show);
-    return () => window.removeEventListener(OPEN_ACCESSIBILITY, show);
-  }, []);
-
   const toggle = useCallback((key) => setPrefs((p) => ({ ...p, [key]: !p[key] })), []);
   const stepFont = useCallback((dir) => setPrefs((p) => {
     const i = FONT_STEPS.indexOf(p.font);
@@ -106,9 +98,6 @@ export default function AccessibilityWidget() {
   // footer. Only lift it where the nav actually is.
   const { pathname } = useLocation();
   const hasBottomNav = !/^\/(login|accessibility|redeem)(\/|$)/.test(pathname);
-  // On a phone this corner is the question box of the chat. There the way in is the
-  // main menu, like on every page.
-  const cornerTaken = /^\/trade-ai(\/|$)/.test(pathname);
   const anyActive = prefs.font !== 100 || prefs.contrast || prefs.links || prefs.readable || prefs.stopMotion || prefs.bigCursor;
 
   return (
@@ -118,14 +107,16 @@ export default function AccessibilityWidget() {
           It only lights up to the accent colour on hover/focus, and fades out
           while scrolling. Sits above the mobile bottom-nav (z-40). While the
           push banner is open, index.css lifts .a11y-fab above that bar so it
-          does not cover the banner's dismiss control (physical left, RTL). */}
+          does not cover the banner's dismiss control (physical left, RTL). On
+          a phone it also lifts it above the box of the chat, whose send button
+          is in this corner. */}
       <button
         type="button"
         onClick={() => setOpen(true)}
         aria-label="פתיחת תפריט נגישות"
         title="נגישות"
         data-testid="a11y-fab"
-        className={`a11y-fab ${cornerTaken ? 'max-md:hidden' : ''} fixed left-3 ${hasBottomNav ? 'bottom-[calc(env(safe-area-inset-bottom,0px)+6.25rem)]' : 'bottom-[calc(env(safe-area-inset-bottom,0px)+0.75rem)]'} lg:left-4 lg:bottom-4 z-50 w-8 h-8 rounded-full flex items-center justify-center border border-border-primary bg-bg-secondary/80 backdrop-blur-sm text-text-secondary shadow-sm hover:text-accent-primary hover:border-accent-primary/40 hover:bg-bg-secondary focus-visible:text-accent-primary focus-visible:border-accent-primary/40 hover:!opacity-100 focus-visible:!opacity-100 transition-all duration-300 cursor-pointer ${scrolling ? 'opacity-20' : 'opacity-80'}`}
+        className={`a11y-fab fixed left-3 ${hasBottomNav ? 'bottom-[calc(env(safe-area-inset-bottom,0px)+6.25rem)]' : 'bottom-[calc(env(safe-area-inset-bottom,0px)+0.75rem)]'} lg:left-4 lg:bottom-4 z-50 w-8 h-8 rounded-full flex items-center justify-center border border-border-primary bg-bg-secondary/80 backdrop-blur-sm text-text-secondary shadow-sm hover:text-accent-primary hover:border-accent-primary/40 hover:bg-bg-secondary focus-visible:text-accent-primary focus-visible:border-accent-primary/40 hover:!opacity-100 focus-visible:!opacity-100 transition-all duration-300 cursor-pointer ${scrolling ? 'opacity-20' : 'opacity-80'}`}
       >
         <Accessibility className="w-4 h-4" />
         {anyActive && <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-profit border border-bg-primary" />}

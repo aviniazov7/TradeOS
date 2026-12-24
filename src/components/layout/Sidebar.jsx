@@ -17,11 +17,9 @@ import {
   Brain,
   Newspaper,
   User,
-  Accessibility,
 } from 'lucide-react';
 import PositionCalculator from '../calculator/PositionCalculator';
 import { useAuth } from '../../contexts/AuthContext';
-import { openAccessibility } from '../../utils/accessibilityMenu';
 
 // One flat list — no collapsible groups. Pages with several views (Market,
 // Portfolio) keep them as tabs inside the page, not as menu sub-rows.
@@ -183,14 +181,6 @@ export default function Sidebar({ mobileOpen, onClose }) {
               >
                 <Calculator className="w-5 h-5 shrink-0" />
                 מחשבון פוזיציה
-              </button>
-              <button
-                type="button"
-                onClick={() => { openAccessibility(); onClose(); }}
-                className={`${rowBase} ${rowIdle}`}
-              >
-                <Accessibility className="w-5 h-5 shrink-0" />
-                נגישות
               </button>
             </div>
 
