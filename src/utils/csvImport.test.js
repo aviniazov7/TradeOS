@@ -3,6 +3,7 @@ import {
   parseCSV, autoMapColumns, parseNumber, parseDate, buildImportTrades, importKeyOf,
   existingImportKeys, futuresSpecFor, mappingHasSize, describeSkipped,
 } from './csvImport';
+import { computeTradeFields } from './calculations';
 
 // Mirrors the Firestore create rule (isValidTrade) — every trade the import
 // produces must pass it, or the whole 499-row batch is rejected.
@@ -101,6 +102,22 @@ describe('buildImportTrades — validation', () => {
     expect(trades[0].fees).toBe(0.35);
     expect(trades[0].stopLoss).toBe(0);
     expect(passesRules(trades[0])).toBe(true);
+  });
+
+  it('reads a swap column with the sign of the broker', () => {
+    const { trades } = fromCsv([
+      'symbol,volume,entry,exit,profit,commission,swap,date',
+      'ETHUSDT,1,2000,2010,10,-0.7,-2,2024-01-02',
+      'BTCUSDT,1,2000,2010,10,-0.7,2,2024-01-02',
+      'SOLUSDT,1,2000,2010,10,-0.7,,2024-01-02',
+    ].join('\n'), {});
+    expect(trades[0]).toMatchObject({ commission: 0.7, swap: 2, fees: 2.7 });
+    expect(trades[1]).toMatchObject({ commission: 0.7, swap: -2, fees: 0 });
+    // No number in the cell: the trade knows only its commission, as before.
+    expect(trades[2].fees).toBe(0.7);
+    expect(trades[2]).not.toHaveProperty('swap');
+    expect(trades.every(passesRules)).toBe(true);
+    expect(trades.map((t) => computeTradeFields(t).netPnl)).toEqual([7.3, 11.3, 9.3]);
   });
 
   it('skips rows with no size instead of writing quantity 0', () => {

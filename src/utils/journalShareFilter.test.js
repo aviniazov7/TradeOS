@@ -148,6 +148,11 @@ describe('filterJournalShare', () => {
     expect(json).toContain('BTCUSDT');
   });
 
+  it('shares what the cost of a trade is made of', () => {
+    const view = filterJournalShare(journal(), [trade({ commission: 1, swap: -3, fees: 0 })], { trades: true });
+    expect(view.trades[0]).toMatchObject({ fees: 0, commission: 1, swap: -3 });
+  });
+
   it('adds notes, emotions and links only on top of trades', () => {
     const view = filterJournalShare(journal(), [trade()], {
       trades: true,

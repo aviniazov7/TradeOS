@@ -5,7 +5,7 @@
 import { getUserCollectionDocs, getUserProfile } from './firestoreService';
 import { buildXlsx } from './xlsxSafe';
 import {
-  ASSET_CLASS_LABELS, tradeAssetClass, tradeUnits, exitsSummary, grossPnl, signedR, statusLabel,
+  ASSET_CLASS_LABELS, tradeAssetClass, tradeUnits, exitsSummary, exportedCosts, grossPnl, signedR, statusLabel,
 } from '../utils/tradeExport';
 
 const fmtDate = (v) => {
@@ -49,7 +49,8 @@ const SHEETS = {
       { header: 'גודל פוזיציה ($)', get: (t) => fmtNum(t.positionSize) },
       { header: 'יציאות', get: (t) => exitsSummary(t) },
       { header: 'P&L ברוטו ($)', get: (t) => fmtNum(grossPnl(t)) },
-      { header: 'עמלות', get: (t) => fmtNum(t.fees) },
+      { header: 'עמלות', get: (t) => fmtNum(exportedCosts(t).commission) },
+      { header: 'סוואפ', get: (t) => fmtNum(exportedCosts(t).swap) },
       { header: 'P&L נטו ($)', get: (t) => fmtNum(t.netPnl ?? t.pnl) },
       { header: 'אחוז P&L', get: (t) => fmtNum(t.pnlPercent) },
       // The field is rrRatio (t.rr never existed — the column exported empty

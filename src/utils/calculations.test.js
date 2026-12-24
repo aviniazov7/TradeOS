@@ -37,6 +37,7 @@ import {
   partialRealizedPnl,
   tradeDurationMs,
   calculateAvgDuration,
+  usesQuantityMath,
 } from './calculations';
 import { planExpiresMs } from './premium';
 
@@ -347,6 +348,27 @@ describe('computeTradeFields — the canonical trade P&L (journal + auto-close)'
     expect(r.pnl).toBe(20);      // (110-100) * 2
     expect(r.netPnl).toBe(15);   // 20 - 5 fees
     expect(r.result).toBe('win');
+  });
+  it('takes a commission and a swap off the gross', () => {
+    const t = { direction: 'long', entryPrice: 100, exitPrice: 110, quantity: 2, status: 'closed' };
+    expect(computeTradeFields({ ...t, commission: 1, swap: 2, fees: 3 })).toMatchObject({ pnl: 20, netPnl: 17 });
+    // Paid more than charged. `fees` alone would say the net is the gross.
+    expect(computeTradeFields({ ...t, commission: 1, swap: -4, fees: 0 })).toMatchObject({ pnl: 20, netPnl: 23 });
+    // The total was written again without them, so it is what counts.
+    expect(computeTradeFields({ ...t, commission: 1, swap: -4, fees: 6 })).toMatchObject({ pnl: 20, netPnl: 14 });
+  });
+  it('a share has a P&L: price move times shares, whatever its ticker looks like', () => {
+    for (const pair of ['AAPL', 'TEVA.TA', 'BRK.B', 'USD']) {
+      const share = { assetClass: 'stocks', pair, direction: 'long', entryPrice: 50, exitPrice: 53, quantity: 100, fees: 2, status: 'closed' };
+      expect(computeTradeFields(share)).toMatchObject({ pnl: 300, netPnl: 298, result: 'win' });
+      expect(computeTradeFields({ ...share, direction: 'short' })).toMatchObject({ pnl: -300, netPnl: -302, result: 'loss' });
+    }
+  });
+  it('a currency or an index with no lot spec still has none', () => {
+    const t = { assetClass: 'crypto', direction: 'long', entryPrice: 1.1, exitPrice: 1.2, quantity: 1, status: 'closed' };
+    expect(computeTradeFields({ ...t, pair: 'EURUSD' })).toMatchObject({ pnl: null, netPnl: null, result: null });
+    expect(usesQuantityMath({ ...t, pair: 'EURUSD' })).toBe(false);
+    expect(usesQuantityMath({ ...t, pair: 'BTCUSDT' })).toBe(true);
   });
   it('fees flip a thin gross win into a net loss', () => {
     const r = computeTradeFields({ direction: 'long', entryPrice: 100, exitPrice: 101, quantity: 1, fees: 3, status: 'closed' });

@@ -97,6 +97,11 @@ export function useExchangeImport(journalId) {
         entryDate: entryD,
         exitDate: exitD,
         fees,
+        // The exchange reports one total. A commission and a swap typed by hand
+        // before it would say the cost is made of something else.
+        ...(existing.commission != null || existing.swap != null || existing.brokerNet != null
+          ? { commission: null, swap: null, brokerNet: null }
+          : {}),
         entryPrice: ep,
         exitPrice: xp,
         quantity: qty,

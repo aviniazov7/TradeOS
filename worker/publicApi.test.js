@@ -82,6 +82,29 @@ describe('public API v1', () => {
     expect(fields.entryDate).toBe(payload.trade.entryDate);
   });
 
+  it('takes a commission and a swap off the P&L, and keeps them through a patch', async () => {
+    const db = memoryDb();
+    db.put('users/user1/journals/j1', { initialBalance: { doubleValue: 1000 } });
+    const { fees: _fees, ...noFees } = tradeBody;
+    const created = await call('/api/v1/trades', { method: 'POST', db, body: { ...noFees, commission: 1, swap: -3 } });
+    expect(created.status).toBe(201);
+    const { id, trade } = await created.json();
+    // $20 from the prices, $1 charged, $3 paid to the trader.
+    expect(trade).toMatchObject({ pnl: 20, commission: 1, swap: -3, fees: 0, netPnl: 22 });
+    const stored = () => decodeFields(db.docs.get(`users/user1/trades/${id}`));
+    const patch = async (body) => (await (await call(`/api/v1/trades/${id}`, { method: 'PATCH', db, body })).json()).trade;
+
+    expect(await patch({ exitPrice: 120 })).toMatchObject({ pnl: 40, commission: 1, swap: -3, fees: 0, netPnl: 42 });
+    expect(await patch({ swap: 2 })).toMatchObject({ commission: 1, swap: 2, fees: 3, netPnl: 37 });
+
+    // A new total alone: the parts it was made of are gone from the document.
+    expect(await patch({ fees: 5 })).toMatchObject({ fees: 5, netPnl: 35 });
+    expect(stored().fees).toBe(5);
+    expect(stored()).not.toHaveProperty('commission');
+    expect(stored()).not.toHaveProperty('swap');
+    expect(await patch({ exitPrice: 110 })).toMatchObject({ pnl: 20, fees: 5, netPnl: 15 });
+  });
+
   it('stores mistakes as an array from a string, an array, null, or a missing field', async () => {
     const db = memoryDb();
     db.put('users/user1/journals/j1', { initialBalance: { doubleValue: 1000 } });

@@ -154,6 +154,7 @@ export const CAL_TERMS = {
   "official cash rate": "החלטת ריבית",
   "official bank rate": "החלטת ריבית",
   "cash rate": "החלטת ריבית",
+  "overnight rate": "החלטת ריבית",
   "main refinancing rate": "החלטת ריבית",
   "deposit facility rate": "ריבית פיקדונות",
   "policy rate": "החלטת ריבית",

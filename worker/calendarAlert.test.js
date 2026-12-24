@@ -1,8 +1,35 @@
 import { describe, it, expect } from 'vitest';
-import { calendarAlertBody, israelTime, CALENDAR_ALERT_TITLE } from './calendarAlert';
+import { calendarAlertBody, israelTime, CALENDAR_ALERT_TITLE, upcomingAlerts } from './calendarAlert';
 
 // 2026-10-14 12:30 UTC = 15:30 in Israel (IDT, UTC+3).
 const WHEN = '2026-10-14T12:30:00.000Z';
+
+describe('upcomingAlerts', () => {
+  const now = Date.parse('2026-10-14T11:30:00Z');
+  const event = (title, date, more) => ({ title, date, country: 'USD', impact: 'High', ...more });
+
+  it('takes the high-impact USD events that start in about an hour', () => {
+    const slots = upcomingAlerts([
+      event('Core CPI m/m', WHEN),
+      event('Retail Sales m/m', '2026-10-14T12:40:00Z'),
+      event('CPI m/m', '2026-10-14T11:45:00Z'),
+      event('GDP m/m', WHEN, { country: 'GBP' }),
+      event('Unemployment Claims', WHEN, { impact: 'Medium' }),
+      event('Broken', 'soon'),
+    ], now);
+    expect(slots.map((s) => s.events.map((e) => e.title))).toEqual([['Core CPI m/m']]);
+    expect(slots[0]).toMatchObject({ date: WHEN, bucket: Date.parse(WHEN) / 60000 });
+  });
+
+  it('puts releases of the same minute in one push, however the time is written', () => {
+    const slots = upcomingAlerts([
+      event('FOMC Statement', '2026-10-14T08:30:00-04:00'),
+      event('Federal Funds Rate', '2026-10-14T12:30Z'),
+    ], now);
+    expect(slots).toHaveLength(1);
+    expect(slots[0].events).toHaveLength(2);
+  });
+});
 
 describe('israelTime', () => {
   it('shows the time in Israel, not UTC', () => {

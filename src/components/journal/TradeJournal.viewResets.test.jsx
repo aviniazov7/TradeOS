@@ -150,6 +150,14 @@ const $ = (id) => host.querySelector(`[data-testid="${id}"]`);
 const click = async (node) => { await act(async () => { node.click(); }); };
 const buttonByText = (text) => [...host.querySelectorAll('button')].find((b) => b.textContent.includes(text));
 const rows = () => Number($('table').dataset.rows);
+// The tab's code is loaded with a dynamic import. On a cold run that takes
+// longer than one tick, so wait until the tab is drawn.
+const exchangeTab = () => vi.waitFor(async () => {
+  await act(async () => { await new Promise((r) => { setTimeout(r, 0); }); });
+  const node = $('exchange-tab');
+  if (!node) throw new Error('the tab is still loading');
+  return node;
+}, { timeout: 10000, interval: 20 });
 
 describe('TradeJournal view resets', () => {
   it('clears filters on a real journal switch', async () => {
@@ -213,26 +221,22 @@ describe('TradeJournal view resets', () => {
 
   it('opens the בורסה tab with its connection panel from ?manage=1, once', async () => {
     await mount('/journal?tab=exchange&manage=1');
-    await act(async () => { await new Promise((r) => { setTimeout(r, 0); }); });
-    expect($('exchange-tab').dataset.manage).toBe('true');
+    expect((await exchangeTab()).dataset.manage).toBe('true');
     expect($('loc').textContent).toBe('?tab=exchange');
     await click(buttonByText('אנליטיקה'));
     expect($('exchange-tab')).toBeNull();
     await click(buttonByText('בורסה'));
-    await act(async () => { await new Promise((r) => { setTimeout(r, 0); }); });
-    expect($('exchange-tab').dataset.manage).toBe('false');
+    expect((await exchangeTab()).dataset.manage).toBe('false');
   });
 
   it('opens the בורסה tab as usual without ?manage=1', async () => {
     await mount('/journal?tab=exchange');
-    await act(async () => { await new Promise((r) => { setTimeout(r, 0); }); });
-    expect($('exchange-tab').dataset.manage).toBe('false');
+    expect((await exchangeTab()).dataset.manage).toBe('false');
   });
 
   it('draws the בורסה tab open from ?manage=1 even when its code is already loaded', async () => {
     await mount('/journal?tab=exchange');
-    await act(async () => { await new Promise((r) => { setTimeout(r, 0); }); });
-    expect($('exchange-tab')).toBeTruthy();
+    await exchangeTab();
     await act(async () => { root.unmount(); });
     host.remove();
     await mount('/journal?tab=exchange&manage=1');
