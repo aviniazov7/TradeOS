@@ -1,6 +1,7 @@
 import Modal from '../shared/Modal';
 import TradeScreenshots from './TradeScreenshots';
 import TradingViewPreview from './TradingViewPreview';
+import MarketContextLine from '../shared/MarketContextLine';
 import { tradeChartLinks } from '../../utils/tradingViewLink';
 import {
   formatCurrency,
@@ -13,9 +14,13 @@ import {
 import { CLOSE_REASON_LABELS, MISTAKE_LABELS, getContractSpec, isCfdSpec } from '../../utils/constants';
 import { setupLabel, tradeSetups } from '../../utils/setupStats';
 import { asStringList } from '../../utils/tradeLists';
+import { tradeCosts } from '../../utils/tradeCosts';
+import { grossPnl } from '../../utils/tradeExport';
+import { formatCost, formatQuoteAmount } from '../../utils/pairCatalog';
 import { readCustomValue } from '../../utils/customTradeFields';
 import { initialRiskUsd, isClosedTrade, signedTradeR, tradeShownPercent, tradeDurationMs } from '../../utils/calculations';
 import TradeExcursion from './TradeExcursion';
+import FitText from '../shared/FitText';
 import {
   TrendingUp,
   TrendingDown,
@@ -125,6 +130,23 @@ export default function TradeDetailModal({
     return formatCurrency(Math.abs(n)).replace('+', '');
   };
 
+  // P&L in the money the pair is quoted in, like the table: "$" for dollars,
+  // "1,900.00 JPY" for a yen pair. No lot spec means no P&L at all.
+  const currency = trade.contract?.currency;
+  const hasPnl = num(trade.netPnl) !== null || num(trade.pnl) !== null;
+  const formatPnl = (v) => (hasPnl
+    ? formatQuoteAmount(v, currency, { signed: true }) || formatCurrency(v)
+    : '—');
+  const costs = tradeCosts(trade);
+  const costItems = costs.split
+    ? [
+      { label: 'עמלה', value: formatCost(costs.commission, currency) },
+      { label: 'סוואפ', value: formatCost(costs.swap, currency) },
+    ]
+    : [{ label: 'עמלות', value: num(trade.fees) === null ? null : formatCost(costs.total, currency) }];
+  // A running trade has costs but no result to take them from yet.
+  const showsResult = status !== 'open' && hasPnl;
+
   // TradingView links on the trade (up to four). Legacy single URL included.
   const chartLinks = tradeChartLinks(trade);
 
@@ -168,7 +190,7 @@ export default function TradeDetailModal({
   const kpis = [
     {
       label: 'רווח/הפסד נטו',
-      value: formatCurrency(pnl),
+      value: formatPnl(pnl),
       cls: `text-2xl sm:text-3xl font-bold ${pnlColor(pnl)}`,
     },
     {
@@ -254,20 +276,30 @@ export default function TradeDetailModal({
 
       {/* 2) KPI hero — the three numbers that matter, one glance */}
       <div
-        className={`rounded-2xl border bg-bg-tertiary mb-3 grid grid-cols-3 divide-x divide-x-reverse divide-border-primary ${
+        className={`rounded-2xl border bg-bg-tertiary mb-3 grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)] sm:grid-cols-3 divide-x divide-x-reverse divide-border-primary ${
           pnl > 0 ? 'border-profit/25' : pnl < 0 ? 'border-loss/25' : 'border-border-primary'
         }`}
       >
         {kpis.map((k) => (
-          <div key={k.label} className="px-3 py-3 text-center">
+          <div key={k.label} className="min-w-0 px-1.5 sm:px-3 py-3 text-center">
             <div className="text-[11px] text-text-muted mb-0.5">{k.label}</div>
-            <div className={k.cls} dir="ltr">{k.value}</div>
+            <FitText as="div" className={k.cls} dir="ltr">{k.value}</FitText>
           </div>
         ))}
       </div>
 
-      {/* 3) Levels + trade info — two compact horizontal strips */}
+      {/* 3) From gross to net, levels, trade info — compact horizontal strips */}
       <div className="space-y-3">
+        {showsResult && (
+          <Strip
+            title="רווח ברוטו ונטו"
+            items={[
+              { label: 'ברוטו', value: formatPnl(grossPnl(trade)) },
+              ...costItems,
+              { label: 'נטו', value: formatPnl(pnl), cls: pnlColor(pnl) },
+            ]}
+          />
+        )}
         <Strip
           title="רמות מחיר"
           items={[
@@ -299,7 +331,7 @@ export default function TradeDetailModal({
                 ? formatLots(sizeCount)
                 : trade.leverage ? `x${trade.leverage}` : null,
             },
-            { label: 'עמלות', value: formatMoney(trade.fees) },
+            ...(showsResult ? [] : costItems),
             { label: 'אסטרטגיה', value: trade.strategy || null },
             { label: 'סטאפ', value: setups.length ? setups.map(setupLabel).join(' · ') : null },
             { label: 'טריגר', value: trade.trigger || null },
@@ -319,6 +351,7 @@ export default function TradeDetailModal({
 
       {/* 5) Full-width details */}
       <div className="mt-3 space-y-3 text-xs">
+        <MarketContextLine trade={trade} />
         {MENTAL_FIELDS.some((f) => trade[f.key]) && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 bg-bg-tertiary/60 border border-border-primary/60 rounded-xl px-3 py-2">
             <span className="text-[11px] text-text-muted font-semibold">מנטלי</span>

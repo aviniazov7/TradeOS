@@ -14,7 +14,7 @@ import {
 // Backtest / plans / portfolio stay one tap away in the menu (header burger).
 //   match — extra path prefixes that light the tab up (pages living under it)
 const mobileItems = [
-  { to: '/', label: 'בית', icon: LayoutDashboard },
+  { to: '/', label: 'בית', icon: LayoutDashboard, match: ['/weekly'] },
   { to: '/journal', label: 'יומן', icon: BookOpen },
   { to: '/trade-ai', label: 'TradeAI', icon: Bot },
   { to: '/market', label: 'שוק', icon: Activity, match: ['/news', '/polymarket'] },
@@ -30,7 +30,7 @@ export default function MobileNav() {
 
   const activeIndex = (() => {
     const match = mobileItems.findIndex(
-      (i) => i.to !== '/' && [i.to, ...(i.match || [])].some((p) => pathname.startsWith(p))
+      (i) => [i.to, ...(i.match || [])].some((p) => p !== '/' && pathname.startsWith(p))
     );
     if (match !== -1) return match;
     return pathname === '/' ? 0 : -1;
@@ -98,15 +98,15 @@ export default function MobileNav() {
       className="lg:hidden fixed left-3 right-3 z-40 pointer-events-none"
       style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)' }}
       aria-label="ניווט ראשי"
+      data-bottom-bar
     >
       <div
         ref={containerRef}
         className="pointer-events-auto relative mx-auto flex items-center gap-0.5 px-2 py-1.5 rounded-full"
         style={{
-          // Liquid Glass tab bar: lighter tint than sheets, so the page shows through.
-          background: 'var(--lg-fill)',
-          border: '1px solid var(--lg-edge)',
-          boxShadow: 'var(--lg-shadow), var(--lg-highlight)',
+          // Glass with no frame: the tint and a soft shadow set it apart from the page.
+          background: 'var(--nav-fill)',
+          boxShadow: 'var(--nav-shadow)',
           WebkitBackdropFilter: 'var(--lg-blur)',
           backdropFilter: 'var(--lg-blur)',
         }}

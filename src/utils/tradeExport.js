@@ -9,6 +9,7 @@ import { customCsvHeader, readCustomValue } from './customTradeFields';
 import { effectiveSetups } from './setupStats';
 import { asStringList } from './tradeLists';
 import { formatDateTime } from './formatters';
+import { tradeCosts } from './tradeCosts';
 
 export const ASSET_CLASS_LABELS = { crypto: 'קריפטו', futures_cme: 'חוזים עתידיים', stocks: 'מניות' };
 const UNIT_LABELS = { crypto: 'מטבעות', futures_cme: 'חוזים', stocks: 'מניות' };
@@ -48,9 +49,19 @@ export function exitsSummary(t) {
 
 const netOf = (t) => num(t?.netPnl) ?? num(t?.pnl) ?? 0;
 
-/** Gross P&L (before fees): the stored pnl, else net + fees. */
+/** Gross P&L (before commission and swap): the stored pnl, else net + costs. */
 export function grossPnl(t) {
-  return num(t?.pnl) ?? netOf(t) + (num(t?.fees) ?? 0);
+  return num(t?.pnl) ?? netOf(t) + tradeCosts(t).total;
+}
+
+/**
+ * Commission and swap as two cells. The swap has the broker's sign (a minus was
+ * charged, a plus was paid), which the CSV import reads back. A trade that
+ * keeps only a total has that total as its commission and an empty swap.
+ */
+export function exportedCosts(t) {
+  const { commission, swap, split } = tradeCosts(t);
+  return { commission, swap: split ? 0 - swap : null };
 }
 
 /** Stored price ratio (rrRatio), signed by the net P&L. The Excel export uses this.
@@ -69,7 +80,7 @@ export const JOURNAL_CSV_HEADERS = [
   'תאריך', 'תאריך סגירה', 'זוג', 'סוג נכס', 'כיוון', 'כניסה', 'סגירה', 'סטופ לוס', 'סטופ מקורי',
   'כמות', 'יחידת כמות', 'גודל עסקה', 'מינוף', 'יציאות', 'רווח ברוטו', 'עמלות', 'רווח/הפסד נטו',
   '%', 'R', 'אסטרטגיה', 'טווח זמן', 'סטטוס', 'מקור', 'סיבת כניסה', 'הערות', 'תגיות',
-  'רגש לפני', 'רגש אחרי', 'טעויות', 'ביטחון', 'סטאפ',
+  'רגש לפני', 'רגש אחרי', 'טעויות', 'ביטחון', 'סטאפ', 'סוואפ',
 ];
 
 /**
@@ -100,13 +111,14 @@ export function journalCsvRow(t, defs = []) {
   const netR = signedTradeR(t);
   const { qty, unit } = tradeUnits(t);
   const cls = tradeAssetClass(t);
+  const costs = exportedCosts(t);
   const list = (v) => asStringList(v).join(' ');
   return [
     entry ? formatDateTime(entry) : '', exit ? formatDateTime(exit) : '', t.pair || '',
     ASSET_CLASS_LABELS[cls], t.direction || '', entryPrice ?? '', num(t.exitPrice) ?? '',
     num(t.stopLoss) ?? '', num(t.originalStopLoss) ?? '',
     qty ?? '', unit, round(num(t.positionSize)), cls === 'crypto' ? (num(t.leverage) ?? '') : 1,
-    exitsSummary(t), round(grossPnl(t)), round(num(t.fees) ?? 0), round(net),
+    exitsSummary(t), round(grossPnl(t)), round(costs.commission), round(net),
     round(Number.isFinite(pnlPct) ? pnlPct : 0), round(netR), t.strategy || '',
     t.timeframe || '', statusLabel(t), t.source || 'manual', t.entryReason || '', t.notes || '',
     list(t.tags), t.emotionBefore || '', t.emotionAfter || '', list(t.mistakes), t.confidenceRating ?? '',
@@ -114,6 +126,7 @@ export function journalCsvRow(t, defs = []) {
     // column so a trade saved from the current form is not a blank cell.
     // A trade that still has setups keeps those names and not the trigger.
     effectiveSetups(t).join(' | '),
+    round(costs.swap),
     ...(Array.isArray(defs) ? defs : []).map((field) => {
       const value = readCustomValue(t, field);
       return value == null ? '' : value;

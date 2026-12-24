@@ -50,7 +50,7 @@ describe('guidance display name', () => {
 
   it('is what the chat and the worker render', () => {
     const worker = readFileSync(join(ROOT, 'worker/index.js'), 'utf8');
-    const chat = readFileSync(join(ROOT, 'src/components/market/AIChat.jsx'), 'utf8');
+    const chat = readFileSync(join(ROOT, 'src/utils/dataChat/facts.js'), 'utf8');
     expect(worker).toContain('GUIDANCE_WYCKOFF_IDENTITY');
     expect(worker).toContain('GUIDANCE_COACH_IDENTITY');
     expect(worker).toContain('GUIDANCE_COUPON_DESCRIPTION');

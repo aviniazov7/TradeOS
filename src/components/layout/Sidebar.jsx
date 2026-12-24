@@ -17,16 +17,18 @@ import {
   Brain,
   Newspaper,
   User,
+  Accessibility,
 } from 'lucide-react';
 import PositionCalculator from '../calculator/PositionCalculator';
 import { useAuth } from '../../contexts/AuthContext';
+import { openAccessibility } from '../../utils/accessibilityMenu';
 
 // One flat list — no collapsible groups. Pages with several views (Market,
 // Portfolio) keep them as tabs inside the page, not as menu sub-rows.
 //   match — extra path prefixes that count as "inside" the item (redirects,
 //           detail pages)
 const navItems = [
-  { key: 'home', to: '/', label: 'בית', icon: LayoutDashboard },
+  { key: 'home', to: '/', label: 'בית', icon: LayoutDashboard, match: ['/weekly'] },
   { key: 'journal', to: '/journal', label: 'יומן מסחר', icon: BookOpen, match: ['/terminal'] },
   { key: 'notebook', to: '/notebook', label: 'מחברת', icon: NotebookPen },
   { key: 'backtest', to: '/backtest', label: 'בקטסט', icon: FlaskConical },
@@ -181,6 +183,14 @@ export default function Sidebar({ mobileOpen, onClose }) {
               >
                 <Calculator className="w-5 h-5 shrink-0" />
                 מחשבון פוזיציה
+              </button>
+              <button
+                type="button"
+                onClick={() => { openAccessibility(); onClose(); }}
+                className={`${rowBase} ${rowIdle}`}
+              >
+                <Accessibility className="w-5 h-5 shrink-0" />
+                נגישות
               </button>
             </div>
 

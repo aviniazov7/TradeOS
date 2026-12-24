@@ -4,8 +4,9 @@
 
 import { getUserCollectionDocs, getUserProfile } from './firestoreService';
 import { buildXlsx } from './xlsxSafe';
+import { CONTEXT_LABELS, readContext } from '../utils/tradeContext';
 import {
-  ASSET_CLASS_LABELS, tradeAssetClass, tradeUnits, exitsSummary, grossPnl, signedR, statusLabel,
+  ASSET_CLASS_LABELS, tradeAssetClass, tradeUnits, exitsSummary, exportedCosts, grossPnl, signedR, statusLabel,
 } from '../utils/tradeExport';
 
 const fmtDate = (v) => {
@@ -22,6 +23,10 @@ const fmtNum = (v, decimals = 2) => {
 };
 const fmtBool = (v) => (v === true ? 'כן' : v === false ? 'לא' : '');
 const join = (v) => (Array.isArray(v) ? v.filter(Boolean).join(', ') : '');
+
+// The market context of a trade, for the trades and the backtests sheets.
+const CONTEXT_COLUMNS = Object.entries(CONTEXT_LABELS)
+  .map(([key, header]) => ({ header, get: (t) => readContext(t)[key] }));
 
 // Map each collection → ordered list of { header, get } columns. Anything not
 // in this list is dropped from the workbook (no Firestore ids, no internal
@@ -49,7 +54,8 @@ const SHEETS = {
       { header: 'גודל פוזיציה ($)', get: (t) => fmtNum(t.positionSize) },
       { header: 'יציאות', get: (t) => exitsSummary(t) },
       { header: 'P&L ברוטו ($)', get: (t) => fmtNum(grossPnl(t)) },
-      { header: 'עמלות', get: (t) => fmtNum(t.fees) },
+      { header: 'עמלות', get: (t) => fmtNum(exportedCosts(t).commission) },
+      { header: 'סוואפ', get: (t) => fmtNum(exportedCosts(t).swap) },
       { header: 'P&L נטו ($)', get: (t) => fmtNum(t.netPnl ?? t.pnl) },
       { header: 'אחוז P&L', get: (t) => fmtNum(t.pnlPercent) },
       // The field is rrRatio (t.rr never existed — the column exported empty
@@ -59,6 +65,7 @@ const SHEETS = {
       { header: 'R:R', get: (t) => (signedR(t) ? fmtNum(signedR(t)) : '') },
       { header: 'אסטרטגיה', get: (t) => t.strategy },
       { header: 'סשן', get: (t) => t.session },
+      ...CONTEXT_COLUMNS,
       { header: 'טווח זמן', get: (t) => t.timeframe },
       { header: 'תגיות', get: (t) => join(t.tags) },
       { header: 'רגש לפני', get: (t) => t.emotionBefore },
@@ -93,6 +100,8 @@ const SHEETS = {
       { header: 'תאריך', get: (b) => fmtDate(b.date || b.createdAt) },
       { header: 'תוצאה', get: (b) => b.result === 'win' ? 'רווח' : b.result === 'loss' ? 'הפסד' : b.result },
       { header: 'תוצאת R', get: (b) => fmtNum(b.rResult) },
+      { header: 'סשן', get: (b) => b.session },
+      ...CONTEXT_COLUMNS,
       { header: 'טווח זמן', get: (b) => b.timeframe },
       { header: 'הערות', get: (b) => b.notes },
     ],

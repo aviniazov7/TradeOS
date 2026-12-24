@@ -70,7 +70,7 @@ describe('design tokens', () => {
   it('defines Liquid Glass for both themes and uses it for the floating layer', () => {
     const light = tokens.slice(tokens.indexOf('[data-theme="light"],'));
     for (const block of [tokens, light]) {
-      for (const name of ['--lg-fill', '--lg-fill-strong', '--lg-edge', '--lg-blur', '--lg-highlight', '--lg-shadow']) {
+      for (const name of ['--lg-fill', '--lg-fill-strong', '--lg-edge', '--lg-blur', '--lg-highlight', '--lg-shadow', '--nav-fill', '--nav-shadow']) {
         expect(block).toContain(`${name}:`);
       }
     }
@@ -79,7 +79,9 @@ describe('design tokens', () => {
     const header = read('../components/layout/Header.jsx');
     const nav = read('../components/layout/MobileNav.jsx');
     expect(header).toContain("backdropFilter: 'var(--lg-blur)'");
-    expect(nav).toContain("background: 'var(--lg-fill)'");
+    // The bottom bar is glass with a tint of its own, because it has no edge to show it.
+    expect(nav).toContain("background: 'var(--nav-fill)'");
+    expect(nav).toContain("backdropFilter: 'var(--lg-blur)'");
   });
 
   it('keeps menus and dropdowns nearly solid in both themes', () => {

@@ -25,12 +25,19 @@ describe('trade heatmap day totals', () => {
     document.body.appendChild(el);
     root = createRoot(el);
     await act(async () => { root.render(<TradeHeatmap trades={trades} />); });
-    const totals = [...el.querySelectorAll('span.w-12')].filter((span) => span.textContent.startsWith('$'));
+    const totals = [...el.querySelectorAll('[data-testid="heatmap-day-total"]')];
     expect(totals).toHaveLength(7);
-    expect(totals[0].textContent).toBe('$100');
+    expect(totals[0].textContent).toBe('+$100');
     expect(totals[0].className).toContain('text-profit');
-    expect(totals[1].textContent).toBe('$-55');
+    // The sign comes first, and in Hebrew text it stays there.
+    expect(totals[1].textContent).toBe('-$55');
+    expect(totals[1].getAttribute('dir')).toBe('ltr');
     expect(totals[1].className).toContain('text-loss');
     expect(totals[2].textContent).toBe('$0');
+
+    const monday = totals[1].parentElement;
+    const nine = monday.children[1].children[9];
+    await act(async () => { nine.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); });
+    expect(el.textContent).toContain('שני 09:00 · -$55.00');
   });
 });

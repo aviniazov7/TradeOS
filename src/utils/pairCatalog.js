@@ -8,7 +8,7 @@
 // USDT/USDC/BUSD pair. JPY, gold, and index CFDs are not that.
 
 import { COINS, FOREX_CROSSES } from './constants';
-import { formatPrice } from './formatters';
+import { formatPrice, isolateLtr, LRM } from './formatters';
 
 export const SYMBOL_MAX_LENGTH = 15;
 
@@ -150,6 +150,18 @@ export function formatQuoteAmount(value, currency, { signed = false, digits = 2 
     maximumFractionDigits: digits,
   });
   return `${sign}${body} ${currency}`;
+}
+
+/**
+ * A cost (commission, swap) the way a broker's statement prints it: "-$0.50"
+ * was charged, "+$0.40" was paid to the trader.
+ */
+export function formatCost(cost, currency) {
+  const amount = -Number(cost) || 0;
+  const quote = formatQuoteAmount(amount, currency, { signed: true, digits: 4 });
+  if (quote) return quote;
+  const body = Math.abs(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+  return isolateLtr(`${LRM}${amount < 0 ? '-' : amount > 0 ? '+' : ''}$${body}`);
 }
 
 /** Price text for a known symbol. Crypto pairs keep formatPrice. */

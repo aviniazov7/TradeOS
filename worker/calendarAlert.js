@@ -1,5 +1,5 @@
 // The "high-impact USD event in about an hour" push. Pure (no KV / network) so
-// the wording is unit-tested; index.js decides WHEN to send and to whom.
+// the timing and the wording are unit-tested; index.js decides who gets it.
 //
 // Event names come from the same Hebrew dictionary the calendar page uses
 // (src/utils/econCalendarTerms.js, a dependency-free module), falling back to
@@ -8,6 +8,26 @@ import { hebrewEventTitle } from '../src/utils/econCalendarTerms.js';
 
 export const CALENDAR_ALERT_TITLE = '📅 אירוע כלכלי בעוד שעה';
 const MAX_NAMED = 3; // a push body is read in a glance — cap how many events it spells out
+
+/**
+ * The high-impact USD events that start in 55 to 65 minutes, grouped by their
+ * exact minute: [{ bucket, date, events }]. Releases at the same time ("FOMC
+ * Statement" + "Federal Funds Rate") are one push, and `bucket` marks it as
+ * sent, whichever list the event came from.
+ */
+export function upcomingAlerts(events, now = Date.now()) {
+  const slots = new Map();
+  for (const event of events) {
+    if (event.impact !== 'High' || event.country !== 'USD') continue;
+    const at = Date.parse(event.date);
+    const minutes = (at - now) / 60000;
+    if (!(minutes >= 55 && minutes <= 65)) continue;
+    const bucket = Math.floor(at / 60000);
+    if (!slots.has(bucket)) slots.set(bucket, { bucket, date: event.date, events: [] });
+    slots.get(bucket).events.push(event);
+  }
+  return [...slots.values()];
+}
 
 /** HH:MM in Israel time for an ISO timestamp. */
 export function israelTime(dateIso) {

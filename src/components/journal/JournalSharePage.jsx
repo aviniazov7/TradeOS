@@ -3,6 +3,8 @@ import { useParams } from 'react-router-dom';
 import { BookOpen, Moon, Sun } from 'lucide-react';
 import { useTheme } from '../../hooks/useTheme';
 import { formatCurrency, formatDateTime, isolateLtr } from '../../utils/formatters';
+import { formatCost } from '../../utils/pairCatalog';
+import { tradeCosts } from '../../utils/tradeCosts';
 import {
   SHARE_VIEW_MISSING,
   SHARE_VIEW_UNAVAILABLE,
@@ -55,6 +57,18 @@ function lineValue(value) {
   return String(value);
 }
 
+/** [label, value] per line. A trade that knows its commission and swap apart shows both. */
+function linesOf(trade) {
+  const costs = tradeCosts(trade);
+  return TRADE_LINES.flatMap(([key, label]) => {
+    if (key === 'fees' && costs.split) {
+      const currency = trade.contract?.currency;
+      return [['עמלה', formatCost(costs.commission, currency)], ['סוואפ', formatCost(costs.swap, currency)]];
+    }
+    return trade[key] == null || trade[key] === '' ? [] : [[label, lineValue(trade[key])]];
+  });
+}
+
 function TradeCard({ trade }) {
   const when = trade.entryDate ? formatDateTime(trade.entryDate) : '';
   return (
@@ -76,15 +90,12 @@ function TradeCard({ trade }) {
         {when && <span className="text-text-muted"> · {isolateLtr(when)}</span>}
       </p>
       <dl className="space-y-0.5">
-        {TRADE_LINES.map(([key, label]) => {
-          if (trade[key] == null || trade[key] === '') return null;
-          return (
-            <div key={key} className="flex justify-between gap-3 text-xs">
-              <dt className="text-text-muted">{label}</dt>
-              <dd className="text-text-primary text-left" dir="auto">{lineValue(trade[key])}</dd>
-            </div>
-          );
-        })}
+        {linesOf(trade).map(([label, value]) => (
+          <div key={label} className="flex justify-between gap-3 text-xs">
+            <dt className="text-text-muted">{label}</dt>
+            <dd className="text-text-primary text-left" dir="auto">{value}</dd>
+          </div>
+        ))}
       </dl>
       {Array.isArray(trade.tradingViewUrls) && trade.tradingViewUrls.map((url) => (
         <a

@@ -139,12 +139,13 @@ const LAZY_ROUTES = [
   ['TaxReportPage', () => import('../../components/tax/TaxReportPage')],
   ['BusinessLedgerPage', () => import('../../components/business/BusinessLedgerPage')],
   ['NotebookPage', () => import('../../components/notebook/NotebookPage')],
+  ['WeeklySummaryPage', () => import('../../components/weekly/WeeklySummaryPage')],
   ['OpenPositionsTab', () => import('../../components/journal/OpenPositionsTab')],
   ['MarketsExplorer', () => import('../../components/polymarket/MarketsExplorer')],
   ['StrategyTab', () => import('../../components/polymarket/StrategyTab')],
 ];
 
-// The two tests that load whole pages (the dashboard tree and all 31 lazy
+// The two tests that load whole pages (the dashboard tree and all 32 lazy
 // routes) transform dozens of modules on a cold run. That is real work, not a
 // hang, and under CI or full-suite load it can pass Vitest's 5s default.
 const HEAVY_TEST_TIMEOUT = 30000;
@@ -228,7 +229,7 @@ describe('signed-in home renders', () => {
   });
 
   it('every lazy route is a component and does not render an undefined type', async () => {
-    // Load all 31 pages at once, then render them one by one.
+    // Load all 32 pages at once, then render them one by one.
     const mods = await Promise.all(LAZY_ROUTES.map(([, load]) => load()));
     for (const [index, [name]] of LAZY_ROUTES.entries()) {
       const mod = mods[index];

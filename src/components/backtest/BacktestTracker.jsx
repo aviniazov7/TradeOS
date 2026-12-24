@@ -14,6 +14,8 @@ import BacktestAICoachPanel from './BacktestAICoachPanel';
 import TimePeriodFilter from '../dashboard/TimePeriodFilter';
 import BacktestSettingsModal from './BacktestSettingsModal';
 import StrategyView from './StrategyView';
+import MarketContextFields from '../shared/MarketContextFields';
+import { EMPTY_CONTEXT, contextToSave, readContext } from '../../utils/tradeContext';
 import EmptyState from '../shared/EmptyState';
 import BacktestSkeleton from './BacktestSkeleton';
 import ConfirmDialog from '../shared/ConfirmDialog';
@@ -53,6 +55,7 @@ function getSessionFromDate(date) {
 const makeDefaultForm = (pair = 'BTCUSDT') => ({
   pair, direction: 'long', strategy: '', trigger: '',
   timeframe: '4H', session: '', date: new Date().toISOString(),
+  ...EMPTY_CONTEXT,
   maxR: '', stopDistancePct: '', rResult: '', result: 'win',
   entryChartUrl: '', managementChartUrl: '', notes: '',
 });
@@ -161,6 +164,7 @@ export default function BacktestTracker() {
       trigger: bt.trigger || '',
       timeframe: bt.timeframe || '4H',
       session: bt.session || '',
+      ...readContext(bt),
       date: bt.date || new Date().toISOString().slice(0, 10),
       maxR: bt.maxR || '',
       stopDistancePct: bt.stopDistancePct || '',
@@ -199,6 +203,7 @@ export default function BacktestTracker() {
       trigger: form.trigger,
       timeframe: form.timeframe,
       session: form.session,
+      ...contextToSave(form, backtests.find((b) => b.id === editingId)),
       date: form.date,
       maxR: parseFloat(form.maxR) || 0,
       stopDistancePct: parseFloat(form.stopDistancePct) || 0,
@@ -706,6 +711,7 @@ export default function BacktestTracker() {
                 <label className={labelClass}>הערות</label>
                 <textarea value={form.notes} onChange={(e) => update('notes', e.target.value)} className={`${inputClass} h-14 resize-none`} placeholder="תובנות..." />
               </div>
+              <MarketContextFields className="pt-1" value={form} onChange={update} />
             </div>
           </div>
 
@@ -720,13 +726,16 @@ export default function BacktestTracker() {
                 <div key={i} className={`w-2 h-2 rounded-full transition-colors ${i === mobileStep ? 'bg-accent-primary' : 'bg-bg-tertiary'}`} />
               ))}
             </div>
+            {/* The keys keep these two apart. Without them React turns the button
+                that was just tapped into the submit button, and the same tap saves
+                the trade before the second step is shown. */}
             {mobileStep < 1 ? (
-              <button type="button" onClick={() => setMobileStep((s) => s + 1)}
+              <button key="next" type="button" onClick={() => setMobileStep((s) => s + 1)}
                 className="flex items-center gap-1 px-4 py-2.5 rounded-lg bg-accent-primary text-black text-sm font-semibold transition-colors cursor-pointer">
                 הבא <ChevronLeft className="w-4 h-4" />
               </button>
             ) : (
-              <button type="submit" disabled={saving}
+              <button key="save" type="submit" disabled={saving}
                 className="px-4 py-2.5 rounded-lg bg-accent-primary text-black text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50">
                 {saving ? 'שומר...' : editingId ? 'עדכן עסקה' : 'הוסף עסקה'}
               </button>

@@ -1,4 +1,5 @@
 import { resolveTypedSymbol } from './pairCatalog';
+import { readContext } from './tradeContext';
 
 const FALLBACK_PAIR = 'BTCUSDT';
 
@@ -36,6 +37,7 @@ export function backtestTradeSnapshot(form) {
     trigger: form?.trigger || '',
     timeframe: form?.timeframe || '',
     session: form?.session || '',
+    ...readContext(form),
     date: form?.date || '',
     maxR: form?.maxR ?? '',
     stopDistancePct: form?.stopDistancePct ?? '',

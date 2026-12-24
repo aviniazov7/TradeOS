@@ -23,6 +23,7 @@ import { getSessionFromDate, SESSION_UNKNOWN } from './sessions';
 import { getPeriodStart, toDate } from './period';
 import { accountPeriodReturn } from './accountReturn';
 import { formatDateShort } from './formatters';
+import { sumTradeCosts } from './tradeCosts';
 
 // A closed trade's effective date. Broker-CSV imports (a profit column but no
 // exit-date column) and live SL/TP auto-closes can lack `exitDate`; without the
@@ -147,7 +148,7 @@ export function computeDashboardStats(trades, initialBalance = 0, period = 'all'
   const tradesPerDay = tradingDays > 0 ? closed.length / tradingDays : 0;
   const avgDurationMs = calculateAvgDuration(closed);
   const avgDurationHours = avgDurationMs / (1000 * 60 * 60);
-  const totalFees = closed.reduce((s, t) => s + (t.fees || 0), 0);
+  const totalFees = sumTradeCosts(closed);
 
   // Today's PnL
   const today = new Date(now);

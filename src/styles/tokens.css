@@ -140,6 +140,9 @@
   --lg-blur: blur(40px) saturate(200%);
   --lg-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 0.5px rgba(255, 255, 255, 0.08), inset 0 -1px 0 rgba(0, 0, 0, 0.35);
   --lg-shadow: 0 16px 48px rgba(0, 0, 0, 0.55);
+  /* The bottom bar of a phone. No edge and no highlight, so it has no frame. */
+  --nav-fill: rgba(28, 28, 30, 0.80);
+  --nav-shadow: 0 10px 32px rgba(0, 0, 0, 0.5);
   /* Glass cards: a top sheen and a bright top edge on the black tint. */
   --card-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0) 42%);
   --tile-edge: inset 0 1px 0 rgba(255, 255, 255, 0.06);
@@ -218,6 +221,8 @@
   --lg-blur: blur(40px) saturate(200%);
   --lg-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(0, 0, 0, 0.05);
   --lg-shadow: 0 12px 40px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.08);
+  --nav-fill: rgba(255, 255, 255, 0.86);
+  --nav-shadow: 0 8px 28px rgba(0, 0, 0, 0.12);
   --card-sheen: none;
   --tile-edge: none;
   --switch-off: rgba(120, 120, 128, 0.20);

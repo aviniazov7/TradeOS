@@ -1,8 +1,8 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Bell, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
-import { pushSupported, subscribeToPush } from '../../services/pushService';
+import { askPushPermission, onPushChange, pushSupported, subscribeToPush } from '../../services/pushService';
 import { setUserSetting } from '../../services/firestoreService';
 import { clearPushNudgeChrome, publishPushNudgeChrome, pushNudgeBlockPx } from '../../utils/floatingChrome';
 
@@ -24,6 +24,13 @@ export default function PushNudge() {
   const [busy, setBusy] = useState(false);
   const bannerRef = useRef(null);
   const visible = Boolean(user) && !hidden;
+
+  // Answered on another screen: there is nothing left to ask. While this bar is
+  // the one that asked, it stays until the device is registered.
+  useEffect(() => {
+    if (hidden || busy) return undefined;
+    return onPushChange(() => { if (Notification.permission !== 'default') setHidden(true); });
+  }, [hidden, busy]);
 
   // Tell the accessibility button (and the other phone chrome) how tall this
   // bar is, so they can sit above it instead of on its dismiss control.
@@ -58,7 +65,7 @@ export default function PushNudge() {
   const enable = async () => {
     setBusy(true);
     try {
-      const perm = await Notification.requestPermission();
+      const perm = await askPushPermission();
       if (perm !== 'granted') {
         toast.error('ההרשאה נדחתה. אפשר להפעיל בהגדרות בכל עת.');
         localStorage.setItem(DISMISS_KEY, '1');

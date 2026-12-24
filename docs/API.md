@@ -233,7 +233,9 @@ Adds a trade to a journal you own. Pass `journalId`, or `journal` (the journal's
 
 The Worker validates the payload the same way `firestore.rules` validates a client create (service-account writes bypass rules), then stores the same derived fields the journal writes: `pnl`, `netPnl`, `pnlPercent`, `rrRatio`, `result`, `positionSize`, `margin`, `createdAt`, `updatedAt`.
 
-`pnl`, `netPnl`, `pnlPercent`, and `result` are computed from the entry, the exit, the size, and fees. A `pnlFromExchange` field on the request is ignored and is not stored. Trades imported from an exchange inside the app still keep that exchange's settled P&L. This API does not take that path.
+`pnl`, `netPnl`, `pnlPercent`, and `result` are computed from the entry, the exit, the size, and the costs. `pnl` is gross. `netPnl` is `pnl` minus the costs. A `pnlFromExchange` field on the request is ignored and is not stored. Trades imported from an exchange inside the app still keep that exchange's settled P&L. This API does not take that path.
+
+`fees` is the whole cost of the trade, 0 or more. `commission` and `swap` are optional and say what it is made of. Both are costs: a positive number was charged, a negative one was paid to the trader. When one of them is sent, a missing one counts as 0 and `fees` is stored as their sum. Any `fees` in the same request is replaced. If the trader was paid more than charged, `fees` is 0 and `netPnl` is higher than `pnl`.
 
 If `riskAmount` is omitted or 0, and the entry, stop, and size can price the risk, that dollar amount is stored. The UI then shows the real risk instead of $0.00.
 
@@ -362,6 +364,8 @@ The body is a JSON object with at least one field. `{}` is `400` (`body must inc
 `custom` replaces the whole answer map and is checked against the current field definitions. `{}` removes `custom` from the trade. Omit `custom` and the stored answers stay, including a select value that is no longer one of the options. Sending `custom` again with that same stored select value is accepted. A new value that is not an option is `400`. An answer whose field was deleted is dropped the next time the trade is rewritten without a new `custom` object.
 
 The Worker merges the patch onto the stored trade, validates that merged trade the same way as create, and rewrites `pnl`, `netPnl`, `pnlPercent`, `rrRatio`, `result`, `positionSize`, and `margin`. `riskAmount` is derived again when the merged value is omitted or 0. `updatedAt` is the time of this write. `createdAt` stays the stored timestamp, even when `entryDate` changes. A stored `pnlFromExchange` is cleared so later reads use the price-based P&L. The update is one Firestore write. If that write fails, the trade is unchanged (`502`, `failed to write trade`).
+
+Sending `commission` or `swap` recomputes `fees` from the sent and the stored part. Sending `fees` alone replaces the total, and the stored `commission` and `swap` are removed.
 
 `journalId` or `journal` moves the trade only when that journal is yours. A journal that is not yours is `404`. When both are sent, they must name the same journal.
 

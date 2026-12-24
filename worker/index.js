@@ -25,8 +25,9 @@ import { deliverWithGmail, hasGmailPassword, MISSING_SECRET_MESSAGE } from './gm
 import { unsubscribeUrl, verifyUnsubscribe, unsubscribePage, UID_RE } from './unsubscribe.js';
 import { purgeUserResidue } from './accountPurge.js';
 import { handleCspReport } from './cspReport.js';
-import { calendarAlertBody, CALENDAR_ALERT_TITLE } from './calendarAlert.js';
-import { calendarHttpResponse, readCalendarUpstream, resolveCalendarFeed } from './calendarFeed.js';
+import { calendarAlertBody, CALENDAR_ALERT_TITLE, upcomingAlerts } from './calendarAlert.js';
+import { calendarHttpResponse, loadCalendarWeek, readSavedCalendar } from './calendarFeed.js';
+import { officialEvents } from '../src/utils/econCalendarWeek.js';
 import { emailShell, APP_URL, C as EMAIL_C, bg as emailBg, txt as emailTxt, esc as emailEsc, para as emailPara } from './emailTheme.js';
 import { buildDigestEmail, digestInboxText } from './adminDigest.js';
 import { classifyContact, contactDelivered, createAdminInboxDocument } from './adminInbox.js';
@@ -48,6 +49,7 @@ import { NEWS_TRANSLATE_PROMPT, NEWS_TRANSLATE_RETRY_PROMPT } from './newsTransl
 import { dropInvalidTranslations, partitionTranslations, sanitizeDigest } from '../src/utils/newsScript.js';
 import { PLAN_BUILDER_DAILY_LIMIT, draftFromAnswers, validatePlanBuilderAnswers } from '../src/utils/planBuilderQuestions.js';
 import { PLAN_AI_KEYS, validateAiPlan } from '../src/utils/planAiValidator.js';
+import { DATA_CHAT_MAX_BODY, DATA_CHAT_MAX_TOKENS, explainData, problemKind, readDataChat } from './dataChat.js';
 import { handleFxUsdIls } from './fxRates.js';
 import { handleHyperliquidRoute } from './hyperliquid.js';
 import { handleCandlesRoute } from './candles.js';
@@ -72,6 +74,9 @@ import { handleInsiderLatest } from './insiderTrades.js';
 import { parseStockSymbols, stockQuoteFromChart } from './stockQuotes.js';
 import { cronMinute, cronRound, exchangeKeysForTick, isMainTick } from './cronShards.js';
 import {
+  queueWeeklySummaries, sendQueuedSummaries, weekToSend, weeklyMessage,
+} from './weeklySummary.js';
+import {
   GUIDANCE_COACH_IDENTITY, GUIDANCE_COUPON_DESCRIPTION, GUIDANCE_WYCKOFF_IDENTITY,
 } from '../src/utils/guidanceName.js';
 
@@ -92,6 +97,7 @@ const DEFAULT_SETTINGS = {
   summary: { enabled: false, time: '22:00' },
   calendar: { enabled: false },
   newsImpact: { enabled: false },
+  weekly: { enabled: false, day: 0, time: '08:00' },
 };
 
 // ==================== Helpers ====================
@@ -314,22 +320,28 @@ async function sendWebPush(env, subscription, data) {
 
 // Send to every subscription stored for a uid (push:{uid}:{hash} keys).
 // Returns { sent, total, results } so callers (e.g. /push/test) can diagnose.
-async function sendPushToUser(env, uid, data) {
+// `asking` is the subscription of the browser that asked for this message, when
+// one did. KV can take a minute to list a device that was just added, so that
+// one is sent to whether or not it is in the list.
+async function sendPushToUser(env, uid, data, asking = null) {
   const list = await env.ALERTS_KV.list({ prefix: `push:${uid}:` });
+  const own = typeof asking?.endpoint === 'string' ? `push:${uid}:${hashStr(asking.endpoint)}` : null;
+  const names = new Set(list.keys.map((k) => k.name));
+  if (own) names.add(own);
   let sent = 0;
   const results = [];
   // Paths only. An absolute url in the payload is how a tapped notification
   // used to navigate the open PWA off-origin. The service worker checks again.
   const payload = { ...data, url: safeNotificationPath(data?.url) };
-  for (const k of list.keys) {
-    const sub = await env.ALERTS_KV.get(k.name, 'json');
+  for (const name of names) {
+    const sub = name === own ? asking : await env.ALERTS_KV.get(name, 'json');
     if (!sub) continue;
     const { status, body } = await sendWebPush(env, sub, payload);
     results.push(body ? { status, body } : { status });
-    if (status === 404 || status === 410) await env.ALERTS_KV.delete(k.name); // expired
+    if (status === 404 || status === 410) await env.ALERTS_KV.delete(name); // expired
     else if (status >= 200 && status < 300) sent++;
   }
-  return { sent, total: list.keys.length, results };
+  return { sent, total: names.size, results };
 }
 
 // ---- Background exchange polling for push notifications ----------------------
@@ -1832,24 +1844,6 @@ async function resolveExchangeCreds(env, uid, exchange) {
   return loadExchangeCreds(env, uid, exchange);
 }
 
-async function fetchEconomicCalendar() {
-  // Cache API replaces the KV-backed cache (saves ~24 KV writes/day). Cron
-  // always runs from one DC, so the per-colo cache is stable across ticks.
-  const calCacheKey = new Request('https://internal.tradeos/kv-cache/calendar');
-  const calCached = await edgeCache.match(calCacheKey).catch(() => null);
-  if (calCached) return calCached.json().catch(() => []);
-  try {
-    const events = await readCalendarUpstream();
-    const filtered = events
-      .filter((e) => e.impact === 'High' && e.country === 'USD')
-      .map((e) => ({ title: e.title, date: e.date, forecast: e.forecast || '', previous: e.previous || '' }));
-    edgeCache.put(calCacheKey, new Response(JSON.stringify(filtered), {
-      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' },
-    })).catch(() => {});
-    return filtered;
-  } catch { return []; }
-}
-
 // ==================== Cron Functions ====================
 
 // ---- Notification schedules -------------------------------------------------
@@ -2104,33 +2098,22 @@ async function checkDailySummaries(env, settingsMap) {
 }
 
 async function checkEconomicCalendar(env, settingsMap) {
-  const now = getIsraelTime();
-  if (now.getMinutes() % 5 !== 0) return;
+  // Before the check for users: this is what keeps the calendar page's list
+  // up to date, also when nobody turned the push on.
+  const week = await loadCalendarWeek({ kv: env.ALERTS_KV });
   const users = Object.entries(settingsMap)
     .filter(([, s]) => s?.calendar?.enabled)
     .map(([uid]) => uid);
   if (!users.length) return;
-  const events = await fetchEconomicCalendar();
-  if (!events.length) return;
-  // Group upcoming events (55–65 min out) by their exact time. Simultaneous
-  // high-impact releases — e.g. "FOMC Statement" + "Federal Funds Rate" at
-  // 21:00 — used to fire ONE push EACH, which lands as spammy duplicates. Now
-  // they collapse into a single "בעוד שעה" alert per time slot (titles joined),
-  // and the sent-marker is per time-slot so a user gets at most one per slot.
-  const slots = new Map(); // minute bucket -> { date, events: [] }
-  for (const event of events) {
-    const diffMin = (new Date(event.date).getTime() - Date.now()) / 60000;
-    if (diffMin < 55 || diffMin > 65) continue;
-    const bucket = Math.floor(new Date(event.date).getTime() / 60000);
-    if (!slots.has(bucket)) slots.set(bucket, { date: event.date, events: [] });
-    slots.get(bucket).events.push(event);
-  }
-  if (!slots.size) return;
-  for (const [bucket, slot] of slots) {
+  const now = Date.now();
+  // The source can miss a whole week. CPI and the Fed's decision still come at
+  // the time they were scheduled for, so the push does not depend on it.
+  const events = week.events || officialEvents(now, now + 2 * 60 * 60 * 1000);
+  for (const slot of upcomingAlerts(events, now)) {
     // Hebrew event names, Israel time, forecast / previous, volatility warning.
     const body = calendarAlertBody(slot.events, slot.date);
     for (const uid of users) {
-      const sentKey = `sent:cal:${uid}:${bucket}`;
+      const sentKey = `sent:cal:${uid}:${slot.bucket}`;
       if (await env.ALERTS_KV.get(sentKey)) continue;
       await sendPushToUser(env, uid, {
         title: CALENDAR_ALERT_TITLE,
@@ -2142,15 +2125,38 @@ async function checkEconomicCalendar(env, settingsMap) {
   }
 }
 
+// Runs a query over one user's documents. Null when it fails, and it never throws.
+const weeklyQueryFor = (env) => (uid) => async (body) => {
+  try {
+    return await reminderFs(await getFirebaseAdminToken(env), uid, 'runQuery', body);
+  } catch (e) {
+    console.error('weekly summary: firestore read failed', e?.message || e);
+    return null;
+  }
+};
+
 async function handleCron(env, event) {
   // The cron fires every minute (worker/wrangler.toml). Minutes 1-9 of each
-  // 10-minute block only check their shard of the connected exchanges; the
-  // other jobs keep their 10-minute cadence on the main tick.
+  // 10-minute block only check their shard of the connected exchanges and send
+  // the weekly summaries that are due; the other jobs keep their 10-minute
+  // cadence on the main tick.
   const scheduledTime = event?.scheduledTime;
   const minute = cronMinute(scheduledTime);
   if (!isMainTick(minute)) {
-    const keyNames = exchangeKeysForTick(await getPushexchKeys(env), minute, { round: cronRound(scheduledTime) });
-    await checkExchangeClosedTrades(env, keyNames);
+    const round = cronRound(scheduledTime);
+    const keyNames = exchangeKeysForTick(await getPushexchKeys(env), minute, { round });
+    await Promise.all([
+      checkExchangeClosedTrades(env, keyNames),
+      sendQueuedSummaries({
+        kv: env.ALERTS_KV,
+        put: (...args) => kvPutSafe(env, ...args),
+        minute,
+        round,
+        now: Date.now(),
+        queryFor: weeklyQueryFor(env),
+        push: (uid, data) => sendPushToUser(env, uid, data),
+      }).catch((e) => console.error('weekly summary', e?.message || e)),
+    ]);
     return;
   }
   // Heartbeat: record the last cron tick so the admin health panel can confirm
@@ -2187,6 +2193,9 @@ async function handleCron(env, event) {
     checkChurnedPremium(env),
     migrateMarketingEmailConsent(env).catch((e) => console.error('marketing backfill', e?.message || e)),
     checkWeeklyDigest(env),
+    queueWeeklySummaries({
+      kv: env.ALERTS_KV, put: (...args) => kvPutSafe(env, ...args), settingsMap, now: Date.now(),
+    }),
     refreshNewsDigest(env),
     refreshNewsImpact(env),
   ]);
@@ -3409,6 +3418,80 @@ async function handleAIProjectDescription(request, env, cors) {
   }
 }
 
+// ==================== Data chat ====================
+
+// The site shows the answer it wrote itself when the AI is late, so nothing here waits
+// for long: this much for one model, and this much for all of it.
+const DATA_CHAT_CALL_MS = 12_000;
+const DATA_CHAT_TOTAL_MS = 20_000;
+
+// One question about the trader's own data (see dataChat.js). It costs one question of
+// the shared TradeAI quota, which is given back when no provider answered. An answer
+// that did not hold up is not sent: the site then shows the one it wrote in code.
+async function handleDataChat(request, env, cors) {
+  const json = (status, body) => new Response(JSON.stringify(body), {
+    status, headers: { ...cors, 'Content-Type': 'application/json' },
+  });
+  let refund = null;
+  try {
+    const authHeader = request.headers.get('Authorization') || '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
+    const uid = await verifyFirebaseToken(token);
+    if (!uid) return json(401, { error: 'יש להתחבר כדי להשתמש בתכונה זו' });
+
+    if (Number(request.headers.get('content-length') || 0) > DATA_CHAT_MAX_BODY) return json(400, { error: 'הבקשה גדולה מדי' });
+    const raw = await request.text();
+    if (raw.length > DATA_CHAT_MAX_BODY) return json(400, { error: 'הבקשה גדולה מדי' });
+    const data = readDataChat(raw);
+    if (!data) return json(400, { error: 'הבקשה אינה תקינה' });
+    if (!env.GROQ_API_KEY) return json(503, { error: 'שירות ה-AI אינו זמין זמנית. נסה שוב מאוחר יותר.' });
+
+    const gate = await aiCharge(env, uid, await isUserPremium(env, token, uid), { chargeDaily: true });
+    if (gate) return json(gate.status, gate.body);
+    refund = () => refundAiCharge(env, uid, { daily: true });
+
+    const started = Date.now();
+    const used = { tokIn: 0, tokOut: 0 };
+    // The main model, and one other when it does not answer. Null when neither did.
+    const ask = async (messages) => {
+      for (const model of [GROQ_MODEL, GROQ_TEXT_FALLBACKS[0]]) {
+        const left = started + DATA_CHAT_TOTAL_MS - Date.now();
+        if (left < 2_000) break;
+        const res = await fetchFirstByte(GROQ_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.GROQ_API_KEY}` },
+          body: JSON.stringify({ model, messages, temperature: 0.2, max_tokens: DATA_CHAT_MAX_TOKENS, ...reasoningOpt(model) }),
+        }, Math.min(left, DATA_CHAT_CALL_MS)).catch(() => null);
+        if (res?.ok) {
+          const { choices, usage } = await res.json().catch(() => ({}));
+          used.tokIn += usage?.prompt_tokens || 0;
+          used.tokOut += usage?.completion_tokens || 0;
+          refund = null;
+          // Half a sentence is not an answer.
+          return choices?.[0]?.finish_reason === 'length' ? '' : choices?.[0]?.message?.content || '';
+        }
+        console.error(`data chat: ${model} ${res?.status || 'did not answer'}`);
+        if (res && !AI_RETRYABLE.has(res.status)) break;
+      }
+      return null;
+    };
+    const { answer, problem } = await explainData(data, ask);
+
+    if (refund) {
+      await refund();
+      refund = null;
+      return json(502, { error: 'שירות ה-AI אינו זמין כרגע. נסה שוב בעוד רגע.' });
+    }
+    await recordAiStat(env, getIsraelDateStr(), { text: 1, image: 0, ...used });
+    if (!answer) console.error('data chat answer refused:', problemKind(problem));
+    return json(200, { answer });
+  } catch (err) {
+    console.error('data chat failed', err?.message || err);
+    if (refund) await refund();
+    return json(500, { error: 'שגיאה פנימית' });
+  }
+}
+
 // ==================== AI News Digest ====================
 // One digest for ALL users: cron pulls the RSS feeds server-side, a single
 // Groq call clusters duplicate stories and ranks what actually matters, and
@@ -3659,11 +3742,9 @@ async function loadTrustedTranslationSources(env) {
       if (story?.headline) headlines.push(story.headline);
     }
   }
-  const calendarTitles = [];
-  try {
-    const events = await readCalendarUpstream();
-    for (const event of events) if (event?.title) calendarTitles.push(event.title);
-  } catch { /* uncached calendar titles are translated for the caller only */ }
+  // The saved list, not the source: the source allows very few downloads.
+  const week = await readSavedCalendar(env.ALERTS_KV);
+  const calendarTitles = (week?.events || []).map((event) => event.title);
   const sources = trustedTranslationSources({ feedItems, headlines, calendarTitles });
   TRUSTED_TR = { at: Date.now(), sources };
   return sources;
@@ -4399,11 +4480,12 @@ async function handleRequest(request, env) {
     const uid = await verifyFirebaseToken(token);
     if (!uid) return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401, headers: { ...cors, 'Content-Type': 'application/json' } });
     if (request.method === 'GET') {
+      // With the defaults: a section that is missing here is one this Worker does not know.
       const s = await env.ALERTS_KV.get(`usettings:${uid}`, 'json');
-      return new Response(JSON.stringify({ ok: true, settings: s || DEFAULT_SETTINGS }), { headers: { ...cors, 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify({ ok: true, settings: { ...DEFAULT_SETTINGS, ...s } }), { headers: { ...cors, 'Content-Type': 'application/json' } });
     }
     const body = await request.json().catch(() => ({}));
-    const s = sanitizeNotifySettings(body);
+    const s = sanitizeNotifySettings(body, await env.ALERTS_KV.get(`usettings:${uid}`, 'json').catch(() => null));
     // ONE write: the schedule rides along as KV metadata, which the cron reads
     // straight from a list() (loadSettingsMap). The old shared usettings:ALL
     // blob was read-modify-written here and lost updates when two users saved
@@ -4413,12 +4495,12 @@ async function handleRequest(request, env) {
     return new Response(JSON.stringify({ ok: true, settings: s }), { headers: { ...cors, 'Content-Type': 'application/json' } });
   }
 
-  // Economic calendar proxy. Forex Factory is fetched here (no browser CORS).
-  // Errors are not cached; a saved week is returned when the source misses.
+  // This week's economic calendar (worker/calendarFeed.js): the list saved in
+  // KV, or 502 when the source has not answered this week.
   if (request.method === 'GET' && path === '/calendar') {
     const cache = typeof caches !== 'undefined' ? edgeCache : null;
-    const result = await resolveCalendarFeed({ cache });
-    return calendarHttpResponse(result, cors);
+    const week = await loadCalendarWeek({ kv: env.ALERTS_KV, cache });
+    return calendarHttpResponse(week, cors);
   }
 
   // News → price attribution. Public read of the cron-prepared blob, same
@@ -4800,6 +4882,12 @@ async function handleRequest(request, env) {
     return handlePlanBuilder(request, env, cors);
   }
 
+  // Data chat: puts an answer that the site worked out from the caller's own
+  // trades into words. Same TradeAI quota as /ai-chat.
+  if (request.method === 'POST' && path === '/ai-data-chat') {
+    return handleDataChat(request, env, cors);
+  }
+
   // Contact Developer — admin mailbox + email. Never a trade-style push.
   if (request.method === 'POST' && path === '/contact') {
     return handleContact(request, env, cors);
@@ -4842,13 +4930,32 @@ async function handleRequest(request, env) {
     const token = (request.headers.get('Authorization') || '').replace('Bearer ', '');
     const uid = await verifyFirebaseToken(token);
     if (!uid) return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401, headers: { ...cors, 'Content-Type': 'application/json' } });
+    const asked = await request.json().catch(() => null);
     const result = await sendPushToUser(env, uid, {
       title: 'TradeOS 🔔',
       body: 'ההתראות עובדות! תקבל התראה כשנפתחת עסקה חדשה.',
       url: '/profile',
       tag: 'test',
-    });
+    }, asked?.subscription);
     return new Response(JSON.stringify({ ok: true, ...result, hasVapid: !!env.VAPID_JWK }), { headers: { ...cors, 'Content-Type': 'application/json' } });
+  }
+
+  // The weekly summary, sent now to all of the user's devices. The same
+  // message the cron sends on the day and time they chose.
+  if (request.method === 'POST' && path === '/push/weekly') {
+    const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+    const token = (request.headers.get('Authorization') || '').replace('Bearer ', '');
+    const uid = await verifyFirebaseToken(token);
+    if (!uid) return reply({ error: 'unauthorized' }, 401);
+    if ((await bumpWindow(env, `rl:weekly:${uid}`, 3600)).count > 6) {
+      return reply({ error: 'שלחת את הסיכום כמה פעמים בשעה האחרונה. נסה שוב מאוחר יותר.' }, 429);
+    }
+    const body = await request.json().catch(() => null);
+    const now = Date.now();
+    const message = await weeklyMessage({ week: weekToSend(body?.week, now), now, query: weeklyQueryFor(env)(uid) });
+    if (!message) return reply({ error: 'לא הצלחנו לקרוא את העסקאות. נסה שוב בעוד רגע.' }, 502);
+    const result = message.push ? await sendPushToUser(env, uid, message.push, body?.subscription) : { sent: 0, total: 0, results: [], empty: true };
+    return reply({ ok: true, ...result, hasVapid: !!env.VAPID_JWK });
   }
 
   // Store exchange API credentials, encrypted at rest (AES-GCM). This is the
@@ -5876,6 +5983,7 @@ async function handleRequest(request, env) {
     const cronLast = cronRaw ? parseInt(cronRaw, 10) || null : null;
     const quotas = await fetchCloudflareQuotas(env);
     const aiLastFail = await env.ALERTS_KV.get('ai:lastfail', 'json').catch(() => null);
+    const calendarWeek = await readSavedCalendar(env.ALERTS_KV);
     // Which AI models are actually wired up right now + their daily caps, so
     // the admin panel shows the live routing (Gemini premium vs Groq fallback)
     // without hard-coding model names on the client.
@@ -5905,6 +6013,7 @@ async function handleRequest(request, env) {
       },
       quotas,
       aiLastFail,
+      calendarAt: calendarWeek?.at || null,
     }), { headers: { ...cors, 'Content-Type': 'application/json' } });
   }
 

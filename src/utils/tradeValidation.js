@@ -1,5 +1,6 @@
 import { sanitizeCustomMap, validateApiCustom } from './customTradeFields';
 import { tradeSetups } from './setupStats';
+import { costFields, tradeCosts } from './tradeCosts';
 import { asStringList } from './tradeLists';
 import { TRADINGVIEW_URL_RE } from './tradingViewLink';
 
@@ -21,7 +22,7 @@ const ALLOWED_FIELDS = [
   'journalId', 'pair', 'direction', 'orderType', 'marketType', 'strategy',
   'timeframe', 'trigger', 'status', 'entryPrice', 'exitPrice', 'tps', 'exits',
   'stopLoss', 'originalStopLoss', 'takeProfit', 'quantity', 'riskAmount',
-  'leverage', 'fees', 'entries', 'planId', 'planName', 'checklist',
+  'leverage', 'fees', 'commission', 'swap', 'entries', 'planId', 'planName', 'checklist',
   'checklistAdherence', 'tags', 'setups', 'entryDate', 'exitDate',
   'entryReason', 'notes', 'emotionBefore', 'emotionAfter', 'mistakes',
   'session', 'tradingViewUrls', 'source', 'focusRating', 'planAdherenceRating',
@@ -31,7 +32,7 @@ const ALLOWED_FIELDS = [
 
 const NUMERIC = [
   'entryPrice', 'exitPrice', 'stopLoss', 'originalStopLoss', 'takeProfit',
-  'quantity', 'riskAmount', 'leverage', 'fees',
+  'quantity', 'riskAmount', 'leverage', 'fees', 'commission', 'swap',
   'focusRating', 'planAdherenceRating', 'stressRating', 'confidenceRating',
   'checklistAdherence',
 ];
@@ -100,6 +101,13 @@ export function prepareApiTrade(body, { customFields, previousCustom, customSent
   if (src.stopLoss == null) src.stopLoss = 0;
   if (!isNum(src.stopLoss) || src.stopLoss < 0) {
     return { ok: false, error: 'stopLoss must be a number greater than or equal to 0' };
+  }
+  // `fees` is the whole cost. When its parts are known, they make the total.
+  if (isNum(src.commission) || isNum(src.swap)) {
+    Object.assign(src, costFields(isNum(src.commission) ? src.commission : 0, isNum(src.swap) ? src.swap : 0));
+  } else {
+    delete src.commission;
+    delete src.swap;
   }
   if (src.fees == null) src.fees = 0;
   if (!isNum(src.fees) || src.fees < 0) {
@@ -289,12 +297,21 @@ export function inspectApiTradePatch(body) {
   return { ok: true };
 }
 
-/** Editable fields from a stored trade, ready to merge with a patch and revalidate. */
-export function storedTradeInput(data) {
+const has = (o, key) => Object.prototype.hasOwnProperty.call(o, key);
+
+/**
+ * Editable fields from a stored trade, ready to merge with a patch and revalidate.
+ * A stored commission and swap stay behind when they no longer make the stored
+ * total, and when the patch sets a new total without saying what it is made of.
+ */
+export function storedTradeInput(data, patch = {}) {
   const src = {};
   if (!data || typeof data !== 'object') return src;
+  const newTotal = has(patch, 'fees') && !has(patch, 'commission') && !has(patch, 'swap');
+  const keepsParts = tradeCosts(data).split && !newTotal;
   for (const key of ALLOWED_FIELDS) {
-    if (Object.prototype.hasOwnProperty.call(data, key) && data[key] !== undefined) src[key] = data[key];
+    if ((key === 'commission' || key === 'swap') && !keepsParts) continue;
+    if (has(data, key) && data[key] !== undefined) src[key] = data[key];
   }
   return src;
 }

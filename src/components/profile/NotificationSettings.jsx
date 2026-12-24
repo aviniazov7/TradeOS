@@ -1,15 +1,18 @@
 import { useState, useEffect, useCallback } from 'react';
 import { m, AnimatePresence } from 'framer-motion';
-import { Bell, BellRing, BellOff, Send, NotebookPen, BarChart3, CalendarClock, ChevronDown, Zap, Activity } from 'lucide-react';
-import { SCHEDULE_DEFAULTS, withScheduleDefaults } from '../../utils/notifySchedule';
+import { Bell, BellRing, BellOff, Send, NotebookPen, BarChart3, CalendarCheck, CalendarClock, ChevronDown, Zap, Activity } from 'lucide-react';
+import { useNotifySchedule } from '../../hooks/useNotifySchedule';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
-import SelectDropdown from '../shared/SelectDropdown';
+import TimeSelect from '../shared/TimeSelect';
 import { subscribeToUserSetting, setUserSetting } from '../../services/firestoreService';
 import {
-  pushSupported, subscribeToPush, unsubscribeFromPush, sendTestPush,
-  getNotifySchedule, saveNotifySchedule,
+  askPushPermission, pushProblem, pushSupported, subscribeToPush, unsubscribeFromPush, sendTestPush,
 } from '../../services/pushService';
+import SelectDropdown from '../shared/SelectDropdown';
+import { WEEKDAY_NAMES } from '../../utils/weeklySummaryText';
+
+const DAY_OPTIONS = WEEKDAY_NAMES.map((label, i) => ({ value: String(i), label }));
 
 // Push notifications are ON by default; the user can turn them off here.
 const DEFAULTS = { pushEnabled: true, tradeOpenAlerts: true };
@@ -23,63 +26,43 @@ function MiniToggle({ on }) {
   );
 }
 
-// Half-hour steps — the worker cron ticks every 10 minutes, so round times
-// always land inside a tick window and the list stays short and scannable.
-const TIME_OPTIONS = Array.from({ length: 48 }, (_, i) => {
-  const t = `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`;
-  return { value: t, label: t };
-});
-
-// Styled time picker (SelectDropdown, like every other picker in the app) —
-// the native <input type="time"> looked dated and inconsistent per browser.
-// A legacy free-typed value (e.g. 00:21) is kept as an extra option so it
-// still displays until the user picks a new one.
-function TimeSelect({ value, onChange }) {
-  const options = TIME_OPTIONS.some((o) => o.value === value)
-    ? TIME_OPTIONS
-    : [{ value, label: value }, ...TIME_OPTIONS];
-  return (
-    <div className="w-24">
-      <SelectDropdown compact value={value} onChange={(v) => v && onChange(v)} options={options} />
-    </div>
-  );
-}
-
 // Scheduled pushes (journal reminder / daily summary / economic calendar).
 // The worker's cron is driven by /notify-settings; Firestore keeps a mirror
 // under notifications.schedule so other devices/hooks can read the state.
+// The cron ticks every 10 minutes, so TimeSelect's half-hour steps always land
+// inside a tick window.
 function ScheduleSection({ user }) {
-  const [schedule, setSchedule] = useState(null);
-  const [saving, setSaving] = useState(false);
+  const { status, schedule, weeklyReady, saving, save, retry } = useNotifySchedule(user?.uid);
 
-  useEffect(() => {
-    let cancelled = false;
-    getNotifySchedule()
-      .then((s) => { if (!cancelled) setSchedule(withScheduleDefaults(s)); })
-      .catch(() => { if (!cancelled) setSchedule(SCHEDULE_DEFAULTS); });
-    return () => { cancelled = true; };
-  }, []);
-
-  const update = async (next) => {
-    setSaving(true);
-    const prev = schedule;
-    setSchedule(next);
+  const change = async (key, patch) => {
     try {
-      await saveNotifySchedule(next);
-      setUserSetting(user.uid, 'notifications', { schedule: next }, true).catch(() => {});
+      await save({ [key]: { ...schedule[key], ...patch } });
     } catch (e) {
-      setSchedule(prev);
       toast.error(e.message || 'השמירה נכשלה');
-    } finally {
-      setSaving(false);
     }
   };
 
+  if (status === 'failed') {
+    return (
+      <p className="text-xs text-text-muted">
+        לא הצלחנו לטעון את ההתראות המתוזמנות.{' '}
+        <button type="button" onClick={retry} className="font-semibold text-accent-primary cursor-pointer">נסה שוב</button>
+      </p>
+    );
+  }
   if (!schedule) return null;
 
   const rows = [
     { key: 'journal', label: 'תזכורת מילוי יומן', Icon: NotebookPen, hasTime: true },
     { key: 'summary', label: 'סיכום יומי', Icon: BarChart3, hasTime: true },
+    ...(weeklyReady ? [{
+      key: 'weekly',
+      label: 'סיכום שבועי',
+      Icon: CalendarCheck,
+      hasTime: true,
+      hasDay: true,
+      hint: 'מה עבד, מה עלה כסף, ודבר אחד לשפר.',
+    }] : []),
     { key: 'calendar', label: 'אירועים כלכליים (שעה לפני)', Icon: CalendarClock, hasTime: false },
     {
       key: 'newsImpact',
@@ -94,13 +77,14 @@ function ScheduleSection({ user }) {
     <div className="space-y-2.5">
       <p className="text-[11px] text-text-muted font-semibold">התראות מתוזמנות</p>
       {rows.map((row) => {
-        const { key, label, hasTime } = row;
+        const { key, label, hasTime, hasDay } = row;
         const Icon = row.Icon;
+        const toggle = () => change(key, { enabled: !schedule[key].enabled });
         return (
         <div key={key} className="flex items-start justify-between gap-2 min-h-9 py-0.5">
           {/* Right side (RTL start): icon + label toggle the row */}
           <button
-            onClick={() => update({ ...schedule, [key]: { ...schedule[key], enabled: !schedule[key].enabled } })}
+            onClick={toggle}
             disabled={saving}
             className="flex items-center gap-2.5 text-sm text-text-primary cursor-pointer disabled:opacity-50"
           >
@@ -116,13 +100,19 @@ function ScheduleSection({ user }) {
               (last in DOM = leftmost in RTL), per Avi's layout request. */}
           <div className="flex items-center gap-2">
             {hasTime && schedule[key].enabled && (
-              <TimeSelect
-                value={schedule[key].time}
-                onChange={(v) => update({ ...schedule, [key]: { ...schedule[key], time: v } })}
-              />
+              // The day sits above its hour, so the row stays readable on a phone.
+              <div className="space-y-1.5">
+                {hasDay && (
+                  <div className="w-24">
+                    <SelectDropdown compact ariaLabel={`${label}: באיזה יום`} options={DAY_OPTIONS}
+                      value={String(schedule[key].day)} onChange={(v) => change(key, { day: Number(v) })} />
+                  </div>
+                )}
+                <TimeSelect value={schedule[key].time} onChange={(v) => change(key, { time: v })} />
+              </div>
             )}
             <button
-              onClick={() => update({ ...schedule, [key]: { ...schedule[key], enabled: !schedule[key].enabled } })}
+              onClick={toggle}
               disabled={saving}
               className="cursor-pointer disabled:opacity-50"
               aria-label={label}
@@ -166,7 +156,7 @@ export default function NotificationSettings() {
   const enablePush = async () => {
     setBusy(true);
     try {
-      const perm = await Notification.requestPermission();
+      const perm = await askPushPermission();
       setPermission(perm);
       if (perm !== 'granted') {
         toast.error('ההרשאה נדחתה. אפשר התראות בהגדרות הדפדפן.');
@@ -209,20 +199,9 @@ export default function NotificationSettings() {
       // is synced from Firestore across devices, so a device that never ran
       // the enable flow won't have a subscription stored on the worker yet.
       await subscribeToPush();
-      const r = await sendTestPush();
-      if (r.sent > 0) {
-        toast.success('נשלחה התראת בדיקה', { icon: <BellRing className="w-5 h-5 text-accent-primary" /> });
-      } else if (!r.hasVapid) {
-        toast.error('חסר מפתח חתימה בשרת (VAPID). פנה למפתח.');
-      } else if (r.total === 0) {
-        toast.error('המכשיר לא נרשם. כבה והפעל התראות מחדש.');
-      } else {
-        // Registered but delivery failed — surface the upstream reason.
-        const reason = r.results?.[0]?.status
-          ? `שגיאה ${r.results[0].status}${r.results[0].body ? `: ${r.results[0].body}` : ''}`
-          : 'השליחה נכשלה';
-        toast.error(`רשום ${r.total} מכשירים אך השליחה נכשלה: ${reason}`);
-      }
+      const problem = pushProblem(await sendTestPush());
+      if (problem) toast.error(problem);
+      else toast.success('נשלחה התראת בדיקה', { icon: <BellRing className="w-5 h-5 text-accent-primary" /> });
     } catch (e) {
       toast.error(e.message || 'שליחת הבדיקה נכשלה');
     } finally {

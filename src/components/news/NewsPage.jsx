@@ -14,9 +14,11 @@ import {
   saveCalendarFilters,
 } from '../../utils/econCalendarFilters';
 import {
-  CALENDAR_CACHE_TTL_MS,
   CALENDAR_LOAD_ERROR,
-  CALENDAR_STALE_NOTICE,
+  CALENDAR_OFFICIAL_NOTICE,
+  calendarStaleNotice,
+  fetchCalendarWeek,
+  officialWeek,
   readCalendarCache,
 } from '../../utils/econCalendarLoad';
 import { headlineNeedsTranslation } from '../../utils/newsHeadline';
@@ -26,6 +28,7 @@ import { decodeHtmlEntities } from '../../utils/htmlEntities';
 import SelectDropdown from '../shared/SelectDropdown';
 import PageHeader from '../shared/PageHeader';
 import CalendarAlertToggle from './CalendarAlertToggle';
+import CalendarNotice from './CalendarNotice';
 
 // Feed text arrives with HTML entities (S&amp;P, Bitcoin&#8217;s) and in either
 // language. plaintext bidi orders each line by its own first strong character,
@@ -138,7 +141,18 @@ function saveHeCache(map, key = HE_CACHE_KEY) {
 // ─── Economic Calendar (Forex Factory, fetched by the Worker) ───
 const WORKER_URL = import.meta.env.VITE_WORKER_URL || 'https://trade-os.tradeos.workers.dev';
 const CALENDAR_CACHE_KEY = 'tradeos_econ_calendar_v3';
-const CALENDAR_CACHE_TTL = CALENDAR_CACHE_TTL_MS;
+
+function loadCalendarCopy() {
+  try { return readCalendarCache(localStorage.getItem(CALENDAR_CACHE_KEY)); } catch { return null; }
+}
+
+function saveCalendarCopy({ events, at, stale }) {
+  try {
+    // An old list must not look fresh, or "נסה שוב" would skip the network
+    // for an hour.
+    localStorage.setItem(CALENDAR_CACHE_KEY, JSON.stringify({ data: events, at, ts: stale ? at : Date.now() }));
+  } catch { /* quota or private mode */ }
+}
 
 const COUNTRIES = CALENDAR_COUNTRIES;
 const COUNTRY_CODES = COUNTRIES.map((c) => c.code);
@@ -250,14 +264,15 @@ function ImpactBars({ impact }) {
 export function EconomicCalendar() {
   const { user, loading: authLoading } = useAuth();
   const uid = user?.uid || null;
-  const [events, setEvents] = useState(() => {
-    try {
-      return readCalendarCache(localStorage.getItem(CALENDAR_CACHE_KEY), Date.now(), { ttl: CALENDAR_CACHE_TTL })?.events || [];
-    } catch { return []; }
-  });
+  const [events, setEvents] = useState(() => loadCalendarCopy()?.events || []);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
+  // The list is only the big releases of the official schedules.
+  const [partial, setPartial] = useState(false);
+  // The address of TradingView's calendar, while it is open in place of that list.
+  const [frame, setFrame] = useState(null);
+  const [asking, setAsking] = useState(false);
   const [filters, setFilters] = useState(() => loadCalendarFilters(authLoading ? null : uid, COUNTRY_CODES));
   const [showCountryPicker, setShowCountryPicker] = useState(false);
   const [showImpactPicker, setShowImpactPicker] = useState(false);
@@ -272,57 +287,43 @@ export function EconomicCalendar() {
   const [heMap, setHeMap] = useState(() => loadHeCache(CAL_HE_CACHE_KEY));
 
   const fetchCalendar = useCallback(async () => {
-    let stored = null;
-    try {
-      stored = readCalendarCache(localStorage.getItem(CALENDAR_CACHE_KEY), Date.now(), { ttl: CALENDAR_CACHE_TTL });
-    } catch { /* ignore */ }
-    // A copy from the last hour is enough. Older than that, ask the Worker,
-    // and keep the saved week on screen if the source answers 502.
-    if (stored?.fresh) {
-      setEvents(stored.events);
-      setNotice(null);
+    const show = (list, { note = null, official = false } = {}) => {
+      setEvents(list);
+      setNotice(note);
+      setPartial(official);
+      setFrame(null);
       setError(null);
       setLoading(false);
+    };
+    const saved = loadCalendarCopy();
+    if (saved?.fresh) {
+      show(saved.events);
       return;
     }
-    if (stored?.events?.length) setEvents(stored.events);
-    if (stored?.events?.length || eventsCount.current > 0) setLoading(false);
-    else setLoading(true);
     setError(null);
+    // Keep what is on screen while asking. The skeleton is for an empty page.
+    if (saved) setEvents(saved.events);
+    else if (!eventsCount.current) setLoading(true);
 
-    // The Worker fetches Forex Factory. The browser does not call an open proxy.
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 12000);
-      const res = await fetch(`${WORKER_URL}/calendar`, { signal: controller.signal });
-      clearTimeout(timer);
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data) && data.length > 0) {
-          const stale = res.headers.get('X-Calendar-Stale') === '1';
-          setEvents(data);
-          try {
-            // A stale worker reply must not look fresh, or "נסה שוב" would
-            // skip the network for an hour.
-            const ts = stale ? (stored?.ts ?? Date.now() - CALENDAR_CACHE_TTL - 1) : Date.now();
-            localStorage.setItem(CALENDAR_CACHE_KEY, JSON.stringify({ data, ts }));
-          } catch { /* ignore */ }
-          setNotice(stale ? CALENDAR_STALE_NOTICE : null);
-          setError(null);
-          setLoading(false);
-          return;
-        }
-      }
-    } catch { /* fall through to the saved week or the hard error */ }
-
-    if (stored?.events?.length || eventsCount.current > 0) {
-      setNotice(CALENDAR_STALE_NOTICE);
-      setError(null);
-    } else {
-      setNotice(null);
-      setError(CALENDAR_LOAD_ERROR);
+    setAsking(true);
+    const week = await fetchCalendarWeek(`${WORKER_URL}/calendar`);
+    setAsking(false);
+    if (week) {
+      saveCalendarCopy(week);
+      show(week.events, { note: week.stale ? calendarStaleNotice(week.at) : null });
+      return;
     }
-    setLoading(false);
+    if (saved) {
+      show(saved.events, { note: calendarStaleNotice(saved.at) });
+      return;
+    }
+    const official = officialWeek();
+    if (official.length) {
+      show(official, { note: CALENDAR_OFFICIAL_NOTICE, official: true });
+      return;
+    }
+    show([]);
+    setError(CALENDAR_LOAD_ERROR);
   }, []);
 
   useEffect(() => {
@@ -415,13 +416,15 @@ export function EconomicCalendar() {
   ];
 
   const allCountries = filters.countries.length === COUNTRIES.length;
+  // One calendar at a time: TradingView's has filters of its own.
+  const ours = !frame;
 
   return (
     <section dir="rtl" className="min-w-0" aria-label="יומן כלכלי">
       {/* Push alert an hour before each high-impact USD event (same setting as in the profile). */}
       <CalendarAlertToggle />
 
-      <label className="relative block mb-3">
+      <label hidden={!ours} className="relative block mb-3">
         <Search className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3 w-4 h-4 text-text-muted" aria-hidden />
         <input
           type="text"
@@ -448,7 +451,7 @@ export function EconomicCalendar() {
       </label>
 
       {/* Day / week range. The feed is already this week, so these chips narrow it. */}
-      <div className="flex items-center gap-1 mb-3 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
+      <div hidden={!ours} className="flex items-center gap-1 mb-3 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
         {timePeriods.map((tp) => (
           <button
             key={tp.key}
@@ -467,7 +470,7 @@ export function EconomicCalendar() {
       </div>
 
       {/* Filters Row */}
-      <div className="flex items-center gap-2 mb-4 flex-wrap">
+      <div hidden={!ours} className="flex items-center gap-2 mb-4 flex-wrap">
         {/* Country Picker */}
         <div className="relative">
           <button
@@ -592,7 +595,7 @@ export function EconomicCalendar() {
       </div>
 
       {/* Selected countries chips */}
-      {filters.countries.length > 0 && filters.countries.length < COUNTRIES.length && (
+      {ours && filters.countries.length > 0 && filters.countries.length < COUNTRIES.length && (
         <div className="flex items-center gap-1.5 mb-4 overflow-x-auto no-scrollbar pb-1">
           {filters.countries.map((code) => {
             const c = COUNTRY_MAP[code];
@@ -622,18 +625,9 @@ export function EconomicCalendar() {
         </div>
       )}
 
-      {/* The source missed, but a saved week is still on screen. */}
+      {/* The source missed: an older list of this week, or only the big releases. */}
       {notice && !loading && !error && (
-        <div role="status" className="mb-4 rounded-xl border border-border-primary bg-bg-secondary px-4 py-3 text-sm text-text-secondary">
-          <p>{notice}</p>
-          <button
-            type="button"
-            onClick={fetchCalendar}
-            className="mt-2 min-h-11 px-4 py-2 bg-accent-primary text-white rounded-lg hover:bg-accent-primary/90 transition-colors"
-          >
-            נסה שוב
-          </button>
-        </div>
+        <CalendarNotice text={notice} partial={partial} frame={frame} onFrame={setFrame} asking={asking} onRetry={fetchCalendar} />
       )}
 
       {/* Error */}
@@ -651,7 +645,7 @@ export function EconomicCalendar() {
       )}
 
       {/* Calendar Events */}
-      {!loading && !error && (
+      {ours && !loading && !error && (
         <AnimatePresence mode="wait">
           <m.div
             key={`${filters.period}|${filters.impact}|${filters.countries.join(',')}`}
@@ -727,17 +721,17 @@ export function EconomicCalendar() {
                                 <div className="flex items-center gap-x-3 gap-y-0.5 mt-1 text-[11px] flex-wrap">
                                   {hasA && (
                                     <span className="text-text-muted">
-                                      {'\u05D1\u05E4\u05D5\u05E2\u05DC'} <span className={`font-bold ${actualTone(event.title, event.actual, event.forecast)}`}>{event.actual}</span>
+                                      {'\u05D1\u05E4\u05D5\u05E2\u05DC'} <span dir="ltr" className={`font-bold ${actualTone(event.title, event.actual, event.forecast)}`}>{event.actual}</span>
                                     </span>
                                   )}
                                   {hasF && (
                                     <span className="text-text-muted">
-                                      {'\u05E6\u05E4\u05D9'} <span className="text-text-secondary font-medium">{event.forecast}</span>
+                                      {'\u05E6\u05E4\u05D9'} <span dir="ltr" className="text-text-secondary font-medium">{event.forecast}</span>
                                     </span>
                                   )}
                                   {hasP && (
                                     <span className="text-text-muted">
-                                      {'\u05E7\u05D5\u05D3\u05DD'} <span className="text-text-secondary font-medium">{event.previous}</span>
+                                      {'\u05E7\u05D5\u05D3\u05DD'} <span dir="ltr" className="text-text-secondary font-medium">{event.previous}</span>
                                     </span>
                                   )}
                                 </div>
@@ -755,7 +749,7 @@ export function EconomicCalendar() {
         </AnimatePresence>
       )}
 
-      {!loading && !error && filtered.length === 0 && (
+      {ours && !loading && !error && filtered.length === 0 && (
         <m.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
