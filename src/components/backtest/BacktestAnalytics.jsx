@@ -2,6 +2,8 @@ import { useMemo } from 'react';
 import { Flame, Snowflake, TrendingUp, TrendingDown } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { useBacktestStats } from '../../hooks/useBacktestStats';
+import { backtestBreakdown } from '../../utils/performanceBreakdown';
+import PerformanceBreakdownCard from '../analytics/PerformanceBreakdownCard';
 import { SESSION_COLORS } from '../../utils/constants';
 import { LRM } from '../../utils/formatters';
 import { formatRText } from '../../utils/signedNumbers';
@@ -25,6 +27,7 @@ export default function BacktestAnalytics({ backtests, period = 'all' }) {
   const rColor = (v) => v >= 0 ? 'text-profit' : 'text-loss';
 
   const formatR = (v) => formatRText(v) ?? '–';
+  const breakdown = useMemo(() => backtestBreakdown(backtests, period), [backtests, period]);
 
   return (
     <div>
@@ -131,6 +134,7 @@ export default function BacktestAnalytics({ backtests, period = 'all' }) {
 
       {/* Performance tables — two-column grid so strategy/pair and
           session/monthly sit side by side instead of stacking full-width. */}
+      <PerformanceBreakdownCard data={breakdown} className="rounded-xl mb-4" />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
       {stats.byStrategy.length > 0 && (
         <div className={cardClass}>

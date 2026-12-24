@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ExternalLink, Pencil, Trash2, TrendingUp, TrendingDown } from 'lucide-react';
 import Modal from '../shared/Modal';
+import MarketContextLine from '../shared/MarketContextLine';
 import CoinIcon from '../shared/CoinIcon';
 import { safeHttpUrl } from '../../utils/urls';
 import { formatRText } from '../../utils/signedNumbers';
@@ -98,6 +99,8 @@ export default function BacktestTradeModal({ trade, isOpen, onClose, onEdit, onD
         <Cell label="Max R" value={bt.maxR != null ? bt.maxR.toFixed(1) : null} />
         <Cell label="Stop %" value={bt.stopDistancePct != null ? `${bt.stopDistancePct.toFixed(2)}%` : null} />
       </div>
+
+      <MarketContextLine trade={bt} />
 
       {/* Notes. Long notes scroll inside their box on desktop, not the window. */}
       {bt.notes && (
