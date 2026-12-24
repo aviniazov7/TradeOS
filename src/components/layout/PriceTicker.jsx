@@ -9,6 +9,15 @@ import TickerLogo from './TickerLogo';
 import { TICKER_STOCKS } from '../../utils/stocks';
 import { tickerView } from '../../utils/priceTicker';
 import { TICKER_CRYPTO_FALLBACK, loadTopCryptoSymbols } from '../../utils/tickerSymbols';
+import { onRefresh } from '../../utils/pageRefresh';
+
+/**
+ * Quotes in one part of the moving strip. The strip is thousands of pixels wide, and
+ * Safari on a phone draws a surface of that size in tiles that go blank while the page
+ * scrolls. Each part is a small surface of its own (.ticker-part), and the strip only moves
+ * them.
+ */
+const PART = 4;
 
 // Headline futures contracts for the ticker.
 const TICKER_FUTURES = ['ES','NQ','YM','RTY','CL','GC','SI','NG'];
@@ -58,7 +67,8 @@ export default function PriceTicker() {
       .catch(() => {});
     load();
     const iv = setInterval(load, 60000);
-    return () => { cancelled = true; clearInterval(iv); };
+    const offRefresh = onRefresh(load);
+    return () => { cancelled = true; clearInterval(iv); offRefresh(); };
   }, [showCrypto, goldAttempt]);
 
   // Each source renders independently as soon as its data is in. We only show
@@ -135,6 +145,7 @@ export default function PriceTicker() {
   // fixed CSS duration made an 8-item futures-only ticker crawl. ~4s/item
   // matches the original crypto speed.
   const scrollDuration = Math.max(30, items.length * 4);
+  const parts = Array.from({ length: Math.ceil(items.length / PART) }, (_, p) => items.slice(p * PART, (p + 1) * PART));
 
   const renderItem = (item, index) => {
     const { data } = item;
@@ -163,8 +174,11 @@ export default function PriceTicker() {
         // shrink to the container width, and the strip would crawl half a
         // screen per cycle instead of half the list.
         <div className="ticker-scroll shrink-0" style={{ animationDuration: `${scrollDuration}s` }}>
-          {items.map((item, i) => renderItem(item, i))}
-          {items.map((item, i) => renderItem(item, i + items.length))}
+          {[0, 1].map((copy) => parts.map((part, p) => (
+            <div key={`${copy}-${p}`} className="ticker-part">
+              {part.map((item, i) => renderItem(item, `${copy}-${i}`))}
+            </div>
+          )))}
         </div>
       ) : (
         // Too few quotes to loop — show them once, without the marquee.

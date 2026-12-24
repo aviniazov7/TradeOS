@@ -4,6 +4,7 @@ import { getConnectedExchanges, fetchTerminalSnapshot } from '../services/exchan
 import { fetchPerpMarks } from '../services/bybitDirect';
 import { getOpenTrades } from '../services/firestoreService';
 import { TERMINAL_EXCHANGES } from '../utils/terminal';
+import { onRefresh } from '../utils/pageRefresh';
 
 /** Private positions + orders. The journal tab stays live; the home strip is slower. */
 export const JOURNAL_POLL_MS = 15_000;
@@ -43,15 +44,16 @@ export function useTerminalData({ pollMs = JOURNAL_POLL_MS } = {}) {
     let cancelled = false;
     setConnected(null);
     setSnapshots({});
-    getConnectedExchanges()
-      .then((list) => { if (!cancelled) setConnected(list.filter((e) => TERMINAL_EXCHANGES.includes(e))); })
-      .catch(() => { if (!cancelled) setConnected([]); });
-    return () => { cancelled = true; };
+    const load = () => getConnectedExchanges()
+      .then((list) => { if (!cancelled) setConnected(list.filter((e) => TERMINAL_EXCHANGES.includes(e))); });
+    load().catch(() => { if (!cancelled) setConnected([]); });
+    const offRefresh = onRefresh(load);
+    return () => { cancelled = true; offRefresh(); };
   }, [uid]);
 
-  const loadTrades = useCallback(() => {
+  const loadTrades = useCallback(async () => {
     if (!uid) return;
-    getOpenTrades(uid).then(setOpenTrades).catch(() => { /* R falls back to the live stop */ });
+    await getOpenTrades(uid).then(setOpenTrades).catch(() => { /* R falls back to the live stop */ });
   }, [uid]);
   useEffect(() => { loadTrades(); }, [loadTrades]);
 
@@ -109,7 +111,8 @@ export function useTerminalData({ pollMs = JOURNAL_POLL_MS } = {}) {
     return () => { cancelled = true; clearInterval(timer); };
   }, [pairsKey]);
 
-  const refresh = useCallback(() => { poll(); loadTrades(); }, [poll, loadTrades]);
+  const refresh = useCallback(() => Promise.all([poll(), loadTrades()]), [poll, loadTrades]);
+  useEffect(() => onRefresh(refresh), [refresh]);
 
   const lastUpdated = useMemo(() => Math.max(0, ...Object.values(snapshots).map((s) => s.at || 0)), [snapshots]);
   const loading = connected === null || (connected.length > 0 && Object.keys(snapshots).length === 0);

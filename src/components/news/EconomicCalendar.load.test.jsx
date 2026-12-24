@@ -33,6 +33,7 @@ vi.mock('../../services/firestoreService', () => ({
 }));
 
 import { EconomicCalendar } from './NewsPage';
+import { refreshData } from '../../utils/pageRefresh';
 
 const CACHE_KEY = 'tradeos_econ_calendar_v3';
 const HOUR = 60 * 60 * 1000;
@@ -89,6 +90,17 @@ describe('economic calendar load', () => {
     await show();
     expect(el.textContent).toContain('מדד המחירים לצרכן הליבה');
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks again when the page is pulled down, but not within the hour', async () => {
+    answers(WEEK);
+    await show();
+    await act(async () => { await refreshData(); });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    vi.setSystemTime(NOW + CALENDAR_CACHE_TTL_MS + 1000);
+    await act(async () => { await refreshData(); });
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(el.textContent).toContain('מדד המחירים לצרכן הליבה');
   });
 
   it('keeps the minus on the left of a negative number', async () => {

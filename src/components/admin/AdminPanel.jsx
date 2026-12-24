@@ -30,6 +30,7 @@ import Modal from '../shared/Modal';
 import PageHeader from '../shared/PageHeader';
 import TabStrip from '../shared/TabStrip';
 import { receivesMarketingEmail } from '../../utils/marketingConsent';
+import { onRefresh } from '../../utils/pageRefresh';
 
 // Mirrors the worker's AI caps (FREE_LIMITS.aiPerDay / AI_PREMIUM_LIMITS.day /
 // AI_IMAGE_DAILY_LIMIT) — used only for the "close to the AI quota" to-do.
@@ -102,7 +103,7 @@ export default function AdminPanel() {
     setError(null);
     // payments lives in an admin-only collection; if rules aren't deployed
     // yet we degrade gracefully to an empty list (revenue widgets just show 0).
-    Promise.all([
+    return Promise.all([
       getAllUsers(),
       getAllPayments().catch(() => []),
     ])
@@ -116,7 +117,9 @@ export default function AdminPanel() {
   };
 
   useEffect(() => {
-    if (isAdmin) Promise.resolve().then(load);
+    if (!isAdmin) return undefined;
+    Promise.resolve().then(load);
+    return onRefresh(load);
   }, [isAdmin]);
 
   useEffect(() => {

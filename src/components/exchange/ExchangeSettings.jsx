@@ -32,6 +32,7 @@ import { useTrades } from '../../hooks/useTrades';
 import { resolveSyncOutcome } from './syncOutcome';
 import { securityBadge } from './securityBadge';
 import { entryHasPlaintextSecret, migratePlaintextExchangeKeys } from '../../services/exchangeCredentialMigration';
+import { onRefresh } from '../../utils/pageRefresh';
 
 const ImportTrades = lazy(() => import('../journal/ImportTrades'));
 
@@ -479,6 +480,7 @@ export default function ExchangeSettings({ journalId: propJournalId, embedded = 
     });
     return () => { cancelled = true; };
   }, [balanceIds, balanceNonce, uid]);
+  useEffect(() => onRefresh(() => setBalanceNonce((n) => n + 1)), []);
 
   const updateField = (id, field, value) =>
     setExchanges(p => ({ ...p, [id]: { ...p[id], [field]: value } }));

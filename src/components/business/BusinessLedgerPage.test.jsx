@@ -9,6 +9,7 @@ import Sidebar from '../layout/Sidebar';
 import GlobalSearch from '../layout/GlobalSearch';
 import { PREMIUM_FEATURES } from '../../utils/constants';
 import { createMemoryBusinessLedgerStore } from '../../services/businessLedgerStore';
+import { refreshData } from '../../utils/pageRefresh';
 
 const NOW = new Date('2026-03-20T12:00:00Z');
 const JOURNALS = [{ id: 'j-ftmo', name: 'FTMO 100K' }];
@@ -187,6 +188,21 @@ describe('הכנסות והוצאות', () => {
     expect(net('USD').getAttribute('data-net')).toBe('-15');
     expect(document.querySelector('[data-testid="business-add"]').disabled).toBe(true);
     expect(text()).toContain('שדרג ל-Premium');
+    await view.cleanup();
+  });
+
+  it('shows a row from another device when the page is pulled down, and keeps the rows when that fails', async () => {
+    const store = createMemoryBusinessLedgerStore(sample);
+    const view = await mount(
+      <BusinessLedgerPage demo={false} isPremium journals={JOURNALS} now={NOW} store={store} />,
+    );
+    await store.save({ ...sample[0], id: 'other', amount: 100 });
+    expect(net('USD').getAttribute('data-net')).toBe('245');
+    await act(async () => { await refreshData(); });
+    expect(net('USD').getAttribute('data-net')).toBe('345');
+    store.list = async () => { throw new Error('offline'); };
+    await act(async () => { await refreshData(); });
+    expect(net('USD').getAttribute('data-net')).toBe('345');
     await view.cleanup();
   });
 

@@ -4,7 +4,9 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { LazyMotion, domAnimation } from 'framer-motion';
+import { fetchGlobalMarket } from '../../services/globalMarket';
 import { fetchNewsFeed } from '../../services/newsService';
+import { refreshData } from '../../utils/pageRefresh';
 
 const DAY = 86400000;
 
@@ -179,6 +181,20 @@ describe('home dashboard', () => {
     expect(text).not.toContain('47 עסקאות');
     expect(view.el.querySelector('[dir="ltr"]')).toBeTruthy();
     expect(view.el.querySelector('.home-dash')).toBeTruthy();
+    await view.unmount();
+  });
+
+  it('brings the market and the news again when the page is pulled down, in the same page', async () => {
+    const view = await mount();
+    const page = view.el.querySelector('.home-dash');
+    const [market, news, asked] = [fetchGlobalMarket.mock.calls.length, fetchNewsFeed.mock.calls.length, fetch.mock.calls.length];
+    fetchNewsFeed.mockResolvedValueOnce([{ title: 'כותרת חדשה', link: 'https://example.com/new', pubDate: new Date().toISOString(), sourceLabel: 'Example' }]);
+    await act(async () => { await refreshData(); });
+    expect(fetchGlobalMarket).toHaveBeenCalledTimes(market + 1);
+    expect(fetchNewsFeed).toHaveBeenCalledTimes(news + 1);
+    expect(fetch).toHaveBeenCalledTimes(asked + 1);
+    expect(view.text()).toContain('כותרת חדשה');
+    expect(view.el.querySelector('.home-dash')).toBe(page);
     await view.unmount();
   });
 

@@ -36,6 +36,7 @@ import {
   notebookTagOptions,
   parseNotebookTags,
 } from './notebookView';
+import { onRefresh } from '../../utils/pageRefresh';
 
 const MotionDiv = m.div;
 
@@ -126,7 +127,7 @@ export default function NotebookPage({
 
   useEffect(() => {
     let live = true;
-    bag.store.list().then((rows) => {
+    const load = () => bag.store.list().then((rows) => {
       if (!live) return;
       setBag((current) => (
         current.store === bag.store
@@ -134,7 +135,9 @@ export default function NotebookPage({
           : current
       ));
     });
-    return () => { live = false; };
+    load();
+    const offRefresh = onRefresh(load);
+    return () => { live = false; offRefresh(); };
   }, [bag.store]);
 
   const entries = bag.entries;
