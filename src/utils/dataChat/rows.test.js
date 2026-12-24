@@ -55,6 +55,15 @@ describe('the numbers are the ones on the statistics pages', () => {
     expect(chat.perDay).toBeCloseTo(site.tradesPerDay, 6);
   });
 
+  it('with the swap, and without a cost that is not in dollars', () => {
+    const trades = [
+      trade({ fees: 3, commission: 1, swap: 2 }), trade({ fees: 0, commission: 1, swap: -5 }), trade({ fees: 2 }),
+      trade({ fees: 500, contract: { currency: 'JPY' } }),
+    ];
+    expect(measure(readRows(trades)).fees).toBe(1);
+    expect(measure(readRows(trades)).fees).toBe(computeDashboardStats(trades, 0).totalFees);
+  });
+
   it('in every group too', () => {
     const trades = sampleTrades(260);
     const site = computeDashboardStats(trades, 0);

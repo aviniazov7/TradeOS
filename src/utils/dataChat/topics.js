@@ -196,7 +196,8 @@ const EXPLAINED = {
   drawdown: (g, at) => `הירידה המקסימלית${at} היא ${write(g, 'drawdown')}: כמה ירד הרווח המצטבר מהשיא שלו עד לשפל שאחריו.`,
   lossStreak: (g, at) => `רצף ההפסדים הארוך ביותר${at} הוא ${tradesText(g.stats.lossStreak)}.`,
   winStreak: (g, at) => `רצף הרווחים הארוך ביותר${at} הוא ${tradesText(g.stats.winStreak)}.`,
-  fees: (g, at) => `שילמת${at} ${write(g, 'fees')} עמלות ${inTrades(g.stats.count)}, בממוצע ${metricText('fees', g.stats.fees / g.stats.count)} לעסקה.`,
+  // Below zero: the swap that was paid to the trader is more than everything charged.
+  fees: (g, at) => `${g.stats.fees < 0 ? `קיבלת${at} ${write(g, 'fees')} מסוואפ, אחרי העמלות,` : `שילמת${at} ${write(g, 'fees')} על עמלות וסוואפ`} ${inTrades(g.stats.count)}, בממוצע ${metricText('fees', g.stats.fees / g.stats.count)} לעסקה.`,
   risk: (g, at) => `הסיכון הממוצע לעסקה${at} הוא ${write(g, 'risk')}, לפי העסקאות שיש בהן סטופ לוס.`,
   hours: (g, at) => `עסקה${at} נמשכת אצלך בממוצע ${write(g, 'hours')}.`,
 };
@@ -280,7 +281,7 @@ function metric(context) {
   }
   if (known && id === 'fees') {
     const average = whole.stats.fees / whole.stats.count;
-    facts.push(`עמלה ממוצעת לעסקה: ${metricText('fees', average)}`);
+    facts.push(`ממוצע עמלות וסוואפ לעסקה: ${metricText('fees', average)}`);
     entities[0].numbers.push({ ...numberOf('fees', average), id: 'avgFees' });
   }
   if (other && has(other.stats[id])) answer.push(`${REST}: ${id === 'count' ? tradesText(other.stats.count) : `${METRICS[id].label} ${write(other, id)} ${inTrades(other.stats.count)}`}.`);

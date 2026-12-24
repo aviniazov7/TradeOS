@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeTradeFields } from './calculations';
 import {
-  costFields, costInputs, costsToSave, formCosts, tradeCosts, typedNumber,
+  costFields, costInputs, costsToSave, formCosts, sumTradeCosts, tradeCosts, typedNumber,
 } from './tradeCosts';
 
 // Made-up gold trade: 10 points x $100 x 0.1 lot = $100 before costs.
@@ -10,6 +10,14 @@ const gold = {
   entryPrice: 2000, exitPrice: 2010, stopLoss: 1995, quantity: 0.1, leverage: 1, fees: 0,
   contract: { symbol: 'XAUUSD', pointValue: 100, tickSize: 0.01, contracts: 0.1, kind: 'cfd' },
 };
+
+describe('sumTradeCosts', () => {
+  it('adds commission and swap in dollars, with a swap that was paid as a minus', () => {
+    expect(sumTradeCosts([])).toBe(0);
+    expect(sumTradeCosts([{ fees: 2 }, { fees: 3, commission: 1, swap: 2 }, { fees: 0, commission: 1, swap: -5 }])).toBe(1);
+    expect(sumTradeCosts([{ fees: 2 }, { fees: 500, contract: { currency: 'JPY' } }, { fees: 1, contract: { currency: 'USD' } }])).toBe(3);
+  });
+});
 
 describe('tradeCosts', () => {
   it('reads commission and swap while they add up to the total', () => {

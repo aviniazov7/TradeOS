@@ -110,6 +110,7 @@ describe('a single number', () => {
     ['מה הרצף הפסדים הכי ארוך שלי?', 'metric (lossStreak) worst'],
     ['מה הרצף הנוכחי שלי', 'metric (streak)'],
     ['כמה עמלות שילמתי?', 'metric (fees)'],
+    ['כמה סוואפ שילמתי החודש', 'metric (fees) [החודש]'],
     ['כמה זמן אני מחזיק עסקה בממוצע?', 'metric (hours)'],
     ['מה הסיכון הממוצע שלי לעסקה', 'metric (risk)'],
     ['מה הרווח הממוצע לעסקה', 'metric (avg) best'],

@@ -10,6 +10,7 @@ import { getSessionFromDate } from '../sessions';
 import { effectiveSetups, setupLabel } from '../setupStats';
 import { formatPnlText, formatRText } from '../signedNumbers';
 import { mistakeLabel, tagLabel } from '../tagMistakeStats';
+import { sumTradeCosts } from '../tradeCosts';
 import { coerceTradeDate, tradeEntryDate, tradeExitDate } from '../tradeDates';
 import { asStringList } from '../tradeLists';
 import { dayText, monthText } from './periods';
@@ -146,7 +147,7 @@ export function measure(rows) {
     totalR: rs.length ? sum(rs) : null,
     avgR: mean(rs),
     withR: rs.length,
-    fees: cents(sum(rows.map((row) => Number(row.trade.fees) || 0))),
+    fees: cents(sumTradeCosts(rows.map((row) => row.trade))),
     risk: cents(mean(risks)),
     hours: ms > 0 ? ms / 3600000 : null,
     days,
@@ -181,7 +182,7 @@ export const METRICS = {
   drawdown: { label: 'ירידה מקסימלית', unit: 'cost', good: -1 },
   lossStreak: { label: 'רצף הפסדים מקסימלי', unit: 'count', good: -1 },
   winStreak: { label: 'רצף רווחים מקסימלי', unit: 'count', good: 1 },
-  fees: { label: 'עמלות', unit: 'cost', good: -1 },
+  fees: { label: 'עמלות וסוואפ', unit: 'cost', good: -1 },
   risk: { label: 'סיכון ממוצע לעסקה', unit: 'cost' },
   withR: { label: 'עסקאות עם סטופ לוס', unit: 'count' },
   hours: { label: 'משך החזקה ממוצע', unit: 'time' },

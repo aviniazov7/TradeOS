@@ -49,7 +49,7 @@ const WHY = word('למה|מדוע|סיבה|בגלל מה|ממה נובע(?:ים|
 
 // The first one that is written wins, so the narrow ones come before the wide ones.
 const METRIC_WORDS = [
-  ['fees', 'עמל(?:ה|ות|ת)|קומיש(?:ן|נים)|fees?|commissions?'],
+  ['fees', 'עמל(?:ה|ות|ת)|קומיש(?:ן|נים)|סוואפ(?:ים)?|fees?|commissions?|swaps?'],
   ['winRate', 'אחוזי? ה?(?:הצלחה|הצלחות|זכי?יה|ניצחונ(?:ות)?|עסקאות ה?מנצחות)|שיעור ה?הצלחה|win ?rate|wr|כמה (?:עסקאות )?(?:מנצחות|מפסידות)'],
   ['profitFactor', 'מקדם ה?רווח|פרופיט פקטור|profit ?factor|pf'],
   ['expectancy', 'תוחלת|expectancy'],

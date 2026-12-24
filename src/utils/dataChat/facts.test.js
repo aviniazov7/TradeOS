@@ -182,6 +182,13 @@ describe('special cases', () => {
     expect(ask(trades, 'מה הטעות הנפוצה שלי').answer).toContain('כניסה מפומו והזזת סטופ לוס: 3 עסקאות כל אחת.');
   });
 
+  it('says what commission and swap came to, on either side', () => {
+    const charged = many(12, 3, 40, { fees: 3, commission: 1, swap: 2 });
+    expect(ask(charged, 'כמה עמלות שילמתי?').answer).toBe('שילמת $36.00 על עמלות וסוואפ ב-12 עסקאות, בממוצע $3.00 לעסקה.');
+    const paid = many(12, 3, 40, { fees: 0, commission: 1, swap: -2 });
+    expect(ask(paid, 'כמה סוואפ שילמתי?').answer).toBe('קיבלת $12.00 מסוואפ, אחרי העמלות, ב-12 עסקאות, בממוצע $1.00 לעסקה.');
+  });
+
   it('says when an amount is in another currency', () => {
     const { answer, caveats } = ask([...many(10, 3, 20), ...many(2, 4, 9000, { contract: { currency: 'JPY' } })], 'כמה הרווחתי החודש?');
     expect(answer).toContain('נטו +$200.00');
