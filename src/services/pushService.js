@@ -391,16 +391,42 @@ async function thisDevice() {
   }
 }
 
+// The push service can drop the address of a browser while the browser goes on
+// holding it. It needs a new one then.
+async function renewSubscription() {
+  const reg = await navigator.serviceWorker.ready;
+  await (await reg.pushManager.getSubscription())?.unsubscribe();
+  await registerSubscription(await getOrCreateSubscription());
+}
+const isGone = ({ status }) => status === 404 || status === 410;
+
+// A message that the user asks for from this browser. When the address of this
+// browser turns out to be gone, it gets a new one and asks once more.
+async function requestPush(path, body, failed) {
+  const ask = async () => {
+    const res = await fetch(`${WORKER_BASE}${path}`, {
+      method: 'POST',
+      headers: await authHeader(),
+      body: JSON.stringify({ ...body, subscription: await thisDevice() }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(data?.error || failed);
+    return data;
+  };
+  const first = await ask();
+  if (!first?.results?.some((one) => one.own && isGone(one))) return first;
+  try {
+    await renewSubscription();
+    return await ask();
+  } catch {
+    return first;
+  }
+}
+
 // Ask the worker to send a real push to all of the user's devices.
 // Returns the full diagnostic payload: { sent, total, results, hasVapid }.
 export async function sendTestPush() {
-  const res = await fetch(`${WORKER_BASE}/push/test`, {
-    method: 'POST',
-    headers: await authHeader(),
-    body: JSON.stringify({ subscription: await thisDevice() }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'שליחת ההתראה נכשלה');
+  const data = (await requestPush('/push/test', {}, 'שליחת ההתראה נכשלה')) || {};
   console.log('[push/test] result:', data);
   return data;
 }
@@ -410,13 +436,7 @@ export async function sendTestPush() {
 // the page uses. `supported` is false on a Worker from before the weekly
 // summary: it answers an unknown path with a line of text.
 export async function sendWeeklyPush(week) {
-  const res = await fetch(`${WORKER_BASE}/push/weekly`, {
-    method: 'POST',
-    headers: await authHeader(),
-    body: JSON.stringify({ week, subscription: await thisDevice() }),
-  });
-  const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(data?.error || 'שליחת הסיכום נכשלה');
+  const data = await requestPush('/push/weekly', { week }, 'שליחת הסיכום נכשלה');
   return data?.ok ? { ...data, supported: true } : { supported: false };
 }
 
@@ -425,6 +445,7 @@ export function pushProblem({ sent, total, results, hasVapid }) {
   if (sent > 0) return null;
   if (!hasVapid) return 'חסר מפתח חתימה בשרת (VAPID). פנה למפתח.';
   if (total === 0) return 'המכשיר לא נרשם. כבה והפעל התראות מחדש.';
+  if (results?.length && results.every(isGone)) return 'הרישום של המכשיר פג. כבה והפעל התראות מחדש.';
   const { status, body } = results?.[0] || {};
   const reason = status ? `שגיאה ${status}${body ? `: ${body}` : ''}` : 'השליחה נכשלה';
   return `רשום ${total} מכשירים אך השליחה נכשלה: ${reason}`;
