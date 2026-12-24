@@ -48,6 +48,7 @@ import { NEWS_TRANSLATE_PROMPT, NEWS_TRANSLATE_RETRY_PROMPT } from './newsTransl
 import { dropInvalidTranslations, partitionTranslations, sanitizeDigest } from '../src/utils/newsScript.js';
 import { PLAN_BUILDER_DAILY_LIMIT, draftFromAnswers, validatePlanBuilderAnswers } from '../src/utils/planBuilderQuestions.js';
 import { PLAN_AI_KEYS, validateAiPlan } from '../src/utils/planAiValidator.js';
+import { DATA_CHAT_MAX_BODY, DATA_CHAT_MAX_TOKENS, explainData, problemKind, readDataChat } from './dataChat.js';
 import { handleFxUsdIls } from './fxRates.js';
 import { handleHyperliquidRoute } from './hyperliquid.js';
 import { handleCandlesRoute } from './candles.js';
@@ -3247,6 +3248,80 @@ async function handlePlanBuilder(request, env, cors) {
   }
 }
 
+// ==================== Data chat ====================
+
+// The site shows the answer it wrote itself when the AI is late, so nothing here waits
+// for long: this much for one model, and this much for all of it.
+const DATA_CHAT_CALL_MS = 12_000;
+const DATA_CHAT_TOTAL_MS = 20_000;
+
+// One question about the trader's own data (see dataChat.js). It costs one question of
+// the shared TradeAI quota, which is given back when no provider answered. An answer
+// that did not hold up is not sent: the site then shows the one it wrote in code.
+async function handleDataChat(request, env, cors) {
+  const json = (status, body) => new Response(JSON.stringify(body), {
+    status, headers: { ...cors, 'Content-Type': 'application/json' },
+  });
+  let refund = null;
+  try {
+    const authHeader = request.headers.get('Authorization') || '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
+    const uid = await verifyFirebaseToken(token);
+    if (!uid) return json(401, { error: 'יש להתחבר כדי להשתמש בתכונה זו' });
+
+    if (Number(request.headers.get('content-length') || 0) > DATA_CHAT_MAX_BODY) return json(400, { error: 'הבקשה גדולה מדי' });
+    const raw = await request.text();
+    if (raw.length > DATA_CHAT_MAX_BODY) return json(400, { error: 'הבקשה גדולה מדי' });
+    const data = readDataChat(raw);
+    if (!data) return json(400, { error: 'הבקשה אינה תקינה' });
+    if (!env.GROQ_API_KEY) return json(503, { error: 'שירות ה-AI אינו זמין זמנית. נסה שוב מאוחר יותר.' });
+
+    const gate = await aiCharge(env, uid, await isUserPremium(env, token, uid), { chargeDaily: true });
+    if (gate) return json(gate.status, gate.body);
+    refund = () => refundAiCharge(env, uid, { daily: true });
+
+    const started = Date.now();
+    const used = { tokIn: 0, tokOut: 0 };
+    // The main model, and one other when it does not answer. Null when neither did.
+    const ask = async (messages) => {
+      for (const model of [GROQ_MODEL, GROQ_TEXT_FALLBACKS[0]]) {
+        const left = started + DATA_CHAT_TOTAL_MS - Date.now();
+        if (left < 2_000) break;
+        const res = await fetchFirstByte(GROQ_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.GROQ_API_KEY}` },
+          body: JSON.stringify({ model, messages, temperature: 0.2, max_tokens: DATA_CHAT_MAX_TOKENS, ...reasoningOpt(model) }),
+        }, Math.min(left, DATA_CHAT_CALL_MS)).catch(() => null);
+        if (res?.ok) {
+          const { choices, usage } = await res.json().catch(() => ({}));
+          used.tokIn += usage?.prompt_tokens || 0;
+          used.tokOut += usage?.completion_tokens || 0;
+          refund = null;
+          // Half a sentence is not an answer.
+          return choices?.[0]?.finish_reason === 'length' ? '' : choices?.[0]?.message?.content || '';
+        }
+        console.error(`data chat: ${model} ${res?.status || 'did not answer'}`);
+        if (res && !AI_RETRYABLE.has(res.status)) break;
+      }
+      return null;
+    };
+    const { answer, problem } = await explainData(data, ask);
+
+    if (refund) {
+      await refund();
+      refund = null;
+      return json(502, { error: 'שירות ה-AI אינו זמין כרגע. נסה שוב בעוד רגע.' });
+    }
+    await recordAiStat(env, getIsraelDateStr(), { text: 1, image: 0, ...used });
+    if (!answer) console.error('data chat answer refused:', problemKind(problem));
+    return json(200, { answer });
+  } catch (err) {
+    console.error('data chat failed', err?.message || err);
+    if (refund) await refund();
+    return json(500, { error: 'שגיאה פנימית' });
+  }
+}
+
 async function handleAICoach(request, env, cors) {
   // Set once the shared daily question counter is charged, so a provider
   // failure (non-ok response or a thrown fetch) refunds it. Same contract as
@@ -4832,6 +4907,12 @@ async function handleRequest(request, env) {
   // Groq JSON call. The plan is returned, never saved.
   if (request.method === 'POST' && path === '/ai-plan-builder') {
     return handlePlanBuilder(request, env, cors);
+  }
+
+  // Data chat: puts an answer that the site worked out from the caller's own
+  // trades into words. Same TradeAI quota as /ai-chat.
+  if (request.method === 'POST' && path === '/ai-data-chat') {
+    return handleDataChat(request, env, cors);
   }
 
   // Contact Developer — admin mailbox + email. Never a trade-style push.

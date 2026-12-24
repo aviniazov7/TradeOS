@@ -53,6 +53,7 @@ function hideNames(text, names) {
   const mentions = [];
   let masked = text;
   for (const name of [...names.keys()].filter(Boolean).sort((a, b) => b.length - a.length)) {
+    if (!masked.includes(name)) continue;
     masked = masked.replace(nameWord(name, 'g'), (match, ...args) => {
       const index = args.find((arg) => typeof arg === 'number');
       // "ובלונדון" starts another item of a list.
@@ -163,8 +164,9 @@ function fits(number, fact, words) {
 }
 
 // What may stand between a number and the group it belongs to when the number is written
-// first: "27 עסקאות בנכס XAUUSD", "40.6% בשאר העסקאות".
-const LINK = /^(?:[\s"'(+$%.\d-]|ה?עסק(?:ה|אות)|נטו|בלבד|לעסקה|אחת|(?:[בהלשמ]|של |על |עם |אצל )?ה?(?:נכס|סשן|אסטרטגי(?:ה|ת)|טריגר|שעות|טווח|זמן|מצב|שוק|סוג|סטאפ|כיוון|צפוי|טעות|תגית|רגש|ימים|של|על|עם)(?![א-ת]))*$/;
+// first: "27 עסקאות בנכס XAUUSD", "40.6% בשאר העסקאות". There is one way to read each
+// word here, so that a long run of them is still quick to check.
+const LINK = /^(?:[\s"'(+$%.\d-]|ה?עסק(?:ה|אות)|נטו|בלבד|לעסקה|אחת|[בלשמ]?ה?(?:נכס|סשן|אסטרטגי(?:ה|ת)|טריגר|שעות|טווח|זמן|מצב|שוק|סוג|סטאפ|כיוון|צפוי|טעות|תגית|רגש|ימים|של|על|עם|אצל)(?![א-ת]))*$/;
 const ABOUT_ALL = /(?<![א-ת])(?:שלך|אצלך|אתה|היית|סגרת|סחרת|הרווחת|הפסדת)(?![א-ת])/;
 const ABOUT_LAST = /(?<![א-ת])(?:שם|בו|בה|בהם|בהן)(?![א-ת])/;
 
@@ -250,7 +252,7 @@ function contextBefore(text, index, end = index) {
   return MEASURE.test(own) || !start ? own : text.slice(sentenceAt(text, start - 2).start, end);
 }
 
-const TOP = /הכי [א-ת]+(?: [א-ת]+)?|[א-ת]+ ביותר/g;
+const TOP = /הכי [א-ת]+(?: [א-ת]+)?|(?<![א-ת])[א-ת]+ ביותר/g;
 const ENDS = ['best', 'worst', 'lossStreak', 'winStreak', 'streak', 'drawdown'];
 
 function topProblem({ masked, mentions, numbers, entities, moved }) {
@@ -279,7 +281,7 @@ function topProblem({ masked, mentions, numbers, entities, moved }) {
 }
 
 const numberIn = (entity, id) => entity.numbers.find((fact) => fact.id === id && !fact.past && !fact.delta)?.value;
-const MORE = new RegExp(`[א-ת]+ יותר (?=[במ]|לעומת|${HIDDEN})|(?<![א-ת])יותר [א-ת]+ (?=[במ]|לעומת|${HIDDEN})`, 'g');
+const MORE = new RegExp(`(?<![א-ת])[א-ת]+ יותר (?=[במ]|לעומת|${HIDDEN})|(?<![א-ת])יותר [א-ת]+ (?=[במ]|לעומת|${HIDDEN})`, 'g');
 
 /** "X חזק יותר מ-Y": the two groups are compared again. */
 function moreProblem({ masked, mentions }) {
