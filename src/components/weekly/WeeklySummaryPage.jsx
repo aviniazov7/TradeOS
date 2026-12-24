@@ -90,8 +90,8 @@ export default function WeeklySummaryPage() {
             <>
               <WeekHero className="lg:col-span-2" summary={summary} today={today} />
               <OneThing summary={summary} followUp={followUp} />
-              <WeekRows side="worked" rows={summary.worked} trade={summary.best} note={summary.worked.length > 1} />
-              <WeekRows side="cost" rows={summary.cost} trade={summary.worst} note={summary.worked.length < 2 && summary.cost.length > 1} />
+              <WeekRows side="worked" rows={summary.worked} trade={summary.best} note={summary.shared.worked} />
+              <WeekRows side="cost" rows={summary.cost} trade={summary.worst} note={!summary.shared.worked && summary.shared.cost} />
             </>
           ) : (
             <div className={`${card} lg:col-span-2`} data-testid="weekly-empty">

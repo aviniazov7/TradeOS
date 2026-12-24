@@ -18,6 +18,8 @@ function Amount({ label, money, children }) {
 export default function OneThing({ summary, followUp }) {
   const { improve, trades, weeks, windowTrades } = summary;
   const { week, window, list, repeats } = improve;
+  // Two boxes with the same number would say nothing twice.
+  const onlyNow = window?.trades === week.trades;
   return (
     <section aria-label="דבר אחד לשפר" className={`${card} flex flex-col gap-3 border-accent-primary/40`} data-testid="weekly-improve">
       <h2 className="inline-flex items-center gap-1.5 text-sm font-semibold text-accent-primary">
@@ -28,11 +30,15 @@ export default function OneThing({ summary, followUp }) {
         <p className="mt-1 text-sm leading-relaxed text-text-secondary">{improveReason({ improve, trades, weeks, windowTrades })}</p>
       </div>
       {window && (
-        <div className="grid grid-cols-2 gap-2">
-          <Amount label="בשבוע הזה" money={week.money}>{tradesCount(week.trades)}</Amount>
-          <Amount label={`ב-${weeks} שבועות`} money={window.money}>
-            {tradesCount(window.trades)}{repeats ? `, הפסד ב-${window.badWeeks} שבועות` : ''}
+        <div className={`grid gap-2 ${onlyNow ? '' : 'grid-cols-2'}`}>
+          <Amount label="בשבוע הזה" money={week.money}>
+            {tradesCount(week.trades)}{onlyNow && windowTrades > trades ? `. לא קרה ב-${weeks - 1} השבועות שלפני.` : ''}
           </Amount>
+          {!onlyNow && (
+            <Amount label={`ב-${weeks} שבועות`} money={window.money}>
+              {tradesCount(window.trades)}{repeats ? `, הפסד ב-${window.badWeeks} שבועות` : ''}
+            </Amount>
+          )}
         </div>
       )}
       {list.length > 0 && (

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { pushProblem, sendWeeklyPush } from './pushService';
+import { pushProblem, sendTestPush, sendWeeklyPush } from './pushService';
 
 vi.mock('firebase/auth', () => ({ getAuth: () => ({ currentUser: { uid: 'u1', getIdToken: async () => 'token' } }) }));
 
@@ -17,6 +17,28 @@ describe('sendWeeklyPush', () => {
     expect(url).toMatch(/\/push\/weekly$/);
     expect(options).toMatchObject({ method: 'POST', body: '{"week":"2026-12-13"}' });
     expect(options.headers.Authorization).toBe('Bearer token');
+  });
+
+  // The server's list of devices can take a minute to show a new one.
+  it('introduces this browser, when it gets notifications', async () => {
+    answer = json({ ok: true, sent: 1, total: 1, results: [{ status: 201 }], hasVapid: true });
+    const mine = { endpoint: 'https://push.example/1', keys: { p256dh: 'p', auth: 'a' } };
+    let sub = { toJSON: () => mine };
+    vi.stubGlobal('window', { PushManager: class {} });
+    vi.stubGlobal('navigator', { serviceWorker: { getRegistration: async () => ({ pushManager: { getSubscription: async () => sub } }) } });
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const bodies = () => fetch.mock.calls.map(([, options]) => JSON.parse(options.body));
+    await sendWeeklyPush('2026-12-13');
+    await sendTestPush();
+    expect(bodies()).toEqual([{ week: '2026-12-13', subscription: mine }, { subscription: mine }]);
+    sub = null;
+    await sendWeeklyPush('2026-12-13');
+    navigator.serviceWorker.getRegistration = async () => undefined;
+    await sendTestPush();
+    navigator.serviceWorker.getRegistration = async () => { throw new Error('blocked'); };
+    await sendTestPush();
+    expect(bodies().slice(2)).toEqual([{ week: '2026-12-13' }, {}, {}]);
+    console.log.mockRestore();
   });
 
   it('tells an older Worker, which answers any path with a line of text', async () => {

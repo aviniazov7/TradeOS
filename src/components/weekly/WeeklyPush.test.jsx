@@ -134,9 +134,37 @@ describe('the weekly summary on the phone', () => {
     expect(mocks.toast.success).toHaveBeenCalledWith('הסיכום נשלח');
   });
 
+  const nobody = { supported: true, sent: 0, total: 0, results: [], hasVapid: true };
+
+  it('says that a private window blocks notifications, when no other device gets them', async () => {
+    mocks.device = { state: 'blocked', enable: vi.fn() };
+    mocks.answer = nobody;
+    await show();
+    expect(byId('weekly-device').textContent).toBe('ההתראות חסומות בדפדפן הזה. אם זה חלון פרטי, פתח חלון רגיל. אם לא, אפשר אותן בהגדרות הדפדפן או הפעל אותן מהטלפון.');
+    await click(button('שלח לי עכשיו'));
+    expect(mocks.toast.error).toHaveBeenCalledWith('ההתראות חסומות בדפדפן הזה. אם זה חלון פרטי, פתח חלון רגיל.');
+    mocks.device = { state: 'unsupported', enable: vi.fn() };
+    await show();
+    await click(button('שלח לי עכשיו'));
+    expect(mocks.toast.error).toHaveBeenLastCalledWith('הדפדפן הזה לא תומך בהתראות. באייפון: הוסף את TradeOS למסך הבית ופתח משם.');
+    // The same to whoever has just said no.
+    mocks.device = { state: 'off', enable: async () => false };
+    await show();
+    await click(button('שלח לי עכשיו'));
+    expect(mocks.toast.error).toHaveBeenLastCalledWith('כדי לקבל את הסיכום כאן צריך לאשר התראות לאתר.');
+    expect(mocks.toast.success).not.toHaveBeenCalled();
+  });
+
+  it('does not let a blocked browser wait for what went to the phone', async () => {
+    mocks.device = { state: 'blocked', enable: vi.fn() };
+    await show();
+    await click(button('שלח לי עכשיו'));
+    expect(mocks.toast.success).toHaveBeenCalledWith('הסיכום נשלח למכשירים האחרים שלך');
+  });
+
   it.each([
     [{ supported: false }, 'השליחה לטלפון תיפתח כשהשרת יתעדכן לגרסה הזו.'],
-    [{ supported: true, sent: 0, total: 0, results: [], hasVapid: true }, 'אין עדיין מכשיר שמקבל התראות. פתח את האתר בטלפון והפעל אותן שם.'],
+    [nobody, 'המכשיר לא נרשם. כבה והפעל התראות מחדש.'],
     [{ supported: true, empty: true, sent: 0, total: 1, results: [], hasVapid: true }, 'אין עסקאות סגורות בשבועות האלה, אז אין מה לשלוח.'],
     [{ supported: true, sent: 0, total: 1, results: [{ status: 403 }], hasVapid: true }, 'רשום 1 מכשירים אך השליחה נכשלה: שגיאה 403'],
   ])('gives the reason when it was not sent: %j', async (answer, reason) => {

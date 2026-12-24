@@ -49,6 +49,19 @@ describe('dates', () => {
     expect(tradeWhen({ at: il('2026-12-15', '09:05').getTime(), timed: true })).toBe('יום ג׳ 09:05');
     expect(tradeWhen({ at: il('2026-12-19', '00:00').getTime(), timed: false })).toBe('יום ש׳');
   });
+
+  // The chart has a trade on the day it closed. The list must not seem to say another day.
+  it('writes both days of a trade that closed on another one', () => {
+    const when = (day, time, closed, timed = true) => tradeWhen({ at: il(day, time).getTime(), timed, closed });
+    expect(when('2026-12-15', '21:45', '2026-12-15')).toBe('יום ג׳ 21:45');
+    expect(when('2026-12-15', '21:45', '2026-12-16')).toBe('יום ג׳ 21:45 עד יום ד׳');
+    expect(when('2026-12-16', '00:00', '2026-12-17', false)).toBe('יום ד׳ עד יום ה׳');
+    // A Thursday of an earlier week is not the Thursday on the screen.
+    expect(when('2026-12-10', '14:30', '2026-12-17')).toBe('10/12 עד יום ה׳');
+    expect(when('2026-12-12', '23:50', '2026-12-13')).toBe('12/12 עד יום א׳');
+    // Israel's clock decides: 23:30 in UTC is already the next day.
+    expect(tradeWhen({ at: Date.parse('2026-12-15T23:30:00Z'), timed: true, closed: '2026-12-16' })).toBe('יום ד׳ 01:30');
+  });
 });
 
 describe('the notification', () => {
@@ -62,10 +75,21 @@ describe('the notification', () => {
       body: [
         'נטו +$230.50 ב-5 עסקאות, 60% הצלחה',
         'עבד: לונג, +$410.50 ב-3 עסקאות',
-        'עלה כסף: כניסה מפומו, -$180.00 ב-2 עסקאות',
+        'עלה כסף: הטעות "כניסה מפומו", -$180.00 ב-2 עסקאות',
         'לשפר: לא להיכנס מפומו',
       ],
     });
+  });
+
+  it('tells about the big loss, and quotes a mistake in the trader\'s own words', () => {
+    expect(push([
+      trade('2026-12-14', -80, { pair: 'ADAUSDT' }),
+      trade('2026-12-15', -6, { pair: 'SOLUSDT', mistakes: ['לא חיכיתי לסגירת נר'] }),
+    ]).body).toEqual([
+      'נטו -$86.00 ב-2 עסקאות, 0% הצלחה',
+      'עלה כסף: עסקה אחת ב-ADAUSDT, -$80.00',
+      'לשפר: לא לחזור על הטעות "לא חיכיתי לסגירת נר"',
+    ]);
   });
 
   it('starts every line with a Hebrew letter, so a phone lays it out right to left', () => {
@@ -114,8 +138,8 @@ describe('the one thing in words', () => {
     ];
     const all = kinds.map(([kind, value]) => `${plain(improveTitle({ kind, value }))} | ${about(improve(kind, value))}`);
     expect(all).toEqual([
-      'לא להזיז את הסטופ | עסקאות שסימנת בהן הזזת סטופ לוס.',
-      'לא לחזור על: my own mistake | עסקאות שסימנת בהן my own mistake.',
+      'לא להזיז את הסטופ | עסקאות שסימנת בהן "הזזת סטופ לוס".',
+      'לא לחזור על הטעות "my own mistake" | עסקאות שסימנת בהן "my own mistake".',
       'לצאת בסטופ שתכננת | עסקאות שהפסידו יותר ממה שתכננת בסטופ. הסכום הוא רק ההפסד הנוסף.',
       'להיכנס רק עם סטופ | עסקאות שנפתחו בלי סטופ.',
       'לעצור את היום אחרי 2 הפסדים ברצף | עסקאות שנפתחו אחרי 2 הפסדים ברצף באותו יום.',
@@ -128,6 +152,10 @@ describe('the one thing in words', () => {
       'עוד מוקדם לחפש הרגלים | מ-10 עסקאות ב-8 שבועות אפשר לחפש מה חוזר ועולה כסף. כרגע יש 30.',
       'אין הרגל אחד שחוזר ועולה כסף | נבדקו 8 שבועות, ולא נמצא הרגל שחזר גם בשבוע הזה ועלה כסף. תמשיך לתעד.',
     ]);
+  });
+
+  it('speaks about one trade as one', () => {
+    expect(about(improve('mistake', 'moved_sl', { window: { trades: 1, money: -5, badWeeks: 1, activeWeeks: 1 } }))).toBe('עסקה שסימנת בה "הזזת סטופ לוס".');
   });
 
   it('says "all" when it is about every trade of the week', () => {

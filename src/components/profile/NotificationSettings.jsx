@@ -7,7 +7,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import TimeSelect from '../shared/TimeSelect';
 import { subscribeToUserSetting, setUserSetting } from '../../services/firestoreService';
 import {
-  pushProblem, pushSupported, subscribeToPush, unsubscribeFromPush, sendTestPush,
+  askPushPermission, pushProblem, pushSupported, subscribeToPush, unsubscribeFromPush, sendTestPush,
 } from '../../services/pushService';
 import SelectDropdown from '../shared/SelectDropdown';
 import { WEEKDAY_NAMES } from '../../utils/weeklySummaryText';
@@ -156,7 +156,7 @@ export default function NotificationSettings() {
   const enablePush = async () => {
     setBusy(true);
     try {
-      const perm = await Notification.requestPermission();
+      const perm = await askPushPermission();
       setPermission(perm);
       if (perm !== 'granted') {
         toast.error('ההרשאה נדחתה. אפשר התראות בהגדרות הדפדפן.');

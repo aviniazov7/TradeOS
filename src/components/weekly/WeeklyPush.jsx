@@ -14,9 +14,15 @@ import { card } from './weeklyStyles';
 
 const DAY_OPTIONS = WEEKDAY_NAMES.map((label, i) => ({ value: String(i), label }));
 const NOT_YET = 'השליחה לטלפון תיפתח כשהשרת יתעדכן לגרסה הזו.';
-const DEVICE_NOTES = {
+const SAY_YES = 'כדי לקבל את הסיכום כאן צריך לאשר התראות לאתר.';
+// Why this device gets no notifications. A private window always blocks them.
+const DEVICE_PROBLEMS = {
   unsupported: 'הדפדפן הזה לא תומך בהתראות. באייפון: הוסף את TradeOS למסך הבית ופתח משם.',
-  blocked: 'ההתראות חסומות בדפדפן הזה. אפשר אותן בהגדרות האתר, או הפעל אותן מהטלפון.',
+  blocked: 'ההתראות חסומות בדפדפן הזה. אם זה חלון פרטי, פתח חלון רגיל.',
+};
+const DEVICE_NOTES = {
+  ...DEVICE_PROBLEMS,
+  blocked: `${DEVICE_PROBLEMS.blocked} אם לא, אפשר אותן בהגדרות הדפדפן או הפעל אותן מהטלפון.`,
 };
 const linkButton = 'cursor-pointer font-semibold text-accent-primary hover:text-accent-hover disabled:opacity-50';
 
@@ -71,14 +77,14 @@ export default function WeeklyPush({ summary, sample }) {
   });
 
   const sendNow = run('send', async () => {
-    await enableHere();
+    const here = await enableHere();
     const result = await sendWeeklyPush(summary.week);
     if (!result.supported) throw new Error(NOT_YET);
     if (result.empty) throw new Error('אין עסקאות סגורות בשבועות האלה, אז אין מה לשלוח.');
-    if (result.total === 0) throw new Error('אין עדיין מכשיר שמקבל התראות. פתח את האתר בטלפון והפעל אותן שם.');
+    if (result.total === 0 && !here) throw new Error(DEVICE_PROBLEMS[device.state] || SAY_YES);
     const problem = pushProblem(result);
     if (problem) throw new Error(problem);
-    toast.success('הסיכום נשלח');
+    toast.success(here ? 'הסיכום נשלח' : 'הסיכום נשלח למכשירים האחרים שלך');
   });
 
   return (
@@ -139,7 +145,7 @@ export default function WeeklyPush({ summary, sample }) {
         <p className="inline-flex items-center gap-1.5 text-xs text-text-muted" data-testid="weekly-device">
           <BellRing aria-hidden className="h-3.5 w-3.5 shrink-0 text-breakeven" />
           <span>המכשיר הזה לא מקבל התראות. <button type="button" disabled={!!busy} onClick={run('device', async () => {
-            if (!(await device.enable())) throw new Error('כדי לקבל את הסיכום כאן צריך לאשר התראות לאתר.');
+            if (!(await device.enable())) throw new Error(SAY_YES);
             toast.success('המכשיר הזה יקבל את הסיכום');
           })} className={linkButton}>הפעל כאן</button></span>
         </p>

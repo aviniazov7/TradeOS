@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { setUserSetting } from '../services/firestoreService';
-import { hasPushSubscription, pushSupported, subscribeToPush } from '../services/pushService';
+import { askPushPermission, hasPushSubscription, onPushChange, pushSupported, subscribeToPush } from '../services/pushService';
 
 const readPermission = () => (typeof Notification === 'undefined' ? 'denied' : Notification.permission);
 
@@ -20,18 +20,24 @@ export function usePushDevice() {
   const [registered, setRegistered] = useState(null);
 
   useEffect(() => {
-    if (!supported || permission !== 'granted') return undefined;
-    let cancelled = false;
-    hasPushSubscription()
-      .then((yes) => { if (!cancelled) setRegistered(yes); })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, [supported, permission]);
+    if (!supported) return undefined;
+    let last = 0;
+    const look = () => {
+      if (readPermission() !== 'granted') return;
+      last += 1;
+      const mine = last;
+      hasPushSubscription().then((yes) => { if (mine === last) setRegistered(yes); }).catch(() => {});
+    };
+    look();
+    // Another place on the page can switch them on too.
+    const stop = onPushChange(() => { setPermission(readPermission()); look(); });
+    return () => { last = 0; stop(); };
+  }, [supported]);
 
   const enable = async () => {
     let answer = permission;
     if (answer !== 'granted') {
-      answer = await Notification.requestPermission();
+      answer = await askPushPermission();
       setPermission(answer);
     }
     if (answer !== 'granted') return false;
