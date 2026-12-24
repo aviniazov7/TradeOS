@@ -32,12 +32,13 @@ A trading journal and analytics platform for crypto, stocks and futures traders:
 - Automatic P&L, ROI, **R-multiple** (against the *original* stop), fees from per-journal **commission presets**, **MAE / MFE** excursion, partial exits and break-even moves.
 - Filters (pair, strategy, result, tag, dates) that persist across reloads; monthly calendar with daily P&L; CSV import/export; MetaTrader 4/5 HTML statement import (closed trades, saved as CFD/forex with the statement's P&L, commission and swap); duplicate detection; 5-second undo for deletes.
 - **Prop-firm tracker** (profit target, daily/overall drawdown rules) per journal.
-- **Stocks journal** with company logos and live quotes (via the Worker); an **exchange** tab only for crypto journals.
+- **Stocks journal** with company logos and live quotes (via the Worker). Connections are a tab of the journal: **exchange** for crypto, **broker** for futures and forex, none for stocks.
 - Entry and exit times can't be set in the future, nor an exit before the entry.
 
 ### Exchange sync (read-only)
 - Direct API sync from **Bybit, MEXC, OKX, Bitget** and **Hyperliquid** (wallet address only, public data); **Binance** is CSV-only (its API needs a static IP).
 - **Interactive Brokers** syncs through the Flex Web Service with a report-only token and a saved Flex Query, or imports a Flex Query report file. Executions are grouped into round-trip trades.
+- **MetaTrader 5**: the trades a user closes enter the journal by themselves. A small program they add to their own terminal (Windows or Mac, the steps are in the app) sends each position when it closes, with a key that can only add trades to that one journal. It never places orders, and no broker password is involved. See [docs/METATRADER.md](docs/METATRADER.md).
 - **Israeli brokers** (Colmex Pro, מיטב טרייד, IBI, פסגות, אקסלנס, אינטראקטיב ישראל and others) are in the broker picker, searchable in Hebrew and English. Their trades come in through the CSV import, which auto-maps common English and Hebrew column names.
 - Keys are stored **encrypted on the server** and the app tells users to create **read-only** keys. See [Security](#security--privacy).
 - Re-sync upserts existing trades; OKX/Bitget passphrases supported; accurate entry/exit timestamps.
@@ -260,7 +261,8 @@ npm run build        # must pass on every PR
 | Hyperliquid | ✅ | — | public wallet address, no keys |
 | Binance | ❌ | ✅ | API requires a static IP |
 | Interactive Brokers | ✅ Flex Web Service | Flex Query report | report-only token and a saved Flex Query; executions grouped into round trips |
-| MetaTrader 4 / 5 | ❌ | HTML report | closed trades only; times in broker server time; unsupported symbols are skipped and listed |
+| MetaTrader 5 | ✅ a program in the user's terminal | HTML report | closed trades only, sent when they close; every symbol the broker has |
+| MetaTrader 4 / 5 report | ❌ | HTML report | closed trades only; times in broker server time; unsupported symbols are skipped and listed |
 | Israeli brokers (Colmex Pro, מיטב, IBI, פסגות, אקסלנס, אינטראקטיב ישראל) | ❌ | ✅ | generic CSV import with English and Hebrew column names; no broker-specific parser yet |
 
 ---

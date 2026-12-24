@@ -7,12 +7,14 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 ### Fixed
 
 - #835 Live crypto prices no longer go missing when a page asks for many coins at once. With Bybit blocked, `/cx/quotes` called Yahoo once per coin, passed Cloudflare's 50-subrequest limit at about 48 coins, and answered 502 with no prices. It now asks Yahoo for up to 20 coins per call.
+- #844 A yen pair, or another pair that is not quoted in dollars, imported from a MetaTrader report has its size and risk in the account's money. They were in the pair's second currency, so a position in a yen pair looked about 150 times too large. A trade imported before is corrected when it is edited. The edit form of a closed futures or forex trade shows its exit price, which was empty, as if the trade were still open.
 - #836 The 24h change of crypto prices that come from Yahoo now covers 24 hours. It was measured from the last midnight UTC, against a close Yahoo rounds to 6 decimals, so a coin under a cent could be several points off (SHIB read +4% when it was up 1%). It is now measured from the 15-minute candle that ended 24 hours before the quote.
 - #837 Staging no longer shares its edge cache with production. Every Worker on the account used the same `caches.default`, so production could serve prices, candles and a news brief that staging had saved, and shared its locks and rate counters. The staging Worker now keeps its entries in its own cache. Production and the alerts cron are unchanged.
 
 ### Changed
 
 - #839 The preview of a shared TradeOS link (WhatsApp, Telegram, X) has a new title, description and image. The title and the image say "trading performance analysis" in Hebrew, where the image used to say "Smart Trading Journal". The share button in the profile sends the same title. The address of the image now carries the start of the file's hash, so messengers that kept the old picture fetch the new one.
+- #844 MetaTrader 5 connects to a journal, and the trades the user closes enter it by themselves. A futures or forex journal has a new "ברוקר" tab for it, with Interactive Brokers next to it, and its empty screen leads there. The tab gives the steps for Windows and for Mac: a small program goes into the user's own MetaTrader and sends each position when it closes. Its key can only add trades to that one journal, it never places orders, and no broker password is involved. A trade that already came from a report is not added twice, and one the user deleted does not come back. The Worker has new routes under `/api/v1/mt5`. No change in Firestore rules, indexes, secrets or KV. Details: `docs/METATRADER.md`.
 - #834 The RELEASES row for the ninth 2.5.0 production update links its merge.
 - #838 Removed two old images from `public/` that nothing used: a previous logo and a picture of a trading screen. They were deployed with every release and stayed reachable on the live site. A test now fails when an image in `public/` is not used.
 
