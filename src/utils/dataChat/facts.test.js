@@ -62,6 +62,23 @@ describe('the questions of the request', () => {
   });
 });
 
+describe('the first column of a table', () => {
+  const names = ({ table }) => table.rows.map(([{ text, note }]) => `${text}${note ? ` (${note})` : ''}`);
+
+  it('says what each row is when they are not all of one kind', () => {
+    expect(names(ask(SAMPLE, 'איפה אני מפסיד הכי הרבה'))).toEqual(['XAUUSD (נכס)', 'Wyckoff (אסטרטגיה)', 'שורט (כיוון)', 'יום שבת (יום בשבוע)']);
+  });
+
+  it('does not repeat what its title already says', () => {
+    expect(names(ask(SAMPLE, 'איזו אסטרטגיה הכי טובה שלי'))).toEqual(['Order Block', 'פריצה', 'Wyckoff']);
+  });
+
+  it('marks a small sample too', () => {
+    const trades = [...many(12, 3, -20, { strategy: 'AMD' }), ...many(4, 4, -30, { strategy: 'Order Block' })];
+    expect(names(ask(trades, 'איזו אסטרטגיה הכי טובה שלי'))).toEqual(['AMD', 'Order Block (מדגם קטן)']);
+  });
+});
+
 describe('only what was asked', () => {
   it('keeps to the group and the period of the question', () => {
     const { answer, basis } = ask(SAMPLE, 'מה אחוז ההצלחה שלי ב-BTC?');

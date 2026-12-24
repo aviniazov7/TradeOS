@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { m } from 'framer-motion';
 import { pageVariants, pageTransition } from '../../utils/animations';
+import { useAuth } from '../../contexts/AuthContext';
 import { useJournalContext } from '../../contexts/JournalContext';
 import { useTrades } from '../../hooks/useTrades';
 import { useLinkedExchangeBalance } from '../../hooks/useLinkedExchangeBalance';
@@ -9,13 +11,14 @@ import { isClosedTrade } from '../../utils/calculations';
 import { LRM } from '../../utils/formatters';
 import PageHeader from '../shared/PageHeader';
 import AgentAvatar from '../shared/AgentAvatar';
-import TabStrip from '../shared/TabStrip';
 import AIChat from './AIChat';
+import DataChat from './DataChat';
 import ChartAnalyzer from './ChartAnalyzer';
 import AnalystTab from './AnalystTab';
 
 const TABS = [
   { id: 'chat', label: 'צ׳אט' },
+  { id: 'data', label: 'הנתונים שלי' },
   { id: 'analyze', label: 'ניתוח גרפים' },
   { id: 'analyst', label: 'האנליסט שלך' },
 ];
@@ -31,11 +34,19 @@ const fmtK = (v) => {
 // of the screen. The trader's own numbers sit in one quiet line instead of a
 // row of cards — they're on the home page already.
 export default function TradeAIPage() {
-  const [tab, setTab] = useState('chat');
-  const { activeJournalId, activeJournal } = useJournalContext();
-  // One subscription for the whole page — the analyst tab and the chat read
+  // The tab is in the address, as on the news page, so search can open one.
+  const [params, setParams] = useSearchParams();
+  const tab = TABS.find(({ id }) => id === params.get('tab'))?.id || 'chat';
+  const setTab = (next) => setParams(next === 'chat' ? {} : { tab: next }, { replace: true });
+  // The data chat stays mounted once it was opened: its answers are on screen,
+  // and a question can still be on its way.
+  const [dataOpened, setDataOpened] = useState(tab === 'data');
+  if (tab === 'data' && !dataOpened) setDataOpened(true);
+  const { user } = useAuth();
+  const { activeJournalId, activeJournal, loading: journalsLoading } = useJournalContext();
+  // One subscription for the whole page — the analyst tab and the chats read
   // the same book rather than each opening its own listener.
-  const { trades } = useTrades(activeJournalId);
+  const { trades, loading: tradesLoading } = useTrades(activeJournalId);
   const liveBalance = useLinkedExchangeBalance(activeJournal?.exchange);
   const stats = useDashboardStats(trades, liveBalance != null ? liveBalance : (Number(activeJournal?.initialBalance) || 0));
   const closedCount = useMemo(() => (trades || []).filter(isClosedTrade).length, [trades]);
@@ -72,8 +83,8 @@ export default function TradeAIPage() {
   }, []);
 
   // The tool fills the screen under the header: screen − app header − page
-  // padding − this page's header (phones also keep room for the bottom nav).
-  const heightClass = 'h-[calc(100dvh-21.5rem-env(safe-area-inset-bottom))] min-h-[22rem] md:h-[calc(100dvh-15.5rem)] md:min-h-[26rem]';
+  // padding − this page's header, and below lg also − the bottom nav.
+  const heightClass = 'h-[calc(100dvh-23rem-env(safe-area-inset-bottom))] min-h-[22rem] md:h-[calc(100dvh-21.5rem-env(safe-area-inset-bottom))] md:min-h-[26rem] lg:h-[calc(100dvh-15.5rem)]';
 
   return (
     <m.div variants={pageVariants} initial="initial" animate="animate" exit="exit" transition={pageTransition} className="max-w-5xl mx-auto">
@@ -81,11 +92,7 @@ export default function TradeAIPage() {
         avatar={<AgentAvatar size="w-full h-full" />}
         title="TradeAI"
         subtitle={contextLine}
-        actions={(
-          <div className="rounded-xl bg-bg-tertiary border border-border-primary p-1 w-full sm:w-auto">
-            <TabStrip tabs={TABS} value={tab} onChange={setTab} layoutKey="tradeai-tab" />
-          </div>
-        )}
+        tabs={{ tabs: TABS, value: tab, onChange: setTab, layoutKey: 'tradeai-tab' }}
       />
 
       {tab === 'chat' && (
@@ -95,6 +102,19 @@ export default function TradeAIPage() {
           journalId={activeJournalId}
           journalName={activeJournal?.name || ''}
         />
+      )}
+      {dataOpened && (
+        <div hidden={tab !== 'data'}>
+          <DataChat
+            key={user?.uid}
+            heightClass={heightClass}
+            trades={trades}
+            loading={tradesLoading || journalsLoading}
+            journalId={activeJournalId}
+            journalName={activeJournal?.name || ''}
+            active={tab === 'data'}
+          />
+        </div>
       )}
       {tab === 'analyze' && <ChartAnalyzer heightClass={heightClass} />}
       {/* Mounted only while selected, so the two Firestore reads inside

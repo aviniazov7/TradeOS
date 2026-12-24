@@ -15,6 +15,7 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ### Changed
 
+- #849 On a phone and a tablet the TradeAI chats end above the bottom bar. The last line of the chat used to be under it, and on a tablet the whole question box was. The tabs of the page are in one row that scrolls sideways on a phone, as on the news and market pages, and the open tab is part of the address.
 - #839 The preview of a shared TradeOS link (WhatsApp, Telegram, X) has a new title, description and image. The title and the image say "trading performance analysis" in Hebrew, where the image used to say "Smart Trading Journal". The share button in the profile sends the same title. The address of the image now carries the start of the file's hash, so messengers that kept the old picture fetch the new one.
 - #834 The RELEASES row for the ninth 2.5.0 production update links its merge.
 - #838 Removed two old images from `public/` that nothing used: a previous logo and a picture of a trading screen. They were deployed with every release and stayed reachable on the live site. A test now fails when an image in `public/` is not used.
@@ -22,6 +23,8 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 ### Added
 
 - #843 Weekly summary ("הסיכום השבועי", `/weekly`): what worked, what cost money, and one thing to improve, for one week (Sunday to Saturday, Israel time) of all the journals. The one thing is a habit that kept coming back over eight weeks and lost money again this week, with the trades behind it, and the next summary says whether it happened again. The home page has a line that opens it.
+- #849 Questions about your own trades, a new tab in TradeAI ("הנתונים שלי", `/trade-ai?tab=data`). The trader asks in Hebrew ("where do I lose the most", "which strategy is my best", "what changed this month", "and what about ETH?") and gets an answer from the trades, notes, strategies and statistics of the open journal. The code picks the trades and works out every number. The AI gets only the result and puts it into simple words, and its words are checked against the numbers before they are shown. When they do not match, or the AI does not answer, the answer that the code wrote is shown. Under every answer it says how many trades it is based on, from which dates and journal, and it says so when there is not enough data.
+- #849 The last 40 questions and answers are kept in the user's own account, where only that user can read or delete them. A question uses the same daily AI quota as the chat (20 on the free plan, 200 on Premium), and one that needs no AI is free.
 - #843 The weekly summary as a notification, once a week on the day and hour the user picks (off by default). It is built on the server by the same code as the page, so the numbers agree. "Send me now" on the page sends it at once.
 
 ## 2.5.0 production update 9 - 2026-12-20

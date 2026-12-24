@@ -27,6 +27,18 @@ describe('global page search, big money', () => {
   });
 });
 
+describe('global page search, questions about the trader\'s own data', () => {
+  it('finds them by their name and by what a trader would ask', () => {
+    for (const query of ['הנתונים שלי', 'שאלות', "צ'אט", 'צ׳אט', 'איפה אני מפסיד', 'אסטרטגיה', 'ai']) {
+      expect(globalSearchPagePaths(query)).toContain('/trade-ai?tab=data');
+    }
+  });
+
+  it('still finds TradeAI itself first', () => {
+    expect(globalSearchPagePaths('ai').filter((path) => path.startsWith('/trade-ai'))).toEqual(['/trade-ai', '/trade-ai?tab=data']);
+  });
+});
+
 describe('global page search, weekly summary', () => {
   it('finds it by what a trader would type', () => {
     for (const query of ['סיכום שבועי', 'הסיכום השבועי', 'לשפר', 'weekly']) {

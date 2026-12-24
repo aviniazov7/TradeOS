@@ -1,9 +1,8 @@
-import { useState, useEffect, useRef, Suspense } from 'react';
+import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { lazyWithChunkReload as lazy } from '../../utils/chunkReload';
-import { createPortal } from 'react-dom';
 import { m, AnimatePresence } from 'framer-motion';
-import { Bot, Send, RotateCcw, BarChart3, History, Trash2, Crown, Image as ImageIcon, Copy, Check, TrendingDown, Target, Clock, AlertTriangle, ShieldCheck, ClipboardList } from 'lucide-react';
-import AgentAvatar from '../shared/AgentAvatar';
+import { Send, RotateCcw, BarChart3, History, Crown, Image as ImageIcon, Copy, Check, TrendingDown, Target, Clock, AlertTriangle, ShieldCheck, ClipboardList } from 'lucide-react';
+import { BotMark, HistoryMenu, HistoryRow, TypingIndicator } from './chatParts';
 import { sendMessageStream } from '../../services/groqApi';
 import { buildChatJournalContext, chatRowHint } from '../../utils/recentTradesContext';
 import { formatAIText } from '../../utils/aiChatHelpers';
@@ -69,32 +68,6 @@ const QUICK_QUESTIONS = [
 ];
 
 
-function TypingIndicator() {
-  return (
-    <div className="flex items-start gap-2.5 flex-row-reverse">
-      <BotMark thinking />
-      <div className="bg-bg-tertiary rounded-2xl rounded-tl-md px-4 py-3">
-        <div className="flex items-center gap-1">
-          {[0, 1, 2].map((i) => (
-            <m.div
-              key={i}
-              animate={{ opacity: [0.3, 1, 0.3], y: [0, -3, 0] }}
-              transition={{ duration: 0.8, repeat: Infinity, delay: i * 0.15 }}
-              className="w-1.5 h-1.5 rounded-full bg-accent-primary"
-            />
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// The assistant's avatar beside its messages: still on past answers, and
-// looking around while it thinks or writes the current one.
-function BotMark({ thinking = false }) {
-  return <AgentAvatar size="w-8 h-8" thinking={thinking} still={!thinking} />;
-}
-
 export default function AIChat({ heightClass = 'h-[calc(100dvh-13.5rem)] md:h-[calc(100vh-220px)]', seedQuestion = null, trades = null, journalId = null, journalName = '', hint = '' }) {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
@@ -124,32 +97,7 @@ export default function AIChat({ heightClass = 'h-[calc(100dvh-13.5rem)] md:h-[c
   const [currentConvId, setCurrentConvId] = useState(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const historyBtnRef = useRef(null);
-  const [historyPos, setHistoryPos] = useState(null); // { top, left, width }
-
-  // Recalculate dropdown position when it opens (and on resize/scroll). We
-  // render the menu in a portal at document.body so no parent stacking
-  // context or clip-path can ever hide it or leak content through it.
-  useEffect(() => {
-    if (!historyOpen) { setHistoryPos(null); return; }
-    const place = () => {
-      const el = historyBtnRef.current;
-      if (!el) return;
-      const r = el.getBoundingClientRect();
-      const W = 288; // w-72
-      setHistoryPos({
-        top: r.bottom + 8,
-        left: Math.max(8, Math.min(window.innerWidth - W - 8, r.left)),
-        width: W,
-      });
-    };
-    place();
-    window.addEventListener('resize', place);
-    window.addEventListener('scroll', place, true);
-    return () => {
-      window.removeEventListener('resize', place);
-      window.removeEventListener('scroll', place, true);
-    };
-  }, [historyOpen]);
+  const closeHistory = useCallback(() => setHistoryOpen(false), []);
 
   // On mount: open the most recent conversation if any, otherwise show welcome.
   useEffect(() => {
@@ -370,8 +318,7 @@ export default function AIChat({ heightClass = 'h-[calc(100dvh-13.5rem)] md:h-[c
     setHistoryOpen(false);
   };
 
-  const deleteConversation = (id, e) => {
-    if (e) e.stopPropagation();
+  const deleteConversation = (id) => {
     setConversations((prev) => {
       const next = prev.filter((c) => c.id !== id);
       saveConversations(next);
@@ -418,40 +365,24 @@ export default function AIChat({ heightClass = 'h-[calc(100dvh-13.5rem)] md:h-[c
           </div>
         </div>
 
-        {/* History dropdown — rendered in a portal at document.body so no
-            parent stacking context, transform, or overflow can clip it. */}
-        {historyOpen && historyPos && createPortal(
-          <>
-            <div className="fixed inset-0 z-[9998] bg-black/50" onClick={() => setHistoryOpen(false)} />
-            <div
-              className="fixed z-[9999] border border-border-primary rounded-xl shadow-2xl overflow-hidden"
-              style={{ top: historyPos.top, left: historyPos.left, width: historyPos.width, backgroundColor: 'var(--color-bg-overlay)' }}
-            >
-              <div className="px-3 py-2 text-xs text-text-secondary border-b border-border-primary/50">
-                {conversations.length === 0 ? 'אין שיחות שמורות' : `${conversations.length} שיחות אחרונות (עד ${MAX_CONVERSATIONS})`}
-              </div>
-              <div className="max-h-80 overflow-y-auto overscroll-contain">
-                {conversations.map((c) => (
-                  <div
-                    key={c.id}
-                    onClick={() => loadConversation(c.id)}
-                    className={`group flex items-center gap-2 px-3 py-2.5 cursor-pointer hover:bg-bg-tertiary transition-colors ${c.id === currentConvId ? 'bg-accent-primary/10' : ''}`}
-                  >
-                    <div className="flex-1 min-w-0">
-                      <div className="text-sm text-text-primary truncate">{c.title}</div>
-                      <div className="text-[11px] text-text-secondary">
-                        {new Date(c.updatedAt).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
-                      </div>
-                    </div>
-                    <button onClick={(e) => deleteConversation(c.id, e)} className="p-1.5 rounded-lg text-text-muted hover:text-loss sm:opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer" title="מחק שיחה">
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </>,
-          document.body,
+        {historyOpen && (
+          <HistoryMenu
+            anchor={historyBtnRef}
+            title={conversations.length === 0 ? 'אין שיחות שמורות' : `${conversations.length} שיחות אחרונות (עד ${MAX_CONVERSATIONS})`}
+            onClose={closeHistory}
+          >
+            {conversations.map((c) => (
+              <HistoryRow
+                key={c.id}
+                title={c.title}
+                at={c.updatedAt}
+                active={c.id === currentConvId}
+                onOpen={() => loadConversation(c.id)}
+                onDelete={() => deleteConversation(c.id)}
+                deleteLabel="מחק שיחה"
+              />
+            ))}
+          </HistoryMenu>
         )}
 
         {/* Messages / welcome */}

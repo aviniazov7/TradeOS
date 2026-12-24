@@ -111,7 +111,7 @@ const AVERAGE = /ממוצע|תוחלת|לעסקה|לכל עסקה|פר עסקה/
 const RUN = /רצף|ברציפות|רצופ/;
 // What the sentence has to say for each number to mean what it is.
 const NEEDS = {
-  avg: AVERAGE, expectancy: AVERAGE, avgR: AVERAGE, avgFees: AVERAGE, winRate: /הצלחה|האחוז|מנצח|מצליח|הרוו?יח|ניצח/,
+  avg: AVERAGE, expectancy: AVERAGE, avgR: AVERAGE, avgFees: AVERAGE, winRate: /הצלחה|האחוז|מנצח|מצליח|הצליח|מוצלח|הרוו?יח|ניצח|ברווח|רווחיות/,
   profitFactor: /מקדם/, drawdown: /ירידה|ירד|שיא/, fees: /עמל/, risk: /סיכון|מסכן|סטופ/, perDay: /יום/,
   gain: /רווחים|מנצח/, loss: /הפסדים|מפסיד/, best: /גדול|גבוה|טוב|הכי|מקסימל/, worst: /גדול|גרוע|הכי|מקסימל/, forDollar: /על כל/, lossStreak: RUN, winStreak: RUN, streak: /כרגע|עכשיו|נוכחי/,
 };
@@ -128,7 +128,7 @@ const NEVER = {
   winRate: /צריך|נדרש|דרוש/,
 };
 const SHARE = /מה(?:עסקאות|רווחים|הפסדים|רווח|הפסד|תיק)/;
-const WINNING = /מצליח|הצלח|מנצח|ניצח|מרוויח|הרוויח|הרווחת|רווחיות/;
+const WINNING = /מצליח|הצליח|הצלח|מוצלח|מנצח|ניצח|מרוויח|הרוויח|הרווחת|רווחיות|ברווח/;
 const MEASURE = /רווח|הפסד|נטו|אחוז|הצלחה|מקדם|ממוצע|תוחלת|עמל|ירידה|סיכון|רצף/;
 const COUNTS = {
   days: /^ימ/, wins: /^(?:מנצחות|רווחים|ניצחונות)/, losses: /^(?:מפסידות|הפסדים)/, even: /^באיזון/,
@@ -136,6 +136,11 @@ const COUNTS = {
 };
 const LOSS = /(?:(?:הפסד|הפסיד|מפסיד|מינוס|איבד|מאבד|עול(?:ה|ות) לך)[א-ת]*[^.\d]{0,24}|על(?:ה|תה|ו)(?: לך)?\s?)$/;
 const SIDE = /רווח|הרוויח|מנצח|ניצח|הפסד|מפסיד/;
+const EARNED = /רווח|מרוויח|הרוויח|מנצח|ניצח|מצליח|פלוס|חיובי/;
+/** The words just before a number say that it is a loss: "הפסדת שם $860.65". */
+const lossBefore = (lead) => { const [said] = LOSS.exec(lead) || []; return Boolean(said) && !EARNED.test(said); };
+/** So does a sentence that is only about a loss: "ב-XAUUSD הפסדת $860.65, בממוצע $31.88 לעסקה". */
+const onlyLoss = (text) => /הפסד|הפסיד|מפסיד|מינוס|איבד|מאבד/.test(text) && !EARNED.test(text.replace(/מקדם ה?רווח/g, ''));
 const CHANGED = /שינוי|השתנ|הפרש|פער|פחות|יותר|נקודות|ב?עלי?י?ה|על[הו]|עלתה|יר[די]|גדל|גדול|קטן|קטנ|שיפור|השתפר|נחלש|התחזק|הידרדר/;
 
 /** A counted noun fits what was counted: "27 עסקאות" are trades and "7 מפסידות" are losses. */
@@ -160,7 +165,7 @@ function fits(number, fact, words) {
   if (fact.delta) return !number.sign || fact.value === 0 || (number.sign === '-') === (fact.value < 0);
   if (!['money', 'r'].includes(fact.unit)) return number.sign !== '-';
   if (number.sign) return fact.value === 0 || (number.sign === '-') === (fact.value < 0);
-  return fact.value < 0 ? LOSS.test(lead) : !LOSS.test(lead);
+  return fact.value < 0 ? lossBefore(lead) || onlyLoss(before) : !lossBefore(lead);
 }
 
 // What may stand between a number and the group it belongs to when the number is written

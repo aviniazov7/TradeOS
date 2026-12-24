@@ -113,14 +113,15 @@ export function cell({ stats }, id) {
   return { text: metricText(id, value) || '-', ...(tone && { tone }) };
 }
 
-/** One row for each group. */
+/** One row for each group. When they are not all of one kind, each says what it is. */
 export function groupTable(head, groups, ids) {
+  const mixed = new Set(groups.map(({ dimension }) => dimension?.id)).size > 1;
   return {
     head: [head, ...ids.map((id) => METRICS[id].label)],
-    rows: groups.map((group) => [
-      { text: group.name, ...(!isSolid(group) && { note: 'מדגם קטן' }) },
-      ...ids.map((id) => cell(group, id)),
-    ]),
+    rows: groups.map((group) => {
+      const note = [mixed && group.dimension?.one, !isSolid(group) && 'מדגם קטן'].filter(Boolean).join(', ');
+      return [{ text: group.name, ...(note && { note }) }, ...ids.map((id) => cell(group, id))];
+    }),
   };
 }
 
