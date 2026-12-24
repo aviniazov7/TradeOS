@@ -349,6 +349,14 @@ describe('computeTradeFields — the canonical trade P&L (journal + auto-close)'
     expect(r.netPnl).toBe(15);   // 20 - 5 fees
     expect(r.result).toBe('win');
   });
+  it('takes a commission and a swap off the gross', () => {
+    const t = { direction: 'long', entryPrice: 100, exitPrice: 110, quantity: 2, status: 'closed' };
+    expect(computeTradeFields({ ...t, commission: 1, swap: 2, fees: 3 })).toMatchObject({ pnl: 20, netPnl: 17 });
+    // Paid more than charged. `fees` alone would say the net is the gross.
+    expect(computeTradeFields({ ...t, commission: 1, swap: -4, fees: 0 })).toMatchObject({ pnl: 20, netPnl: 23 });
+    // The total was written again without them, so it is what counts.
+    expect(computeTradeFields({ ...t, commission: 1, swap: -4, fees: 6 })).toMatchObject({ pnl: 20, netPnl: 14 });
+  });
   it('a share has a P&L: price move times shares, whatever its ticker looks like', () => {
     for (const pair of ['AAPL', 'TEVA.TA', 'BRK.B', 'USD']) {
       const share = { assetClass: 'stocks', pair, direction: 'long', entryPrice: 50, exitPrice: 53, quantity: 100, fees: 2, status: 'closed' };

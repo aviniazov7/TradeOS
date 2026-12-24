@@ -82,6 +82,23 @@ describe('shared journal page', () => {
     expect(document.querySelector('meta[name="robots"]')).toBeNull();
   });
 
+  it('shows the commission and the swap of a trade that knows them, and one total otherwise', async () => {
+    const lines = async (over) => {
+      const share = { ...VIEW, trades: [{ ...VIEW.trades[0], pnl: 100, ...over }] };
+      const view = await mount(async () => ({ ok: true, share, expiresAt: '2026-07-01T09:00:00.000Z' }));
+      const rows = Object.fromEntries([...document.querySelectorAll('article dl > div')]
+        .map((row) => [...row.children].map((cell) => cell.textContent.replace(/[\u200e\u200f\u2066-\u2069]/g, ''))));
+      await view.cleanup();
+      return rows;
+    };
+    const split = await lines({ commission: 1, swap: -3, fees: 0, netPnl: 102 });
+    expect(split).toMatchObject({ ברוטו: '100', עמלה: '-$1.00', סוואפ: '+$3.00' });
+    expect(split).not.toHaveProperty('עמלות');
+    const total = await lines({ fees: 5, netPnl: 95 });
+    expect(total).toMatchObject({ ברוטו: '100', עמלות: '5' });
+    expect(total).not.toHaveProperty('סוואפ');
+  });
+
   it('uses one wording for a revoked, expired or unknown link', async () => {
     const texts = [];
     for (const label of ['revoked', 'expired', 'unknown']) {

@@ -1155,7 +1155,7 @@ export async function updateTrade(tradeId, request, ctx) {
     return json(cors, 502, { error: 'failed to read custom fields' });
   }
   const prepared = prepareApiTrade(
-    { ...storedTradeInput(existing.data), ...patch },
+    { ...storedTradeInput(existing.data, patch), ...patch },
     { customFields, previousCustom: existing.data.custom, customSent },
   );
   if (!prepared.ok) return json(cors, 400, { error: prepared.error });
@@ -1169,9 +1169,11 @@ export async function updateTrade(tradeId, request, ctx) {
   stored.updatedAt = now;
   if (existing.data.pnlFromExchange != null) stored.pnlFromExchange = null;
 
-  const clearCustom = existing.data.custom != null && stored.custom == null;
+  // Fields that are on the document and have no place on the updated trade.
+  const deleteFields = ['custom', 'commission', 'swap']
+    .filter((name) => existing.data[name] != null && stored[name] == null);
   try {
-    await patchDoc(ctx, tradeUrl, stored, clearCustom ? { deleteFields: ['custom'] } : undefined);
+    await patchDoc(ctx, tradeUrl, stored, { deleteFields });
   } catch (err) {
     console.error('trade update failed', err?.message || err);
     return json(cors, 502, { error: 'failed to write trade' });

@@ -227,7 +227,7 @@ export default function JournalAnalyticsTab({
                 { label: 'תשואה/הפסדים', value: stats.sortinoRatio === Infinity ? '∞' : stats.sortinoRatio.toFixed(2) },
                 { label: 'התאוששות', value: stats.recoveryFactor.toFixed(2), color: stats.recoveryFactor >= 1 ? 'text-profit' : 'text-loss' },
                 { label: 'סיכון/סיכוי נטו', value: `1:${stats.avgRR.toFixed(2)}` },
-                { label: 'עמלות', value: formatCurrency(-stats.totalFees), color: 'text-loss' },
+                { label: 'עמלות וסוואפ', value: formatCurrency(-stats.totalFees), color: stats.totalFees < 0 ? 'text-profit' : 'text-loss' },
               ]} />
               <MetricList title="רווחים והפסדים" items={[
                 { label: 'ממוצע רווח', value: formatCurrency(analytics.avgWin), color: 'text-profit' },

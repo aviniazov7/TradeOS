@@ -42,6 +42,20 @@ describe('computeDashboardStats', () => {
     expect(stats.maxDrawdown).toBeGreaterThan(0);
   });
 
+  it('counts the balance from the net, and adds up commission and swap', () => {
+    const costs = (t, commission, swap) => ({
+      ...t, commission, swap, fees: Math.max(0, commission + swap), netPnl: t.pnl - commission - swap,
+    });
+    const stats = computeDashboardStats([costs(winner, 1, 2), costs(loser, 1, -5)], 1000, 'all', { now: NOW });
+    // -30 from the prices, 3 charged on one trade, 4 paid on the other.
+    expect(stats.totalPnL).toBe(-29);
+    expect(stats.currentBalance).toBe(971);
+    expect(stats.totalFees).toBe(-1);
+    // Costs in yen are not dollars.
+    const yen = { ...loser, pair: 'USDJPY', contract: { currency: 'JPY' }, fees: 500 };
+    expect(computeDashboardStats([{ ...winner, fees: 2 }, yen], 1000, 'all', { now: NOW }).totalFees).toBe(2);
+  });
+
   it('is the only implementation the dashboard hook calls', () => {
     const src = readFileSync(new URL('../hooks/useDashboardStats.js', import.meta.url), 'utf8');
     expect(src).toContain('computeDashboardStats(trades, initialBalance, period, options)');

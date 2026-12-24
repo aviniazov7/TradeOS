@@ -353,7 +353,7 @@ export default function JournalSettingsModal({ isOpen, onClose, onArchive, onImp
 
             <Section n={4} title="עמלות" testId="journal-settings-section-commissions">
               <div className="space-y-2 rounded-xl border border-border-primary p-3">
-                <p className="text-[11px] text-text-muted">טופס העסקה ימלא את שדה העמלות (הלוך-חזור) לפי הפריסט. אפשר לדרוס ידנית בכל עסקה.</p>
+                <p className="text-[11px] text-text-muted">טופס העסקה ימלא את שדה העמלה (הלוך-חזור) לפי הפריסט. אפשר לדרוס ידנית בכל עסקה.</p>
                 {form.assetClass === 'futures_cme' ? (
                   commissionField('futuresPerContractSide', '$ לחוזה לכל צד', '2.25')
                 ) : form.assetClass === 'stocks' ? (

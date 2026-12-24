@@ -1,4 +1,5 @@
 import { cryptoQuantityPnl } from './pairCatalog';
+import { tradeCosts } from './tradeCosts';
 
 /**
  * Calculate P&L for a trade
@@ -698,8 +699,9 @@ export function partialRealizedPnl(t) {
  * The ONE canonical P&L computation for a trade — shared by the journal
  * (add / import / edit) and the dashboard's live SL/TP auto-close, so a trade
  * closed either way stores identical, reconciled fields. Handles exchange
- * imports (pnlFromExchange), CME futures, crypto partial exits, and fees. The
- * result is classified off NET P&L, so fees can flip a thin gross win to a loss.
+ * imports (pnlFromExchange), CME futures, crypto partial exits, and the costs
+ * (commission and swap, see tradeCosts). The result is classified off NET P&L,
+ * so the costs can flip a thin gross win to a loss.
  */
 export function computeTradeFields(tradeData) {
   let pnl, rrRatio, pnlPercent;
@@ -756,7 +758,7 @@ export function computeTradeFields(tradeData) {
   } else {
     pnlPercent = calculatePnLPercent(pnl, tradeData.entryPrice, tradeData.quantity, tradeData.leverage);
   }
-  const netPnl = calculateNetPnL(pnl, tradeData.fees);
+  const netPnl = calculateNetPnL(pnl, tradeCosts(tradeData).total);
   // A running trade has no result yet. Calling it a breakeven (or a loss of
   // its fees) let any count over `result` treat it as a closed 0 P&L trade.
   // Exchange-synced open positions already store result: null.
