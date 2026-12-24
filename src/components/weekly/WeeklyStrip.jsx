@@ -4,15 +4,18 @@ import { CalendarCheck, ChevronLeft } from 'lucide-react';
 import { useNow } from '../terminal/terminalHooks';
 import { formatCurrency } from '../../utils/formatters';
 import { israelClock } from '../../utils/israelClock';
-import { summaryWeekFor } from '../../utils/weeklySchedule';
-import { buildWeeklySummary } from '../../utils/weeklySummary';
+import { recentWeek } from '../../utils/weeklySchedule';
+import { buildWeeklySummary, weeksWithTrades } from '../../utils/weeklySummary';
 import { hasAdvice, improveTitle, weekRange } from '../../utils/weeklySummaryText';
 
-/** The weekly summary in one line on the home page. Nothing when no trade closed in that week. */
+/** The weekly summary in one line on the home page. Nothing when no trade closed in this week or in the last one. */
 export default function WeeklyStrip({ trades, hidden }) {
   const today = israelClock(useNow(60000)).day;
-  const summary = useMemo(() => buildWeeklySummary(trades, { week: summaryWeekFor(today), today }), [trades, today]);
-  if (!summary.trades) return null;
+  const summary = useMemo(() => {
+    const week = recentWeek(today, weeksWithTrades(trades));
+    return week && buildWeeklySummary(trades, { week, today });
+  }, [trades, today]);
+  if (!summary) return null;
   const { net, trades: count, improve } = summary;
   const closed = count === 1 ? 'נסגרה עסקה אחת' : `נסגרו ${count} עסקאות`;
   return (

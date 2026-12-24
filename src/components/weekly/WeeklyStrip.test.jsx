@@ -58,8 +58,22 @@ describe('the weekly summary on the home page', () => {
     expect(clean((await show(trades)).textContent)).toContain('+$35.0020/12 עד 24/12');
   });
 
-  it('is not there when no trade closed in that week', async () => {
-    expect(await show([])).toBeNull();
-    expect(await show([trade('a', '2026-11-14', 200)])).toBeNull();
+  it('keeps the last week on Thursday until a trade closes in the new one', async () => {
+    vi.setSystemTime(il('2026-12-24', '10:00'));
+    expect(clean((await show([trade('a', '2026-12-14', 200)])).textContent)).toContain('+$200.0013/12 עד 19/12');
+  });
+
+  it('is about the current week before Thursday too, when nothing closed in the last one', async () => {
+    expect(clean((await show([trade('a', '2026-12-21', 35)])).textContent)).toContain('+$35.0020/12 עד 23/12');
+  });
+
+  it('is not there when no trade closed in this week or in the last one', async () => {
+    const old = trade('a', '2026-12-12', 200);
+    const typo = trade('b', '2027-12-14', 50);
+    for (const day of ['2026-12-23', '2026-12-24']) {
+      vi.setSystemTime(il(day, '10:00'));
+      expect(await show([]), day).toBeNull();
+      expect(await show([old, typo]), day).toBeNull();
+    }
   });
 });

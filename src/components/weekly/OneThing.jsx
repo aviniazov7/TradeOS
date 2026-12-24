@@ -29,7 +29,7 @@ export default function OneThing({ summary, followUp }) {
       </div>
       {window && (
         <div className="grid grid-cols-2 gap-2">
-          <Amount label="השבוע" money={week.money}>{tradesCount(week.trades)}</Amount>
+          <Amount label="בשבוע הזה" money={week.money}>{tradesCount(week.trades)}</Amount>
           <Amount label={`ב-${weeks} שבועות`} money={window.money}>
             {tradesCount(window.trades)}{repeats ? `, הפסד ב-${window.badWeeks} שבועות` : ''}
           </Amount>
@@ -37,7 +37,7 @@ export default function OneThing({ summary, followUp }) {
       )}
       {list.length > 0 && (
         <div>
-          <p className="text-[11px] text-text-muted">{list.length < week.trades ? 'היקרות ביותר השבוע' : 'העסקאות השבוע'}</p>
+          <p className="text-[11px] text-text-muted">{list.length < week.trades ? 'היקרות ביותר בשבוע הזה' : 'העסקאות בשבוע הזה'}</p>
           <ul>{list.map((trade, i) => <li key={trade.id || i}><TradeLine trade={trade} /></li>)}</ul>
         </div>
       )}
@@ -46,7 +46,7 @@ export default function OneThing({ summary, followUp }) {
           {followUp.trades
             ? <RotateCcw aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-breakeven" />
             : <CheckCircle2 aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-profit" />}
-          <p>המטרה משבוע שעבר: <span className="font-semibold text-text-primary">{improveTitle(followUp)}</span>. {followUpText(followUp)}</p>
+          <p>המטרה מהשבוע שלפני: <span className="font-semibold text-text-primary">{improveTitle(followUp)}</span>. {followUpText(followUp)}</p>
         </div>
       )}
     </section>

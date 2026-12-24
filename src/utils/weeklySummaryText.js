@@ -6,7 +6,9 @@ import { mistakeLabel } from './tagMistakeStats';
 import { WEEKLY_MIN_TRADES, WEEKLY_WINDOW } from './weeklySummary';
 
 // The weekly summary in words. One place, so the page, the line on the home
-// page and the notification on the phone say the same thing.
+// page and the notification on the phone say the same thing. They speak about
+// the week that is summed up, often not the current one, so it is "בשבוע הזה"
+// and never "השבוע" on its own.
 
 export const WEEKDAY_NAMES = ['יום ראשון', 'יום שני', 'יום שלישי', 'יום רביעי', 'יום חמישי', 'יום שישי', 'שבת'];
 export const WEEKDAY_LETTERS = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
@@ -113,7 +115,7 @@ export function improveTitle({ kind, value }) {
 export function improveReason({ improve, trades, weeks, windowTrades }) {
   const { kind, value, week, window } = improve;
   const bad = window && `ב-${window.badWeeks} מתוך ${window.activeWeeks} שבועות`;
-  const of = week.trades === trades ? 'לכל העסקאות השבוע' : `ל-${week.trades} מתוך ${trades} העסקאות השבוע`;
+  const of = week.trades === trades ? 'לכל העסקאות בשבוע הזה' : `ל-${week.trades} מתוך ${trades} העסקאות בשבוע הזה`;
   switch (kind) {
     case 'mistake': return `עסקאות שסימנת בהן ${named(mistakeLabel(value))}.`;
     case 'stop': return 'עסקאות שהפסידו יותר ממה שתכננת בסטופ. הסכום הוא רק ההפסד הנוסף.';
@@ -126,15 +128,15 @@ export function improveReason({ improve, trades, weeks, windowTrades }) {
     case 'missingStop': return `${of} לא רשום סטופ. בלי סטופ אי אפשר לדעת כמה סיכנת וכמה R הרווחת.`;
     case 'missingStrategy': return `${of} לא רשומה אסטרטגיה או טריגר. בלי זה אי אפשר לדעת מה עובד.`;
     case 'early': return `מ-${WEEKLY_MIN_TRADES} עסקאות ב-${WEEKLY_WINDOW} שבועות אפשר לחפש מה חוזר ועולה כסף. כרגע יש ${windowTrades}.`;
-    default: return `ב-${weeks} השבועות האחרונים לא נמצא הרגל שחזר השבוע ועלה כסף. תמשיך לתעד.`;
+    default: return `נבדקו ${weeks} שבועות, ולא נמצא הרגל שחזר גם בשבוע הזה ועלה כסף. תמשיך לתעד.`;
   }
 }
 
 /** A line on last week's one thing: did it happen again. */
 export function followUpText({ kind, trades, money: amount }, money = formatCurrency) {
   const group = kind === 'pair' || kind === 'session' || kind === 'strategy';
-  if (!trades) return group ? 'השבוע לא היו עסקאות כאלה.' : 'השבוע זה לא קרה.';
-  return `${group ? 'השבוע' : 'השבוע זה קרה שוב'}: ${count(trades)}, ${money(amount)}.`;
+  if (!trades) return group ? 'הפעם לא היו עסקאות כאלה.' : 'הפעם זה לא קרה.';
+  return `${group ? 'בשבוע הזה' : 'זה קרה שוב'}: ${count(trades)}, ${money(amount)}.`;
 }
 
 /** "יום ג׳ 14:30" for a trade in the list, in Israel time. */
@@ -155,7 +157,7 @@ export const hasAdvice = (improve) => !!improve && improve.kind !== 'early' && i
  */
 export function weeklyPushText(summary, { money = formatCurrency, tooMany = false } = {}) {
   const title = `📊 סיכום שבועי: ${weekRange(summary.week, summary.through)}`;
-  if (tooMany) return { title, body: 'נסגרו השבוע מאות עסקאות. הסיכום המלא מחכה באתר.' };
+  if (tooMany) return { title, body: 'נסגרו מאות עסקאות בשבוע הזה. הסיכום המלא מחכה באתר.' };
   if (!summary.windowTrades) return null;
   if (!summary.trades) return { title, body: 'לא נסגרו עסקאות בשבוע הזה.' };
   const rate = summary.wins + summary.losses > 0 ? `, ${Math.round(summary.winRate)}% הצלחה` : '';

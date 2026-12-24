@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  WEEKLY_SEND_MINUTES, defaultWeek, nearestWeek, nextWeeklySend, summaryWeekFor, weeklyDue,
+  WEEKLY_SEND_MINUTES, defaultWeek, nearestWeek, nextWeeklySend, recentWeek, summaryWeekFor, weeklyDue,
 } from './weeklySchedule';
 
 // Winter clock: Israel is UTC+2. 13/12/2026 is a Sunday.
@@ -34,6 +34,30 @@ describe('the week the page opens on', () => {
     expect(nearestWeek('2026-12-13', weeks)).toBe('2026-11-29');
     expect(nearestWeek('2026-10-04', weeks)).toBe('2026-11-01');
     expect(nearestWeek('2026-12-13', [])).toBeNull();
+  });
+});
+
+describe('the week the home page has a line about', () => {
+  // 20/12 to 26/12, a day at a time.
+  const days = Array.from({ length: 7 }, (_, i) => `2026-12-${20 + i}`);
+
+  it('is the week the page opens on, on every day of the week', () => {
+    for (const weeks of [['2026-12-13', '2026-12-20'], ['2026-12-13'], ['2026-12-20'], ['2026-11-01', '2026-12-13']]) {
+      for (const day of days) expect(recentWeek(day, weeks), `${day} ${weeks}`).toBe(defaultWeek(day, weeks));
+    }
+  });
+
+  it('is this week or the last one, and none when nothing closed in either', () => {
+    for (const day of days) {
+      expect(recentWeek(day, ['2026-12-13']), day).toBe('2026-12-13');
+      expect(recentWeek(day, ['2026-12-06']), day).toBeNull();
+      expect(recentWeek(day, []), day).toBeNull();
+    }
+  });
+
+  it('does not count a week that is still ahead', () => {
+    expect(recentWeek('2026-12-23', ['2026-12-27'])).toBeNull();
+    expect(recentWeek('2026-12-23', ['2026-12-13', '2026-12-27'])).toBe('2026-12-13');
   });
 });
 

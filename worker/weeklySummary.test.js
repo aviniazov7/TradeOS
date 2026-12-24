@@ -120,7 +120,7 @@ describe('the message', () => {
     // 210 trades this week and 190 of the week before, which is cut and not used.
     expect(plain(week.push.body)).toMatch(/^נטו \+\$210\.00 ב-210 עסקאות/);
     const tooMany = await weeklyMessage({ week: WEEK, now: NOW, query: database(many('2026-12-13', 7, 60)).query });
-    expect(tooMany.push).toMatchObject({ title: '📊 סיכום שבועי: 13/12 עד 19/12', body: 'נסגרו השבוע מאות עסקאות. הסיכום המלא מחכה באתר.', url: '/weekly?w=2026-12-13' });
+    expect(tooMany.push).toMatchObject({ title: '📊 סיכום שבועי: 13/12 עד 19/12', body: 'נסגרו מאות עסקאות בשבוע הזה. הסיכום המלא מחכה באתר.', url: '/weekly?w=2026-12-13' });
   });
 });
 

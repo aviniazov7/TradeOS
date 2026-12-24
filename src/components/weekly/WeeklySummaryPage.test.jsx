@@ -143,10 +143,21 @@ describe('the weekly summary page', () => {
     expect(textOf('weekly-cost').match(/XAUUSD/g)).toHaveLength(1);
   });
 
+  // On its own "השבוע" is the week of today, and the page often shows an older one.
+  it('speaks about the week on the screen, not about the week of today', async () => {
+    state.trades = [trade('2026-12-08', -20, { mistakes: ['moved_sl'] }), ...WEEK()];
+    await mount();
+    expect(textOf('weekly-week')).toContain('השבוע שעבר');
+    expect(textOf('weekly-improve')).toContain('בשבוע הזה-$60.00');
+    expect(textOf('weekly-improve')).toContain('העסקאות בשבוע הזה');
+    expect(textOf('weekly-followup')).toContain('המטרה מהשבוע שלפני');
+    for (const id of ['weekly-hero', 'weekly-improve', 'weekly-worked', 'weekly-cost']) expect(textOf(id), id).not.toMatch(/(?<!\p{L})השבוע/u);
+  });
+
   it('says that no trade won, or that none lost', async () => {
     state.trades = [trade('2026-12-14', 40), trade('2026-12-15', 30)];
     await mount();
-    expect(textOf('weekly-cost')).toBe('מה עלה כסףהשבוע לא נסגרה עסקה בהפסד.');
+    expect(textOf('weekly-cost')).toBe('מה עלה כסףלא נסגרה עסקה בהפסד בשבוע הזה.');
   });
 
   it('explains once that a trade can be in more than one row', async () => {
@@ -238,11 +249,11 @@ describe('the weekly summary page', () => {
       trade('2026-12-14', 90), trade('2026-12-15', -40, { mistakes: ['moved_sl'] }),
     ];
     await mount();
-    expect(textOf('weekly-followup')).toBe('המטרה משבוע שעבר: לא להזיז את הסטופ. השבוע זה קרה שוב: עסקה אחת, -$40.00.');
+    expect(textOf('weekly-followup')).toBe('המטרה מהשבוע שלפני: לא להזיז את הסטופ. זה קרה שוב: עסקה אחת, -$40.00.');
     state.trades = state.trades.slice(0, 3);
     await act(async () => { root.unmount(); });
     el.remove();
     await mount();
-    expect(textOf('weekly-followup')).toBe('המטרה משבוע שעבר: לא להזיז את הסטופ. השבוע זה לא קרה.');
+    expect(textOf('weekly-followup')).toBe('המטרה מהשבוע שלפני: לא להזיז את הסטופ. הפעם זה לא קרה.');
   });
 });

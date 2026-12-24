@@ -6,8 +6,8 @@ import { TradeLine } from './TradeLine';
 import { card, moneyTone } from './weeklyStyles';
 
 const SIDES = {
-  worked: { title: 'מה עבד', Icon: TrendingUp, none: 'השבוע לא נסגרה עסקה ברווח.', single: 'העסקה הטובה ביותר' },
-  cost: { title: 'מה עלה כסף', Icon: TrendingDown, none: 'השבוע לא נסגרה עסקה בהפסד.', single: 'העסקה הגרועה ביותר' },
+  worked: { title: 'מה עבד', Icon: TrendingUp, none: 'לא נסגרה עסקה ברווח בשבוע הזה.', single: 'העסקה הטובה ביותר' },
+  cost: { title: 'מה עלה כסף', Icon: TrendingDown, none: 'לא נסגרה עסקה בהפסד בשבוע הזה.', single: 'העסקה הגרועה ביותר' },
 };
 
 /**

@@ -43,6 +43,17 @@ export function defaultWeek(today, weeks) {
 }
 
 /**
+ * The week the home page has a line about: the one the page opens on, when it
+ * is this week or the last one. Null when nothing closed in either.
+ * @param {string[]} weeks every week with a closed trade, oldest first
+ */
+export function recentWeek(today, weeks) {
+  const past = weeks.filter((w) => w <= today);
+  const week = defaultWeek(today, past);
+  return past.includes(week) && week >= shiftDay(weekStartOf(today), -7) ? week : null;
+}
+
+/**
  * The planned sending that should go out now, or null. `since` is when this
  * schedule was saved: a time that had already passed by then is not due, so
  * switching the summary on does not send one by surprise.
