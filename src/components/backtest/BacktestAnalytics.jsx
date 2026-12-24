@@ -85,7 +85,7 @@ export default function BacktestAnalytics({ backtests, period = 'all' }) {
               <ResponsiveContainer width="100%" height={200}>
                 <BarChart data={stats.dailyR}>
                   <XAxis dataKey="date" tick={chartTick} axisLine={false} tickLine={false} reversed />
-                  <YAxis tick={{ fill: 'var(--color-text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} orientation="right" />
+                  <YAxis tick={{ fill: 'var(--color-text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} orientation="right" tickFormatter={(v) => `${LRM}${v}`} />
                   <Tooltip contentStyle={tooltipStyle} formatter={(val) => [`${LRM}${formatR(val)}`, 'R Result']} />
                   <Bar dataKey="r" radius={[4, 4, 0, 0]} animationDuration={800}>
                     {stats.dailyR.map((entry, i) => (

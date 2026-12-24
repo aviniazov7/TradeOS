@@ -1,6 +1,6 @@
 import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import Card from '../shared/Card';
-import { chartTick } from '../../utils/chartTicks';
+import { chartTick, ltrTick } from '../../utils/chartTicks';
 import { formatBusinessAmount } from './businessView';
 
 // Same chart surface as the journal analytics (bar + pie, theme tooltip).
@@ -36,7 +36,7 @@ export default function BusinessCharts({ series, currency }) {
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={series}>
               <XAxis dataKey="name" tick={chartTick} axisLine={false} tickLine={false} interval={0} />
-              <YAxis tick={chartTick} axisLine={false} tickLine={false} orientation="right" width={48} />
+              <YAxis tick={chartTick} axisLine={false} tickLine={false} orientation="right" width={48} tickFormatter={ltrTick} />
               <Tooltip
                 contentStyle={tooltipStyle}
                 cursor={{ fill: 'var(--color-bg-tertiary)' }}
