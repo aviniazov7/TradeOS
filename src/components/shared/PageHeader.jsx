@@ -22,8 +22,14 @@ import TabStrip from './TabStrip';
 //           journal selector) is its own full-width row under that title, so
 //           the name is readable, at 40px tall. The tab row under it is 28px.
 //           Gaps between the title, selector, and tabs are 4px. From sm up
-//           the aside stays on the title line at the previous size, the tabs
-//           return to 36px, and from md up the header matches the other pages.
+//           the aside stays on the title line at the previous size, and the
+//           tabs return to 36px.
+//           From 768 to 1440px (a tablet, a narrow window) the card has two
+//           rows: the title, the aside and the actions, and under them the
+//           tabs with the stats or the period. One row needs about 1370px, and
+//           below that its parts lay on top of each other. The rows are the
+//           same on every tab, so the tabs do not jump. From 1440px the header
+//           matches the other pages.
 //   readableAside — the aside is a named control (the backtest journal). Keep
 //           a readable width and let the action cluster wrap, instead of
 //           shrinking the label down to a glyph. Journal headers pass `center`
@@ -57,7 +63,7 @@ export default function PageHeader({ icon: Icon, avatar, title, titleAside, subt
             squeezing it (basis-full); from sm up they sit beside it.
             compactMobile keeps them on the title row as icon buttons. */}
         <div className={compactMobile
-          ? `grid w-full flex-1 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 sm:flex sm:flex-nowrap sm:items-center sm:gap-2 ${center ? '' : 'min-w-0'}`
+          ? `grid w-full flex-1 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 sm:flex sm:flex-nowrap sm:items-center sm:gap-2 md:flex-wrap md:gap-y-1.5 min-[90rem]:flex-nowrap ${center ? '' : 'min-w-0'}`
           : `flex flex-1 min-w-0 flex-wrap ${subtitle || meta ? 'items-start' : 'items-center'} gap-3`}>
           {/* `avatar` (a node, e.g. the TradeAI agent) takes the icon tile's place. */}
           {avatar ? (
@@ -69,11 +75,13 @@ export default function PageHeader({ icon: Icon, avatar, title, titleAside, subt
               <Icon className={`${compactMobile ? 'w-4 h-4 md:w-5 md:h-5' : 'w-5 h-5'} text-accent-primary`} />
             </span>
           )}
-          <div className={compactMobile ? 'contents sm:flex sm:min-w-0 sm:flex-1 sm:items-center sm:gap-2' : (readableAside ? 'min-w-0 flex-1 sm:min-w-64' : 'min-w-0 flex-1')}>
+          <div className={compactMobile ? 'contents sm:flex sm:min-w-0 sm:flex-1 sm:items-center sm:gap-2 md:contents min-[90rem]:flex' : (readableAside ? 'min-w-0 flex-1 sm:min-w-64' : 'min-w-0 flex-1')}>
             {titleAside ? (
               compactMobile ? (
                 <>
-                  <div className="col-start-2 row-start-1 min-w-0 sm:col-auto sm:row-auto">
+                  {/* The title may take two lines, but it is never narrower than its longest
+                      word: a long name of a journal used to push it over the picker. */}
+                  <div className="col-start-2 row-start-1 min-w-0 sm:col-auto sm:row-auto sm:min-w-auto md:shrink-0 min-[90rem]:shrink">
                     <Title className="text-lg md:text-2xl shrink-0 font-bold text-text-primary leading-tight">{title}</Title>
                     {subtitle && <p className="text-sm text-text-muted mt-1">{subtitle}</p>}
                     {meta && <div className="mt-2">{meta}</div>}
@@ -81,9 +89,9 @@ export default function PageHeader({ icon: Icon, avatar, title, titleAside, subt
                   {/* Below 640px the selector is the whole next row, so the
                       journal name is not squeezed down to a logo. From sm it
                       sits on the title line and may shrink beside the stats. */}
-                  <div data-testid="mobile-title-aside" className="col-start-1 col-span-3 row-start-2 min-w-0 w-full shrink overflow-hidden sm:col-auto sm:row-auto sm:w-auto">{titleAside}</div>
+                  <div data-testid="mobile-title-aside" className="col-start-1 col-span-3 row-start-2 min-w-0 w-full shrink overflow-hidden sm:col-auto sm:row-auto sm:w-auto md:w-0 md:min-w-24 md:flex-1 min-[90rem]:w-auto min-[90rem]:min-w-0 min-[90rem]:flex-initial">{titleAside}</div>
                   {center && (
-                    <div className="hidden md:flex shrink-0 items-center justify-center px-1">
+                    <div className="hidden md:flex shrink-0 items-center justify-center px-1 md:order-4 md:ms-auto min-[90rem]:order-none min-[90rem]:ms-0">
                       {center}
                     </div>
                   )}
@@ -116,10 +124,16 @@ export default function PageHeader({ icon: Icon, avatar, title, titleAside, subt
             {!compactMobile && meta && <div className="mt-2">{meta}</div>}
           </div>
           {(actions || tabs || tabsLead) && (
-            <div className={`flex items-center shrink-0 ${compactMobile ? 'col-start-3 row-start-1 gap-1.5 sm:col-auto sm:row-auto md:gap-2' : 'flex-wrap gap-2 basis-full sm:basis-auto'}`}>
-              {compactMobile ? <div className="hidden md:contents">{tabsLead}</div> : tabsLead}
-              {tabs && <div className="hidden md:block rounded-xl bg-bg-tertiary border border-border-primary p-1">{tabStrip('desktop')}</div>}
-              {actions}
+            <div className={`flex items-center shrink-0 ${compactMobile ? 'col-start-3 row-start-1 gap-1.5 sm:col-auto sm:row-auto md:gap-2 md:contents min-[90rem]:flex' : 'flex-wrap gap-2 basis-full sm:basis-auto'}`}>
+              {compactMobile
+                ? tabsLead && <div className="hidden md:block md:order-4 md:ms-auto min-[90rem]:contents">{tabsLead}</div>
+                : tabsLead}
+              {/* The end of the first row. */}
+              {compactMobile && tabs && <span aria-hidden className="hidden basis-full md:max-[90rem]:block md:order-2" />}
+              {tabs && <div className={`hidden md:block rounded-xl bg-bg-tertiary border border-border-primary p-1 ${compactMobile ? 'md:order-3 min-[90rem]:order-none' : ''}`}>{tabStrip('desktop')}</div>}
+              {compactMobile
+                ? <div className="contents md:block md:order-1 min-[90rem]:contents">{actions}</div>
+                : actions}
             </div>
           )}
         </div>
