@@ -12,7 +12,9 @@ const state = vi.hoisted(() => ({
 vi.mock('react-hot-toast', () => ({ default: state.toast }));
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: state.user }) }));
 vi.mock('../../services/firestoreService', () => ({ setUserSetting: async () => {} }));
-vi.mock('../../services/pushService', () => ({
+vi.mock('firebase/auth', () => ({ getAuth: () => ({ currentUser: null }) }));
+vi.mock('../../services/pushService', async () => ({
+  ...(await vi.importActual('../../services/pushService')),
   pushSupported: () => true,
   hasPushSubscription: async () => state.subscribed,
   subscribeToPush: async () => { state.subscribed = true; },

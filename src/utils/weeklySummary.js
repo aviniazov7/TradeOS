@@ -120,6 +120,7 @@ const tradeOf = (row, money = row.pnl) => ({
   direction: row.values.direction[0] || '',
   at: row.entryAt,
   timed: row.timed,
+  closed: row.day,
   money: cents(money),
 });
 
@@ -137,9 +138,10 @@ function groupsOf(rows, by) {
   return [...groups.values()].map((g) => ({ ...g, ...totalsOf(g.rows) }));
 }
 
-// The strongest group of every kind, at most three. One trade is not a pattern,
-// and a group that holds the whole week says nothing the total does not. A
-// single trade gets its own row only when it moved more than any group did.
+// The strongest group of every kind, at most three, the biggest first. One trade
+// is not a pattern, and a group that holds the whole week says nothing the total
+// does not. A single trade gets its own row only when it moved more than any
+// group did.
 function rowsFor(week, side) {
   const right = (net) => (side === 'cost' ? net < 0 : net > 0);
   const size = (group) => Math.abs(group.net);
@@ -152,9 +154,11 @@ function rowsFor(week, side) {
   const single = top && { by: 'trade', value: nameOf(top), rows: [top], ...totalsOf([top]) };
   if (single && right(single.net) && found.every((g) => size(g) < size(single))) found.push(single);
   const biggest = Math.max(0, ...found.map(size));
-  const rows = found.filter((g) => size(g) >= biggest * ROW_SHARE).sort((a, b) => size(b) - size(a));
+  const bySize = (a, b) => size(b) - size(a);
+  const rows = found.filter((g) => size(g) >= biggest * ROW_SHARE).sort(bySize);
 
-  // A mistake the trader marked is a reason. Everything else is where it happened.
+  // A mistake the trader marked is a reason. Everything else is where it
+  // happened. So it always has a row, however little it cost.
   const marked = side === 'cost' ? groupsOf(week, 'mistake').filter((g) => right(g.net)) : [];
   if (marked.length) rows.unshift(marked.reduce((a, b) => (size(b) > size(a) ? b : a)));
 
@@ -162,10 +166,14 @@ function rowsFor(week, side) {
   return rows.filter((g) => {
     const same = g.rows.map((r) => r.index).join();
     return seen.has(same) ? false : seen.add(same);
-  }).slice(0, MAX_ROWS).map(({ by, value, trades, wins, losses, winRate, net }) => ({
-    by, value, trades, wins, losses, winRate, net,
-  }));
+  }).slice(0, MAX_ROWS).sort(bySize);
 }
+
+const plainRow = ({ by, value, trades, wins, losses, winRate, net }) => ({
+  by, value, trades, wins, losses, winRate, net,
+});
+// True when a trade is behind more than one of the rows, so they do not add up.
+const shared = (groups) => sum(groups, (g) => g.trades) > new Set(groups.flatMap((g) => g.rows)).size;
 
 // ── One thing to improve ────────────────────────────────────────────────────
 
@@ -300,6 +308,8 @@ export function buildWeeklySummary(trades, { week, today, weeks = WEEKLY_WINDOW 
   const ordered = [...thisWeek].sort((a, b) => b.pnl - a.pnl);
   const [top] = ordered;
   const bottom = ordered[ordered.length - 1];
+  const worked = rowsFor(thisWeek, 'worked');
+  const cost = rowsFor(thisWeek, 'cost');
 
   return {
     week,
@@ -318,8 +328,9 @@ export function buildWeeklySummary(trades, { week, today, weeks = WEEKLY_WINDOW 
     }),
     best: top?.pnl > 0 ? tradeOf(top) : null,
     worst: bottom?.pnl < 0 ? tradeOf(bottom) : null,
-    worked: rowsFor(thisWeek, 'worked'),
-    cost: rowsFor(thisWeek, 'cost'),
+    worked: worked.map(plainRow),
+    cost: cost.map(plainRow),
+    shared: { worked: shared(worked), cost: shared(cost) },
     improve: thisWeek.length ? improvementOf(rows, week) : null,
   };
 }

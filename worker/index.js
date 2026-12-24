@@ -317,22 +317,28 @@ async function sendWebPush(env, subscription, data) {
 
 // Send to every subscription stored for a uid (push:{uid}:{hash} keys).
 // Returns { sent, total, results } so callers (e.g. /push/test) can diagnose.
-async function sendPushToUser(env, uid, data) {
+// `asking` is the subscription of the browser that asked for this message, when
+// one did. KV can take a minute to list a device that was just added, so that
+// one is sent to whether or not it is in the list.
+async function sendPushToUser(env, uid, data, asking = null) {
   const list = await env.ALERTS_KV.list({ prefix: `push:${uid}:` });
+  const own = typeof asking?.endpoint === 'string' ? `push:${uid}:${hashStr(asking.endpoint)}` : null;
+  const names = new Set(list.keys.map((k) => k.name));
+  if (own) names.add(own);
   let sent = 0;
   const results = [];
   // Paths only. An absolute url in the payload is how a tapped notification
   // used to navigate the open PWA off-origin. The service worker checks again.
   const payload = { ...data, url: safeNotificationPath(data?.url) };
-  for (const k of list.keys) {
-    const sub = await env.ALERTS_KV.get(k.name, 'json');
+  for (const name of names) {
+    const sub = name === own ? asking : await env.ALERTS_KV.get(name, 'json');
     if (!sub) continue;
     const { status, body } = await sendWebPush(env, sub, payload);
     results.push(body ? { status, body } : { status });
-    if (status === 404 || status === 410) await env.ALERTS_KV.delete(k.name); // expired
+    if (status === 404 || status === 410) await env.ALERTS_KV.delete(name); // expired
     else if (status >= 200 && status < 300) sent++;
   }
-  return { sent, total: list.keys.length, results };
+  return { sent, total: names.size, results };
 }
 
 // ---- Background exchange polling for push notifications ----------------------
@@ -4870,12 +4876,13 @@ async function handleRequest(request, env) {
     const token = (request.headers.get('Authorization') || '').replace('Bearer ', '');
     const uid = await verifyFirebaseToken(token);
     if (!uid) return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401, headers: { ...cors, 'Content-Type': 'application/json' } });
+    const asked = await request.json().catch(() => null);
     const result = await sendPushToUser(env, uid, {
       title: 'TradeOS 🔔',
       body: 'ההתראות עובדות! תקבל התראה כשנפתחת עסקה חדשה.',
       url: '/profile',
       tag: 'test',
-    });
+    }, asked?.subscription);
     return new Response(JSON.stringify({ ok: true, ...result, hasVapid: !!env.VAPID_JWK }), { headers: { ...cors, 'Content-Type': 'application/json' } });
   }
 
@@ -4893,7 +4900,7 @@ async function handleRequest(request, env) {
     const now = Date.now();
     const message = await weeklyMessage({ week: weekToSend(body?.week, now), now, query: weeklyQueryFor(env)(uid) });
     if (!message) return reply({ error: 'לא הצלחנו לקרוא את העסקאות. נסה שוב בעוד רגע.' }, 502);
-    const result = message.push ? await sendPushToUser(env, uid, message.push) : { sent: 0, total: 0, results: [], empty: true };
+    const result = message.push ? await sendPushToUser(env, uid, message.push, body?.subscription) : { sent: 0, total: 0, results: [], empty: true };
     return reply({ ok: true, ...result, hasVapid: !!env.VAPID_JWK });
   }
 

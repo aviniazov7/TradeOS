@@ -142,9 +142,37 @@ describe('POST /push/weekly', () => {
     expect(plain(message.body).split('\n')).toEqual([
       'נטו +$80.00 ב-2 עסקאות, 50% הצלחה',
       'עבד: עסקה אחת ב-XAUUSD, +$120.00',
-      'עלה כסף: הזזת סטופ לוס, -$40.00 בעסקה אחת',
+      'עלה כסף: הטעות "הזזת סטופ לוס", -$40.00 בעסקה אחת',
       'לשפר: לא להזיז את הסטופ',
     ]);
+  });
+
+  // KV can take a minute to list a device that was registered a moment ago.
+  it('reaches the browser that asked when the list of devices does not have it yet, and only once', async () => {
+    const { subscription } = phone;
+    kv.store.delete(`push:${UID}:1`);
+    expect((await call('/push/weekly', { body: { week: '2026-12-13' } })).json).toMatchObject({ sent: 0, total: 0 });
+    expect(outside.messages).toEqual([]);
+    expect((await call('/push/weekly', { body: { week: '2026-12-13', subscription } })).json).toMatchObject({ sent: 1, total: 1 });
+    expect(outside.messages).toHaveLength(1);
+    // Now it is listed, under the name its registration gave it.
+    await call('/push/subscribe', { body: { subscription } });
+    expect((await call('/push/weekly', { body: { week: '2026-12-13', subscription } })).json).toMatchObject({ sent: 1, total: 1 });
+    expect(outside.messages).toHaveLength(2);
+  });
+
+  it('does the same for the test message of the profile', async () => {
+    const { subscription } = phone;
+    kv.store.delete(`push:${UID}:1`);
+    expect((await call('/push/test', {})).json).toMatchObject({ sent: 0, total: 0 });
+    expect((await call('/push/test', { body: { subscription } })).json).toMatchObject({ sent: 1, total: 1 });
+    expect(outside.messages.map((m) => m.tag)).toEqual(['test']);
+  });
+
+  it('takes nothing but a subscription for a device', async () => {
+    for (const subscription of ['x', 7, [], {}, { endpoint: 5 }, null]) {
+      expect((await call('/push/test', { body: { subscription } })).json, JSON.stringify(subscription)).toMatchObject({ sent: 1, total: 1 });
+    }
   });
 
   it('sends the week a summary is about today when none was asked, or the body is junk', async () => {

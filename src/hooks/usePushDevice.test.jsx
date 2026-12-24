@@ -3,11 +3,14 @@ import { act, useEffect } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot } from 'react-dom/client';
 import { usePushDevice } from './usePushDevice';
+import { askPushPermission } from '../services/pushService';
 
 const state = vi.hoisted(() => ({ supported: true, subscribed: true, permission: 'granted', answer: 'granted', log: [] }));
 
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: { uid: 'u1' } }) }));
-vi.mock('../services/pushService', () => ({
+vi.mock('firebase/auth', () => ({ getAuth: () => ({ currentUser: null }) }));
+vi.mock('../services/pushService', async () => ({
+  ...(await vi.importActual('../services/pushService')),
   pushSupported: () => state.supported,
   hasPushSubscription: async () => state.subscribed,
   subscribeToPush: async () => { state.log.push('subscribe'); },
@@ -67,6 +70,22 @@ describe('usePushDevice', () => {
     const view = await mount();
     await act(async () => { expect(await handle.current.enable()).toBe(false); });
     expect(state.log).toEqual(['ask']);
+    expect(view.el.textContent).toBe('blocked');
+    await view.unmount();
+  });
+
+  it('hears when they were allowed or refused somewhere else on the page', async () => {
+    Object.assign(state, { permission: 'default', subscribed: false });
+    const view = await mount();
+    expect(view.el.textContent).toBe('off');
+    await act(async () => { await askPushPermission(); });
+    expect(view.el.textContent).toBe('off');
+    // Registered a moment after the answer.
+    state.subscribed = true;
+    await act(async () => { window.dispatchEvent(new Event('tradeos:push-change')); });
+    expect(view.el.textContent).toBe('on');
+    state.permission = 'denied';
+    await act(async () => { window.dispatchEvent(new Event('tradeos:push-change')); });
     expect(view.el.textContent).toBe('blocked');
     await view.unmount();
   });

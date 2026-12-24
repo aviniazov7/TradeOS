@@ -77,9 +77,13 @@ export function rowLabel({ by, value, trades }) {
   return { name: valueName(by, value), kind: KIND_NAMES[by], count: by === 'trade' ? '' : count(trades) };
 }
 
+// The trader's own words for a mistake are in quotes. They can start with "לא".
+const quoted = (mistake) => `"${named(mistakeLabel(mistake))}"`;
+
 function rowPhrase(row, money) {
   const value = valueName(row.by, row.value);
   if (row.by === 'trade') return `עסקה אחת ב-${named(value)}, ${money(row.net)}`;
+  if (row.by === 'mistake') return `הטעות ${quoted(row.value)}, ${money(row.net)} ${inTrades(row.trades)}`;
   const lead = { strategy: 'האסטרטגיה ', setup: 'הטריגר ', session: 'סשן ' }[row.by] || '';
   return `${lead}${named(value)}, ${money(row.net)} ${inTrades(row.trades)}`;
 }
@@ -96,7 +100,7 @@ const MISTAKE_ADVICE = {
 /** The one thing, as something to do. */
 export function improveTitle({ kind, value }) {
   switch (kind) {
-    case 'mistake': return MISTAKE_ADVICE[value] || `לא לחזור על: ${named(mistakeLabel(value))}`;
+    case 'mistake': return MISTAKE_ADVICE[value] || `לא לחזור על הטעות ${quoted(value)}`;
     case 'stop': return 'לצאת בסטופ שתכננת';
     case 'noStop': return 'להיכנס רק עם סטופ';
     case 'afterLosses': return `לעצור את היום אחרי ${value} הפסדים ברצף`;
@@ -117,7 +121,7 @@ export function improveReason({ improve, trades, weeks, windowTrades }) {
   const bad = window && `ב-${window.badWeeks} מתוך ${window.activeWeeks} שבועות`;
   const of = week.trades === trades ? 'לכל העסקאות בשבוע הזה' : `ל-${week.trades} מתוך ${trades} העסקאות בשבוע הזה`;
   switch (kind) {
-    case 'mistake': return `עסקאות שסימנת בהן ${named(mistakeLabel(value))}.`;
+    case 'mistake': return `${window.trades === 1 ? 'עסקה שסימנת בה' : 'עסקאות שסימנת בהן'} ${quoted(value)}.`;
     case 'stop': return 'עסקאות שהפסידו יותר ממה שתכננת בסטופ. הסכום הוא רק ההפסד הנוסף.';
     case 'noStop': return 'עסקאות שנפתחו בלי סטופ.';
     case 'afterLosses': return `עסקאות שנפתחו אחרי ${value} הפסדים ברצף באותו יום.`;
@@ -139,12 +143,19 @@ export function followUpText({ kind, trades, money: amount }, money = formatCurr
   return `${group ? 'בשבוע הזה' : 'זה קרה שוב'}: ${count(trades)}, ${money(amount)}.`;
 }
 
-/** "יום ג׳ 14:30" for a trade in the list, in Israel time. */
-export function tradeWhen({ at, timed }) {
-  const { weekday, minute } = israelClock(at);
-  const day = `יום ${WEEKDAY_LETTERS[weekday]}`;
-  if (!timed) return day;
-  return `${day} ${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+const shortDay = (weekday) => `יום ${WEEKDAY_LETTERS[weekday]}`;
+
+/**
+ * When a trade in the list was opened, in Israel time: "יום ג׳ 14:30". A trade
+ * counts on the day it closed, so one that closed on another day says that too:
+ * "יום ג׳ 21:45 עד יום ד׳", or "10/12 עד יום ד׳" from an earlier week.
+ */
+export function tradeWhen({ at, timed, closed }) {
+  const { day, weekday, minute } = israelClock(at);
+  const time = timed ? ` ${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}` : '';
+  const opened = `${shortDay(weekday)}${time}`;
+  if (!closed || closed <= day) return opened;
+  return `${day < weekStartOf(closed) ? dayMonth(day) : opened} עד ${shortDay(weekdayOf(closed))}`;
 }
 
 /** True when there is something to do, not only a note that nothing was found. */

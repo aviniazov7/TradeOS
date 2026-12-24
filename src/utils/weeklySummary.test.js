@@ -132,13 +132,37 @@ describe('what worked and what cost money', () => {
     expect(s.worked).toHaveLength(1);
   });
 
-  it('puts a mistake the trader marked first, even a single one that cost less', () => {
+  it('always has a row for a mistake the trader marked, in its place by cost', () => {
+    const fomo = trade('2026-12-15', -40, { mistakes: ['fomo_entry'], pair: 'SOLUSDT' });
+    const wins = [trade('2026-12-13', 100), trade('2026-12-14', 120)];
+    const gold = [trade('2026-12-16', -200, { pair: 'XAUUSD' }), trade('2026-12-17', -210, { pair: 'XAUUSD' })];
+    expect(names(summary([...wins, fomo, ...gold]).cost)).toEqual(['pair:XAUUSD -410', 'mistake:fomo_entry -40']);
+    // Three bigger rows do not push it out.
     const s = summary([
-      trade('2026-12-13', 100), trade('2026-12-14', 120),
-      trade('2026-12-15', -40, { mistakes: ['fomo_entry'], pair: 'SOLUSDT' }),
-      trade('2026-12-16', -200, { pair: 'XAUUSD' }), trade('2026-12-17', -210, { pair: 'XAUUSD' }),
+      ...wins, fomo,
+      trade('2026-12-16', -200, { pair: 'XAUUSD', strategy: 'Range', session: 'Asia', direction: 'short' }),
+      trade('2026-12-16', -210, { pair: 'XAUUSD', strategy: 'News', session: 'New York' }),
+      trade('2026-12-17', -190, { pair: 'ETHUSDT', strategy: 'Range', session: 'New York' }),
     ]);
-    expect(names(s.cost).slice(0, 2)).toEqual(['mistake:fomo_entry -40', 'pair:XAUUSD -410']);
+    expect(names(s.cost)).toEqual(['pair:XAUUSD -410', 'session:New York -400', 'mistake:fomo_entry -40']);
+  });
+
+  it('leads with the big loss and not with the small one that has a mistake on it', () => {
+    const s = summary([
+      trade('2026-12-14', -80, { pair: 'ADAUSDT' }),
+      trade('2026-12-15', -6, { pair: 'SOLUSDT', mistakes: ['no patience'] }),
+    ]);
+    expect(names(s.cost)).toEqual(['trade:ADAUSDT -80', 'mistake:no patience -6']);
+  });
+
+  it('knows whether a trade is behind more than one row', () => {
+    const gold = { pair: 'XAUUSD', strategy: 'Range' };
+    const apart = summary([trade('2026-12-13', -25, { pair: 'ADAUSDT' }), trade('2026-12-14', -20, { mistakes: ['fomo_entry'] })]);
+    expect(apart.cost).toHaveLength(2);
+    expect(apart.shared).toEqual({ worked: false, cost: false });
+    const both = summary([trade('2026-12-13', -25, gold), trade('2026-12-14', -20, { ...gold, mistakes: ['fomo_entry'] }), trade('2026-12-15', 9)]);
+    expect(names(both.cost)).toEqual(['strategy:Range -45', 'mistake:fomo_entry -20']);
+    expect(both.shared).toEqual({ worked: false, cost: true });
   });
 
   it('does not blame a mistake that ended in profit', () => {
@@ -173,7 +197,7 @@ describe('one thing to improve: habits', () => {
     });
     // The trades behind the number, the most expensive first.
     expect(s.improve.list.map((t) => t.money)).toEqual([-70, -50]);
-    expect(s.improve.list[0]).toMatchObject({ pair: 'BTCUSDT', direction: 'long', at: il('2026-12-15', '11:00').getTime(), timed: true });
+    expect(s.improve.list[0]).toMatchObject({ pair: 'BTCUSDT', direction: 'long', at: il('2026-12-15', '11:00').getTime(), timed: true, closed: '2026-12-15' });
   });
 
   it('counts only losses that had already closed at the moment of entry', () => {

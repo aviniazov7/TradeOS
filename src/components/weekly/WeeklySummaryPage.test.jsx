@@ -131,8 +131,47 @@ describe('the weekly summary page', () => {
     expect(textOf('weekly-worked')).toContain('העסקה הטובה ביותרBTCUSDTלונגיום ב׳ 12:00+$200.00');
     expect(textOf('weekly-cost')).toContain('עסקת נקמהטעות שסימנת · עסקה אחת-$60.00');
     expect(textOf('weekly-improve')).toContain('לא לפתוח עסקת נקמה');
-    expect(textOf('weekly-improve')).toContain('ב-8 שבועות-$60.00');
     expect(byId('weekly-followup')).toBeNull();
+  });
+
+  it('puts this week beside the eight weeks only when they differ', async () => {
+    const improve = async (...earlier) => {
+      state.trades = [...WEEK(), ...earlier];
+      await mount();
+      const text = textOf('weekly-improve');
+      await act(async () => { root.unmount(); });
+      el.remove();
+      return text;
+    };
+    // The first week of a new trader has nothing before it.
+    const first = await improve();
+    expect(first).toContain('בשבוע הזה-$60.00עסקה אחתהעסקאות בשבוע הזה');
+    // The same mistake did not happen in the weeks before, and then it did.
+    const once = await improve(trade('2026-12-01', 15));
+    expect(once).toContain('בשבוע הזה-$60.00עסקה אחת. לא קרה ב-7 השבועות שלפני.');
+    for (const text of [first, once]) expect(text).not.toContain('ב-8 שבועות');
+    const again = await improve(trade('2026-12-01', -15, { mistakes: ['revenge_trade'] }));
+    expect(again).toContain('בשבוע הזה-$60.00עסקה אחתב-8 שבועות-$75.002 עסקאות');
+    for (const text of [first, again]) expect(text).not.toContain('לא קרה');
+    await mount();
+  });
+
+  // Two losses, a big one and a small one with a mistake in the trader's own
+  // words. The small one was opened on Tuesday and closed on Wednesday.
+  it('reads well for a week with two losses', async () => {
+    state.trades = [
+      trade('2026-12-01', 15),
+      trade('2026-12-14', -80, { pair: 'ADAUSDT', open: '10:15', close: '11:10' }),
+      trade('2026-12-15', -6, { pair: 'SOLUSDT', mistakes: ['לא חיכיתי לסגירת נר'], open: '21:45', exitDate: il('2026-12-16', '09:00') }),
+    ];
+    await mount();
+    expect(textOf('weekly-cost')).toBe('מה עלה כסףADAUSDTעסקה אחת · לונג · יום ב׳ 10:15-$80.00לא חיכיתי לסגירת נרטעות שסימנת · עסקה אחת-$6.00');
+    expect(textOf('weekly-improve').trim()).toBe('דבר אחד לשפרלא לחזור על הטעות "לא חיכיתי לסגירת נר"עסקה שסימנת בה "לא חיכיתי לסגירת נר".'
+      + 'בשבוע הזה-$6.00עסקה אחת. לא קרה ב-7 השבועות שלפני.העסקאות בשבוע הזהSOLUSDTלונגיום ג׳ 21:45 עד יום ד׳-$6.00');
+    const wednesday = [...byId('weekly-days').querySelectorAll('button')][3];
+    expect(clean(wednesday.getAttribute('aria-label'))).toBe('יום רביעי 16/12: עסקה אחת, -$6.00');
+    // The two rows are two trades, so there is nothing to explain.
+    expect(clean(el.textContent)).not.toContain('אותה עסקה יכולה להיספר');
   });
 
   it('writes about a row that is one trade when it was, once and not twice', async () => {
@@ -151,7 +190,7 @@ describe('the weekly summary page', () => {
     expect(textOf('weekly-improve')).toContain('בשבוע הזה-$60.00');
     expect(textOf('weekly-improve')).toContain('העסקאות בשבוע הזה');
     expect(textOf('weekly-followup')).toContain('המטרה מהשבוע שלפני');
-    for (const id of ['weekly-hero', 'weekly-improve', 'weekly-worked', 'weekly-cost']) expect(textOf(id), id).not.toMatch(/(?<!\p{L})השבוע/u);
+    for (const id of ['weekly-hero', 'weekly-improve', 'weekly-worked', 'weekly-cost']) expect(textOf(id), id).not.toMatch(/(?<!\p{L})השבוע(?!\p{L})/u);
   });
 
   it('says that no trade won, or that none lost', async () => {

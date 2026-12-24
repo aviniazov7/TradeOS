@@ -3,6 +3,7 @@ import { act } from 'react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot } from 'react-dom/client';
 import PushNudge from './PushNudge';
+import { askPushPermission, subscribeToPush } from '../../services/pushService';
 
 const auth = { user: { uid: 'u1' } };
 
@@ -10,10 +11,13 @@ vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => auth,
 }));
 
-vi.mock('../../services/pushService', () => ({
+vi.mock('firebase/auth', () => ({ getAuth: () => ({ currentUser: null }) }));
+vi.mock('../../services/pushService', async () => ({
+  ...(await vi.importActual('../../services/pushService')),
   pushSupported: () => true,
   subscribeToPush: vi.fn(),
 }));
+vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }));
 
 vi.mock('../../services/firestoreService', () => ({
   setUserSetting: vi.fn(),
@@ -85,6 +89,39 @@ describe('PushNudge', () => {
     expect(document.querySelector('[data-testid="push-nudge"]')).toBeNull();
     expect(localStorage.getItem('tradeos_pushNudgeDismissed')).toBe('1');
     expect(document.documentElement.dataset.pushNudge).toBeUndefined();
+    await view.cleanup();
+  });
+
+  const nudge = () => document.querySelector('[data-testid="push-nudge"]');
+  const answers = (permission) => {
+    Notification.requestPermission = async () => { Notification.permission = permission; return permission; };
+  };
+
+  // The weekly summary and the profile ask too, on the same page as this bar.
+  it.each(['granted', 'denied'])('has nothing left to ask once the browser was told "%s" on another screen', async (answer) => {
+    const view = mount();
+    await view.render();
+    answers('default');
+    await act(async () => { await askPushPermission(); });
+    expect(nudge()).toBeTruthy();
+    answers(answer);
+    await act(async () => { await askPushPermission(); });
+    expect(nudge()).toBeNull();
+    expect(document.documentElement.dataset.pushNudge).toBeUndefined();
+    await view.cleanup();
+  });
+
+  it('stays for another try when its own registration failed', async () => {
+    const view = mount();
+    await view.render();
+    answers('granted');
+    subscribeToPush.mockRejectedValueOnce(new Error('offline'));
+    const turnOn = () => act(async () => { [...document.querySelectorAll('button')].find((b) => b.textContent === 'הפעל').click(); });
+    await turnOn();
+    expect(nudge()).toBeTruthy();
+    await turnOn();
+    expect(subscribeToPush).toHaveBeenCalledTimes(2);
+    expect(nudge()).toBeNull();
     await view.cleanup();
   });
 
