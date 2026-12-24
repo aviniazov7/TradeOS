@@ -90,7 +90,7 @@ Everything is **Web Push** (VAPID, encrypted payloads) keyed by user id — no e
 | Journal reminder | daily, at a time the user picks |
 | Weekly summary | once a week, on a day and hour the user picks (off by default): net, what worked, what cost money, and one thing to improve; opens that week |
 | Daily summary | end-of-day P&L, trade count, win rate |
-| Economic calendar | about an hour before a **high-impact USD** event — Hebrew event name, Israel time, forecast, previous value and a volatility warning; opens the calendar |
+| Economic calendar | about an hour before a **high-impact USD** event — Hebrew event name, Israel time, forecast and previous value (when the source has them) and a volatility warning; opens the calendar. When the source does not answer, this push and the calendar page use the official release dates ([docs/ECONOMIC_CALENDAR.md](docs/ECONOMIC_CALENDAR.md)) |
 | Unusual price move | only when price **and** volume break out together and corroborating coverage explains it |
 | Premium expiry | 3 days before and on the day |
 | Admin messages | one-off or bulk, sent by an admin |
