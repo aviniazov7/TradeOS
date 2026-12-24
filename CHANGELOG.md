@@ -29,7 +29,7 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ### Changed
 
-- #849 TradeAI is one chat instead of tabs. The same box answers questions about the trader's own trades, analyzes a picture of a chart (picked, pasted or dropped), checks the open risk and the trading plan, and talks about anything else. On a phone it takes the whole screen between the header and the bottom bar. The last line of the chat used to be under that bar, and on a tablet the whole question box was. The way to the accessibility menu on this page is the main menu, which now has it on every page, because the floating button sat on the send button.
+- #849 TradeAI is one chat instead of tabs. The same box answers questions about the trader's own trades, analyzes a picture of a chart (picked, pasted or dropped), checks the open risk and the trading plan, and talks about anything else. On a phone it takes the whole screen between the header and the bottom bar. The last line of the chat used to be under that bar, and on a tablet the whole question box was. The accessibility button sat on the send button there. On a phone it is right above the box now (#856).
 - #839 The preview of a shared TradeOS link (WhatsApp, Telegram, X) has a new title, description and image. The title and the image say "trading performance analysis" in Hebrew, where the image used to say "Smart Trading Journal". The share button in the profile sends the same title. The address of the image now carries the start of the file's hash, so messengers that kept the old picture fetch the new one.
 - #834 The RELEASES row for the ninth 2.5.0 production update links its merge.
 - #845 The test of the journal's exchange tab waits until the tab has loaded, so it no longer fails at random.
