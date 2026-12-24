@@ -30,6 +30,12 @@ export function getPeriodStart(period, now = new Date()) {
   }
 }
 
+/** Backtest trades taken inside the period, by the day of the trade. */
+export function backtestsInPeriod(backtests, period, now = new Date()) {
+  const start = getPeriodStart(period, now);
+  return start ? backtests.filter((b) => toDate(b.date || b.createdAt) >= start) : backtests;
+}
+
 // Firestore Timestamp / Date / string → Date. Falls back to the epoch for
 // missing values so sorts stay stable (differs from formatters.safeDate,
 // which returns null — callers here sort/compare and need a real Date).
