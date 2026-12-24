@@ -520,7 +520,7 @@ export default function Dashboard() {
             className="btn btn--secondary"
           >
             {hideBalances ? <Eye className="w-4 h-4" aria-hidden /> : <EyeOff className="w-4 h-4" aria-hidden />}
-            {hideBalances ? 'הצג סכומים' : 'הסתר סכומים'}
+            <span className="btn__label">{hideBalances ? 'הצג סכומים' : 'הסתר סכומים'}</span>
           </button>
           <button type="button" onClick={() => navigate('/journal?new=1')} className="btn btn--primary">
             <Plus className="w-4 h-4" aria-hidden /> עסקה חדשה

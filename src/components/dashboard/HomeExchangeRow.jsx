@@ -88,7 +88,7 @@ function VenueLine({ apiVenues, apiLabel, onOpen }) {
 function ConnectedRow({ linked, venues, total, problem, hidden, onOpen }) {
   const shown = [...new Set([...venues, ...linked])];
   return (
-    <Card data-testid="home-exchange-row" data-state="connected" className="rounded-2xl px-3 py-2.5 sm:px-4 sm:py-3 mb-4">
+    <Card data-testid="home-exchange-row" data-state="connected" className="rounded-2xl px-3 py-2.5 sm:px-4 sm:py-3">
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         <div className="flex items-center gap-1.5 shrink-0 min-w-0">
           {shown.length > 0
@@ -126,7 +126,7 @@ function ConnectedRow({ linked, venues, total, problem, hidden, onOpen }) {
 
 function ConnectRow({ onOpen }) {
   return (
-    <Card data-testid="home-exchange-row" data-state="disconnected" className="rounded-2xl p-3.5 md:px-4 md:py-3.5 mb-4">
+    <Card data-testid="home-exchange-row" data-state="disconnected" className="rounded-2xl p-3.5 md:px-4 md:py-3.5">
       <div data-testid="home-connect-nudge" className="flex flex-col sm:flex-row sm:items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold text-text-primary">חבר בורסה או ברוקר, והעסקאות שלך ייובאו ליומן</p>
