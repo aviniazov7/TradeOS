@@ -270,6 +270,8 @@ export function EconomicCalendar() {
   const [notice, setNotice] = useState(null);
   // The list is only the big releases of the official schedules.
   const [partial, setPartial] = useState(false);
+  // The address of TradingView's calendar, while it is open in place of that list.
+  const [frame, setFrame] = useState(null);
   const [asking, setAsking] = useState(false);
   const [filters, setFilters] = useState(() => loadCalendarFilters(authLoading ? null : uid, COUNTRY_CODES));
   const [showCountryPicker, setShowCountryPicker] = useState(false);
@@ -289,6 +291,7 @@ export function EconomicCalendar() {
       setEvents(list);
       setNotice(note);
       setPartial(official);
+      setFrame(null);
       setError(null);
       setLoading(false);
     };
@@ -413,13 +416,15 @@ export function EconomicCalendar() {
   ];
 
   const allCountries = filters.countries.length === COUNTRIES.length;
+  // One calendar at a time: TradingView's has filters of its own.
+  const ours = !frame;
 
   return (
     <section dir="rtl" className="min-w-0" aria-label="יומן כלכלי">
       {/* Push alert an hour before each high-impact USD event (same setting as in the profile). */}
       <CalendarAlertToggle />
 
-      <label className="relative block mb-3">
+      <label hidden={!ours} className="relative block mb-3">
         <Search className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3 w-4 h-4 text-text-muted" aria-hidden />
         <input
           type="text"
@@ -446,7 +451,7 @@ export function EconomicCalendar() {
       </label>
 
       {/* Day / week range. The feed is already this week, so these chips narrow it. */}
-      <div className="flex items-center gap-1 mb-3 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
+      <div hidden={!ours} className="flex items-center gap-1 mb-3 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
         {timePeriods.map((tp) => (
           <button
             key={tp.key}
@@ -465,7 +470,7 @@ export function EconomicCalendar() {
       </div>
 
       {/* Filters Row */}
-      <div className="flex items-center gap-2 mb-4 flex-wrap">
+      <div hidden={!ours} className="flex items-center gap-2 mb-4 flex-wrap">
         {/* Country Picker */}
         <div className="relative">
           <button
@@ -590,7 +595,7 @@ export function EconomicCalendar() {
       </div>
 
       {/* Selected countries chips */}
-      {filters.countries.length > 0 && filters.countries.length < COUNTRIES.length && (
+      {ours && filters.countries.length > 0 && filters.countries.length < COUNTRIES.length && (
         <div className="flex items-center gap-1.5 mb-4 overflow-x-auto no-scrollbar pb-1">
           {filters.countries.map((code) => {
             const c = COUNTRY_MAP[code];
@@ -622,7 +627,7 @@ export function EconomicCalendar() {
 
       {/* The source missed: an older list of this week, or only the big releases. */}
       {notice && !loading && !error && (
-        <CalendarNotice text={notice} partial={partial} asking={asking} onRetry={fetchCalendar} />
+        <CalendarNotice text={notice} partial={partial} frame={frame} onFrame={setFrame} asking={asking} onRetry={fetchCalendar} />
       )}
 
       {/* Error */}
@@ -640,7 +645,7 @@ export function EconomicCalendar() {
       )}
 
       {/* Calendar Events */}
-      {!loading && !error && (
+      {ours && !loading && !error && (
         <AnimatePresence mode="wait">
           <m.div
             key={`${filters.period}|${filters.impact}|${filters.countries.join(',')}`}
@@ -744,7 +749,7 @@ export function EconomicCalendar() {
         </AnimatePresence>
       )}
 
-      {!loading && !error && filtered.length === 0 && (
+      {ours && !loading && !error && filtered.length === 0 && (
         <m.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}

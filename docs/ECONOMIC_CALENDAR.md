@@ -39,8 +39,9 @@ A list of another week is never shown. The rule is `isThisWeek` in
   error status), `shape` (not the export, usually the "denied" page),
   `old-week`, `timeout`, `unavailable`.
 - The page shows the big releases of the week from the official schedules,
-  says so, and offers TradingView's free calendar in place. It is an iframe
-  that loads only when it is opened.
+  says so, and offers TradingView's free calendar in place of that list. It is
+  an iframe that loads only when it is opened. While it is open the list and
+  its filters are hidden, so there is one calendar at a time.
 - The push an hour before a high-impact USD event uses the same official
   dates, so CPI, the jobs report and the Fed's decision are not missed. It has
   no forecast then.

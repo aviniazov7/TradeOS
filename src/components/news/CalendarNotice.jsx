@@ -1,6 +1,5 @@
-import { useState } from 'react';
 import { CalendarDays, ExternalLink } from 'lucide-react';
-import { tradingViewCalendarUrl } from '../../utils/econCalendarLoad';
+import { CALENDAR_FULL_NOTICE, tradingViewCalendarUrl } from '../../utils/econCalendarLoad';
 
 const MAIN = 'bg-accent-primary text-white hover:bg-accent-primary/90';
 const QUIET = 'border border-border-primary text-text-primary hover:bg-bg-tertiary/60';
@@ -8,35 +7,36 @@ const BUTTON = 'inline-flex items-center gap-1.5 min-h-11 px-4 py-2 rounded-lg t
 
 // Why the list is not the usual one, with a retry. When the list is only the
 // big releases (`partial`), TradingView's free calendar, with every event and
-// its forecast, can be opened in place. It loads only then.
-export default function CalendarNotice({ text, partial = false, asking = false, onRetry }) {
-  const [src, setSrc] = useState(null);
-
-  const toggle = () => setSrc((open) => (
-    open ? null : tradingViewCalendarUrl({ dark: !document.documentElement.classList.contains('light') })
-  ));
+// its forecast, can be opened in place of it. `frame` is its address while it
+// is open. It loads only then.
+export default function CalendarNotice({ text, partial = false, frame = null, onFrame, asking = false, onRetry }) {
+  const toggle = () => onFrame(
+    frame ? null : tradingViewCalendarUrl({ dark: !document.documentElement.classList.contains('light') }),
+  );
 
   return (
     <div className="mb-4 rounded-xl border border-border-primary bg-bg-secondary overflow-hidden">
       <div className="px-4 py-3">
-        <p role="status" className="text-sm text-text-secondary">{text}</p>
+        <p role="status" className="text-sm text-text-secondary">{frame ? CALENDAR_FULL_NOTICE : text}</p>
         <div className="mt-2.5 flex flex-wrap gap-2">
           {partial && (
-            <button type="button" aria-expanded={!!src} onClick={toggle} className={`${BUTTON} ${MAIN}`}>
+            <button type="button" aria-expanded={!!frame} onClick={toggle} className={`${BUTTON} ${frame ? QUIET : MAIN}`}>
               <CalendarDays className="w-4 h-4" aria-hidden />
-              {src ? 'סגור את היומן של TradingView' : 'היומן המלא של TradingView'}
+              {frame ? 'חזרה לרשימה הקצרה' : 'היומן המלא של TradingView'}
             </button>
           )}
-          <button type="button" onClick={onRetry} disabled={asking} className={`${BUTTON} ${partial ? QUIET : MAIN}`}>
-            {asking ? 'בודק...' : 'נסה שוב'}
-          </button>
+          {!frame && (
+            <button type="button" onClick={onRetry} disabled={asking} className={`${BUTTON} ${partial ? QUIET : MAIN}`}>
+              {asking ? 'בודק...' : 'נסה שוב'}
+            </button>
+          )}
         </div>
       </div>
-      {partial && src && (
+      {frame && (
         <>
           <iframe
             title="היומן הכלכלי של TradingView"
-            src={src}
+            src={frame}
             className="block w-full h-[70vh] min-h-[420px] border-0 border-t border-border-primary"
           />
           <a

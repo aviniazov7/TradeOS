@@ -8,7 +8,8 @@ import { formatDateTime } from './formatters';
 export const CALENDAR_CACHE_TTL_MS = 60 * 60 * 1000;
 export const CALENDAR_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
-export const CALENDAR_OFFICIAL_NOTICE = 'היומן המלא לא זמין כרגע. אלה האירועים הגדולים של השבוע, לפי הלוחות הרשמיים ובלי תחזיות.';
+export const CALENDAR_OFFICIAL_NOTICE = 'היומן המלא שלנו לא זמין כרגע, ולכן כאן רק האירועים הגדולים של השבוע, בלי תחזיות. ביומן של TradingView יש את כל האירועים עם התחזיות.';
+export const CALENDAR_FULL_NOTICE = 'זה היומן של TradingView, עם כל האירועים והתחזיות.';
 export const CALENDAR_LOAD_ERROR = 'היומן הכלכלי לא זמין כרגע. המקור לא הגיב, ואין עדכון שמור להצגה.';
 
 export function calendarStaleNotice(at) {

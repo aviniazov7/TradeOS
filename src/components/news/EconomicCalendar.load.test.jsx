@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { createRoot } from 'react-dom/client';
 import {
   CALENDAR_CACHE_TTL_MS,
+  CALENDAR_FULL_NOTICE,
   CALENDAR_LOAD_ERROR,
   CALENDAR_OFFICIAL_NOTICE,
   calendarStaleNotice,
@@ -130,8 +131,32 @@ describe('economic calendar load', () => {
     expect(frame.getAttribute('src')).toContain('https://s.tradingview.com/embed-widget/events/');
     expect(frame.getAttribute('title')).toBeTruthy();
     expect(el.querySelector('a[href="https://www.tradingview.com/economic-calendar/"]').getAttribute('rel')).toContain('noopener');
-    await act(async () => { button('סגור את היומן של TradingView').click(); });
+    await act(async () => { button('חזרה לרשימה הקצרה').click(); });
     expect(el.querySelector('iframe')).toBeNull();
+  });
+
+  it('shows one calendar at a time', async () => {
+    answers({ error: 'upstream' }, { status: 502 });
+    await show();
+    const ours = () => el.textContent.includes('התוצר המקומי הגולמי - אומדן סופי');
+    const search = () => el.querySelector('input').closest('label');
+    const chips = () => button('כל השבוע').parentElement;
+    const pickers = () => button('חשיבות').parentElement.parentElement;
+    expect(ours()).toBe(true);
+    expect([search(), chips(), pickers()].map((node) => node.hidden)).toEqual([false, false, false]);
+
+    await act(async () => { button('היומן המלא של TradingView').click(); });
+    // Neither our list nor the filters that only work on it.
+    expect(ours()).toBe(false);
+    expect([search(), chips(), pickers()].map((node) => node.hidden)).toEqual([true, true, true]);
+    expect(el.querySelector('[role="status"]').textContent).toBe(CALENDAR_FULL_NOTICE);
+    expect(button('נסה שוב')).toBeUndefined();
+    expect(el.textContent).not.toContain('אין אירועים');
+
+    await act(async () => { button('חזרה לרשימה הקצרה').click(); });
+    expect(ours()).toBe(true);
+    expect([search(), chips(), pickers()].map((node) => node.hidden)).toEqual([false, false, false]);
+    expect(el.querySelector('[role="status"]').textContent).toBe(CALENDAR_OFFICIAL_NOTICE);
   });
 
   it('goes to the full list when "נסה שוב" gets an answer', async () => {
