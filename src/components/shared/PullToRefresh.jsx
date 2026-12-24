@@ -1,8 +1,13 @@
 import { useRef, useState, useCallback, useEffect } from 'react';
 import { RefreshCw } from 'lucide-react';
+import { endPull, showPull, showRefreshing } from '../../utils/pullToRefresh';
 
 const THRESHOLD = 80;
 const MAX_PULL = 120;
+/** A smaller pull is a tap or the start of a scroll. */
+const START = 10;
+/** Long enough for the line in the header to climb once. */
+const RELOAD_MS = 650;
 
 // Walk up from the content wrapper to find the nearest vertically
 // scrollable ancestor. In this app the scroll happens inside a div with
@@ -51,6 +56,7 @@ export default function PullToRefresh({ children }) {
       pulling.current = false;
       setIsPulling(false);
       setPullDistance(0);
+      endPull();
       return;
     }
     // Suppress the native iOS rubber-band bounce so our own indicator
@@ -59,6 +65,8 @@ export default function PullToRefresh({ children }) {
     // Damped pull effect
     const distance = Math.min(diff * 0.4, MAX_PULL);
     setPullDistance(distance);
+    if (distance > START) showPull((distance - START) / (THRESHOLD - START));
+    else endPull();
   }, [refreshing]);
 
   const handleTouchEnd = useCallback(() => {
@@ -68,12 +76,21 @@ export default function PullToRefresh({ children }) {
     if (pullDistance >= THRESHOLD) {
       setRefreshing(true);
       setPullDistance(THRESHOLD * 0.5);
-      // Short delay for visual feedback, then reload
-      reloadTimerRef.current = setTimeout(() => window.location.reload(), 400);
+      showRefreshing();
+      reloadTimerRef.current = setTimeout(() => window.location.reload(), RELOAD_MS);
     } else {
       setPullDistance(0);
+      endPull();
     }
   }, [pullDistance]);
+  // The system took the touch (a call, the app switcher): nobody let go of the page.
+  const handleTouchCancel = useCallback(() => {
+    if (!pulling.current) return;
+    pulling.current = false;
+    setIsPulling(false);
+    setPullDistance(0);
+    endPull();
+  }, []);
 
   useEffect(() => {
     // Only enable on touch devices
@@ -84,24 +101,27 @@ export default function PullToRefresh({ children }) {
     // Non-passive so handleTouchMove can preventDefault the iOS overscroll.
     document.addEventListener('touchmove', handleTouchMove, { passive: false });
     document.addEventListener('touchend', handleTouchEnd, { passive: true });
+    document.addEventListener('touchcancel', handleTouchCancel, { passive: true });
     return () => {
       document.removeEventListener('touchstart', handleTouchStart);
       document.removeEventListener('touchmove', handleTouchMove);
       document.removeEventListener('touchend', handleTouchEnd);
+      document.removeEventListener('touchcancel', handleTouchCancel);
     };
-  }, [handleTouchStart, handleTouchMove, handleTouchEnd]);
+  }, [handleTouchStart, handleTouchMove, handleTouchEnd, handleTouchCancel]);
 
-  // Cancel a pending reload if we unmount within the 400ms window (route change).
-  useEffect(() => () => { if (reloadTimerRef.current) clearTimeout(reloadTimerRef.current); }, []);
+  // Cancel a pending reload if we unmount before it (route change).
+  useEffect(() => () => { clearTimeout(reloadTimerRef.current); endPull(); }, []);
 
   const progress = Math.min(pullDistance / THRESHOLD, 1);
 
   return (
     <>
-      {/* Pull indicator */}
+      {/* On a phone the line in the header shows the pull. A tablet has no logo there. */}
       <div
-        className="fixed top-[5.5rem] left-0 right-0 z-40 flex justify-center pointer-events-none transition-opacity duration-200 lg:hidden"
-        style={{ opacity: pullDistance > 10 ? 1 : 0, transform: `translateY(${pullDistance * 0.3}px)` }}
+        data-testid="pull-circle"
+        className="fixed top-[5.5rem] left-0 right-0 z-40 hidden md:flex justify-center pointer-events-none transition-opacity duration-200 lg:hidden"
+        style={{ opacity: pullDistance > START ? 1 : 0, transform: `translateY(${pullDistance * 0.3}px)` }}
       >
         <div className="bg-bg-secondary border border-border-primary rounded-full p-2 shadow-lg">
           <RefreshCw

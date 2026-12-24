@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot } from 'react-dom/client';
 import PullToRefresh from './PullToRefresh';
 
@@ -55,6 +55,75 @@ describe('PullToRefresh', () => {
     await act(async () => { touch('touchend'); });
     expect(content.style.transition).toBe('transform 0.3s ease');
     expect(content.style.transform).toBe('');
+  });
+
+  describe('the line in the phone header', () => {
+    const html = document.documentElement;
+    const hidden = () => Number(html.style.getPropertyValue('--brand-line') || 0);
+    const pullTo = async (...stops) => {
+      await act(async () => { touch('touchstart', 100); });
+      for (const y of stops) await act(async () => { touch('touchmove', 100 + y); });
+    };
+    let reload;
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      sessionStorage.clear();
+      reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {});
+    });
+    afterEach(() => { vi.useRealTimers(); reload.mockRestore(); });
+
+    it('climbs with the finger, and is whole when letting go refreshes', async () => {
+      await mount();
+      await pullTo(20);
+      expect(html.dataset.pull).toBeUndefined();
+      const seen = [];
+      for (const y of [30, 90, 150, 200]) {
+        await act(async () => { touch('touchmove', 100 + y); });
+        seen.push(hidden());
+      }
+      expect(html.dataset.pull).toBe('pulling');
+      expect(seen[0]).toBeGreaterThan(1);
+      expect(seen).toEqual([...seen].sort((a, b) => b - a));
+      expect(seen[3]).toBe(0);
+    });
+
+    it('goes back to its place when the finger lets go too early', async () => {
+      await mount();
+      await pullTo(120);
+      await act(async () => { touch('touchend'); });
+      expect(html.dataset.pull).toBeUndefined();
+      expect(html.style.getPropertyValue('--brand-line')).toBe('');
+      await act(async () => { vi.advanceTimersByTime(2_000); });
+      expect(reload).not.toHaveBeenCalled();
+      expect(sessionStorage.getItem('tradeos_climb')).toBeNull();
+    });
+
+    it.each([['the finger goes up', () => touch('touchmove', 60)], ['the system takes the touch', () => touch('touchcancel')]])('goes back when %s', async (why, go) => {
+      await mount();
+      await pullTo(150);
+      await act(async () => { go(); });
+      expect(html.dataset.pull).toBeUndefined();
+      await act(async () => { touch('touchend'); vi.advanceTimersByTime(2_000); });
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('climbs until the page is replaced, and tells the new page', async () => {
+      await mount();
+      await pullTo(260);
+      await act(async () => { touch('touchend'); });
+      expect(html.dataset.pull).toBe('refreshing');
+      expect(sessionStorage.getItem('tradeos_climb')).toBe('1');
+      expect(reload).not.toHaveBeenCalled();
+      await act(async () => { vi.advanceTimersByTime(700); });
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('takes the place of the circle, which stays for a tablet', async () => {
+      await mount();
+      const circle = host.querySelector('[data-testid="pull-circle"]').className.split(' ');
+      expect(circle).toContain('hidden');
+      expect(circle).toContain('md:flex');
+    });
   });
 
   it('stops pulling when the finger moves up', async () => {

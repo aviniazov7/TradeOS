@@ -126,6 +126,11 @@ describe('mobile chrome', () => {
     expect(ticker.className).toContain('md:hidden');
     expect(ticker.textContent.length).toBeGreaterThan(0);
     expect(brand.compareDocumentPosition(ticker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The glass is drawn again with every scroll, so the moving prices are not inside it.
+    const glass = document.querySelector('[data-testid="header-glass"]');
+    expect(glass.style.backdropFilter || glass.style.webkitBackdropFilter).toBeTruthy();
+    expect(glass.children).toHaveLength(0);
+    for (let node = ticker; node; node = node.parentElement) expect(node.style.backdropFilter || '').toBe('');
     const desktopTicker = [...document.querySelectorAll('header div')].find((el) => el.className.includes('hidden') && el.className.includes('md:block'));
     expect(desktopTicker).toBeTruthy();
     expect(desktopTicker.contains(brand)).toBe(false);
