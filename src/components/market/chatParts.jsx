@@ -2,33 +2,22 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { m } from 'framer-motion';
 import { Trash2 } from 'lucide-react';
-import AgentAvatar from '../shared/AgentAvatar';
 
-// What the two chats of TradeAI share: the agent's mark beside its messages, the dots while
-// it thinks, and the list that opens under "היסטוריה".
-
-// The assistant's avatar beside its messages: still on past answers, and
-// looking around while it thinks or writes the current one.
-export function BotMark({ thinking = false }) {
-  return <AgentAvatar size="w-8 h-8" thinking={thinking} still={!thinking} />;
-}
-
-export function TypingIndicator() {
+/** Until the first word of an answer: what the chat is doing. */
+export function Waiting({ text }) {
   return (
-    <div className="flex items-start gap-2.5 flex-row-reverse">
-      <BotMark thinking />
-      <div className="bg-bg-tertiary rounded-2xl rounded-tl-md px-4 py-3">
-        <div className="flex items-center gap-1">
-          {[0, 1, 2].map((i) => (
-            <m.div
-              key={i}
-              animate={{ opacity: [0.3, 1, 0.3], y: [0, -3, 0] }}
-              transition={{ duration: 0.8, repeat: Infinity, delay: i * 0.15 }}
-              className="w-1.5 h-1.5 rounded-full bg-accent-primary"
-            />
-          ))}
-        </div>
-      </div>
+    <div className="flex items-center gap-2 text-sm text-text-secondary" role="status">
+      <span className="flex items-center gap-1" aria-hidden>
+        {[0, 1, 2].map((i) => (
+          <m.span
+            key={i}
+            animate={{ opacity: [0.3, 1, 0.3] }}
+            transition={{ duration: 0.9, repeat: Infinity, delay: i * 0.15 }}
+            className="h-1.5 w-1.5 rounded-full bg-accent-primary"
+          />
+        ))}
+      </span>
+      {text}
     </div>
   );
 }

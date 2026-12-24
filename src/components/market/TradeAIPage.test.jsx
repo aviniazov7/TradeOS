@@ -2,60 +2,40 @@
 import { act, useState } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot } from 'react-dom/client';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter } from 'react-router-dom';
 import { LazyMotion, MotionGlobalConfig, domAnimation } from 'framer-motion';
 
 const auth = { user: { uid: 'user-a' } };
-const journal = { activeJournalId: 'j1', activeJournal: { name: 'היומן הראשי', initialBalance: 1000 }, loading: false };
+const journal = { activeJournalId: 'j1', activeJournal: { name: 'היומן הראשי' }, loading: false };
 const book = { trades: [{ id: 't1', status: 'closed', pnl: 5 }], loading: false };
-const dataChatProps = vi.fn();
+const space = { ref: { current: null }, room: null, slack: 0 };
+const chatProps = vi.fn();
 
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => auth }));
 vi.mock('../../contexts/JournalContext', () => ({ useJournalContext: () => journal }));
 vi.mock('../../hooks/useTrades', () => ({ useTrades: vi.fn(() => book) }));
-vi.mock('../../hooks/useLinkedExchangeBalance', () => ({ useLinkedExchangeBalance: () => null }));
-vi.mock('../../hooks/useDashboardStats', () => ({ useDashboardStats: () => ({}) }));
-vi.mock('../shared/AgentAvatar', () => ({ default: () => <span /> }));
-vi.mock('./AIChat', () => ({ default: () => <p>the chat</p> }));
-vi.mock('./ChartAnalyzer', () => ({ default: () => <p>the charts</p> }));
-vi.mock('./AnalystTab', () => ({ default: () => <p>the analyst</p> }));
-vi.mock('./DataChat', () => ({
-  default: function DataChatStandIn(props) {
-    dataChatProps(props);
+vi.mock('../../hooks/useRoomBelow', () => ({ useRoomBelow: () => space }));
+vi.mock('./AIChat', () => ({
+  default: function ChatStandIn(props) {
+    chatProps(props);
     const [asked, setAsked] = useState(0);
-    return <button type="button" data-testid="data-chat" onClick={() => setAsked(asked + 1)}>asked {asked}</button>;
+    return <button type="button" onClick={() => setAsked(asked + 1)}>asked {asked}</button>;
   },
 }));
 
 const { useTrades } = await import('../../hooks/useTrades');
-const { useAccessibilityPlace } = await import('../../utils/accessibilityPlace');
 const { default: TradeAIPage } = await import('./TradeAIPage');
 
 let root;
 let el;
-let address;
-function Address({ onAddress }) {
-  const { pathname, search } = useLocation();
-  onAddress(pathname + search);
-  return null;
-}
-const open = async (path = '/trade-ai') => {
-  el = document.createElement('div');
-  document.body.appendChild(el);
-  root = createRoot(el);
-  await show(path);
-};
-const show = (path) => act(async () => {
+const show = (path = '/trade-ai') => act(async () => {
   root.render(
-    <MemoryRouter initialEntries={[path || '/trade-ai']}>
-      <Address onAddress={(value) => { address = value; }} />
+    <MemoryRouter initialEntries={[path]}>
       <LazyMotion features={domAnimation} strict><TradeAIPage /></LazyMotion>
     </MemoryRouter>,
   );
 });
-const press = (label) => act(async () => { [...el.querySelectorAll('button')].find((node) => node.textContent === label).click(); });
-const chat = () => el.querySelector('[data-testid="data-chat"]');
-const hidden = () => !!chat().closest('[hidden]');
+const chat = () => el.querySelector('button');
 
 beforeAll(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -70,6 +50,10 @@ beforeEach(() => {
   auth.user = { uid: 'user-a' };
   Object.assign(journal, { activeJournalId: 'j1', loading: false });
   book.loading = false;
+  Object.assign(space, { room: null, slack: 0 });
+  el = document.createElement('div');
+  document.body.appendChild(el);
+  root = createRoot(el);
 });
 afterEach(async () => {
   await act(async () => { root.unmount(); });
@@ -77,84 +61,51 @@ afterEach(async () => {
 });
 
 describe('TradeAI', () => {
-  it('opens on the chat, as before, and does not load the data chat', async () => {
-    await open();
-    expect(el.textContent).toContain('the chat');
-    expect(chat()).toBeNull();
-    for (const label of ['צ׳אט', 'הנתונים שלי', 'ניתוח גרפים', 'האנליסט שלך']) expect(el.textContent).toContain(label);
+  it.each(['/trade-ai', '/trade-ai?tab=analyze'])('is one chat and nothing else, at %s too', async (path) => {
+    await show(path);
+    expect(el.textContent).toBe('asked 0');
+    expect(el.querySelector('[role="tab"]')).toBeNull();
   });
 
-  it('leaves a phone to the tool: no line of numbers, and a place for the accessibility button', async () => {
-    await open();
-    const line = [...el.querySelectorAll('span')].find((node) => node.textContent.startsWith('הסוכן רואה את'));
-    expect(line.className).toContain('hidden');
-    expect(line.className).toContain('lg:inline');
-    let place = null;
-    const Reader = () => { const at = useAccessibilityPlace(); return <i ref={() => { place = at; }} />; };
-    const other = createRoot(document.createElement('div'));
-    await act(async () => { other.render(<Reader />); });
-    expect(el.contains(place)).toBe(true);
-    expect(place.className).toContain('md:hidden');
-    await act(async () => { other.unmount(); });
-  });
-
-  it('keeps the tab in the address', async () => {
-    await open();
-    await press('הנתונים שלי');
-    expect(address).toBe('/trade-ai?tab=data');
-    expect(hidden()).toBe(false);
-    await press('ניתוח גרפים');
-    expect(address).toBe('/trade-ai?tab=analyze');
-    expect(el.textContent).toContain('the charts');
-    await press('צ׳אט');
-    expect(address).toBe('/trade-ai');
-  });
-
-  it('opens the data chat from its address, and the chat from one that does not exist', async () => {
-    await open('/trade-ai?tab=data');
-    expect(hidden()).toBe(false);
-    expect(el.textContent).not.toContain('the chat');
-    await act(async () => { root.unmount(); });
-    el.remove();
-    await open('/trade-ai?tab=nothing');
-    expect(el.textContent).toContain('the chat');
-  });
-
-  it('gives the data chat the trades of the open journal only', async () => {
-    await open('/trade-ai?tab=data');
+  it('gives the chat the trades of the open journal only', async () => {
+    await show();
     expect(useTrades).toHaveBeenCalledWith('j1');
-    expect(dataChatProps).toHaveBeenLastCalledWith(expect.objectContaining({
-      trades: book.trades, journalId: 'j1', journalName: 'היומן הראשי', loading: false, active: true,
+    expect(chatProps).toHaveBeenLastCalledWith(expect.objectContaining({
+      uid: 'user-a', trades: book.trades, journalId: 'j1', journalName: 'היומן הראשי', loading: false,
     }));
   });
 
   it('does not let a question start before the journal and its trades are loaded', async () => {
     book.loading = true;
-    await open('/trade-ai?tab=data');
-    expect(dataChatProps).toHaveBeenLastCalledWith(expect.objectContaining({ loading: true }));
+    await show();
+    expect(chatProps).toHaveBeenLastCalledWith(expect.objectContaining({ loading: true }));
     book.loading = false;
     journal.loading = true;
     await show();
-    expect(dataChatProps).toHaveBeenLastCalledWith(expect.objectContaining({ loading: true }));
+    expect(chatProps).toHaveBeenLastCalledWith(expect.objectContaining({ loading: true }));
   });
 
-  it('keeps the answers of the data chat while another tab is open', async () => {
-    await open('/trade-ai?tab=data');
-    await press('asked 0');
-    await press('האנליסט שלך');
-    expect(hidden()).toBe(true);
-    expect(dataChatProps).toHaveBeenLastCalledWith(expect.objectContaining({ active: false }));
-    await press('הנתונים שלי');
-    expect(hidden()).toBe(false);
-    expect(chat().textContent).toBe('asked 1');
-  });
-
-  it('starts a new data chat for another user', async () => {
-    await open('/trade-ai?tab=data');
-    await press('asked 0');
+  it('starts a new chat for another user', async () => {
+    await show();
+    await act(async () => { chat().click(); });
     expect(chat().textContent).toBe('asked 1');
     auth.user = { uid: 'user-b' };
     await show();
     expect(chat().textContent).toBe('asked 0');
+  });
+
+  it('gives the chat all the room down to the bottom bar', async () => {
+    Object.assign(space, { room: 514, slack: 81 });
+    await show();
+    const box = [...el.querySelectorAll('div')].find((node) => node.style.getPropertyValue('--chat-room'));
+    expect(box.style.getPropertyValue('--chat-room')).toBe('514px');
+    expect(box.parentElement.style.marginBottom).toBe('-81px');
+  });
+
+  it('lets the page scroll again when it is left', async () => {
+    await show();
+    expect(document.body.style.position).toBe('fixed');
+    await act(async () => { root.render(null); });
+    expect(document.body.style.position).toBe('');
   });
 });

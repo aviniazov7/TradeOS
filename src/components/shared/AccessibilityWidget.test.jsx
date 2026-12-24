@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import AccessibilityWidget from './AccessibilityWidget';
-import { setAccessibilityPlace } from '../../utils/accessibilityPlace';
+import { openAccessibility } from '../../utils/accessibilityMenu';
 
 async function mount(path = '/journal') {
   const el = document.createElement('div');
@@ -41,28 +41,18 @@ describe('AccessibilityWidget', () => {
     await view.cleanup();
   });
 
-  it('moves into the page on a phone, when the page has a place for it', async () => {
+  it('leaves the corner of a phone to the chat, and opens from the main menu', async () => {
     const view = await mount('/trade-ai');
-    const inPage = () => document.querySelector('[data-testid="a11y-in-page"]');
-    const fab = () => document.querySelector('[data-testid="a11y-fab"]');
-    expect(inPage()).toBeNull();
-    expect(fab().className).not.toContain('max-md:hidden');
-
-    const header = document.createElement('span');
-    document.body.appendChild(header);
-    await act(async () => { setAccessibilityPlace(header); });
-    expect(header.contains(inPage())).toBe(true);
-    expect(inPage().getAttribute('aria-label')).toBe('פתיחת תפריט נגישות');
-    // From md up the corner is free, so the floating button stays there.
-    expect(fab().className).toContain('max-md:hidden');
-    await act(async () => { inPage().click(); });
-    expect(document.querySelector('[role="dialog"][aria-label="תפריט נגישות"]')).toBeTruthy();
-
-    await act(async () => { setAccessibilityPlace(null); });
-    expect(inPage()).toBeNull();
-    expect(fab().className).not.toContain('max-md:hidden');
-    header.remove();
+    expect(document.querySelector('[data-testid="a11y-fab"]').className).toContain('max-md:hidden');
+    const menu = () => document.querySelector('[role="dialog"][aria-label="תפריט נגישות"]');
+    expect(menu()).toBeNull();
+    await act(async () => { openAccessibility(); });
+    expect(menu()).toBeTruthy();
     await view.cleanup();
+
+    const other = await mount('/journal');
+    expect(document.querySelector('[data-testid="a11y-fab"]').className).not.toContain('max-md:hidden');
+    await other.cleanup();
   });
 
   it('does not reserve nav clearance on pages without the tab bar', async () => {

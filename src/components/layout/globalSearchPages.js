@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, BookOpen, NotebookPen, Brain, FlaskConical,
   Coins, Wallet, ClipboardList, Activity, Bot, Newspaper, Crown, User,
-  Briefcase, Trophy, Fish, Receipt, CandlestickChart, Landmark, CalendarCheck, MessageCircleQuestion,
+  Briefcase, Trophy, Fish, Receipt, CandlestickChart, Landmark, CalendarCheck,
 } from 'lucide-react';
 
 // All navigable pages — shown as the default list, and matched by label/keywords.
@@ -22,8 +22,7 @@ const PAGES = [
   { label: 'סקירת שוק', path: '/market', icon: Activity, kw: 'market שוק' },
   { label: 'כסף גדול', path: '/market?tab=money', icon: Fish, kw: 'whales לווייתנים כסף גדול אינסיידרים בעלי עניין insider sec שוק' },
   { label: 'Polymarket', path: '/market?tab=polymarket', icon: Trophy, kw: 'polymarket פולימרקט הימורים שוק' },
-  { label: 'TradeAI', path: '/trade-ai', icon: Bot, kw: 'ai בינה מלאכותית' },
-  { label: 'שאלות על הנתונים שלי', path: '/trade-ai?tab=data', icon: MessageCircleQuestion, kw: 'ai שאלה לשאול צ׳אט צ\'אט איפה אני מפסיד איזו אסטרטגיה הכי טובה מה השתנה החודש ask my data questions' },
+  { label: 'TradeAI', path: '/trade-ai', icon: Bot, kw: 'ai בינה מלאכותית שאלה לשאול צ׳אט צ\'אט איפה אני מפסיד איזו אסטרטגיה הכי טובה מה השתנה החודש ניתוח גרף צילום גרף אנליסט ask my data questions chart' },
   { label: 'חדשות', path: '/news', icon: Newspaper, kw: 'news' },
   { label: 'שדרוג Premium', path: '/premium', icon: Crown, kw: 'premium פרימיום שדרוג' },
   { label: 'פרופיל', path: '/profile', icon: User, kw: 'profile הגדרות settings חשבון' },

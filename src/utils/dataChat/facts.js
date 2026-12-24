@@ -1,3 +1,4 @@
+import { GUIDANCE_CHAT_WELCOME } from '../guidanceName';
 import { inTrades } from './groups';
 import { namesOfGroup } from './names';
 import { dayText, periodDates, whenText } from './periods';
@@ -14,7 +15,8 @@ import { MONEY_TOPICS } from './topics';
 const TOPICS = { ...MONEY_TOPICS, change, afterLoss, frequency, trades, notes };
 
 const FIXED = {
-  help: 'אפשר לשאול כאן על העסקאות שלך, למשל איפה אתה מפסיד הכי הרבה, איזו אסטרטגיה הכי טובה שלך או מה השתנה החודש. המספרים מחושבים מהעסקאות הסגורות ביומן הפעיל.',
+  help: GUIDANCE_CHAT_WELCOME,
+  thanks: 'בשמחה. אפשר להמשיך לשאול.',
   market: 'התשובות כאן הן רק מהעסקאות שלך, ולכן אין כאן מחירים, תחזיות או המלצות קנייה ומכירה. אפשר לשאול למשל איך אתה סוחר בנכס מסוים.',
   backtest: 'בשלב הזה התשובות הן מהעסקאות ביומן, ועדיין לא מהבקטסטים. את תוצאות הבקטסט אפשר לראות בעמוד הבקטסט.',
 };

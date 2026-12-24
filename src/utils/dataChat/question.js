@@ -9,7 +9,8 @@ import { normalize } from './text';
 // A Hebrew or English word on its own, with the letters Hebrew glues to its start.
 const word = (body) => new RegExp(`(?<![א-תa-z])(?:[ושהבלמכ]{1,3}-?)?(?:${body})(?![א-תa-z])`);
 
-const GREETING = /^(?:היי|הי|הלו|שלום|אהלן|מה (?:נשמע|שלומך|המצב)|(?:בוקר|ערב|צהריים|לילה) (?:טוב|טובים)|תודה(?: רבה)?|סבבה|אוקיי?|ok|hi|hello|thanks)$/;
+const GREETING = /^(?:היי|הי|הלו|שלום|אהלן|מה (?:נשמע|שלומך|המצב)|(?:בוקר|ערב|צהריים|לילה) (?:טוב|טובים)|hi|hello)$/;
+const THANKS = /^(?:תודה(?: רבה)?|סבבה|אוקיי?|מעולה|אחלה|יופי|הבנתי|ok|thanks|thank you)$/;
 const HELP = word("עזרה|מה (?:אתה|את) (?:יודע|יודעת|יכול|יכולה)|מה אפשר לשאול|איך (?:זה|אתה|הצ'אט) עובד");
 
 // Prices, forecasts and what to buy are not in the trader's own data.
@@ -29,7 +30,7 @@ const FREQUENCY = word(
   '(?:עסקאות|טריידים) (?:אני )?(?:עושה |פותח |לוקח |עשיתי )?(?:בממוצע )?(?:ב|ל|כל )(?:יום|שבוע)|יותר מדי (?:עסקאות|טריידים)|סוחר יותר מדי'
   + '|אובר ?טריי?דינג|over ?trad(?:e|ing)|כמות ה?(?:עסקאות|טריידים)',
 );
-const IMPROVE = word('איך (?:אני )?(?:יכול )?(?:משתפר|אשתפר|להשתפר|לשפר)|(?:מה|במה|דברים) (?:אני )?(?:כדאי |צריך |אפשר )?(?:לי )?(?:לשפר|לשנות|להשתפר|לעשות)');
+const IMPROVE = word('איך (?:אני )?(?:יכול )?(?:משתפר|אשתפר|להשתפר|לשפר)|(?:מה|במה|דברים) (?:אני )?(?:כדאי |צריך |אפשר )?(?:לי )?(?:לשפר|לשנות|להשתפר|לעשות)|(?:ממליצ?ץ?(?:ה)?|מציע(?:ה)?)(?: לי)? (?:לשפר|לשנות|לעשות)');
 const OVERVIEW = word('סיכום|סכם|תסכם|לסכם|סקירה|ביצועים|תוצאות|סטטיסטיק(?:ה|ות)|מצב|איך (?:אני|הולך|הלך|היה|היו|הייתי|סחרתי)|מה קורה|נתונים שלי|אני (?:רווחי|ברווח|בהפסד)|how (?:am|are|is|was|were)|summary|overview|performance');
 
 const NOT_WORKING = /לא (?:כל כך )?(?:עובד(?:ת|ים|ות)?|מצליח(?:ה)?|הולך|טוב(?:ה|ים|ות)?|רווחי(?:ת|ים|ות)?|משתלם)(?: לי)?(?: (?:טוב|כל כך))?|(?:הכי )?פחות (?:טוב|רווחי|מוצלח|חזק)(?:ה|ים|ות|ת)?/g;
@@ -250,6 +251,7 @@ export function planQuestion(question, { now = new Date(), known = [], previous 
   };
   const text = normalize(question);
   const words = trim(text);
+  if (THANKS.test(words)) return { ...plan, topic: 'thanks' };
   if (!words || GREETING.test(words) || HELP.test(words)) return plan;
   if (MARKET.test(words)) return { ...plan, topic: 'market' };
   if (BACKTEST.test(words)) return { ...plan, topic: 'backtest' };

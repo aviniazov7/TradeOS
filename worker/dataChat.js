@@ -1,5 +1,5 @@
-// The AI part of the data chat ("הנתונים שלי" in TradeAI). The site reads the signed-in
-// trader's own trades, works out the numbers and writes a short answer in code. Only
+// The AI part of a question about the trader's own trades (TradeAI). The site reads the
+// signed-in trader's trades, works out the numbers and writes a short answer in code. Only
 // that comes here, with the question, for the AI to put into simple words. No trade, no
 // journal and no user is looked up here, so there is nobody else's data to reach.
 

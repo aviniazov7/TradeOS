@@ -10,6 +10,7 @@ const TONES = { profit: 'text-profit font-medium', loss: 'text-loss font-medium'
 // Why the words are not from the AI.
 const WHY = {
   down: 'ה-AI לא זמין כרגע, ולכן זו התשובה שהמערכת חישבה.',
+  limit: 'שאלות ה-AI להיום נגמרו, ולכן זו התשובה שהמערכת חישבה.',
   refused: 'התשובה של ה-AI לא עברה את הבדיקה מול הנתונים, ולכן זו התשובה שהמערכת חישבה.',
 };
 

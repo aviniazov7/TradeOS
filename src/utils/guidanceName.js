@@ -6,7 +6,7 @@ export const GUIDANCE_COUPON_DESCRIPTION =
   `מימשו את הקוד וקבלו גישה מלאה: ${GUIDANCE_FEATURE_NAME} בעברית, סנכרון בורסות, מעקב ארנקים והתראות חכמות.`;
 
 export const GUIDANCE_CHAT_WELCOME =
-  `שלום! אני TradeAI: ${GUIDANCE_FEATURE_NAME} לשיטת ויקוף. אפשר לשאול אותי על שלבי איסוף ופיזור, LPSY, LPS, Spring, ניתוח Volume ועוד. רוצה ניתוח של צילום גרף? עבור לטאב "ניתוח גרפים". במה אוכל לעזור?`;
+  `אני TradeAI: ${GUIDANCE_FEATURE_NAME} למסחר שלך. אפשר לשאול אותי על העסקאות שלך, למשל איפה אתה מפסיד הכי הרבה או מה השתנה החודש, לצרף צילום של גרף לניתוח, לבקש בדיקה של הסיכון והתוכנית, או לשאול על כל מושג במסחר ובשיטת ויקוף.`;
 
 // Identity line shared by the chat prompts, so the model uses the same name.
 export const GUIDANCE_WYCKOFF_IDENTITY =

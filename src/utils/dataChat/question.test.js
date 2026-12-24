@@ -42,6 +42,7 @@ describe('what goes well and what does not', () => {
     ['על מה אני שורף כסף', 'lose worst'],
     ['מה כדאי לי לשפר', 'lose worst'],
     ['תן לי 3 דברים לשפר', 'lose worst 3'],
+    ['מה אתה ממליץ לי לעשות', 'lose worst'],
     ['למה אני מפסיד?', 'lose worst why'],
     ['למה אני מפסיד בזהב', 'lose worst asset=XAUUSD why'],
     ['למה הפסדתי החודש', 'lose worst [החודש] why'],
@@ -164,7 +165,7 @@ describe('changes, habits, single trades and notes', () => {
 
 describe('what is not a question about the trades', () => {
   reads([
-    ['היי', 'help'], ['תודה!', 'help'], ['מה אתה יודע לעשות?', 'help'], ['', 'help'],
+    ['היי', 'help'], ['תודה!', 'thanks'], ['מה אתה יודע לעשות?', 'help'], ['', 'help'],
     ['מה מחיר הביטקוין', 'market'], ['האם לקנות עכשיו BTC', 'market'], ['האם ביטקוין יעלה', 'market'],
     ['מה הבקטסט שלי מראה', 'backtest'],
   ]);
