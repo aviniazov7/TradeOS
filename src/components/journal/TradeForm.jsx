@@ -1689,7 +1689,7 @@ function TradeForm({
             </button>
           )
           : <span className="text-[10px] font-semibold text-text-muted shrink-0">אוטומטי</span>}
-        hint={manualQty ? 'כמות ידנית: גוברת על החישוב מהסיכון' : 'ריק = מחושב מהסיכון. הקלדה עוברת לכמות ידנית'}>
+        hint={manualQty ? 'כמות ידנית' : 'ריק = לפי הסיכון'}>
         <input id="tt-qty" type="number" step="any" min="0" value={manualQty}
           onChange={(e) => {
             const v = e.target.value;
