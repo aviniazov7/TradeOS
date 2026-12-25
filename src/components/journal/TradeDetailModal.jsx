@@ -1,4 +1,6 @@
+import { useCallback, useState } from 'react';
 import Modal from '../shared/Modal';
+import TradeChartCard from './TradeChartCard';
 import TradeScreenshots from './TradeScreenshots';
 import TradingViewPreview from './TradingViewPreview';
 import MarketContextLine from '../shared/MarketContextLine';
@@ -20,6 +22,8 @@ import { grossPnl } from '../../utils/tradeExport';
 import { formatCost, formatQuoteAmount } from '../../utils/pairCatalog';
 import { readCustomValue } from '../../utils/customTradeFields';
 import { initialRiskUsd, isClosedTrade, isInDollars, signedTradeR, tradeShownPercent, tradeDurationMs } from '../../utils/calculations';
+import { computeUnrealized } from '../../utils/journalAnalytics';
+import { floatingResult } from '../../utils/tradeChart';
 import TradeExcursion from './TradeExcursion';
 import FitText from '../shared/FitText';
 import {
@@ -96,6 +100,9 @@ export default function TradeDetailModal({
   strictAccount = false,
   customFields = [],
 }) {
+  // The price of now, from the chart of an open trade.
+  const [now, setNow] = useState(null);
+  const onPrice = useCallback((next) => setNow({ ...next, trade }), [trade]);
   if (!trade) return null;
 
   const pair = trade.pair || trade.symbol || '';
@@ -139,9 +146,8 @@ export default function TradeDetailModal({
   // shows "1,900.00 JPY". No lot spec means no P&L at all.
   const currency = trade.contract?.currency;
   const hasPnl = num(trade.netPnl) !== null || num(trade.pnl) !== null;
-  const formatPnl = (v) => (hasPnl
-    ? formatQuoteAmount(v, currency, { signed: true }) || formatCurrency(v)
-    : '—');
+  const signed = (v) => formatQuoteAmount(v, currency, { signed: true }) || formatCurrency(v);
+  const formatPnl = (v) => (hasPnl ? signed(v) : '—');
   // Cents say nothing about a position of thousands, and take room on a phone.
   const formatSize = (v) => {
     const n = num(v);
@@ -196,23 +202,29 @@ export default function TradeDetailModal({
         ? { cls: 'bg-breakeven/15 text-breakeven', text: 'חלקית' }
         : { cls: 'bg-bg-tertiary text-text-muted', text: 'נסגרה' };
 
-  const shownReturn = status === 'open' ? null : tradeShownPercent(trade, accountBalance, { strictAccount });
-  const onAccount = shownReturn?.onAccount === true;
+  // An open trade has no result yet. What it makes at the price on the chart, before costs.
+  const floating = status === 'open' && now?.trade === trade && !now.waits ? floatingResult(trade, now.price) : null;
+  const result = floating ? floating.pnl ?? 0 : pnl;
+  const shownReturn = status !== 'open'
+    ? tradeShownPercent(trade, accountBalance, { strictAccount })
+    : floating && tradeShownPercent(trade, accountBalance, {
+      net: isInDollars(trade) ? floating.pnl ?? NaN : NaN, positionPercent: computeUnrealized(trade, now.price)?.percent, strictAccount,
+    });
   const returnPct = shownReturn?.percent;
   const kpis = [
     {
-      label: 'רווח/הפסד נטו',
-      value: formatPnl(pnl),
-      cls: `text-2xl sm:text-3xl font-bold ${pnlColor(pnl)}`,
+      label: floating ? 'רווח/הפסד צף' : 'רווח/הפסד נטו',
+      value: !floating ? formatPnl(pnl) : floating.pnl === null ? '—' : signed(floating.pnl),
+      cls: `text-2xl sm:text-3xl font-bold ${pnlColor(result)}`,
     },
     {
-      label: status === 'open' ? 'תשואה נטו' : onAccount ? 'תשואה על היתרה' : 'תשואה על הפוזיציה',
-      value: status === 'open' || returnPct == null ? '—' : formatPercent(returnPct),
-      cls: `text-xl sm:text-2xl font-bold ${status === 'open' || returnPct == null ? 'text-text-primary' : pnlColor(returnPct)}`,
+      label: !shownReturn ? 'תשואה נטו' : shownReturn.onAccount ? 'תשואה על היתרה' : 'תשואה על הפוזיציה',
+      value: returnPct == null ? '—' : formatPercent(returnPct),
+      cls: `text-xl sm:text-2xl font-bold ${returnPct == null ? 'text-text-primary' : pnlColor(returnPct)}`,
     },
     {
-      label: 'מכפיל R נטו',
-      value: status === 'open' ? '—' : formatSignedR(signedTradeR(trade)),
+      label: floating ? 'מכפיל R' : 'מכפיל R נטו',
+      value: floating ? (floating.r === null ? '—' : formatSignedR(floating.r)) : status === 'open' ? '—' : formatSignedR(signedTradeR(trade)),
       cls: 'text-xl sm:text-2xl font-bold text-text-primary',
     },
   ];
@@ -289,7 +301,7 @@ export default function TradeDetailModal({
       {/* 2) KPI hero — the three numbers that matter, one glance */}
       <div
         className={`rounded-2xl border bg-bg-tertiary mb-3 grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)] sm:grid-cols-3 divide-x divide-x-reverse divide-border-primary ${
-          pnl > 0 ? 'border-profit/25' : pnl < 0 ? 'border-loss/25' : 'border-border-primary'
+          result > 0 ? 'border-profit/25' : result < 0 ? 'border-loss/25' : 'border-border-primary'
         }`}
       >
         {kpis.map((k) => (
@@ -299,6 +311,8 @@ export default function TradeDetailModal({
           </div>
         ))}
       </div>
+
+      <TradeChartCard key={`chart-${trade.id}`} trade={trade} onPrice={onPrice} />
 
       {/* 3) From gross to net, levels, trade info — compact horizontal strips */}
       <div className="space-y-3">
@@ -323,7 +337,7 @@ export default function TradeDetailModal({
               ? partialExits.map((e, i) => ({
                   label: `TP${i + 1} · ${e.percent}%`,
                   value: formatPrice(e.price),
-                  cls: 'text-profit',
+                  cls: pnlColor((trade.direction === 'short' ? -1 : 1) * (num(e.price) - num(trade.entryPrice))),
                 }))
               : []),
             {

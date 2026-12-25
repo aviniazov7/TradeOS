@@ -3,11 +3,12 @@ import toast from 'react-hot-toast';
 import { Activity, RefreshCw, Save } from 'lucide-react';
 import { fetchCandles } from '../../services/exchangeService';
 import { useTrades } from '../../hooks/useTrades';
-import { canComputeExcursion, computeExcursion, excursionFields, rebaseCandlesToFill, tradeExitPrice } from '../../utils/excursion';
+import { canComputeExcursion, computeExcursion, excursionFields, rebaseCandlesToFill } from '../../utils/excursion';
 import { cfdCandleRequest } from '../../utils/cfdCandles';
 import { formatCurrency, formatPrice } from '../../utils/formatters';
 import { isClosedTrade } from '../../utils/calculations';
 import { stockSymbol } from '../../utils/stocks';
+import { EUROPE } from '../../utils/tradeChart';
 
 const toMs = (d) => {
   const date = d?.toDate ? d.toDate() : d ? new Date(d) : null;
@@ -20,7 +21,7 @@ function candleTarget(trade) {
   const symbol = String(trade.contract?.symbol || trade.pair || '').toUpperCase();
   const cfd = cfdCandleRequest(symbol);
   if (cfd) return cfd;
-  if (trade.assetClass === 'futures_cme') return { asset: 'futures', symbol };
+  if (trade.assetClass === 'futures_cme') return { asset: 'futures', symbol, rebase: Boolean(EUROPE[symbol]) };
   if (trade.assetClass === 'stocks') return { asset: 'stocks', symbol: stockSymbol(trade.pair) };
   return { asset: 'crypto', symbol: String(trade.pair || '').toUpperCase() };
 }
@@ -33,49 +34,6 @@ const fmtDuration = (ms) => {
   if (m < 48 * 60) return `${Math.round(m / 60)} שע׳`;
   return `${Math.round(m / 1440)} ימים`;
 };
-
-// Price path between entry and exit with entry / exit / stop levels.
-function Sparkline({ trade, candles, result }) {
-  const entryMs = toMs(trade.entryDate);
-  const exitMs = toMs(trade.exitDate);
-  const pts = candles.filter((c) => c.t + (result.stepMs || 0) > entryMs && c.t < exitMs);
-  if (pts.length < 2) return null;
-  const entry = Number(trade.entryPrice);
-  const exit = tradeExitPrice(trade);
-  const stop = result.stop;
-  const vals = [entry, exit, ...pts.flatMap((c) => [c.h, c.l])];
-  if (stop) vals.push(stop);
-  const lo = Math.min(...vals);
-  const hi = Math.max(...vals);
-  const W = 320;
-  const H = 96;
-  const pad = 6;
-  const span = hi - lo || 1;
-  const y = (p) => pad + (1 - (p - lo) / span) * (H - 2 * pad);
-  const x = (i) => (i / (pts.length - 1)) * (W - 2 * pad) + pad;
-  const line = pts.map((c, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(c.c).toFixed(1)}`).join('');
-  const band = [
-    ...pts.map((c, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(c.h).toFixed(1)}`),
-    ...pts.map((c, i) => `L${x(pts.length - 1 - i).toFixed(1)},${y(pts[pts.length - 1 - i].l).toFixed(1)}`),
-    'Z',
-  ].join('');
-  const level = (price, cls, label) => (
-    <g className={cls} key={label}>
-      <line x1={pad} x2={W - pad} y1={y(price)} y2={y(price)} stroke="currentColor" strokeWidth="1" strokeDasharray="4 3" />
-      <text x={W - pad} y={y(price) - 3} textAnchor="end" fontSize="12" fill="currentColor">{label}</text>
-    </g>
-  );
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-24" dir="ltr" role="img"
-      aria-label="מסלול המחיר בין הכניסה ליציאה">
-      <path d={band} className="text-accent-primary" fill="currentColor" fillOpacity="0.12" />
-      <path d={line} className="text-accent-primary" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-      {level(entry, 'text-text-secondary', `כניסה ${formatPrice(entry)}`)}
-      {level(exit, 'text-breakeven', `יציאה ${formatPrice(exit)}`)}
-      {stop ? level(stop, 'text-loss', `סטופ ${formatPrice(stop)}`) : null}
-    </svg>
-  );
-}
 
 function Stat({ label, usd, r, tone }) {
   return (
@@ -123,7 +81,7 @@ function SaveButton({ trade, result, onSaved }) {
 export default function TradeExcursion({ trade }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [data, setData] = useState(null); // { result, candles }
+  const [data, setData] = useState(null); // { result, source }
   const [saved, setSaved] = useState(false);
 
   if (!trade || !isClosedTrade(trade) || !canComputeExcursion(trade)) return null;
@@ -143,7 +101,7 @@ export default function TradeExcursion({ trade }) {
         : res.candles;
       const result = computeExcursion(trade, candles, { stepMs });
       if (!result) throw new Error('לא נמצאו נרות לטווח העסקה');
-      setData({ result, candles, source: res.source });
+      setData({ result, source: res.source });
     } catch (e) {
       setData(null);
       setError(e?.message || 'החישוב נכשל');
@@ -188,7 +146,6 @@ export default function TradeExcursion({ trade }) {
               r={r.capturedUsd == null ? null : `נתפס ${formatCurrency(r.capturedUsd)}`}
               tone={eff == null ? 'text-text-primary' : eff >= 0.6 ? 'text-profit' : eff >= 0 ? 'text-breakeven' : 'text-loss'} />
           </div>
-          <div className="mt-2"><Sparkline trade={trade} candles={data.candles} result={r} /></div>
           {r.stopTouched && (
             <p className="mt-1 text-[11px] text-loss">המחיר הגיע לסטופ המקורי במהלך העסקה.</p>
           )}

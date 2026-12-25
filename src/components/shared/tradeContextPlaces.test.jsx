@@ -16,6 +16,7 @@ vi.mock('./Modal', () => ({ default: ({ isOpen, children }) => (isOpen ? <div ro
 vi.mock('./CoinIcon', () => ({ default: () => <span /> }));
 vi.mock('../journal/TradeScreenshots', () => ({ default: () => null }));
 vi.mock('../journal/TradeExcursion', () => ({ default: () => null }));
+vi.mock('../journal/TradeChartCard', () => ({ default: () => null }));
 
 import TradeDetailModal from '../journal/TradeDetailModal';
 import JournalAnalyticsTab from '../journal/JournalAnalyticsTab';

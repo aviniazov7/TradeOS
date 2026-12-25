@@ -76,6 +76,9 @@ describe('symbol mapping', () => {
     expect(futuresTicker('XAGUSD')).toBe('SI=F');
     expect(futuresTicker('NAS100')).toBe('NQ=F');
     expect(futuresTicker('US100')).toBe('NQ=F');
+    // No future there: the index itself.
+    expect(futuresTicker('GER40')).toBe('^GDAXI');
+    expect(futuresTicker('UK100')).toBe('^FTSE');
   });
 });
 

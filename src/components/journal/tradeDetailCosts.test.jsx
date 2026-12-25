@@ -5,6 +5,8 @@ import { createRoot } from 'react-dom/client';
 import TradeDetailModal from './TradeDetailModal';
 import { tradeInDollars } from '../../utils/tradeCurrency';
 
+// The chart asks for prices, and has tests of its own.
+vi.mock('./TradeChartCard', () => ({ default: () => null }));
 vi.mock('./TradeScreenshots', () => ({ default: () => null }));
 vi.mock('./TradeExcursion', () => ({ default: () => null }));
 
