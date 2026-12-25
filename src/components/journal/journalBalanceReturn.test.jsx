@@ -69,6 +69,20 @@ describe('journal return on balance', () => {
     await view.cleanup();
   });
 
+  it('never cuts what the open trades make now', async () => {
+    const open = { ...trade, id: 'o', status: 'open', exitPrice: null, exitDate: null };
+    const floating = async (pnl) => {
+      const view = await mount(<JournalSummaryBar trades={[open]} accountBalance={1000} liveById={{ o: { pnl } }} />);
+      const el = view.el.querySelector('[title="רווח צף של העסקאות הפתוחות"]');
+      const shown = { text: el.lastElementChild.textContent.replace(/[\u200e\u200f\u2066-\u2069]/g, ''), tone: el.lastElementChild.className.includes('text-loss') ? 'loss' : 'profit', cut: el.className.includes('truncate') };
+      await view.cleanup();
+      return shown;
+    };
+    expect(await floating(-38.5)).toEqual({ text: '-$38.50', tone: 'loss', cut: false });
+    expect(await floating(-1234.5)).toEqual({ text: '-$1,235', tone: 'loss', cut: false });
+    expect(await floating(123456.7)).toEqual({ text: '+$123,457', tone: 'profit', cut: false });
+  });
+
   it('omits the account return when the journal has no balance', async () => {
     const view = await mount(<JournalSummaryBar trades={[trade]} />);
     const bar = document.querySelector('[data-testid="journal-header-stats"]');

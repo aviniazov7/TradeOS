@@ -3,6 +3,7 @@ import { summarizeTrades } from '../../utils/journalAnalytics';
 import { buildAccountReturnBook, summaryAccountReturn } from '../../utils/accountReturn';
 import { formatCurrency, formatPercent } from '../../utils/formatters';
 import { formatRText } from '../../utils/signedNumbers';
+import FitText from '../shared/FitText';
 
 function Cell({ label, value, sub, valueClass = 'text-text-primary', className = '', title }) {
   return (
@@ -58,7 +59,12 @@ export default function JournalSummaryBar({ trades, filtered, liveById = {}, acc
         value={s.closed ? formatCurrency(s.net) : '—'}
         valueClass={s.closed ? pnlClass : 'text-text-muted'}
         sub={live !== null && (
-          <span>פתוחות: <span className={`num-mono font-semibold ${live >= 0 ? 'text-profit' : 'text-loss'}`} dir="ltr">{formatCurrency(live)}</span></span>
+          // A column of a phone is about 70 pixels, and a number that is cut loses its sign
+          // first. So it gets smaller, and thousands are written without cents.
+          <FitText min={8} title="רווח צף של העסקאות הפתוחות">
+            <span className="hidden sm:inline">פתוחות: </span><span className="sm:hidden">צף </span>
+            <span className={`num-mono font-semibold ${live >= 0 ? 'text-profit' : 'text-loss'}`} dir="ltr">{formatCurrency(live, Math.abs(live) >= 1000 ? 0 : 2)}</span>
+          </FitText>
         )}
       />
       {showAccount && (
