@@ -132,6 +132,38 @@ const call = async (path, { method = 'POST', body, token } = {}) => {
   return { status: res.status, cors: res.headers.get('Access-Control-Allow-Origin'), json: await res.json() };
 };
 
+// The daily summary goes out from the same cron, at the hour the user picked.
+describe('the daily summary', () => {
+  // 06:00 in Israel. The Worker remembers the settings for a minute, and the weekly tests below start at 08:00.
+  const tick = async () => {
+    vi.setSystemTime(SUNDAY - 2 * 3600000);
+    const settings = { summary: { enabled: true, time: '06:00' } };
+    kv.store.set(`usettings:${UID}`, { value: JSON.stringify(settings), metadata: settings });
+    await worker.scheduled({ scheduledTime: Date.now() }, { ...env, ALERTS_KV: kv });
+    return outside.messages.find((m) => m.title.startsWith('📊 סיכום יומי'));
+  };
+
+  it('counts the trades that closed today, and a yen trade in dollars', async () => {
+    outside.trades = [
+      trade('a', '2026-12-20', 100),
+      trade('b', '2026-12-20', -30, { pnl: -28, netPnl: '-30', status: undefined, exitPrice: 1 }),
+      trade('c', '2026-12-20', 20000, {
+        pair: 'USDJPY', assetClass: 'futures_cme', entryPrice: 150, exitPrice: 152, stopLoss: 149, pnl: 20000,
+        contract: { symbol: 'USDJPY', pointValue: 100000, contracts: 0.1, tickSize: 0.001, currency: 'JPY' },
+      }),
+      trade('d', '2026-12-20', 500, { status: 'open' }),
+      { readTime: 'now' },
+    ];
+    const message = await tick();
+    expect(plain(message.body)).toBe('3 עסקאות · P&L: +$201.58 · אחוז הצלחה: 67% · 🏆 USDJPY +$131.58');
+  });
+
+  it('says that nothing closed', async () => {
+    outside.trades = [{ readTime: 'now' }];
+    expect((await tick()).body).toContain('לא נסגרו עסקאות היום');
+  });
+});
+
 describe('POST /push/weekly', () => {
   it('sends the asked week to the phone, ready to read', async () => {
     const { status, cors, json } = await call('/push/weekly', { body: { week: '2026-12-13' } });

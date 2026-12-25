@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { handlePublicApi } from './publicApi.js';
 import { decodeFields, encodeFields, sha256Hex } from './firestoreValues.js';
 import { memoryFirestore } from './memoryFirestore.js';
@@ -103,6 +103,77 @@ describe('public API v1', () => {
     expect(stored()).not.toHaveProperty('commission');
     expect(stored()).not.toHaveProperty('swap');
     expect(await patch({ exitPrice: 110 })).toMatchObject({ pnl: 20, fees: 5, netPnl: 15 });
+  });
+
+  describe('a yen trade', () => {
+    const contract = { symbol: 'USDJPY', contracts: 0.1, pointValue: 100000, tickSize: 0.001 };
+    const yen = {
+      journalId: 'j1', pair: 'USDJPY', assetClass: 'futures_cme', direction: 'long', entryPrice: 150, exitPrice: 152,
+      stopLoss: 149, quantity: 0.1, fees: 1, contract,
+    };
+    const journal = () => {
+      const db = memoryDb();
+      db.put('users/user1/journals/j1', { initialBalance: { doubleValue: 1000 } });
+      return db;
+    };
+
+    it('is added in dollars, and turned again when its exit moves', async () => {
+      const db = journal();
+      const created = await call('/api/v1/trades', { method: 'POST', db, body: yen });
+      expect(created.status).toBe(201);
+      const { id, trade } = await created.json();
+      // 20,000 yen at 152 yen a dollar, and a commission of one dollar.
+      expect(trade.pnl).toBeCloseTo(131.5789, 4);
+      expect(trade.netPnl).toBeCloseTo(130.5789, 4);
+      expect(trade).toMatchObject({ fees: 1, riskAmount: 65.79, contract: { currency: 'USD', quote: 'JPY' } });
+
+      const patch = async (body) => (await (await call(`/api/v1/trades/${id}`, { method: 'PATCH', db, body })).json()).trade;
+      const moved = await patch({ exitPrice: 160 });
+      expect(moved.pnl).toBeCloseTo(100000 / 160, 6);
+      expect(moved.contract.usdRate).toBeCloseTo(1 / 160, 8);
+      expect((await patch({ notes: 'x' })).pnl).toBeCloseTo(moved.pnl, 8);
+    });
+
+    it('from before is listed, summed and changed in dollars', async () => {
+      const db = journal();
+      const old = {
+        ...yen, status: 'closed', result: 'win', fees: 1520, pnl: 20000, netPnl: 18480, positionSize: 1500000, margin: 1500000,
+        originalStopLoss: 149, contract: { ...contract, currency: 'JPY' }, entryDate: new Date('2026-06-10T08:00:00Z'), exitDate: new Date('2026-06-10T10:00:00Z'),
+      };
+      db.put('users/user1/trades/old', encodeFields(old));
+      const [listed] = (await (await call('/api/v1/trades?journalId=j1', { db })).json()).trades;
+      expect(listed.netPnl).toBeCloseTo(18480 / 152, 6);
+      expect(listed.fees).toBeCloseTo(10, 6);
+      expect(listed.positionSize).toBeCloseTo(10000, 4);
+      const stats = await (await call('/api/v1/stats?journalId=j1', { db })).json();
+      expect(stats.totalPnl).toBeCloseTo(18480 / 152, 2);
+
+      const { trade } = await (await call('/api/v1/trades/old', { method: 'PATCH', db, body: { notes: 'x' } })).json();
+      expect(trade.netPnl).toBeCloseTo(18480 / 152, 6);
+      expect(trade.fees).toBeCloseTo(10, 6);
+      expect(decodeFields(db.docs.get('users/user1/trades/old')).contract).toMatchObject({ currency: 'USD', quote: 'JPY' });
+    });
+
+    it('keeps its rate through a change when the source of the rates is down', async () => {
+      const db = journal();
+      vi.stubGlobal('fetch', async () => new Response('busy', { status: 429 }));
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      db.put('users/user1/trades/cross', encodeFields({
+        ...yen, pair: 'EURJPY', entryPrice: 163, exitPrice: 165, stopLoss: 162, originalStopLoss: 162, status: 'closed', result: 'win',
+        pnl: 125, netPnl: 124, contract: { ...contract, symbol: 'EURJPY', pointValue: 625, currency: 'USD', quote: 'JPY', usdRate: 0.00625 },
+        entryDate: new Date('2026-06-10T08:00:00Z'), exitDate: new Date('2026-06-10T10:00:00Z'),
+      }));
+      const { trade } = await (await call('/api/v1/trades/cross', { method: 'PATCH', db, body: { exitPrice: 166 } })).json();
+      expect(trade).toMatchObject({ pnl: 187.5, fees: 1, netPnl: 186.5, contract: { currency: 'USD', usdRate: 0.00625 } });
+
+      // A new trade has no rate to keep. It says so, and no dollar total counts it.
+      const body = { ...yen, pair: 'EURJPY', entryPrice: 163, exitPrice: 165, stopLoss: 162, contract: { ...contract, symbol: 'EURJPY' } };
+      const added = await (await call('/api/v1/trades', { method: 'POST', db, body })).json();
+      expect(added.trade.contract).toMatchObject({ currency: 'JPY', costs: 'USD' });
+      expect((await (await call('/api/v1/stats?journalId=j1', { db })).json()).totalPnl).toBeCloseTo(186.5, 2);
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
   });
 
   it('stores mistakes as an array from a string, an array, null, or a missing field', async () => {

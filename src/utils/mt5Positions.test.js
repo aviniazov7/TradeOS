@@ -256,7 +256,7 @@ describe('account money', () => {
   it('keeps the amounts of an account that is not in dollars, and says so', () => {
     const trade = only(read({ deals: euro }, { account: { currency: 'EUR' }, symbols: [{ ...GOLD, tickValue: 0.92 }] }));
     expect(trade).toMatchObject({ accountCurrency: 'EUR', pnlFromExchange: 920, fees: 6 });
-    expect(trade.contract.pointValue).toBe(92);
+    expect(trade.contract).toMatchObject({ pointValue: 92, currency: 'EUR' });
   });
 
   it('turns a cent account into whole money', () => {
@@ -267,6 +267,7 @@ describe('account money', () => {
       ],
     }, { account: { currency: 'USC' }, symbols: [{ ...GOLD, contract: 1, tickValue: 1 }] }));
     expect(trade.accountCurrency).toBeUndefined();
+    expect(trade.contract).not.toHaveProperty('currency');
     expect(trade).toMatchObject({ pnlFromExchange: 10, fees: 0.1, contract: { pointValue: 1 } });
     expect(initialRiskUsd(stored(trade))).toBeCloseTo(10, 6);
   });

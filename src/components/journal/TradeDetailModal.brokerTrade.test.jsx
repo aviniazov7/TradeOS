@@ -4,6 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRoot } from 'react-dom/client';
 import { MotionGlobalConfig } from 'framer-motion';
 import TradeDetailModal from './TradeDetailModal';
+import { tradeInDollars } from '../../utils/tradeCurrency';
 
 vi.mock('./TradeScreenshots', () => ({ default: () => null }));
 vi.mock('../../services/exchangeService', () => ({ fetchCandles: vi.fn() }));
@@ -48,10 +49,22 @@ describe('details of a trade that came from MetaTrader', () => {
     expect(text()).not.toContain('החשבון אצל הברוקר');
   });
 
-  it('says which money the amounts are in when the account is not in dollars', async () => {
-    await open({ ...TRADE, accountCurrency: 'EUR', closeReason: 'stop' });
-    expect(text()).toContain('החשבון אצל הברוקר ב-EUR. הסכומים בעסקה הזאת במטבע הזה, בלי המרה לדולר.');
+  const euro = { ...TRADE, accountCurrency: 'EUR', closeReason: 'stop', contract: { ...TRADE.contract, currency: 'EUR' } };
+
+  it('says that the amounts of an account in euros were turned into dollars, and at which rate', async () => {
+    await open(tradeInDollars(euro, () => 1.07));
+    expect(text()).toContain('+$535.00');
+    expect(text()).toContain('שער EUR1.0700');
+    expect(text()).toContain('החשבון אצל הברוקר ב-EUR. הסכומים הומרו לדולר לפי השער ביום הסגירה.');
     expect(text()).toContain('איך נסגרהסטופ');
+  });
+
+  it('shows them in euros, and says so, when there is no rate', async () => {
+    await open(euro);
+    expect(text()).toContain('+500.00 EUR');
+    expect(text()).toContain('גודל פוזיציה50,000.00 EUR');
+    expect(text()).toContain('אין כרגע שער למטבע הזה, ולכן הסכומים כאן לא הומרו ולא נכנסים לסיכומים.');
+    expect(text()).not.toContain('$');
   });
 
   it('adds nothing to a trade that was typed by hand', async () => {

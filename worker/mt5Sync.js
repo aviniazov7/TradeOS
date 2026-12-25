@@ -21,6 +21,7 @@ import { brokerClock, brokerOffsetMinutes, isTimeZone, wallClockInZone } from '.
 import { closedLegs, readMt5Message, tradeFromLeg } from '../src/utils/mt5Positions.js';
 import { mtImportKey, mtInstrumentFor } from '../src/utils/mtStatement.js';
 import { encodeFields, fsBase, sha256Hex } from './firestoreValues.js';
+import { putInDollars } from './usdRates.js';
 import {
   authorizeApi, bearer, dropSecrets, fsFetch, indexNewSecret, json, keyMintLimit, listKeyDocs, MT5_KEY_PREFIX,
   MT5_KEY_SCOPE, nowDate, patchDoc, readDoc, requireFirebase, resolveKey, runQuery, storeNewKey,
@@ -319,9 +320,11 @@ async function writeTrades(ctx, { legs, journalId, accountKey, timeZone, now }) 
   // The id comes from the account, the journal and the position, so the same
   // position sent twice, or from two computers, is one document.
   const mark = (await sha256Hex(`${accountKey}|${journalId}`)).slice(0, 12);
-  const rows = legs.map((leg) => ({
+  // The journal is in dollars. An account in another money is turned at the rate of the day.
+  const trades = await putInDollars(legs.map((leg) => buildStoredTrade(leg.trade, { journalId, now })));
+  const rows = legs.map((leg, i) => ({
     id: `mt5_${mark}_${leg.position}${leg.index ? `_${leg.index}` : ''}`,
-    fields: encodeFields(withDerivedRiskAmount(buildStoredTrade(leg.trade, { journalId, now }))),
+    fields: encodeFields(withDerivedRiskAmount(trades[i])),
     importKey: reportKey(leg, timeZone),
   }));
   const imported = await alreadyImported(ctx, rows.map((row) => row.importKey).filter(Boolean), journalId);

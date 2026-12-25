@@ -10,12 +10,24 @@ import {
   dateToTimestamp,
   unsetField,
 } from '../services/firestoreService';
+import { getUsdRates, loadUsdRates } from '../services/fxService';
 import { deleteTradeImages } from '../services/tradeImageService';
 import { useAuth } from '../contexts/AuthContext';
 import { useKeyedState } from './useKeyedState';
-import { computeTradeFields, calculateFuturesNotional, usesContractMath } from '../utils/calculations';
+import { useUsdRates } from './useUsdRates';
+import { computeTradeFields, usesContractMath } from '../utils/calculations';
 import { buildStoredTrade } from '../utils/tradeDoc';
+import {
+  contractNotional, makeRateOn, rateYears, tradesInDollars, withDollarContract,
+} from '../utils/tradeCurrency';
 import { sanitizeCustomMap } from '../utils/customTradeFields';
+
+/** Trades that are about to be saved, with their contracts in dollars. */
+async function putInDollars(trades) {
+  await Promise.all(rateYears(trades).map(loadUsdRates));
+  const rateOn = makeRateOn(getUsdRates());
+  return trades.map((trade) => withDollarContract(trade, rateOn));
+}
 
 export function useTrades(journalId = null) {
   const { user } = useAuth();
@@ -23,8 +35,11 @@ export function useTrades(journalId = null) {
   // Keyed by user: a sign-out or account switch starts from that user's
   // cached rows (or empty and loading) in the same render.
   const [snap, setSnap] = useKeyedState(uid, (id) => seedUserCollection(id, 'trades'));
-  const allTrades = snap.data;
-  const { loading } = snap;
+  const { data: stored, loading } = snap;
+  // Every screen gets its trades here, so this is where an old trade in yen or
+  // pounds becomes dollars.
+  const rateOn = useUsdRates(stored);
+  const allTrades = useMemo(() => tradesInDollars(stored, rateOn), [stored, rateOn]);
 
   // Subscribe to ALL trades once, filter client-side by journalId
   useEffect(() => {
@@ -64,7 +79,8 @@ export function useTrades(journalId = null) {
   const addTrade = async (tradeData) => {
     if (!user) throw new Error('No user');
     try {
-      await addToUserCollection(user.uid, 'trades', buildTradeDoc(tradeData));
+      const [priced] = await putInDollars([tradeData]);
+      await addToUserCollection(user.uid, 'trades', buildTradeDoc(priced));
     } catch (error) {
       console.error('Failed to add trade:', error);
       throw error;
@@ -80,7 +96,7 @@ export function useTrades(journalId = null) {
       return await addToUserCollectionBulk(
         user.uid,
         'trades',
-        tradesData.map(buildTradeDoc),
+        (await putInDollars(tradesData)).map(buildTradeDoc),
         onProgress
       );
     } catch (error) {
@@ -93,13 +109,12 @@ export function useTrades(journalId = null) {
     if (!user) throw new Error('No user');
     try {
       const hasCustom = Object.prototype.hasOwnProperty.call(tradeData, 'custom');
-      const { custom, ...rest } = tradeData;
+      const { custom, ...data } = tradeData;
+      const [rest] = await putInDollars([data]);
       const { pnl, pnlPercent, rrRatio, netPnl, result } = computeTradeFields(rest);
 
       const isFutures = usesContractMath(rest);
-      const notional = isFutures
-        ? calculateFuturesNotional(rest.entryPrice, rest.contract.pointValue, rest.contract.contracts)
-        : rest.entryPrice * rest.quantity;
+      const notional = isFutures ? contractNotional(rest) : rest.entryPrice * rest.quantity;
 
       const cleaned = hasCustom ? sanitizeCustomMap(custom) : null;
       await updateUserDocument(user.uid, 'trades', tradeId, {

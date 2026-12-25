@@ -399,9 +399,10 @@ export function parseInstrumentSize(raw, spec) {
 /**
  * The contract behind the form's instrument. Our list decides, except for a
  * trade a broker priced: while its instrument stays the same it keeps the
- * contract it came with. Its point value is in the account's money (a yen pair
- * in dollars), an index can have another size, and the instrument may not be in
- * our list at all. CME contracts are the same everywhere, so they stay ours.
+ * contract it came with. Its point value is in dollars also for a yen pair, an
+ * index can have another size, and the instrument may not be in our list at
+ * all. CME contracts are the same everywhere, so they stay ours. `currency` is
+ * there when the account is in another money, `quote` once it was turned.
  */
 export function formContractSpec(pair, trade = null) {
   const listed = getContractSpec(pair);
@@ -426,6 +427,8 @@ export function formContractSpec(pair, trade = null) {
     pointValue,
     tickSize: num(own.tickSize),
     ...(kind ? { kind } : {}),
+    ...(own.quote ? { currency: 'USD', quote: own.quote, usdRate: own.usdRate } : {}),
+    ...(trade.accountCurrency && own.currency && !own.quote ? { currency: own.currency } : {}),
     ...(listed && pointValue === listed.pointValue ? { note: listed.note } : {}),
   };
 }

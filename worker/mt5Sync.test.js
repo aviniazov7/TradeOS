@@ -130,6 +130,61 @@ describe('connecting', () => {
   });
 });
 
+describe('an account that is not in dollars', () => {
+  // The rates of the day, as Yahoo answers.
+  const yahoo = (ok = true) => vi.stubGlobal('fetch', vi.fn(async () => (ok
+    ? Response.json({ chart: { result: [{
+      meta: { exchangeTimezoneName: 'Europe/London' }, timestamp: [sec('2026-12-23T00:00:00Z')],
+      indicators: { quote: [{ high: [1.08], low: [1.06], close: [1.06] }] },
+    }] } })
+    : new Response('busy', { status: 429 }))));
+  const euro = { ...ACCOUNT, currency: 'EUR' };
+  const symbols = [{ ...GOLD, tickValue: 0.92 }];
+  const closed = () => position(1, { profit: 46 });
+
+  it('has its trades written in dollars, at the rate of the day', async () => {
+    yahoo();
+    const { key } = await connect();
+    // 0.1 lot, 4.6 dollars up. The broker paid 46 euros and charged 0.70.
+    expect(await send(key, { account: euro, symbols, positions: [closed()] })).toMatchObject({ status: 200, added: '1' });
+    const [trade] = trades();
+    expect(trade.pnl).toBeCloseTo(46 * 1.07, 6);
+    expect(trade.pnlFromExchange).toBe(trade.pnl);
+    expect(trade).toMatchObject({ fees: 0.75, accountCurrency: 'EUR', contract: { currency: 'USD', quote: 'EUR' } });
+    expect(trade.netPnl).toBeCloseTo(46 * 1.07 - 0.75, 6);
+
+    // An agent changes the exit through the API. The broker's point value stays.
+    const patched = await (await api(`/trades/${trade.id}`, { method: 'PATCH', body: { exitPrice: 2650 } })).json();
+    expect(patched.trade.pnl).toBe(0);
+    expect(patched.trade.contract.pointValue).toBeCloseTo(trade.contract.pointValue, 8);
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps them in euros when there is no rate, and no dollar total counts them', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    yahoo(false);
+    const { key } = await connect();
+    expect(await send(key, { account: euro, symbols, positions: [closed()] })).toMatchObject({ status: 200, added: '1' });
+    expect(trades()[0]).toMatchObject({ pnl: 46, pnlFromExchange: 46, contract: { currency: 'EUR' } });
+    const stats = await (await api('/stats?journalId=gold', { method: 'GET' })).json();
+    expect(stats).toMatchObject({ totalPnl: 0 });
+    // The rate is back, and the same trade counts.
+    yahoo();
+    expect((await (await api('/stats?journalId=gold', { method: 'GET' })).json()).totalPnl).toBeCloseTo(46 * 1.07 - 0.75, 2);
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('asks for no rate for an account in dollars', async () => {
+    yahoo();
+    const { key } = await connect();
+    await send(key, { positions: [position(1)] });
+    expect(trades()).toHaveLength(1);
+    expect(fetch).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+});
+
 describe('what the key can do', () => {
   it('adds trades and nothing else', async () => {
     const { key, id } = await connect();

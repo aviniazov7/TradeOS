@@ -294,7 +294,7 @@ export function signedTradeR(t) {
   if (r !== null) return r;
   const rr = Math.abs(toNum(t?.rrRatio));
   if (!rr) return null;
-  return safePnl(t) < 0 ? -rr : rr;
+  return netAmount(t) < 0 ? -rr : rr;
 }
 
 /**
@@ -304,7 +304,7 @@ export function signedTradeR(t) {
  * net/gross when the size can't be repriced.
  */
 export function tradeNetPercent(t) {
-  const net = safePnl(t);
+  const net = netAmount(t);
   const entry = toNum(t?.entryPrice);
   const units = positionUnits(t);
   if (entry > 0 && units > 0) {
@@ -342,10 +342,8 @@ export function saneBalance(value) {
  */
 export function tradeAccountPercent(t, accountBalance) {
   const balance = saneBalance(accountBalance);
-  if (balance == null) return null;
-  const net = safePnl(t);
-  if (!Number.isFinite(net)) return null;
-  return (net / balance) * 100;
+  if (balance == null || !isInDollars(t)) return null;
+  return (safePnl(t) / balance) * 100;
 }
 
 /**
@@ -364,11 +362,11 @@ export function tradeShownPercent(t, accountBalance, { net, positionPercent, str
   const numeric = Number(accountBalance);
   const given = accountBalance != null && accountBalance !== '' && Number.isFinite(numeric) && numeric !== 0;
   const unusable = given && balance == null;
-  const dollars = net === undefined ? safePnl(t) : Number(net);
+  const dollars = net !== undefined ? Number(net) : isInDollars(t) ? safePnl(t) : NaN;
   if (balance != null && Number.isFinite(dollars)) {
     return { percent: (dollars / balance) * 100, onAccount: true };
   }
-  if (unusable || strictAccount) return { percent: null, onAccount: true };
+  if (unusable || strictAccount || (balance != null && !isInDollars(t))) return { percent: null, onAccount: true };
   if (net === undefined) return { percent: tradeNetPercent(t), onAccount: false };
   if (positionPercent != null && Number.isFinite(Number(positionPercent))) {
     return { percent: Number(positionPercent), onAccount: false };
@@ -555,17 +553,29 @@ export function calculateDCAAvgPrice(entries) {
 }
 
 /**
- * Net P&L for a trade, guaranteed finite. netPnl/pnl can be undefined, null,
- * NaN (a bad exchange-import parse) or a numeric string; coerce and default to
- * 0 so a single dirty row can't poison a sum, chart or ratio.
+ * False while the money of a trade is in yen or another currency. Trades are
+ * turned into dollars when they are saved and read (tradeCurrency.js), so this
+ * is only one that waits for an exchange rate.
  */
-export function safePnl(t) {
-  // A yen or CAD quote is not a dollar. Leave it out of $ totals; the row
-  // still shows the quote amount from netPnl.
-  const quote = t?.contract?.currency;
-  if (quote && quote !== 'USD') return 0;
+export function isInDollars(t) {
+  const currency = t?.contract?.currency;
+  return !currency || currency === 'USD';
+}
+
+// Net P&L in the currency the trade is kept in, guaranteed finite.
+function netAmount(t) {
   const v = Number(t?.netPnl ?? t?.pnl ?? 0);
   return Number.isFinite(v) ? v : 0;
+}
+
+/**
+ * Net P&L for a trade in dollars, guaranteed finite. netPnl/pnl can be
+ * undefined, null, NaN (a bad exchange-import parse) or a numeric string;
+ * coerce and default to 0 so a single dirty row can't poison a sum, chart or
+ * ratio. An amount in yen is left out of $ totals. Its row still shows it.
+ */
+export function safePnl(t) {
+  return isInDollars(t) ? netAmount(t) : 0;
 }
 
 const toNum = (v) => {
@@ -600,13 +610,6 @@ export function initialStopLoss(t) {
   return 0;
 }
 
-/**
- * How many price units the position holds (P&L per $1 move). positionSize is
- * persisted as the USD NOTIONAL (entry × quantity for crypto/stocks, price ×
- * pointValue × contracts for CME futures), so notional / entry is right for
- * every asset class. trade.quantity on futures is the bare contract count, so
- * it is only used directly for non-futures trades.
- */
 /** CME futures, and a CFD lot (gold, forex, index) even inside a crypto journal. */
 export function usesContractMath(t) {
   const pointValue = toNum(t?.contract?.pointValue);
@@ -623,43 +626,51 @@ export function usesQuantityMath(t) {
   return t?.assetClass === 'stocks' || cryptoQuantityPnl(t?.pair || t?.symbol);
 }
 
+/**
+ * How many price units the position holds (P&L per 1.0 move). A contract says
+ * it: point value × contracts. For coins and shares positionSize is persisted
+ * as entry × quantity, so notional / entry is right. trade.quantity on futures
+ * is the bare contract count, so it is only used directly for other trades.
+ */
 export function positionUnits(t) {
+  const byContract = usesContractMath(t);
+  const units = byContract ? toNum(t.contract.pointValue) * toNum(t.contract.contracts) : 0;
+  if (units > 0) return units;
   const entry = toNum(t?.entryPrice);
   const notional = toNum(t?.positionSize);
   if (entry > 0 && notional > 0) return notional / entry;
-  if (usesContractMath(t)) {
-    const pv = toNum(t?.contract?.pointValue);
-    const c = toNum(t?.contract?.contracts);
-    return pv > 0 && c > 0 ? pv * c : 0;
-  }
-  return Math.max(0, toNum(t?.quantity));
+  return byContract ? 0 : Math.max(0, toNum(t?.quantity));
+}
+
+// |entry − initial stop| × units, in the currency the trade is kept in.
+function stopRisk(t) {
+  const stop = initialStopLoss(t);
+  return stop > 0 ? Math.abs(toNum(t.entryPrice) - stop) * positionUnits(t) : 0;
 }
 
 /**
  * The dollars at risk when the trade was opened: |entry − initial stop| × units.
  * Falls back to the declared riskAmount when the stop/size can't price it
  * (e.g. a legacy trade whose stop was moved to breakeven before
- * originalStopLoss existed). 0 when the risk was never defined.
+ * originalStopLoss existed). 0 when the risk was never defined, or is not in
+ * dollars.
  */
 export function initialRiskUsd(t) {
-  const entry = toNum(t?.entryPrice);
-  const stop = initialStopLoss(t);
-  const units = positionUnits(t);
-  if (stop > 0 && units > 0) return Math.abs(entry - stop) * units;
-  const declared = toNum(t?.riskAmount);
-  return declared > 0 ? declared : 0;
+  return isInDollars(t) ? stopRisk(t) || Math.max(0, toNum(t?.riskAmount)) : 0;
 }
 
 /**
- * Signed R-multiple of a closed trade: NET P&L / initial risk in dollars.
+ * Signed R-multiple of a closed trade: NET P&L / initial risk, both in the
+ * currency of the trade, so R is right in yen as well.
  * Using net P&L for both magnitude and sign (instead of a gross price-based
  * rrRatio signed by the net P&L) keeps fees inside the R. Measured against the
  * ORIGINAL stop, so trailing the stop never rewrites a trade's R. null when
  * the trade had no defined risk.
  */
 export function tradeRMultiple(t) {
-  const risk = initialRiskUsd(t);
-  return risk > 0 ? safePnl(t) / risk : null;
+  // A yen trade that waits for its rate: both sides are in yen, and the declared risk is not.
+  const risk = isInDollars(t) ? initialRiskUsd(t) : usesContractMath(t) ? stopRisk(t) : 0;
+  return risk > 0 ? netAmount(t) / risk : null;
 }
 
 /**

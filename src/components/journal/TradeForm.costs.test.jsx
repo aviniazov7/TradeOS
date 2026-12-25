@@ -30,6 +30,11 @@ vi.mock('../../hooks/useTradingPlans', () => ({
   useTradingPlans: () => ({ plans: [] }),
 }));
 vi.mock('../../services/coingeckoApi', () => ({ searchCoins: vi.fn(async () => []) }));
+// No exchange rate ever arrives here (see TradeForm.currency.test.jsx).
+vi.mock('../../services/fxService', () => {
+  const none = [];
+  return { getUsdRates: () => none, loadUsdRates: async () => {}, subscribeUsdRates: () => () => {} };
+});
 const journal = vi.hoisted(() => ({ active: null }));
 vi.mock('../../contexts/JournalContext', () => ({
   useJournalContext: () => ({ activeJournal: journal.active, activeJournalId: journal.active.id }),
@@ -390,11 +395,11 @@ describe('commission, swap and net P&L on the trade ticket', () => {
     expect(saved.netPnl).toBeCloseTo(98, 10);
   });
 
-  it('does not take a net in dollars for a pair that is quoted in yen', async () => {
+  it('does not take a net in dollars for a pair that waits for its exchange rate', async () => {
     await open(GOLD_JOURNAL, { trade: {
-      id: 't4', journalId: 'j-gold', pair: 'USDJPY', direction: 'long', assetClass: 'futures_cme', status: 'closed',
-      contract: { symbol: 'USDJPY', contracts: 0.1, pointValue: 100000, tickSize: 0.001, kind: 'cfd', currency: 'JPY' },
-      entryPrice: 150, exitPrice: 150.2, quantity: 0.1, stopLoss: 149.9, fees: 0,
+      id: 't4', journalId: 'j-gold', pair: 'EURJPY', direction: 'long', assetClass: 'futures_cme', status: 'closed',
+      contract: { symbol: 'EURJPY', contracts: 0.1, pointValue: 100000, tickSize: 0.001, kind: 'cfd', currency: 'JPY' },
+      entryPrice: 163, exitPrice: 163.2, quantity: 0.1, stopLoss: 162.9, fees: 0,
       pnl: 2000, netPnl: 2000, entryDate: new Date(2026, 11, 1), exitDate: new Date(2026, 11, 1, 2),
     } });
     expect(field('tt-net')).toBeNull();

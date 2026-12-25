@@ -70,7 +70,13 @@ and says so, because two accounts in one journal are two connections.
   cost (`src/utils/tradeCosts.js`). The value of a point is
   worked out in the account's currency from the tick value or from what was
   paid, so the risk of a yen pair is not in yen. Cent accounts are kept in whole
-  money, and an account that is not in dollars is marked (`accountCurrency`).
+  money.
+- The journal is in dollars. A trade from an account in another money is marked
+  (`accountCurrency`), and every amount of it is turned into dollars at the rate
+  of the day it closed (`src/utils/tradeCurrency.js`, `worker/usdRates.js`).
+  There are rates for the euro, the pound, the yen, the Swiss franc and the
+  Australian, Canadian and New Zealand dollars. In any other money the amounts
+  stay as they are, the trade says so, and no total counts them.
 - The stop is the first one that was set. MetaTrader does not record a stop that
   was added after the entry, so the program notes it while the position is open.
 - MetaTrader stamps deals with the broker's clock. The program sends that clock

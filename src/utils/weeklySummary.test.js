@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   WEEKLY_TRADE_FIELDS, buildWeeklySummary, fullWeeksSince, weeklyFollowUp, weeksWithTrades,
 } from './weeklySummary';
+import { tradesInDollars } from './tradeCurrency';
 
 // Winter clock: Israel is UTC+2. The week is 13/12/2026 (Sunday) to 19/12/2026.
 const WEEK = '2026-12-13';
@@ -378,6 +379,28 @@ describe('the fields the server asks for', () => {
     summary(list.map(watched));
     read.delete('id'); // the document's name, not a field
     expect([...read].filter((key) => !WEEKLY_TRADE_FIELDS.includes(key))).toEqual([]);
-    expect(WEEKLY_TRADE_FIELDS.filter((key) => !read.has(key))).toEqual([]);
+    // The rest are read before that, when a trade in yen or euros is turned into dollars.
+    expect(WEEKLY_TRADE_FIELDS.filter((key) => !read.has(key))).toEqual(['commission', 'swap', 'accountCurrency']);
+  });
+
+  it('are enough to turn a trade in yen or euros into dollars', () => {
+    const rateOn = () => 1.07;
+    const old = { assetClass: 'futures_cme', direction: 'long', quantity: 0.1, fees: 0, setups: [], ratings: 5, exits: [{ price: 152, percent: 100 }] };
+    const yen = trade('2026-12-15', 20000, {
+      ...old, pair: 'USDJPY', entryPrice: 150, exitPrice: 152, stopLoss: 149, pnl: 20000,
+      contract: { symbol: 'USDJPY', pointValue: 100000, contracts: 0.1, currency: 'JPY' },
+    });
+    const dax = trade('2026-12-16', 95, {
+      ...old, pair: 'GER40', entryPrice: 24000, exitPrice: 24100, stopLoss: 23900, pnl: 100, fees: 5, commission: 7, swap: -2,
+      contract: { symbol: 'GER40', pointValue: 1, contracts: 1 },
+    });
+    const account = trade('2026-12-17', 912.5, {
+      ...old, pair: 'XAUUSD', entryPrice: 2650, exitPrice: 2660, stopLoss: 2640, pnl: 920, pnlFromExchange: 920, fees: 7.5, accountCurrency: 'EUR',
+      contract: { symbol: 'XAUUSD', pointValue: 92, contracts: 1, currency: 'EUR' },
+    });
+    const asked = [yen, dax, account].map((t) => Object.fromEntries(Object.entries(t).filter(([key]) => key === 'id' || WEEKLY_TRADE_FIELDS.includes(key))));
+    const s = summary(tradesInDollars(asked, rateOn));
+    expect(s).toEqual(summary(tradesInDollars([yen, dax, account], rateOn)));
+    expect(s.net).toBeCloseTo(20000 / 152 + 100 * 1.07 - 5 + 920 * 1.07 - 8.03, 1);
   });
 });

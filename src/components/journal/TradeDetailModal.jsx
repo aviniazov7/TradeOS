@@ -15,10 +15,11 @@ import { CLOSE_REASON_LABELS, MISTAKE_LABELS, getContractSpec, isCfdSpec } from 
 import { setupLabel, tradeSetups } from '../../utils/setupStats';
 import { asStringList } from '../../utils/tradeLists';
 import { tradeCosts } from '../../utils/tradeCosts';
+import { rateNumber } from '../../utils/tradeCurrency';
 import { grossPnl } from '../../utils/tradeExport';
 import { formatCost, formatQuoteAmount } from '../../utils/pairCatalog';
 import { readCustomValue } from '../../utils/customTradeFields';
-import { initialRiskUsd, isClosedTrade, signedTradeR, tradeShownPercent, tradeDurationMs } from '../../utils/calculations';
+import { initialRiskUsd, isClosedTrade, isInDollars, signedTradeR, tradeShownPercent, tradeDurationMs } from '../../utils/calculations';
 import TradeExcursion from './TradeExcursion';
 import FitText from '../shared/FitText';
 import {
@@ -130,8 +131,8 @@ export default function TradeDetailModal({
     return formatCurrency(Math.abs(n)).replace('+', '');
   };
 
-  // P&L in the money the pair is quoted in, like the table: "$" for dollars,
-  // "1,900.00 JPY" for a yen pair. No lot spec means no P&L at all.
+  // P&L in dollars, like the table. A yen pair that waits for its exchange rate
+  // shows "1,900.00 JPY". No lot spec means no P&L at all.
   const currency = trade.contract?.currency;
   const hasPnl = num(trade.netPnl) !== null || num(trade.pnl) !== null;
   const formatPnl = (v) => (hasPnl
@@ -297,6 +298,8 @@ export default function TradeDetailModal({
               { label: 'ברוטו', value: formatPnl(grossPnl(trade)) },
               ...costItems,
               { label: 'נטו', value: formatPnl(pnl), cls: pnlColor(pnl) },
+              // What the profit was turned into dollars with.
+              { label: `שער ${trade.contract?.quote}`, value: rateNumber(trade.contract) },
             ]}
           />
         )}
@@ -323,7 +326,7 @@ export default function TradeDetailModal({
         <Strip
           title="פרטי עסקה"
           items={[
-            { label: 'גודל פוזיציה', value: formatMoney(trade.positionSize) },
+            { label: 'גודל פוזיציה', value: formatQuoteAmount(trade.positionSize, currency) || formatMoney(trade.positionSize) },
             { label: 'סיכון', value: initialRiskUsd(trade) > 0 ? formatMoney(initialRiskUsd(trade)) : null },
             {
               label: isCfd ? 'לוטים' : isFutures ? 'חוזים' : 'מינוף',
@@ -342,7 +345,9 @@ export default function TradeDetailModal({
         />
         {trade.accountCurrency && (
           <p className="text-[11px] text-text-muted px-1">
-            החשבון אצל הברוקר ב-<bdi>{trade.accountCurrency}</bdi>. הסכומים בעסקה הזאת במטבע הזה, בלי המרה לדולר.
+            החשבון אצל הברוקר ב-<bdi>{trade.accountCurrency}</bdi>. {isInDollars(trade)
+              ? 'הסכומים הומרו לדולר לפי השער ביום הסגירה.'
+              : 'אין כרגע שער למטבע הזה, ולכן הסכומים כאן לא הומרו ולא נכנסים לסיכומים.'}
           </p>
         )}
       </div>

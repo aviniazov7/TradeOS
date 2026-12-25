@@ -239,6 +239,7 @@ export function tradeFromLeg(position, { leg }, { symbols, currency, clock }) {
   const target = leg.exits[leg.exits.length - 1].tp || leg.entries[0].tp;
   const entryDate = new Date(entryAt * 1000);
   const closeReason = CLOSE_REASONS[leg.exits[leg.exits.length - 1].reason] || '';
+  const foreign = Boolean(currency) && currency !== 'USD';
 
   return {
     pair,
@@ -255,7 +256,9 @@ export function tradeFromLeg(position, { leg }, { symbols, currency, clock }) {
     quantity: lots,
     leverage: 1,
     ...costs,
-    contract: { symbol: pair, pointValue, tickSize: Number(tickSize.toPrecision(6)), contracts: lots, kind: 'cfd' },
+    contract: {
+      symbol: pair, pointValue, tickSize: Number(tickSize.toPrecision(6)), contracts: lots, kind: 'cfd', ...(foreign ? { currency } : {}),
+    },
     ...(fills.length > 1 && fills.length <= MAX_PARTS ? {
       entries: fills.map((f) => ({ price: f.price, quantity: f.volume, date: new Date(clock.toUtc(f.time) * 1000) })),
     } : {}),
@@ -273,8 +276,8 @@ export function tradeFromLeg(position, { leg }, { symbols, currency, clock }) {
     source: MT5_SYNC_SOURCE,
     externalId: mt5ExternalId(position.id),
     ...(closeReason ? { closeReason } : {}),
-    // The account is not in dollars: the amounts are kept as the broker paid them.
-    ...(currency && currency !== 'USD' ? { accountCurrency: currency } : {}),
+    // Every amount is in the money of the account. tradeCurrency.js turns them into dollars.
+    ...(foreign ? { accountCurrency: currency } : {}),
   };
 }
 

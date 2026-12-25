@@ -6,6 +6,7 @@ import TradeForm from './TradeForm';
 import { brokerClock } from '../../utils/brokerClock';
 import { safePnl, signedTradeR } from '../../utils/calculations';
 import { closedLegs, readMt5Message, tradeFromLeg } from '../../utils/mt5Positions';
+import { tradeInDollars } from '../../utils/tradeCurrency';
 import { buildStoredTrade } from '../../utils/tradeDoc';
 
 vi.mock('../../hooks/useUserStrategies', () => ({
@@ -32,6 +33,11 @@ vi.mock('../../hooks/useUserMistakes', () => ({
 vi.mock('../../hooks/useTradingPlans', () => ({
   useTradingPlans: () => ({ plans: [] }),
 }));
+// No exchange rate ever arrives here (see TradeForm.currency.test.jsx).
+vi.mock('../../services/fxService', () => {
+  const none = [];
+  return { getUsdRates: () => none, loadUsdRates: async () => {}, subscribeUsdRates: () => () => {} };
+});
 vi.mock('../../contexts/JournalContext', () => ({
   useJournalContext: () => ({
     activeJournal: { id: 'j1', exchange: 'vantage', assetClass: 'futures_cme' },
@@ -240,7 +246,20 @@ describe('editing a trade that came from MetaTrader', () => {
     expect(shown).toMatch(/EUR/);
     expect(shown).not.toMatch(/\$100(?!\d)/);
     const { after } = await saveWithNote(trade);
-    expect(after).toMatchObject({ pnl: 100, accountCurrency: 'EUR' });
+    expect(after).toMatchObject({ pnl: 100, accountCurrency: 'EUR', contract: { currency: 'EUR' } });
+    // Nothing was turned in halves, so it is still turned whole when the rate arrives.
+    expect(tradeInDollars(after, () => 1.07).pnl).toBeCloseTo(107, 8);
+  });
+
+  it('keeps the dollars and the rate of an account that is not in dollars', async () => {
+    const trade = tradeInDollars(syncedTrade({ ...GOLD, currency: 'EUR' }), () => 1.07);
+    await open(trade);
+    const shown = document.body.textContent.replace(/[\u200e\u2066-\u2069]/g, '');
+    expect(shown).toContain('+$107.00');
+    expect(shown).toContain('1 EUR = 1.0700 USD');
+    const { sent, after } = await saveWithNote(trade);
+    expect(sent.contract).toEqual(trade.contract);
+    expect(after.netPnl).toBeCloseTo(trade.netPnl, 8);
   });
 
   it('keeps every part of a position that was built and closed in parts', async () => {
