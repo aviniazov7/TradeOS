@@ -56,21 +56,6 @@ describe('ImportTrades with a MetaTrader report', () => {
     expect(host.textContent).toContain('MT4 / MT5');
   });
 
-  it('tells where MetaTrader 5 connects without files, by the name of the tab in this journal', () => {
-    const shown = (assetClass) => {
-      render({ onImportBulk: vi.fn(), assetClass });
-      const text = host.textContent;
-      act(() => root.unmount());
-      host.remove();
-      root = null;
-      return text;
-    };
-    expect(shown('futures_cme')).toContain('בטאב ברוקר ביומן מחברים את MetaTrader 5');
-    expect(shown('crypto')).toContain('בטאב בורסה ביומן מחברים את MetaTrader 5');
-    // A stock journal has no such tab, and must not be sent to one.
-    expect(shown('stocks')).not.toContain('מחברים את MetaTrader 5');
-  });
-
   it('previews the closed trades without column mapping and imports them as CFDs', async () => {
     const onImportBulk = vi.fn(async (trades) => trades.length);
     render({ onImportBulk, assetClass: 'crypto' });

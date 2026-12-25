@@ -17,7 +17,7 @@ export const WEEKLY_MIN_TRADES = 10;
 
 /** What this file reads from a stored trade. The Worker asks the database for these only. */
 export const WEEKLY_TRADE_FIELDS = [
-  'status', 'result', 'pnl', 'netPnl', 'pnlFromExchange', 'fees', 'commission', 'swap', 'contract', 'accountCurrency', 'assetClass',
+  'status', 'result', 'pnl', 'netPnl', 'pnlFromExchange', 'fees', 'commission', 'swap', 'contract', 'assetClass',
   'pair', 'symbol', 'direction', 'strategy', 'setups', 'trigger', 'session', 'mistakes',
   'entryDate', 'exitDate', 'entryPrice', 'exitPrice', 'quantity', 'positionSize',
   'stopLoss', 'originalStopLoss', 'riskAmount',

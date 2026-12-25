@@ -18,8 +18,6 @@ const UNITS_LABEL = { crypto: 'כמות (מטבעות)', futures_cme: 'כמות 
 const NO_TRADES = [];
 const EMPTY_PLAN = { trades: [], skipped: [], counts: {}, estimatedSize: 0, unknownSymbols: [] };
 const PLATFORM_LABEL = { mt4: 'MetaTrader 4', mt5: 'MetaTrader 5' };
-// The journal tab where MetaTrader 5 connects by itself. A stock journal has none.
-const CONNECT_TAB = { crypto: 'בורסה', futures_cme: 'ברוקר' };
 
 // assetClass: the ACTIVE journal's class — every imported row inherits it
 // (crypto / CME futures with a contract spec / stocks at 1x), the same rule as
@@ -247,9 +245,6 @@ export default function ImportTrades({ isOpen, onClose, onImport, onImportBulk, 
               <li><b>MT4:</b> בחלון Terminal, לשונית Account History, קליק ימני ← All History, ואז קליק ימני ← Save as Detailed Report.</li>
               <li><b>MT5:</b> בחלון Toolbox, לשונית History, קליק ימני ← Positions, ואז קליק ימני ← Report ← HTML.</li>
               <li>מיובאות רק עסקאות סגורות. סימבולים שלא נתמכים ידולגו ויוצגו ברשימה.</li>
-              {CONNECT_TAB[journalClass] && (
-                <li>אפשר גם בלי קבצים: בטאב {CONNECT_TAB[journalClass]} ביומן מחברים את MetaTrader 5, והעסקאות נכנסות לבד.</li>
-              )}
             </ul>
           </details>
           <details className="text-xs text-text-muted bg-bg-tertiary rounded-lg px-4 py-3" data-testid="ibkr-help">

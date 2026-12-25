@@ -69,7 +69,6 @@ import { safeNotificationPath } from './pushNavigate.js';
 import { cleanSubscription, isPushService } from './pushService.js';
 import { parseAltcoinSeasonIndex, fetchAltSeasonSeries, computeAltSeasonIndex } from './altcoinSeason.js';
 import { handlePublicApi } from './publicApi.js';
-import { handleMt5Api } from './mt5Sync.js';
 import { exchangeRelayStub, linkedExchangeBalance, readExchangeBalanceWithRelay, UnsupportedExchangeError } from './exchangeBalance.js';
 import { handleJournalShare, bindPendingJournalShares, purgeUserJournalShares } from './journalShare.js';
 import { handleMcp } from './mcp.js';
@@ -4469,10 +4468,8 @@ async function handleRequest(request, env) {
 
   // Public REST API for agents. Auth is a per-user API key or a Firebase ID
   // token. Handled before the app routes so /api/v1 never falls through.
-  // The MetaTrader connection lives under it and answers its own key.
   if (path === '/api/v1' || path.startsWith('/api/v1/')) {
-    const handle = path.startsWith('/api/v1/mt5/') ? handleMt5Api : handlePublicApi;
-    return handle(request, env, {
+    return handlePublicApi(request, env, {
       verifyFirebaseToken,
       getAdminToken: () => getFirebaseAdminToken(env),
       rateLimit: (key, sec) => bumpWindow(env, key, sec),

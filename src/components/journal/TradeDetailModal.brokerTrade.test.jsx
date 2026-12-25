@@ -4,7 +4,6 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRoot } from 'react-dom/client';
 import { MotionGlobalConfig } from 'framer-motion';
 import TradeDetailModal from './TradeDetailModal';
-import { tradeInDollars } from '../../utils/tradeCurrency';
 
 // The chart asks for prices, and has tests of its own.
 vi.mock('./TradeChartCard', () => ({ default: () => null }));
@@ -13,10 +12,10 @@ vi.mock('../../services/exchangeService', () => ({ fetchCandles: vi.fn() }));
 vi.mock('../../hooks/useTrades', () => ({ useTrades: () => ({ updateTrade: vi.fn() }) }));
 
 const TRADE = {
-  id: 'mt5_abc_900100', pair: 'BTCUSD', direction: 'long', assetClass: 'futures_cme', status: 'closed',
+  id: 'i1', pair: 'BTCUSD', direction: 'long', assetClass: 'futures_cme', status: 'closed',
   entryPrice: 100000, exitPrice: 101000, stopLoss: 99000, originalStopLoss: 99000, quantity: 0.5, positionSize: 50000,
   contract: { symbol: 'BTCUSD', pointValue: 1, tickSize: 0.01, contracts: 0.5, kind: 'cfd' },
-  pnl: 500, netPnl: 500, fees: 0, pnlFromExchange: 500, result: 'win', source: 'mt5_sync', timeframe: '', closeReason: 'target',
+  pnl: 500, netPnl: 500, fees: 0, pnlFromExchange: 500, result: 'win', source: 'ibkr_import', timeframe: '',
   entryDate: new Date('2026-12-22T13:30:00Z'), exitDate: new Date('2026-12-22T15:05:00Z'),
 };
 
@@ -41,36 +40,18 @@ afterEach(async () => {
   host.remove();
 });
 
-describe('details of a trade that came from MetaTrader', () => {
-  it('shows an instrument that is not in our list in lots, and how it was closed', async () => {
+describe('details of a trade that came from a broker', () => {
+  it('shows an instrument that is not in our list in lots, when it says so', async () => {
     await open(TRADE);
     expect(text()).toContain('לוטים0.5');
     expect(text()).not.toContain('חוזים');
-    expect(text()).toContain('איך נסגרהיעד');
     expect(text()).not.toContain('טווח זמן');
-    expect(text()).not.toContain('החשבון אצל הברוקר');
   });
 
-  const euro = { ...TRADE, accountCurrency: 'EUR', closeReason: 'stop', contract: { ...TRADE.contract, currency: 'EUR' } };
-
-  it('says that the amounts of an account in euros were turned into dollars, and at which rate', async () => {
-    await open(tradeInDollars(euro, () => 1.07));
-    expect(text()).toContain('+$535.00');
-    expect(text()).toContain('שער EUR1.0700');
-    expect(text()).toContain('החשבון אצל הברוקר ב-EUR. הסכומים הומרו לדולר לפי השער ביום הסגירה.');
-    expect(text()).toContain('איך נסגרהסטופ');
-  });
-
-  it('shows them in euros, and says so, when there is no rate', async () => {
-    await open(euro);
+  it('writes the size of a trade that waits for its rate in its own currency', async () => {
+    await open({ ...TRADE, pnlFromExchange: undefined, contract: { ...TRADE.contract, currency: 'EUR' } });
     expect(text()).toContain('+500.00 EUR');
     expect(text()).toContain('גודל פוזיציה50,000 EUR');
-    expect(text()).toContain('אין כרגע שער למטבע הזה, ולכן הסכומים כאן לא הומרו ולא נכנסים לסיכומים.');
     expect(text()).not.toContain('$');
-  });
-
-  it('adds nothing to a trade that was typed by hand', async () => {
-    await open({ ...TRADE, closeReason: undefined, source: 'manual' });
-    expect(text()).not.toContain('איך נסגרה');
   });
 });
