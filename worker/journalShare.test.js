@@ -336,6 +336,20 @@ describe('journal share worker', () => {
     expect(Date.parse(row.expiresAt)).toBe(NOW + 7 * 24 * 60 * 60 * 1000);
   });
 
+  it('shows an old trade in yen in dollars', async () => {
+    const { db, call } = harness();
+    db.put(`users/${OWNER}/trades/yen`, encodeFields({
+      journalId: 'j1', pair: 'USDJPY', assetClass: 'futures_cme', direction: 'long', status: 'closed', result: 'win',
+      entryPrice: 150, exitPrice: 152, stopLoss: 149, pnl: 20000, netPnl: 20000, fees: 0,
+      contract: { symbol: 'USDJPY', pointValue: 100000, contracts: 0.1, tickSize: 0.001, currency: 'JPY' },
+    }));
+    const { payload } = await createShare(call, { fields: { trades: true } });
+    const { share } = await (await call(`/api/journal-shares/view/${payload.token}`, { token: '' })).json();
+    const shown = share.trades.find((t) => t.pair === 'USDJPY');
+    expect(shown.netPnl).toBeCloseTo(131.5789, 4);
+    expect(shown.contract.currency).toBe('USD');
+  });
+
   it('stops when the durable counter is hot or unavailable, and does not write', async () => {
     const hot = harness({ bump: 'hot' });
     const limited = await createShare(hot.call);

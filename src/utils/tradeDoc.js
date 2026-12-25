@@ -1,9 +1,12 @@
-import { calculateFuturesNotional, computeTradeFields, initialRiskUsd, usesContractMath } from './calculations';
+import { computeTradeFields, initialRiskUsd, usesContractMath } from './calculations';
 import { sanitizeCustomMap } from './customTradeFields';
+import { contractNotional } from './tradeCurrency';
 
 /**
  * The document the journal writes for a new trade. Shared by the client
  * (useTrades) and the public API so both persist the same derived fields.
+ *
+ * A contract that is not in dollars has to go through withDollarContract first.
  *
  * Dates are plain Date objects. The client wraps createdAt in a Firestore
  * Timestamp and updatedAt in serverTimestamp(); the Worker encodes Dates as
@@ -26,9 +29,7 @@ export function buildStoredTrade(tradeData, { journalId = null, now = new Date()
   // contracts); the crypto formula (price × quantity / leverage) is wrong
   // for contracts and leverage doesn't apply.
   const isFutures = usesContractMath(tradeData);
-  const notional = isFutures
-    ? calculateFuturesNotional(tradeData.entryPrice, tradeData.contract.pointValue, tradeData.contract.contracts)
-    : tradeData.entryPrice * tradeData.quantity;
+  const notional = isFutures ? contractNotional(tradeData) : tradeData.entryPrice * tradeData.quantity;
 
   const stored = {
     ...tradeData,

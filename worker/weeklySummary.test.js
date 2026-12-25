@@ -69,6 +69,16 @@ describe('the message', () => {
     expect(safeNotificationPath(push.url)).toBe(push.url);
   });
 
+  it('counts an old trade in yen in dollars, like the site', async () => {
+    const yen = trade('2026-12-15', 20000, {
+      pair: 'USDJPY', assetClass: 'futures_cme', entryPrice: 150, exitPrice: 152, stopLoss: 149, pnl: 20000,
+      contract: { symbol: 'USDJPY', pointValue: 100000, contracts: 0.1, tickSize: 0.001, currency: 'JPY' },
+    });
+    const { query } = database([trade('2026-12-13', 50), yen]);
+    const { push } = await weeklyMessage({ week: WEEK, now: NOW, query });
+    expect(plain(push.body).split('\n')[0]).toBe('נטו +$181.58 ב-2 עסקאות, 100% הצלחה');
+  });
+
   it('counts a trade once, and one with no closing date by its entry day', async () => {
     const { query } = database([
       trade('2026-12-14', 10), trade('2026-12-15', 20, { exitDate: null }),

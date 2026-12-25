@@ -50,7 +50,10 @@ import { dropInvalidTranslations, partitionTranslations, sanitizeDigest } from '
 import { PLAN_BUILDER_DAILY_LIMIT, draftFromAnswers, validatePlanBuilderAnswers } from '../src/utils/planBuilderQuestions.js';
 import { PLAN_AI_KEYS, validateAiPlan } from '../src/utils/planAiValidator.js';
 import { DATA_CHAT_MAX_BODY, DATA_CHAT_MAX_TOKENS, explainData, problemKind, readDataChat } from './dataChat.js';
+import { isClosedTrade, safePnl } from '../src/utils/calculations.js';
+import { decodeFields } from './firestoreValues.js';
 import { handleFxUsdIls } from './fxRates.js';
+import { handleFxUsd, putInDollars } from './usdRates.js';
 import { handleHyperliquidRoute } from './hyperliquid.js';
 import { handleCandlesRoute } from './candles.js';
 import { handleOpenOrdersRoute } from './openOrders.js';
@@ -1936,16 +1939,6 @@ async function checkJournalReminders(env, settingsMap) {
   }
 }
 
-// Firestore REST returns every value wrapped in a type key. Trades are written
-// by several paths over the app's life (form, CSV import, exchange sync), so a
-// number may arrive as doubleValue, integerValue or even stringValue.
-function fsNum(v) {
-  if (!v) return 0;
-  const raw = v.doubleValue ?? v.integerValue ?? v.stringValue;
-  const n = Number(raw);
-  return Number.isFinite(n) ? n : 0;
-}
-
 // Israel-local midnight, as the true UTC instant Firestore compares against.
 //
 // getIsraelTime() returns a Date whose *wall clock* reads Israel time, so the
@@ -1991,20 +1984,12 @@ async function summaryFetchTodayTrades(token, uid) {
   const rows = await res.json();
   if (!Array.isArray(rows)) return null;
 
-  const closed = [];
-  for (const row of rows) {
-    const f = row?.document?.fields;
-    if (!f) continue;
-    const status = f.status?.stringValue;
-    // Same predicate the app uses: an explicit closed status, or an exit price.
-    const isClosed = status === 'closed' || (status !== 'open' && status !== 'partial' && fsNum(f.exitPrice) > 0);
-    if (!isClosed) continue;
-    closed.push({
-      pair: f.pair?.stringValue || f.symbol?.stringValue || '?',
-      pnl: f.netPnl ? fsNum(f.netPnl) : fsNum(f.pnl),
-      result: f.result?.stringValue || '',
-    });
-  }
+  const trades = rows.filter((row) => row?.document?.fields).map((row) => decodeFields(row.document.fields));
+  const closed = (await putInDollars(trades)).filter(isClosedTrade).map((t) => ({
+    pair: t.pair || t.symbol || '?',
+    pnl: safePnl(t),
+    result: t.result || '',
+  }));
 
   let bestTrade = null;
   let worstTrade = null;
@@ -4889,6 +4874,7 @@ async function handleRequest(request, env) {
 
   // USD/ILS representative rates (Bank of Israel) for the tax report.
   if (request.method === 'GET' && path === '/fx/usdils') return handleFxUsdIls(url, cors);
+  if (request.method === 'GET' && path === '/fx/usd') return handleFxUsd(url, cors);
 
   // Stock symbol search (Yahoo), stocks + ETFs only, edge-cached for a day.
   // GET /stk/search?q=nvid → [{ symbol, name, exchange, type }]

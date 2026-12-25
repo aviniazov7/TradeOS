@@ -174,9 +174,15 @@ describe('old trades', () => {
   });
 
   it('does not call a yen trade 0R', () => {
-    // Its P&L is not in dollars, so the site has no R for it yet.
+    // Nothing says what a point is worth, so there is no risk in yen to compare with.
     const yen = journalTrade({ pair: 'USDJPY', netPnl: -900, result: 'loss', contract: { currency: 'JPY' } });
     expect(journalRiskRows([yen])[0].r).toBeNull();
+    // 0.1 lot, a stop of one yen: the risk is 10,000 yen, and so is the loss.
+    const whole = journalTrade({
+      pair: 'USDJPY', assetClass: 'futures_cme', entryPrice: 150, stopLoss: 149, originalStopLoss: 149, exitPrice: 149,
+      netPnl: -10000, result: 'loss', contract: { symbol: 'USDJPY', pointValue: 100000, contracts: 0.1, currency: 'JPY' },
+    });
+    expect(journalRiskRows([whole])[0].r).toBeCloseTo(-1, 8);
   });
 
   it('accepts Firestore dates and an empty list', () => {

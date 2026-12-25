@@ -1,6 +1,6 @@
 import {
   calculateAvgDuration, calculateCurrentStreak, calculateExpectancy, calculateMaxStreaks,
-  calculateProfitFactor, computeDrawdown, initialRiskUsd, isClosedTrade, localDayKey,
+  calculateProfitFactor, computeDrawdown, initialRiskUsd, isClosedTrade, isInDollars, localDayKey,
   safePnl, signedTradeR, winRateOf,
 } from '../calculations';
 import { directionLabelHe } from '../coachCopy';
@@ -58,13 +58,12 @@ export const DIMENSIONS = [
 export const dimensionOf = (id) => DIMENSIONS.find((dimension) => dimension.id === id);
 
 /**
- * The closed trades as rows, oldest first. `amount` is the net P&L in dollars. An
- * instrument quoted in another currency has no dollar amount and no R here.
+ * The closed trades as rows, oldest first. `amount` is the net P&L in dollars. A trade
+ * in another currency that waits for its exchange rate has no dollar amount and no R here.
  */
 export function readRows(trades) {
   return (trades || []).filter(isClosedTrade).map((trade) => {
-    const quote = trade.contract?.currency;
-    const inDollars = !quote || quote === 'USD';
+    const inDollars = isInDollars(trade);
     return {
       trade,
       closed: tradeExitDate(trade) || tradeEntryDate(trade),

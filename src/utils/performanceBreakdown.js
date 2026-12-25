@@ -1,6 +1,6 @@
 import {
   calculateExpectancy, calculateMaxStreaks, calculateProfitFactor, computeDrawdown,
-  isClosedTrade, safePnl, signedTradeR, winRateOf,
+  isClosedTrade, isInDollars, safePnl, signedTradeR, winRateOf,
 } from './calculations';
 import { getPeriodStart, toDate } from './period';
 import { getSessionFromDate } from './sessions';
@@ -50,14 +50,13 @@ function breakdownRow(trade, { time, amount, r, session, sessionByHour = false }
 
 /**
  * The closed trades of a journal, oldest first. An amount is the net P&L in dollars.
- * A trade whose instrument is quoted in another currency has no dollar amount and
- * no R here. A trade with no saved session is put in the one of its entry hour, as
+ * A trade in another currency that waits for its exchange rate has no dollar amount
+ * and no R here. A trade with no saved session is put in the one of its entry hour, as
  * in the session chart, and is marked so the screen can say it.
  */
 export function journalBreakdown(trades) {
   const rows = (trades || []).filter(isClosedTrade).map((trade) => {
-    const quote = trade.contract?.currency;
-    const inDollars = !quote || quote === 'USD';
+    const inDollars = isInDollars(trade);
     const saved = cleanContext(trade.session);
     const session = saved || getSessionFromDate(trade.entryDate, { fallback: '' });
     return breakdownRow(trade, {
