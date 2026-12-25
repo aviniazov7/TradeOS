@@ -23,6 +23,7 @@ import { formatCost, formatQuoteAmount } from '../../utils/pairCatalog';
 import { readCustomValue } from '../../utils/customTradeFields';
 import { initialRiskUsd, isClosedTrade, isInDollars, signedTradeR, tradeShownPercent, tradeDurationMs } from '../../utils/calculations';
 import { computeUnrealized } from '../../utils/journalAnalytics';
+import { isWaiting } from '../../utils/limitOrders';
 import { floatingResult } from '../../utils/tradeChart';
 import TradeExcursion from './TradeExcursion';
 import FitText from '../shared/FitText';
@@ -195,20 +196,23 @@ export default function TradeDetailModal({
   };
 
   // ── Status badge ──────────────────────────────────────────────────
-  const statusBadge =
-    status === 'open'
+  const live = now?.trade === trade ? now : null;
+  const waits = status === 'open' && (live ? live.waits : isWaiting(trade));
+  const statusBadge = waits
+    ? { cls: 'bg-bg-tertiary text-text-muted', text: 'Limit ממתין' }
+    : status === 'open'
       ? { cls: 'bg-breakeven/15 text-breakeven', text: 'פתוחה' }
       : status === 'partial'
         ? { cls: 'bg-breakeven/15 text-breakeven', text: 'חלקית' }
         : { cls: 'bg-bg-tertiary text-text-muted', text: 'נסגרה' };
 
   // An open trade has no result yet. What it makes at the price on the chart, before costs.
-  const floating = status === 'open' && now?.trade === trade && !now.waits ? floatingResult(trade, now.price) : null;
+  const floating = status === 'open' && live && !waits ? floatingResult(trade, live.price) : null;
   const result = floating ? floating.pnl ?? 0 : pnl;
   const shownReturn = status !== 'open'
     ? tradeShownPercent(trade, accountBalance, { strictAccount })
     : floating && tradeShownPercent(trade, accountBalance, {
-      net: isInDollars(trade) ? floating.pnl ?? NaN : NaN, positionPercent: computeUnrealized(trade, now.price)?.percent, strictAccount,
+      net: isInDollars(trade) ? floating.pnl ?? NaN : NaN, positionPercent: computeUnrealized(trade, live.price)?.percent, strictAccount,
     });
   const returnPct = shownReturn?.percent;
   const kpis = [

@@ -3,6 +3,7 @@
 
 import { initialStopLoss, isClosedTrade, positionUnits } from './calculations';
 import { isDemoTrade } from './demoData';
+import { fillsOrder, mayWait } from './limitOrders';
 import { shortR } from './replayDraft';
 import {
   DAY_MS, REPLAY_TIMEFRAMES, TF_MS, baseTimeframe, historyStart, marketOpen, nativeTimeframes, replayTimeframe, resolveReplayMarket,
@@ -210,11 +211,15 @@ export function entryFit({ times, candles, tf, kind }) {
   return gap > Math.max(price * (kind === 'forex' ? 0.001 : 0.002), (range.high - range.low) * 0.25) ? 'off' : 'ok';
 }
 
-/** A limit order whose price has not been traded since it was written down. */
+/** A limit order whose price did not come since it was written down. */
 export function waitsForEntry({ trade, times, candles, tf }) {
-  if (!times.open || trade.orderType !== 'limit' || trade.limitTriggered || times.exits.length) return false;
-  const entry = num(trade.entryPrice);
-  return !candles.some((c) => c.t + TF_MS[tf] > times.entryAt && c.l <= entry && c.h >= entry);
+  if (!mayWait(trade)) return false;
+  return !candles.some((c) => {
+    if (c.t + TF_MS[tf] <= times.entryAt) return false;
+    // The journal looked inside this candle already: its price came only before the order did.
+    const before = trade.limitTriggered === false && c.t < times.entryAt;
+    return fillsOrder(trade, before ? { l: c.c, h: c.c } : c);
+  });
 }
 
 /**
