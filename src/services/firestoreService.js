@@ -118,6 +118,11 @@ export async function addToUserCollectionBulk(uid, collectionName, items, onProg
   return committed;
 }
 
+/** Write a document of a user's subcollection under an id of our own, so saving it twice is one document */
+export async function setUserDocument(uid, collectionName, docId, data) {
+  return withRetry(() => setDoc(doc(db, 'users', uid, collectionName, docId), data));
+}
+
 /** Update a document in a user's subcollection */
 export async function updateUserDocument(uid, collectionName, docId, data) {
   return withRetry(() => updateDoc(doc(db, 'users', uid, collectionName, docId), data));

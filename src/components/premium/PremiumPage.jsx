@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { m } from 'framer-motion';
 import {
   Crown, Check, Bot, BookOpen, NotebookPen, Wallet, Link2, Bell, BarChart3, Sparkles, Ticket, Loader2, Image, Layers, Trophy, Briefcase,
-  ShieldCheck, CalendarClock, Minus,
+  ChartCandlestick, ShieldCheck, CalendarClock, Minus,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
@@ -14,10 +14,11 @@ import { planExpiresMs } from '../../utils/premium';
 import { formatDate } from '../../utils/formatters';
 import PageHeader from '../shared/PageHeader';
 
-const ICONS = { Bot, BookOpen, NotebookPen, Wallet, Link2, Bell, BarChart3, Sparkles, Image, Layers, Trophy, Briefcase };
+const ICONS = { Bot, BookOpen, NotebookPen, Wallet, Link2, Bell, BarChart3, Sparkles, Image, Layers, Trophy, Briefcase, ChartCandlestick };
 
-// The four things that make the upgrade worth it, shown next to the price.
+// What makes the upgrade worth it, shown next to the price.
 const HIGHLIGHTS = [
+  'סימולטור מסחר: סוחרים על גרף מהעבר נר אחרי נר, עם AI',
   'סוכן AI עד 200 שאלות ביום',
   'ניתוח גרפים מקצועי מצילום מסך',
   'יומנים, ארנקים וחיבורי בורסה ללא הגבלה',

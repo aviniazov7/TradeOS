@@ -825,6 +825,8 @@ function compareBacktest(a, b, order) {
 
 function publicBacktestTrade(row) {
   const data = { ...(row.data || {}) };
+  // The simulator's small chart of the trade: a few KB that only the app can draw.
+  delete data.chart;
   const journalId = typeof data.backtestJournalId === 'string' ? data.backtestJournalId : '';
   return toPublicTrade({
     ...data,

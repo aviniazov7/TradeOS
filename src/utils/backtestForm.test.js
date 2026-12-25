@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backtestSettingsSnapshot, defaultBacktestPair } from './backtestForm';
+import { backtestSettingsSnapshot, backtestTradeSnapshot, defaultBacktestPair } from './backtestForm';
 
 describe('defaultBacktestPair', () => {
   it('uses the journal\'s first selected symbol', () => {
@@ -32,6 +32,17 @@ describe('defaultBacktestPair', () => {
   it('falls back to BTCUSDT only when the journal has no symbol at all', () => {
     expect(defaultBacktestPair({ pairs: [], trades: [] })).toBe('BTCUSDT');
     expect(defaultBacktestPair({ pairs: ['not a symbol'] })).toBe('BTCUSDT');
+  });
+});
+
+describe('backtestTradeSnapshot', () => {
+  it('counts economic news that were added or taken off as a change, and not how they are kept', () => {
+    const cpi = { kind: 'cpi', at: '2026-12-10T13:30:00.000Z', values: [0.3], previous: [] };
+    const base = backtestTradeSnapshot({ pair: 'XAUUSD', news: [cpi] });
+    expect(backtestTradeSnapshot({ pair: 'XAUUSD', news: [{ ...cpi, values: [0.3, null] }] })).toBe(base);
+    expect(backtestTradeSnapshot({ pair: 'XAUUSD', news: [] })).not.toBe(base);
+    expect(backtestTradeSnapshot({ pair: 'XAUUSD', news: [{ ...cpi, kind: 'claims' }] })).not.toBe(base);
+    expect(backtestTradeSnapshot({ pair: 'XAUUSD' })).toBe(backtestTradeSnapshot({ pair: 'XAUUSD', news: [] }));
   });
 });
 

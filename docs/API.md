@@ -307,7 +307,7 @@ The names used in the product map onto the fields the backtest screen writes:
 | 3R result | *(not stored)* | There is no 3R column. The trade reached 3R when `maxR >= 3`. |
 | Tags | *(not stored)* | Live trades store `tags`. A backtest document does not. |
 
-Other stored fields are returned as well: `pair`, `direction`, `timeframe`, `result` (`win`, `loss`, or `breakeven`), `date`, `notes`, `entryChartUrl`, `managementChartUrl`, `createdAt`, `updatedAt`, and any older keys still on the document (for example `screenshots`). `POST`, `PATCH`, and `DELETE` do not accept a backtest journal or a backtest trade. Those ids are `404` and the backtest document is left as it is.
+Other stored fields are returned as well: `pair`, `direction`, `timeframe`, `result` (`win`, `loss`, or `breakeven`), `date`, `notes`, `entryChartUrl`, `managementChartUrl`, `createdAt`, `updatedAt`, and any older keys still on the document (for example `screenshots`). A trade the simulator saved has `source: "replay"` and also returns its prices and course: `orderType` (`market`, `stop`, or `limit`), `entryPrice`, `stopLoss`, `takeProfit`, `exitPrice`, `exitDate`, `exitReason` (`target`, `stop`, `breakeven`, `trail`, or `manual`), `exits` (each with `price`, `percent`, `date`, `reason`, `r`), `maeR` (how far it went against, in R), `potentialR` (how far it would have gone without the exit), and `feed` (where the candles came from). Its saved chart is not returned. `POST`, `PATCH`, and `DELETE` do not accept a backtest journal or a backtest trade. Those ids are `404` and the backtest document is left as it is.
 
 ```bash
 curl -s "https://trade-os.tradeos.workers.dev/api/v1/trades?journalId=JOURNAL_ID&status=closed&from=2026-06-01&to=2026-06-30&limit=50" \

@@ -10,6 +10,7 @@ import {
   replayUiTour,
   shouldShowUiTour,
   tourCardPosition,
+  tourTargetRect,
   UI_TOUR_SHADE,
   visibleTourSteps,
   writeTourSeen,
@@ -105,6 +106,27 @@ describe('ui tour gate', () => {
     expect(card.top).toBeGreaterThanOrEqual(12);
     expect(card.left).toBeGreaterThanOrEqual(12);
     expect(card.left + card.width).toBeLessThanOrEqual(viewport.width - 12);
+  });
+
+  it('puts the card beside a tall part, on the side that has room', () => {
+    const viewport = { width: 1512, height: 945 };
+    const right = { top: 202, bottom: 881, left: 1178, width: 316 };
+    expect(tourCardPosition(right, viewport, 210)).toEqual({ top: 202, left: 1178 - 12 - 320, width: 320 });
+    const left = { top: 726, bottom: 941, left: 18, width: 58 };
+    expect(tourCardPosition(left, viewport, 210)).toEqual({ top: 945 - 12 - 210, left: 18 + 58 + 12, width: 320 });
+  });
+
+  it('puts the card over the lower end of a part that fills the screen', () => {
+    // Its beginning stays in sight.
+    expect(tourCardPosition({ top: 82, bottom: 1300, left: 15, width: 371 }, { width: 390, height: 844 }, 210)).toEqual({ top: 844 - 12 - 210, left: 40.5, width: 320 });
+    expect(tourCardPosition({ top: 202, bottom: 881, left: 72, width: 1110 }, { width: 1512, height: 945 }, 210)).toEqual({ top: 881 - 12 - 210, left: 467, width: 320 });
+  });
+
+  it('gives a part some air, and nothing for one that is not on the screen', () => {
+    const at = (rect) => ({ getBoundingClientRect: () => rect });
+    expect(tourTargetRect(at({ top: 100, left: 50, width: 40, height: 30, bottom: 130 }))).toEqual({ top: 94, left: 44, width: 52, height: 42, bottom: 136 });
+    expect(tourTargetRect(at({ top: 0, left: 0, width: 0, height: 0, bottom: 0 }))).toBeNull();
+    expect(tourTargetRect(null)).toBeNull();
   });
 
   it('dims the page more than a light scrim in both themes', () => {

@@ -11,6 +11,7 @@ export default function Header({ onToggleSidebar, sidebarOpen }) {
     // No bottom border or edge ring: the glass fill alone sets the header off
     // from the page, so it does not read as a separate strip.
     <header
+      data-app-chrome=""
       className="fixed top-0 left-0 right-0 z-[60]"
     >
       {/* The glass is a layer of its own, behind the content. It is drawn again with every

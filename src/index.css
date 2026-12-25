@@ -797,6 +797,14 @@ input[type="number"] {
   white-space: nowrap;
 }
 
+/* The simulator over the whole window: the app's own bars, and the header of the
+   page under it, step aside for the eye and for the keyboard. Dialogs, menus and
+   the accessibility button stay above it. */
+html[data-replay-full] [data-app-chrome],
+html[data-replay-full] .under-replay {
+  display: none;
+}
+
 /* Trade ticket: the shared pickers (pair/stock search, strategy, timeframe,
    select) keep their own py-2.5 trigger, ~42px. Inside .tt-pick their trigger
    — the direct child of the picker's root, never its .absolute menu — takes
