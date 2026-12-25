@@ -8,7 +8,7 @@ import { doc, getDoc, getDocs, collection, setDoc, updateDoc, serverTimestamp, s
 
 const RULES = readFileSync(fileURLToPath(new URL('../../firestore.rules', import.meta.url)), 'utf8');
 let env;
-const asUser = (uid) => env.authenticatedContext(uid).firestore();
+const asUser = (uid, claims) => env.authenticatedContext(uid, claims).firestore();
 
 async function seed(path, data) {
   await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), path), data); });
@@ -61,7 +61,8 @@ describe('marketing consent fields on the own profile', () => {
   });
 
   it('allows the consent at account creation', async () => {
-    await assertSucceeds(setDoc(doc(asUser('carol'), 'users/carol'), {
+    // The email of a profile has to be the one the user signed in with.
+    await assertSucceeds(setDoc(doc(asUser('carol', { email: 'c@example.com' }), 'users/carol'), {
       displayName: 'Carol', email: 'c@example.com', createdAt: serverTimestamp(),
       marketingEmails: true, marketingEmailsAt: serverTimestamp(),
     }));
