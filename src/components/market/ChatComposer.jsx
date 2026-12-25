@@ -10,6 +10,23 @@ const QUESTION_MAX = 2000;
 export default function ChatComposer({ inputRef, fileRef, value, onChange, picture, onPicture, onSend, ready, loading, notice, left }) {
   const own = useRef(null);
   const box = inputRef || own;
+  const whole = useRef(null);
+
+  // On a phone the accessibility button is in the same corner as "send". It sits right above
+  // this box, however tall the box is (html[data-chat-box] in index.css).
+  useLayoutEffect(() => {
+    const html = document.documentElement;
+    const tell = () => html.style.setProperty('--chat-box', `${whole.current.offsetHeight}px`);
+    html.dataset.chatBox = '';
+    tell();
+    const watch = new ResizeObserver(tell);
+    watch.observe(whole.current);
+    return () => {
+      watch.disconnect();
+      delete html.dataset.chatBox;
+      html.style.removeProperty('--chat-box');
+    };
+  }, []);
 
   // The box grows with the question, up to a few lines.
   useLayoutEffect(() => {
@@ -21,7 +38,7 @@ export default function ChatComposer({ inputRef, fileRef, value, onChange, pictu
 
   const canSend = ready && (value.trim() || picture);
   return (
-    <div className="shrink-0 px-3 pb-1 pt-2 md:px-4 md:pb-3">
+    <div ref={whole} className="shrink-0 px-3 pb-1 pt-2 md:px-4 md:pb-3">
       <div className="mx-auto max-w-3xl">
         {notice && (
           <div role="alert" className={`mb-2 rounded-xl border px-3 py-2 text-[13px] ${

@@ -788,10 +788,18 @@
 }
 
 @media (max-width: 680px) {
-  .home-dash .masthead { flex-direction: column; align-items: stretch; gap: 16px; }
-  .home-dash .masthead__actions { width: 100%; }
-  .home-dash .masthead__actions .btn--primary { flex: 1; }
-  .home-dash .masthead h1 { font-size: 28px; }
+  /* One short row: the greeting, the day under it, and the eye. The + of the bottom bar adds
+     a trade, and the row below says which exchange is connected. */
+  .home-dash .masthead { align-items: center; gap: 12px; }
+  .home-dash .masthead > :first-child { display: flex; flex-direction: column-reverse; gap: 3px; min-width: 0; }
+  .home-dash .masthead h1 { margin: 0; font-size: 20px; }
+  .home-dash .masthead__actions .btn--secondary { width: 44px; padding: 0; }
+  .home-dash .masthead__actions .btn--primary,
+  .home-dash .masthead__actions .btn__label,
+  .home-dash .masthead__sub,
+  .home-dash .eyebrow__sync { display: none; }
+  .home-dash .masthead-pending { height: 44px; }
+  .home-dash .masthead-pending > :first-child { display: none; }
   .home-dash .hero { padding: 18px 16px; }
   /* Period tabs sit beside the total instead of on their own row. */
   .home-dash .hero__head { flex-wrap: nowrap; gap: 10px; }

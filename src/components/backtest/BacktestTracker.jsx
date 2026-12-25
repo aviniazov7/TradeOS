@@ -1,12 +1,13 @@
-import { useState, useMemo, useRef, useEffect } from 'react';
+import { lazy, Suspense, useState, useMemo, useRef, useEffect } from 'react';
 import { m } from 'framer-motion';
-import { Plus, FlaskConical, Trash2, Pencil, ExternalLink, TrendingUp, TrendingDown, Settings, Download, ChevronRight, ChevronLeft, Eye, ArrowUp, ArrowDown, ArrowUpDown, X, BrainCircuit, Crown, Sparkles } from 'lucide-react';
+import { Plus, FlaskConical, Trash2, Pencil, ExternalLink, TrendingUp, TrendingDown, Settings, Download, ChevronRight, ChevronLeft, Eye, ArrowUp, ArrowDown, ArrowUpDown, X, BrainCircuit, Crown, Sparkles, Play } from 'lucide-react';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import toast from 'react-hot-toast';
 import { useBacktests } from '../../hooks/useBacktests';
 import { useBacktestStats } from '../../hooks/useBacktestStats';
 import { useBacktestContext } from '../../contexts/BacktestContext';
+import { useAuth } from '../../contexts/AuthContext';
 import BacktestSwitcher from './BacktestSwitcher';
 import BacktestFilters from './BacktestFilters';
 import BacktestAnalytics from './BacktestAnalytics';
@@ -19,17 +20,22 @@ import { EMPTY_CONTEXT, contextToSave, readContext } from '../../utils/tradeCont
 import EmptyState from '../shared/EmptyState';
 import BacktestSkeleton from './BacktestSkeleton';
 import ConfirmDialog from '../shared/ConfirmDialog';
+import LoadingSpinner from '../shared/LoadingSpinner';
 import CoinIcon from '../shared/CoinIcon';
 import Modal from '../shared/Modal';
 import BacktestTradeModal from './BacktestTradeModal';
+import { NewsChips, NewsPicker } from './TradeNews';
+import SimulatorLocked from './SimulatorLocked';
 import PairSearch from '../journal/PairSearch';
 import TimeframeSelector from '../shared/TimeframeSelector';
 import StrategySelector from '../shared/StrategySelector';
 import { SESSIONS, getSessionClasses } from '../../utils/constants';
 import { resolveTypedSymbol } from '../../utils/pairCatalog';
-import { defaultBacktestPair, backtestTradeSnapshot } from '../../utils/backtestForm';
+import { defaultBacktestPair, backtestTradeSnapshot, sessionForDate } from '../../utils/backtestForm';
+import { NEWS, fittingNews, readTradeNews, savedNews } from '../../utils/econNews';
 import { formatDate, formatDateShort, formatTime } from '../../utils/formatters';
 import { formatRText } from '../../utils/signedNumbers';
+import { downloadCsv, stampedName } from '../../utils/csv';
 import { safeHttpUrl } from '../../utils/urls';
 import { useUserStrategies } from '../../hooks/useUserStrategies';
 import { useUserTimeframes } from '../../hooks/useUserTimeframes';
@@ -38,16 +44,8 @@ import { pageVariants, pageTransition } from '../../utils/animations';
 import PageHeader from '../shared/PageHeader';
 import { headerIconBtn, headerPrimaryBtn, headerAiBtn } from '../shared/headerStyles';
 
-
-function getSessionFromDate(date) {
-  if (!date) return '';
-  const h = date.getHours();
-  if (h >= 0 && h < 8) return 'Asia';
-  if (h >= 8 && h < 13) return 'London';
-  if (h >= 13 && h < 17) return 'London/NY Overlap';
-  if (h >= 17 && h < 22) return 'New York';
-  return 'Asia';
-}
+// The chart library is only loaded when the simulator is opened.
+const ReplayTab = lazy(() => import('./replay/ReplayTab'));
 
 // A function, not a module-level object: the default date must be "now" at the
 // moment the form opens, not frozen at app load (a tab left open for two days
@@ -57,7 +55,7 @@ const makeDefaultForm = (pair = 'BTCUSDT') => ({
   timeframe: '4H', session: '', date: new Date().toISOString(),
   ...EMPTY_CONTEXT,
   maxR: '', stopDistancePct: '', rResult: '', result: 'win',
-  entryChartUrl: '', managementChartUrl: '', notes: '',
+  entryChartUrl: '', managementChartUrl: '', notes: '', news: [], exitDate: '',
 });
 
 const defaultFilters = { search: '', direction: '', result: '', strategy: '', session: '' };
@@ -84,8 +82,10 @@ function SortableTh({ label, col, tip, sort, onSort }) {
 }
 
 export default function BacktestTracker() {
+  const { profile, isPremium } = useAuth();
+  const locked = Boolean(profile) && !isPremium;
   const { activeJournal, activeJournalId, loading: journalLoading } = useBacktestContext();
-  const { backtests, loading, addBacktest, updateBacktest, deleteBacktest } = useBacktests(activeJournalId);
+  const { backtests, loading, addBacktest, saveReplayTrade, updateBacktest, deleteBacktest } = useBacktests(activeJournalId);
   const { allStrategies, addStrategy, removeStrategy } = useUserStrategies('backtest');
   const { allTimeframes, addTimeframe, removeTimeframe } = useUserTimeframes();
   const { allTriggers, addTrigger, removeTrigger } = useUserTriggers();
@@ -173,6 +173,8 @@ export default function BacktestTracker() {
       entryChartUrl: bt.entryChartUrl || '',
       managementChartUrl: bt.managementChartUrl || '',
       notes: bt.notes || '',
+      news: bt.news || [],
+      exitDate: bt.exitDate || '',
     });
     setFormOpen(true);
     setMobileStep(0);
@@ -212,6 +214,7 @@ export default function BacktestTracker() {
       entryChartUrl: form.entryChartUrl,
       managementChartUrl: form.managementChartUrl,
       notes: form.notes,
+      news: fittingNews(form).map((e) => savedNews(e)),
     };
     try {
       if (editingId) {
@@ -265,24 +268,19 @@ export default function BacktestTracker() {
     return sort.dir === 'desc' ? arr.reverse() : arr;
   }, [filtered, sort]);
 
+  // A column for the news only when there is something to see in it.
+  const anyNews = useMemo(() => filtered.some((b) => readTradeNews(b).length > 0), [filtered]);
+
   const toggleSort = (key) =>
     setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'desc' }));
 
   const exportCSV = () => {
     if (!filtered.length) return;
-    const headers = ['תאריך', 'זוג', 'כיוון', 'טריגר', 'אסטרטגיה', 'TF', 'סשן', 'Max R', 'Stop %', 'R Result', 'תוצאה', 'הערות'];
-    const rows = sortedFiltered.map((bt) => [
-      bt.date || '', bt.pair, bt.direction, bt.trigger || '', bt.strategy || '',
-      bt.timeframe || '', bt.session || '', bt.maxR || '', bt.stopDistancePct || '',
-      bt.rResult || '', bt.result, bt.notes || '',
-    ]);
-    const bom = '\uFEFF';
-    const csv = bom + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = `backtest_${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click(); URL.revokeObjectURL(url);
+    const headers = ['תאריך', 'זוג', 'כיוון', 'טריגר', 'אסטרטגיה', 'TF', 'סשן', 'Max R', 'Stop %', 'R Result', 'תוצאה', 'הערות', 'חדשות'];
+    downloadCsv(stampedName('backtest'), headers, sortedFiltered.map((bt) => [
+      bt.date, bt.pair, bt.direction, bt.trigger, bt.strategy, bt.timeframe, bt.session,
+      bt.maxR, bt.stopDistancePct, bt.rResult, bt.result, bt.notes, readTradeNews(bt).map((e) => NEWS[e.kind].code).join(', '),
+    ]));
     toast.success('הקובץ הורד');
   };
 
@@ -297,11 +295,12 @@ export default function BacktestTracker() {
       {/* The shared page header: the backtest journal (switcher) under the
           title, its views as tabs, and the actions. */}
       <PageHeader
+        className="under-replay"
         icon={FlaskConical}
         title="בקטסט"
         titleAside={<BacktestSwitcher compact />}
         readableAside
-        tabs={{ tabs: [{ id: 'records', label: 'עסקאות', count: backtests.length }, { id: 'analytics', label: 'אנליטיקה' }], value: tab, onChange: setTab, layoutKey: 'backtest-tab' }}
+        tabs={{ tabs: [{ id: 'records', label: 'עסקאות', count: backtests.length }, { id: 'analytics', label: 'אנליטיקה' }, { id: 'replay', label: locked ? <span className="inline-flex items-center gap-1">סימולטור <Crown className="w-3.5 h-3.5" aria-label="Premium" /></span> : 'סימולטור' }], value: tab, onChange: setTab, layoutKey: 'backtest-tab' }}
         tabsLead={tab === 'analytics' ? <TimePeriodFilter value={period} onChange={setPeriod} /> : null}
         actions={(
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
@@ -381,9 +380,14 @@ export default function BacktestTracker() {
               description={backtests.length === 0 ? 'התחל לבדוק אסטרטגיות על נתוני עבר' : 'נסה לשנות את הפילטרים'}
               action={
                 backtests.length === 0 && (
-                  <button onClick={openNew} className="mt-2 px-4 py-2 bg-accent-primary text-bg-primary font-semibold rounded-lg hover:bg-accent-hover transition-colors cursor-pointer">
-                    הוסף עסקה ראשונה
-                  </button>
+                  <div className="mt-2 flex flex-wrap justify-center gap-2">
+                    <button onClick={() => setTab('replay')} className="inline-flex items-center gap-1.5 px-4 py-2 bg-accent-primary text-bg-primary font-semibold rounded-lg hover:bg-accent-hover transition-colors cursor-pointer">
+                      <Play className="w-4 h-4" fill="currentColor" /> פתח את הסימולטור
+                    </button>
+                    <button onClick={openNew} className="px-4 py-2 border border-border-primary text-text-primary font-semibold rounded-lg hover:bg-bg-tertiary transition-colors cursor-pointer">
+                      הוסף עסקה ראשונה
+                    </button>
+                  </div>
                 )
               }
             />
@@ -411,6 +415,7 @@ export default function BacktestTracker() {
                         {bt.rResult != null ? formatRText(bt.rResult) : '–'}
                       </span>
                     </div>
+                    {bt.news?.length > 0 && <div className="mt-2"><NewsChips trade={bt} max={4} /></div>}
                   </div>
                 ))}
               </div>
@@ -429,6 +434,7 @@ export default function BacktestTracker() {
                       <th className="text-right pb-2.5 font-medium">אסטרטגיה</th>
                       <th className="text-right pb-2.5 font-medium">TF</th>
                       <th className="text-right pb-2.5 font-medium">סשן</th>
+                      {anyNews && <th className="text-right pb-2.5 ps-2 font-medium">חדשות</th>}
                       <SortableTh label="Max R" col="maxR" tip="ה-R המקסימלי שהעסקה הגיעה אליו לפני הסגירה" sort={sort} onSort={toggleSort} />
                       <SortableTh label="Stop %" col="stopDistancePct" sort={sort} onSort={toggleSort} />
                       <SortableTh label="R Result" col="rResult" tip="תוצאת ה-R הסופית של העסקה" sort={sort} onSort={toggleSort} />
@@ -461,6 +467,7 @@ export default function BacktestTracker() {
                             </span>
                           ) : <span className="text-text-muted text-xs">–</span>}
                         </td>
+                        {anyNews && <td className="py-2.5 ps-2 text-text-muted text-xs">{bt.news?.length > 0 ? <NewsChips trade={bt} max={2} /> : '–'}</td>}
                         <td dir="ltr" className="num-ltr py-2.5 text-text-primary text-xs text-right">{bt.maxR ? `${bt.maxR.toFixed(1)}` : '–'}</td>
                         <td dir="ltr" className="num-ltr py-2.5 text-text-primary text-xs text-right">{bt.stopDistancePct ? `${bt.stopDistancePct.toFixed(2)}%` : '–'}</td>
                         <td dir="ltr" className={`num-ltr py-2.5 text-xs font-medium text-right ${(bt.rResult || 0) >= 0 ? 'text-profit' : 'text-loss'}`}>
@@ -521,6 +528,30 @@ export default function BacktestTracker() {
             <BacktestAnalytics backtests={backtests} period={period} />
           </div>
         )
+      )}
+
+      {/* Tab: Simulator. Trade the past on the chart; closed trades land in the
+          records. Premium. The plan arrives a moment after the page, so nobody
+          who paid sees the locked page on the way in. */}
+      {tab === 'replay' && !profile && <LoadingSpinner />}
+      {tab === 'replay' && locked && <SimulatorLocked />}
+      {tab === 'replay' && isPremium && (
+        <Suspense fallback={<LoadingSpinner />}>
+          <ReplayTab
+            journalId={activeJournalId}
+            trades={backtests}
+            savedPairs={savedPairs}
+            firstPair={defaultBacktestPair({ pairs: activeJournal?.pairs, trades: backtests })}
+            lists={{
+              strategies: { all: allStrategies, add: addStrategy, remove: removeStrategy },
+              triggers: { all: allTriggers, add: addTrigger, remove: removeTrigger },
+            }}
+            onSaveTrade={saveReplayTrade}
+            onUpdateTrade={updateBacktest}
+            onShowTrade={(id) => setDetailTrade(backtests.find((b) => b.id === id) || null)}
+            onLeave={() => setTab('records')}
+          />
+        </Suspense>
       )}
 
       {/* AI analysis modal — same pattern as the journal's coach */}
@@ -600,7 +631,7 @@ export default function BacktestTracker() {
                       const prev = form.date ? new Date(form.date) : new Date();
                       date.setHours(prev.getHours(), prev.getMinutes());
                       update('date', date.toISOString());
-                      const autoSession = getSessionFromDate(date);
+                      const autoSession = sessionForDate(date);
                       if (autoSession) update('session', autoSession);
                     }}
                     dateFormat="dd/MM/yyyy"
@@ -618,7 +649,7 @@ export default function BacktestTracker() {
                       const prev = form.date ? new Date(form.date) : new Date();
                       prev.setHours(date.getHours(), date.getMinutes());
                       update('date', prev.toISOString());
-                      const autoSession = getSessionFromDate(prev);
+                      const autoSession = sessionForDate(prev);
                       if (autoSession) update('session', autoSession);
                     }}
                     showTimeSelect
@@ -662,6 +693,7 @@ export default function BacktestTracker() {
                   ))}
                 </div>
               </div>
+              <NewsPicker trade={form} onChange={(news) => update('news', news)} labelClass={labelClass} />
             </div>
 
             {/* Left Column */}

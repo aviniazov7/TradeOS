@@ -28,6 +28,17 @@ export function defaultBacktestPair({ pairs, trades, lastUsed } = {}) {
   return FALLBACK_PAIR;
 }
 
+/** Trading session by the hour on this device's clock. Empty without a date. */
+export function sessionForDate(date) {
+  if (!date) return '';
+  const h = date.getHours();
+  if (h >= 0 && h < 8) return 'Asia';
+  if (h >= 8 && h < 13) return 'London';
+  if (h >= 13 && h < 17) return 'London/NY Overlap';
+  if (h >= 17 && h < 22) return 'New York';
+  return 'Asia';
+}
+
 /** Stable text of the new/edit trade dialog, used for dirty detection. */
 export function backtestTradeSnapshot(form) {
   return JSON.stringify({
@@ -46,6 +57,7 @@ export function backtestTradeSnapshot(form) {
     entryChartUrl: form?.entryChartUrl || '',
     managementChartUrl: form?.managementChartUrl || '',
     notes: form?.notes || '',
+    news: (form?.news || []).map((n) => `${n?.kind}@${n?.at}`),
   });
 }
 

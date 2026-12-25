@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { cwd } from 'node:process';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import AccessibilityWidget from './AccessibilityWidget';
-import { openAccessibility } from '../../utils/accessibilityMenu';
 
 async function mount(path = '/journal') {
   const el = document.createElement('div');
@@ -41,18 +43,25 @@ describe('AccessibilityWidget', () => {
     await view.cleanup();
   });
 
-  it('leaves the corner of a phone to the chat, and opens from the main menu', async () => {
-    const view = await mount('/trade-ai');
-    expect(document.querySelector('[data-testid="a11y-fab"]').className).toContain('max-md:hidden');
+  it.each(['/', '/journal', '/trade-ai', '/login', '/welcome'])('is on every page and every screen: %s', async (path) => {
+    const view = await mount(path);
+    const fab = document.querySelector('[data-testid="a11y-fab"]');
+    expect(fab.className).not.toMatch(/(^|[\s:])hidden(\s|$)/);
     const menu = () => document.querySelector('[role="dialog"][aria-label="תפריט נגישות"]');
     expect(menu()).toBeNull();
-    await act(async () => { openAccessibility(); });
+    await act(async () => { fab.click(); });
     expect(menu()).toBeTruthy();
     await view.cleanup();
+  });
 
-    const other = await mount('/journal');
-    expect(document.querySelector('[data-testid="a11y-fab"]').className).not.toContain('max-md:hidden');
-    await other.cleanup();
+  it('sits above the box of the chat on a phone, and above the push banner when that is open', () => {
+    const css = readFileSync(resolve(cwd(), 'src/index.css'), 'utf8');
+    const chat = css.indexOf('html[data-chat-box] .a11y-fab {');
+    expect(chat).toBeGreaterThan(0);
+    expect(css.slice(chat, css.indexOf('}', chat))).toContain('var(--chat-box, 4.125rem)');
+    expect(css.lastIndexOf('@media', chat)).toBe(css.lastIndexOf('@media (max-width: 767px)', chat));
+    // The two rules weigh the same, so the one of the banner has to come later.
+    expect(css.indexOf("html[data-push-nudge='open'] .a11y-fab")).toBeGreaterThan(chat);
   });
 
   it('does not reserve nav clearance on pages without the tab bar', async () => {

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { m } from 'framer-motion';
+import { onRefresh } from '../../utils/pageRefresh';
 
 const CLASSIFICATIONS = {
   'Extreme Fear': { label: 'פחד קיצוני', color: '#ef4444' },
@@ -29,33 +30,29 @@ export default function FearGreedGauge({ expanded = false }) {
   useEffect(() => {
     let cancelled = false;
     const fetchFGI = async () => {
-      try {
-        const limit = expanded ? 31 : 1;
-        const res = await fetch(`https://api.alternative.me/fng/?limit=${limit}`);
-        if (!res.ok) throw new Error(`FGI API responded ${res.status}`);
-        const json = await res.json();
-        if (cancelled) return;
-        if (json.data?.[0]) {
-          setFgiData(json.data[0]);
-          setError(false);
-          if (expanded && json.data.length > 1) {
-            setHistory({
-              yesterday: json.data[1],
-              lastWeek: json.data[7] || null,
-              lastMonth: json.data[30] || json.data[json.data.length - 1] || null,
-            });
-          }
-        } else {
-          throw new Error('FGI API returned no data');
-        }
-      } catch (err) {
-        if (cancelled) return;
-        console.warn('Fear & Greed Index fetch failed:', err);
-        setError(true);
+      const limit = expanded ? 31 : 1;
+      const res = await fetch(`https://api.alternative.me/fng/?limit=${limit}`);
+      if (!res.ok) throw new Error(`FGI API responded ${res.status}`);
+      const json = await res.json();
+      if (cancelled) return;
+      if (!json.data?.[0]) throw new Error('FGI API returned no data');
+      setFgiData(json.data[0]);
+      setError(false);
+      if (expanded && json.data.length > 1) {
+        setHistory({
+          yesterday: json.data[1],
+          lastWeek: json.data[7] || null,
+          lastMonth: json.data[30] || json.data[json.data.length - 1] || null,
+        });
       }
     };
-    fetchFGI();
-    return () => { cancelled = true; };
+    fetchFGI().catch((err) => {
+      if (cancelled) return;
+      console.warn('Fear & Greed Index fetch failed:', err);
+      setError(true);
+    });
+    const offRefresh = onRefresh(fetchFGI);
+    return () => { cancelled = true; offRefresh(); };
   }, [expanded]);
 
   if (error) {

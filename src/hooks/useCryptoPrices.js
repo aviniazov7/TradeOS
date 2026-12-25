@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { COINS } from '../utils/constants';
 import { fetchPrices, transformPriceData } from '../services/coingeckoApi';
+import { onRefresh } from '../utils/pageRefresh';
 
 const POLL_INTERVAL = 10_000;
 
@@ -62,8 +63,10 @@ export function useCryptoPrices({ symbols, extraCoins = [], enabled = true } = {
     fetchData(signal);
 
     intervalRef.current = setInterval(() => fetchData(signal), POLL_INTERVAL);
+    const offRefresh = onRefresh(() => fetchData(signal));
 
     return () => {
+      offRefresh();
       abortRef.current?.abort();
       if (intervalRef.current) {
         clearInterval(intervalRef.current);

@@ -67,6 +67,19 @@ describe('SelectDropdown', () => {
     view.unmount();
   });
 
+  it('darkens the page behind its menu, unless what is behind has to be seen', () => {
+    const behind = (dim) => {
+      const view = render(<SelectDropdown id="pick" ariaLabel="בחירה" value="a" onChange={() => {}} options={options} dim={dim} />);
+      act(() => { document.getElementById('pick').click(); });
+      const { className } = document.querySelector('[data-popover]');
+      view.unmount();
+      return className;
+    };
+    expect(behind(undefined)).toContain('bg-black/40');
+    expect(behind(false)).not.toContain('bg-');
+    expect(behind(false)).toContain('fixed inset-0'); // a press next to it still closes it
+  });
+
   it('skips section headers when moving with the arrow keys', () => {
     const onChange = vi.fn();
     const grouped = [

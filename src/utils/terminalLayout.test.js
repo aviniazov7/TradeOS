@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   CHART_LAYOUTS, DEFAULT_LAYOUT_ID, getLayout, resolveLayoutId, paneCount, gridTemplateAreas, areaRects,
-  layoutDividers, defaultSizes, minFraction, normalizeSizes, resizeTracks, trackOffset, gridTemplate,
+  layoutDividers, defaultSizes, minFraction, movePane, normalizeSizes, paneBeside, resizeTracks, trackOffset, gridTemplate,
   sizesForLayout, panesForLayout, symbolFromInput, symbolLabel,
 } from './terminalLayout';
 import { TIMEFRAMES } from './terminal';
@@ -51,6 +51,23 @@ describe('layout definitions', () => {
       { index: 2, area: 'c', col: 0, row: 1, colSpan: 1, rowSpan: 1 },
     ]);
     expect(() => areaRects({ areas: [['a', 'a'], ['a', 'b']] })).toThrow();
+  });
+});
+
+describe('paneBeside', () => {
+  const beside = (id, index) => ['left', 'right', 'top', 'bottom'].map((side) => paneBeside(getLayout(id), index, side));
+
+  it('finds the pane on each side', () => {
+    expect(beside('4', 0)).toEqual([-1, 1, -1, 2]);
+    expect(beside('4', 3)).toEqual([2, -1, 1, -1]);
+    expect(beside('2h', 0)).toEqual([-1, -1, -1, 1]);
+  });
+
+  it('goes to the first of two, and back to the one that spans them', () => {
+    expect(beside('3l', 0)).toEqual([-1, 1, -1, -1]);
+    expect(beside('3l', 2)).toEqual([0, -1, 1, -1]);
+    expect(beside('1+3', 0)).toEqual([-1, -1, -1, 1]);
+    expect(beside('1+3', 3)).toEqual([2, -1, 0, -1]);
   });
 });
 
@@ -158,5 +175,58 @@ describe('panes', () => {
   it('symbolLabel', () => {
     expect(symbolLabel('BYBIT:SOLUSDT.P')).toBe('SOLUSDT');
     expect(symbolLabel('GOLD')).toBe('GOLD');
+  });
+});
+
+describe('movePane', () => {
+  const L = (id, ...rows) => ({ id, areas: rows.map((r) => [...r]) });
+  const TWO = [L('row', 'ab'), L('column', 'a', 'b')];
+  const THREE = [L('left', 'ab', 'ac'), L('right', 'ba', 'ca'), L('top', 'aa', 'bc'), L('bottom', 'bc', 'aa'), L('columns', 'abc')];
+  const FOUR = [L('grid', 'ab', 'cd'), L('left', 'ab', 'ac', 'ad'), L('right', 'ba', 'ca', 'da'), L('top', 'aaa', 'bcd'), L('bottom', 'bcd', 'aaa')];
+  const move = (layouts, id, from, to, { cols, rows, saved } = {}) => {
+    const layout = layouts.find((l) => l.id === id);
+    const even = defaultSizes(layout);
+    const plan = movePane({ layout, sizes: { cols: cols || even.cols, rows: rows || even.rows }, from, to, layouts, saved });
+    return plan && { id: plan.layout.id, order: plan.order, ...plan.sizes };
+  };
+
+  it('carries the big pane to the other side as big as it was, and the small ones to where it was', () => {
+    const sizes = { cols: [0.7, 0.3], rows: [0.4, 0.6] };
+    for (const to of [1, 2, 'right']) expect(move(THREE, 'left', 0, to, sizes), to).toEqual({ id: 'right', order: [0, 1, 2], cols: [0.3, 0.7], rows: [0.4, 0.6] });
+    expect(move(THREE, 'right', 0, 2, { cols: [0.3, 0.7], rows: [0.4, 0.6] })).toEqual({ id: 'left', order: [0, 1, 2], ...sizes });
+    expect(move(THREE, 'top', 0, 2, { rows: [0.6, 0.4] })).toMatchObject({ id: 'bottom', order: [0, 1, 2], rows: [0.4, 0.6] });
+    expect(move(FOUR, 'left', 0, 3, { cols: [0.7, 0.3] })).toMatchObject({ id: 'right', order: [0, 1, 2, 3], cols: [0.3, 0.7] });
+    expect(move(FOUR, 'bottom', 0, 1, { rows: [0.3, 0.7] })).toMatchObject({ id: 'top', order: [0, 1, 2, 3], rows: [0.7, 0.3] });
+  });
+
+  it('trades places between panes of one kind, each with its own size', () => {
+    expect(move(TWO, 'row', 0, 1, { cols: [0.7, 0.3] })).toEqual({ id: 'row', order: [1, 0], cols: [0.3, 0.7], rows: [1] });
+    expect(move(THREE, 'columns', 2, 0, { cols: [0.5, 0.3, 0.2] })).toMatchObject({ id: 'columns', order: [2, 1, 0], cols: [0.2, 0.3, 0.5] });
+    expect(move(THREE, 'left', 1, 2, { cols: [0.7, 0.3], rows: [0.4, 0.6] })).toEqual({ id: 'left', order: [0, 2, 1], cols: [0.7, 0.3], rows: [0.6, 0.4] });
+    expect(move(FOUR, 'grid', 0, 3, { cols: [0.7, 0.3], rows: [0.6, 0.4] })).toEqual({ id: 'grid', order: [3, 1, 2, 0], cols: [0.3, 0.7], rows: [0.4, 0.6] });
+  });
+
+  it('makes a small pane the big one when it is put on it', () => {
+    const sizes = { cols: [0.7, 0.3], rows: [0.4, 0.6] };
+    expect(move(THREE, 'left', 2, 0, sizes)).toEqual({ id: 'left', order: [2, 1, 0], ...sizes });
+  });
+
+  it('gives a pane a whole side that nobody has yet, and the rest to the others in their order', () => {
+    expect(move(TWO, 'row', 1, 'top')).toMatchObject({ id: 'column', order: [1, 0] });
+    expect(move(THREE, 'left', 0, 'bottom')).toMatchObject({ id: 'bottom', order: [0, 1, 2] });
+    expect(move(THREE, 'left', 2, 'right')).toMatchObject({ id: 'right', order: [2, 0, 1] });
+    expect(move(FOUR, 'grid', 3, 'left')).toMatchObject({ id: 'left', order: [3, 0, 1, 2] });
+    // Side by side now, so they are read from left to right.
+    expect(move(FOUR, 'grid', 1, 'top')).toMatchObject({ id: 'top', order: [1, 0, 2, 3] });
+    // With the sizes that layout had the last time.
+    expect(move(THREE, 'left', 0, 'top', { saved: { top: { cols: [0.2, 0.8], rows: [0.9, 0.1] } } })).toMatchObject({ id: 'top', cols: [0.2, 0.8], rows: [0.9, 0.1] });
+  });
+
+  it('does nothing on itself, or on a side a pane already has to itself', () => {
+    expect(move(THREE, 'left', 0, 0)).toBeNull();
+    expect(move(THREE, 'left', 0, 'left')).toBeNull();
+    expect(move(THREE, 'left', 1, 'left')).toBeNull();
+    expect(move(TWO, 'row', 0, 'right')).toBeNull();
+    expect(move([L('one', 'a')], 'one', 0, 'top')).toBeNull();
   });
 });

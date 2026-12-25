@@ -16,6 +16,9 @@ vi.mock('../whales/WhalesPage', () => ({ default: () => <div data-testid="whales
 vi.mock('../dashboard/FearGreedGauge', () => ({ default: () => <div data-testid="fear-greed" /> }));
 
 const { default: MarketOverview } = await import('./MarketOverview');
+const { fetchGlobalMarket } = await import('../../services/globalMarket');
+const { fetchLinearTickers } = await import('../../services/bybitDirect');
+const { refreshData } = await import('../../utils/pageRefresh');
 
 let el;
 let root;
@@ -55,6 +58,18 @@ describe('MarketOverview tabs', () => {
     expect(labels).not.toContain('ניתוח מטבע');
     expect(labels).toContain('סקירה');
     expect(el.textContent).not.toContain('ניתוח מטבע');
+  });
+
+  it('loads the overview again when the page is pulled down, and only there', async () => {
+    fetchGlobalMarket.mockClear();
+    fetchLinearTickers.mockClear();
+    await mount('/market');
+    await act(async () => { await refreshData(); });
+    expect(fetchGlobalMarket).toHaveBeenCalledTimes(2);
+    expect(fetchLinearTickers).toHaveBeenCalledTimes(2);
+    await act(async () => { [...el.querySelectorAll('[role="tab"], button')].find((b) => b.textContent.trim() === 'כסף גדול').click(); });
+    await act(async () => { await refreshData(); });
+    expect(fetchGlobalMarket).toHaveBeenCalledTimes(2);
   });
 
   it('an old ?tab=analysis link lands on the overview', async () => {

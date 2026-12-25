@@ -8,7 +8,6 @@ import { MemoryRouter } from 'react-router-dom';
 import Header from './Header';
 import Sidebar from './Sidebar';
 import PageHeader from '../shared/PageHeader';
-import { OPEN_ACCESSIBILITY } from '../../utils/accessibilityMenu';
 
 vi.mock('../../contexts/JournalContext', () => ({
   useJournalContext: () => ({ activeJournal: null, journals: [] }),
@@ -99,15 +98,11 @@ describe('mobile chrome', () => {
     await view.cleanup();
   });
 
-  it('opens the accessibility menu from the side menu, and closes the side menu', async () => {
-    const onClose = vi.fn();
-    const opened = vi.fn();
-    window.addEventListener(OPEN_ACCESSIBILITY, opened);
-    const view = await mount(<Sidebar mobileOpen onClose={onClose} />);
-    await act(async () => { [...document.querySelectorAll('aside button')].find((node) => node.textContent.trim() === 'נגישות').click(); });
-    expect(opened).toHaveBeenCalledTimes(1);
-    expect(onClose).toHaveBeenCalled();
-    window.removeEventListener(OPEN_ACCESSIBILITY, opened);
+  it('leaves accessibility to the round button on the side of every page', async () => {
+    const view = await mount(<Sidebar mobileOpen onClose={() => {}} />);
+    const aside = document.querySelector('aside');
+    expect(aside.textContent).toContain('מחשבון פוזיציה');
+    expect(aside.textContent).not.toContain('נגישות');
     await view.cleanup();
   });
 
@@ -126,6 +121,11 @@ describe('mobile chrome', () => {
     expect(ticker.className).toContain('md:hidden');
     expect(ticker.textContent.length).toBeGreaterThan(0);
     expect(brand.compareDocumentPosition(ticker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The glass is drawn again with every scroll, so the moving prices are not inside it.
+    const glass = document.querySelector('[data-testid="header-glass"]');
+    expect(glass.style.backdropFilter || glass.style.webkitBackdropFilter).toBeTruthy();
+    expect(glass.children).toHaveLength(0);
+    for (let node = ticker; node; node = node.parentElement) expect(node.style.backdropFilter || '').toBe('');
     const desktopTicker = [...document.querySelectorAll('header div')].find((el) => el.className.includes('hidden') && el.className.includes('md:block'));
     expect(desktopTicker).toBeTruthy();
     expect(desktopTicker.contains(brand)).toBe(false);

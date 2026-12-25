@@ -354,6 +354,7 @@ export const PREMIUM_FEATURES = [
   // AI_PREMIUM_LIMITS.day) — NOT truly unlimited, so say the real number.
   { icon: 'Bot', title: 'TradeAI', free: `${FREE_LIMITS.aiPerDay} ליום`, premium: '200 ליום' },
   { icon: 'Image', title: 'ניתוח גרפים מתמונה', free: '—', premium: `${FREE_LIMITS.aiImagesPremium} ליום` },
+  { icon: 'ChartCandlestick', title: 'סימולטור מסחר על גרפים מהעבר, עם AI', free: '—', premium: 'כלול' },
   { icon: 'Layers', title: 'מסחר בכמה שווקים', free: 'סוג אחד', premium: 'הכל' },
   { icon: 'BookOpen', title: 'יומני מסחר', free: `עד ${FREE_LIMITS.journals}`, premium: 'ללא הגבלה' },
   { icon: 'Wallet', title: "ארנקים על הבלוקצ'יין", free: `עד ${FREE_LIMITS.wallets}`, premium: 'ללא הגבלה' },

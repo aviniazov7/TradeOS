@@ -95,6 +95,19 @@ export function isTourTargetVisible(el) {
   return rect.width > 0 && rect.height > 0;
 }
 
+/** Where a target is on the screen, with some air around it. Null when it is not there. */
+export function tourTargetRect(el, pad = 6) {
+  if (!isTourTargetVisible(el)) return null;
+  const rect = el.getBoundingClientRect();
+  return {
+    top: rect.top - pad,
+    left: rect.left - pad,
+    width: rect.width + pad * 2,
+    height: rect.height + pad * 2,
+    bottom: rect.bottom + pad,
+  };
+}
+
 // Scrim behind the tour. Darker than the first version so the page
 // (demo banner, new-trade button) recedes, without hiding the spotlight.
 export const UI_TOUR_SHADE = {
@@ -130,21 +143,12 @@ export function tourCardPosition(rect, viewport, cardHeight = 176) {
   const targetMid = rect.top + (rect.bottom - rect.top) / 2;
   const preferBelow = targetMid < viewport.height * 0.55;
 
-  let top;
-  if (preferBelow && fitsBelow) top = belowTop;
-  else if (!preferBelow && fitsAbove) top = aboveTop;
-  else if (fitsBelow) top = belowTop;
-  else if (fitsAbove) top = aboveTop;
-  else if (roomBelow >= roomAbove) top = clampTop(belowTop);
-  else top = clampTop(aboveTop);
-
-  const overlapsTarget = top < rect.bottom && top + height > rect.top;
-  if (overlapsTarget) {
-    if (fitsAbove) top = aboveTop;
-    else if (fitsBelow) top = belowTop;
-    else if (roomAbove >= roomBelow) top = clampTop(aboveTop);
-    else top = clampTop(belowTop);
-  }
+  // Next to a part that is taller than the card, or that has no room above or
+  // below it. A part that fills the screen has the card over its lower end.
+  const beside = [rect.left - gap - width, rect.left + rect.width + gap].find((x) => x >= margin && x <= maxLeft);
+  if (beside !== undefined && (rect.bottom - rect.top > height || !(fitsBelow || fitsAbove))) return { top: clampTop(rect.top), left: beside, width };
+  if (!fitsBelow && !fitsAbove) return { top: clampTop(Math.min(rect.bottom, viewport.height) - gap - height), left, width };
+  const top = fitsBelow && (preferBelow || !fitsAbove) ? belowTop : aboveTop;
 
   return { top, left, width };
 }

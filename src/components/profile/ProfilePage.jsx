@@ -785,6 +785,7 @@ export default function ProfilePage() {
 const EXPIRY_WARN_DAYS = 7;
 const PREMIUM_BULLETS = [
   'יומנים ללא הגבלה',
+  'סימולטור מסחר על גרפים מהעבר',
   'TradeAI לניתוח עסקאות',
   'סנכרון בורסות אוטומטי',
   'מעקב ארנקים על הבלוקצ\'יין',

@@ -95,6 +95,7 @@ export default function MobileNav() {
 
   return (
     <nav
+      data-app-chrome=""
       className="lg:hidden fixed left-3 right-3 z-40 pointer-events-none"
       style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)' }}
       aria-label="ניווט ראשי"

@@ -36,8 +36,9 @@ function stepSelectable(opts, from, dir) {
  *                      to match sibling buttons when inlined in an action row)
  *   id               - optional id for the trigger (label htmlFor)
  *   ariaLabel        - accessible name when there is no visible `label`
+ *   dim              - darken the page behind the menu (default true)
  */
-export default function SelectDropdown({ value, onChange, options = [], placeholder = 'בחר...', label, allowClear = false, compact = false, className = '', triggerClassName = '', id, ariaLabel }) {
+export default function SelectDropdown({ value, onChange, options = [], placeholder = 'בחר...', label, allowClear = false, compact = false, className = '', triggerClassName = '', id, ariaLabel, dim = true }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState(null);
   const [active, setActive] = useState(0);
@@ -187,7 +188,7 @@ export default function SelectDropdown({ value, onChange, options = [], placehol
       </button>
 
       {open && pos && createPortal(
-        <div data-popover="" className="fixed inset-0 z-[100] bg-black/40" onClick={() => setOpen(false)}>
+        <div data-popover="" className={`fixed inset-0 z-[100] ${dim ? 'bg-black/40' : ''}`} onClick={() => setOpen(false)}>
           <div
             className="absolute bg-bg-overlay border border-border-primary rounded-xl shadow-xl overflow-hidden"
             style={{ left: pos.left, width: pos.width, top: pos.top ?? undefined, bottom: pos.bottom ?? undefined }}
