@@ -30,29 +30,25 @@ const KEY_MINT_RATE = 10;
 const PAGE = 100;
 
 const KEY_RE = /^tos_[A-Za-z0-9_-]{20,100}$/;
-// A key for the program inside MetaTrader (mt5Sync.js). It can only add trades
-// to one journal, so nothing in this file accepts it.
-export const MT5_KEY_PREFIX = 'tosmt5_';
-export const MT5_KEY_SCOPE = 'mt5';
 const IDEM_RE = /^[\x21-\x7e]{8,128}$/;
 const IDEM_PENDING_MS = 60_000;
 const JOURNAL_NAME_MAX = 200;
 const JOURNAL_PAGE_CAP = 20;
 
-export function json(cors, status, body, extra = {}) {
+function json(cors, status, body, extra = {}) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...extra },
   });
 }
 
-export function bearer(request) {
+function bearer(request) {
   const header = request.headers.get('Authorization') || '';
   const match = /^Bearer\s+(\S+)\s*$/i.exec(header.trim());
   return match ? match[1] : '';
 }
 
-export async function fsFetch(fetchFn, token, url, init = {}) {
+async function fsFetch(fetchFn, token, url, init = {}) {
   const res = await fetchFn(url, {
     ...init,
     headers: {
@@ -73,7 +69,7 @@ async function loadCustomFieldDefs(ctx) {
   return normalizeCustomFieldDefs(doc?.data);
 }
 
-export async function readDoc(fetchFn, token, url) {
+async function readDoc(fetchFn, token, url) {
   const res = await fsFetch(fetchFn, token, url);
   if (res.status === 404) return null;
   if (!res.ok) {
@@ -85,7 +81,7 @@ export async function readDoc(fetchFn, token, url) {
   return { name: doc.name, id: docIdFromName(doc.name), data: decodeFields(doc.fields) };
 }
 
-export async function runQuery(fetchFn, token, url, structuredQuery) {
+async function runQuery(fetchFn, token, url, structuredQuery) {
   const res = await fsFetch(fetchFn, token, url, {
     method: 'POST',
     body: JSON.stringify({ structuredQuery }),
@@ -105,8 +101,13 @@ export async function runQuery(fetchFn, token, url, structuredQuery) {
     }));
 }
 
-function randomKey(prefix) {
-  return `${prefix}${bytesToB64url(crypto.getRandomValues(new Uint8Array(32)))}`;
+function randomKey() {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  const body = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return `tos_${body}`;
 }
 
 function bytesToB64url(bytes) {
@@ -165,32 +166,24 @@ function inEntryRange(trade, from, to) {
   return true;
 }
 
-/**
- * The owner of a key and the key's own row, or why it is refused.
- * `bucket` names the per-minute window that runs before the owner is known.
- */
-export async function resolveKey(token, deps, bucket) {
-  const hash = await sha256Hex(token);
-  const gate = await deps.rateLimit(`rl:${bucket}:key:${hash.slice(0, 16)}`, 60);
-  if (gate.count > USER_RATE) return { error: 'rate limit', status: 429 };
-  const admin = await deps.getAdminToken();
-  const base = fsBase(deps.projectId);
-  const index = await readDoc(deps.fetchFn, admin, `${base}/documents/apiKeyIndex/${hash}`);
-  if (!index?.data?.uid || !index.data.keyId) return { error: 'unauthorized', status: 401 };
-  const { uid, keyId } = index.data;
-  const meta = await readDoc(deps.fetchFn, admin, `${base}/documents/users/${uid}/apiKeys/${keyId}`);
-  if (!meta || meta.data.revokedAt) return { error: 'unauthorized', status: 401 };
-  return { uid, keyId, key: meta.data, admin };
-}
-
 async function authenticate(request, deps) {
   const token = bearer(request);
   if (!token) return { error: 'unauthorized', status: 401 };
-  if (token.startsWith(MT5_KEY_PREFIX)) return { error: 'this key only sends trades from MetaTrader', status: 403 };
   if (token.startsWith('tos_')) {
     if (!KEY_RE.test(token)) return { error: 'unauthorized', status: 401 };
-    const found = await resolveKey(token, deps, 'api');
-    return found.error ? found : { uid: found.uid, via: 'apiKey', admin: found.admin };
+    const hash = await sha256Hex(token);
+    const gate = await deps.rateLimit(`rl:api:key:${hash.slice(0, 16)}`, 60);
+    if (gate.count > USER_RATE) return { error: 'rate limit', status: 429 };
+    const admin = await deps.getAdminToken();
+    const base = fsBase(deps.projectId);
+    const index = await readDoc(deps.fetchFn, admin, `${base}/documents/apiKeyIndex/${hash}`);
+    if (!index?.data?.uid || !index.data.keyId) return { error: 'unauthorized', status: 401 };
+    const meta = await readDoc(
+      deps.fetchFn, admin,
+      `${base}/documents/users/${index.data.uid}/apiKeys/${index.data.keyId}`,
+    );
+    if (!meta || meta.data.revokedAt) return { error: 'unauthorized', status: 401 };
+    return { uid: index.data.uid, via: 'apiKey', admin };
   }
   const uid = await deps.verifyFirebaseToken(token);
   if (!uid) return { error: 'unauthorized', status: 401 };
@@ -337,7 +330,7 @@ export async function createTrade(request, ctx) {
   return json(cors, 201, { id, trade: { id, ...toPublicTrade(stored) } });
 }
 
-export function nowDate(ctx) {
+function nowDate(ctx) {
   const now = ctx.now ? ctx.now() : new Date();
   return now instanceof Date && !Number.isNaN(now.getTime()) ? now : new Date();
 }
@@ -1176,12 +1169,10 @@ export async function updateTrade(tradeId, request, ctx) {
     return json(cors, 502, { error: 'failed to read custom fields' });
   }
   // The patch may move the exit, and with it the exchange rate. So the trade
-  // starts again from the contract as it is listed. One from an account in
-  // another money has the point value of its broker, and keeps it.
+  // starts again from the contract as it is listed.
   const [current] = await putInDollars([existing.data]);
-  const contract = current.accountCurrency ? current.contract : listedContract(current.contract);
   const prepared = prepareApiTrade(
-    { ...storedTradeInput({ ...current, contract }, patch), ...patch },
+    { ...storedTradeInput({ ...current, contract: listedContract(current.contract) }, patch), ...patch },
     { customFields, previousCustom: existing.data.custom, customSent },
   );
   if (!prepared.ok) return json(cors, 400, { error: prepared.error });
@@ -1234,14 +1225,14 @@ export async function deleteTrade(tradeId, ctx) {
   return json(cors, 200, { id, deleted: true });
 }
 
-export function requireFirebase(ctx) {
+function requireFirebase(ctx) {
   if (ctx.auth.via !== 'firebase') {
     return json(ctx.cors, 403, { error: 'key management requires a Firebase ID token' });
   }
   return null;
 }
 
-export async function listKeyDocs(ctx) {
+async function listKeyDocs(ctx) {
   const res = await fsFetch(ctx.fetchFn, ctx.auth.admin, `${ctx.base}/documents/users/${ctx.auth.uid}/apiKeys?pageSize=50`);
   if (res.status === 404) return [];
   if (!res.ok) throw new Error(`firestore ${res.status}`);
@@ -1270,57 +1261,11 @@ async function listKeys(ctx) {
   return json(ctx.cors, 200, { keys: rows.map(publicKey) });
 }
 
-/** One hourly window for every kind of new key. A response when it is used up. */
-export async function keyMintLimit(ctx) {
-  const mint = await ctx.rateLimit(`rl:apikey:${ctx.auth.uid}`, 3600);
-  return limited(mint.count, KEY_MINT_RATE) ? json(ctx.cors, 429, { error: 'rate limit' }) : null;
-}
-
-/** Points a new secret at a key row. Null when it could not be stored. */
-export async function indexNewSecret(ctx, keyId, prefix, createdAt) {
-  const secret = randomKey(prefix);
-  const url = `${ctx.base}/documents/apiKeyIndex`;
-  const hash = await sha256Hex(secret);
-  const index = await fsFetch(ctx.fetchFn, ctx.auth.admin, `${url}?documentId=${hash}`, {
-    method: 'POST',
-    body: JSON.stringify({ fields: encodeFields({ uid: ctx.auth.uid, keyId, createdAt }) }),
-  });
-  if (!index.ok) return null;
-  return { secret, hash, shown: secret.slice(0, prefix.length + 8), undo: () => deleteDoc(ctx, `${url}/${hash}`) };
-}
-
-/** A new secret with its row. The secret exists only in this return value. */
-export async function storeNewKey(ctx, prefix, fields) {
-  const keyId = crypto.randomUUID();
-  const createdAt = nowDate(ctx);
-  const made = await indexNewSecret(ctx, keyId, prefix, createdAt);
-  if (!made) return null;
-  const meta = await fsFetch(ctx.fetchFn, ctx.auth.admin, `${ctx.base}/documents/users/${ctx.auth.uid}/apiKeys?documentId=${keyId}`, {
-    method: 'POST',
-    body: JSON.stringify({ fields: encodeFields({ ...fields, prefix: made.shown, createdAt, revokedAt: null }) }),
-  });
-  if (!meta.ok) {
-    await made.undo();
-    return null;
-  }
-  return { id: keyId, key: made.secret, prefix: made.shown, createdAt };
-}
-
-/** Removes the secrets of a key row, except the one with the hash in `keep`. */
-export async function dropSecrets(ctx, keyId, keep = '') {
-  const rows = await runQuery(ctx.fetchFn, ctx.auth.admin, `${ctx.base}/documents:runQuery`, {
-    from: [{ collectionId: 'apiKeyIndex' }],
-    where: { fieldFilter: { field: { fieldPath: 'keyId' }, op: 'EQUAL', value: { stringValue: keyId } } },
-    limit: 5,
-  });
-  for (const row of rows) {
-    if (row.data.uid === ctx.auth.uid && row.id !== keep) await deleteDoc(ctx, `${ctx.base}/documents/apiKeyIndex/${row.id}`);
-  }
-}
-
 async function createKey(request, ctx) {
-  const denied = requireFirebase(ctx) || await keyMintLimit(ctx);
+  const denied = requireFirebase(ctx);
   if (denied) return denied;
+  const mint = await ctx.rateLimit(`rl:apikey:${ctx.auth.uid}`, 3600);
+  if (limited(mint.count, KEY_MINT_RATE)) return json(ctx.cors, 429, { error: 'rate limit' });
 
   let body = {};
   const text = await request.text();
@@ -1329,13 +1274,36 @@ async function createKey(request, ctx) {
   }
   const name = typeof body.name === 'string' && body.name.trim() ? body.name.trim().slice(0, 40) : 'API key';
   const existing = await listKeyDocs(ctx);
-  if (existing.filter((row) => !row.revokedAt && !row.scope).length >= KEY_LIMIT) {
+  if (existing.filter((row) => !row.revokedAt).length >= KEY_LIMIT) {
     return json(ctx.cors, 409, { error: `at most ${KEY_LIMIT} active keys` });
   }
 
-  const made = await storeNewKey(ctx, 'tos_', { name });
-  if (!made) return json(ctx.cors, 502, { error: 'failed to store key' });
-  return json(ctx.cors, 201, { id: made.id, key: made.key, name, prefix: made.prefix, createdAt: made.createdAt.toISOString() });
+  const secret = randomKey();
+  const hash = await sha256Hex(secret);
+  const keyId = crypto.randomUUID();
+  const createdAt = ctx.now ? ctx.now() : new Date();
+  const indexUrl = `${ctx.base}/documents/apiKeyIndex?documentId=${hash}`;
+  const index = await fsFetch(ctx.fetchFn, ctx.auth.admin, indexUrl, {
+    method: 'POST',
+    body: JSON.stringify({ fields: encodeFields({ uid: ctx.auth.uid, keyId, createdAt }) }),
+  });
+  if (!index.ok) return json(ctx.cors, 502, { error: 'failed to store key' });
+
+  const meta = await fsFetch(ctx.fetchFn, ctx.auth.admin, `${ctx.base}/documents/users/${ctx.auth.uid}/apiKeys?documentId=${keyId}`, {
+    method: 'POST',
+    body: JSON.stringify({ fields: encodeFields({ name, prefix: secret.slice(0, 12), createdAt, revokedAt: null }) }),
+  });
+  if (!meta.ok) {
+    await deleteDoc(ctx, `${ctx.base}/documents/apiKeyIndex/${hash}`);
+    return json(ctx.cors, 502, { error: 'failed to store key' });
+  }
+  return json(ctx.cors, 201, {
+    id: keyId,
+    key: secret,
+    name,
+    prefix: secret.slice(0, 12),
+    createdAt: createdAt.toISOString(),
+  });
 }
 
 async function revokeKey(keyId, ctx) {
@@ -1345,17 +1313,24 @@ async function revokeKey(keyId, ctx) {
   const metaUrl = `${ctx.base}/documents/users/${ctx.auth.uid}/apiKeys/${keyId}`;
   const meta = await readDoc(ctx.fetchFn, ctx.auth.admin, metaUrl);
   if (!meta) return json(ctx.cors, 404, { error: 'key not found' });
-  await dropSecrets(ctx, keyId);
-  const revokedAt = nowDate(ctx);
+  const rows = await runQuery(ctx.fetchFn, ctx.auth.admin, `${ctx.base}/documents:runQuery`, {
+    from: [{ collectionId: 'apiKeyIndex' }],
+    where: { fieldFilter: { field: { fieldPath: 'keyId' }, op: 'EQUAL', value: { stringValue: keyId } } },
+    limit: 5,
+  });
+  for (const row of rows) {
+    if (row.data.uid === ctx.auth.uid) await deleteDoc(ctx, `${ctx.base}/documents/${row.name.split('/documents/')[1]}`);
+  }
+  const revokedAt = ctx.now ? ctx.now() : new Date();
   await patchDoc(ctx, metaUrl, { revokedAt });
   return json(ctx.cors, 200, { id: keyId, revokedAt: revokedAt.toISOString() });
 }
 
-export async function deleteDoc(ctx, url) {
+async function deleteDoc(ctx, url) {
   await fsFetch(ctx.fetchFn, ctx.auth.admin, url, { method: 'DELETE' }).catch(() => {});
 }
 
-export async function patchDoc(ctx, url, fields, { deleteFields = [] } = {}) {
+async function patchDoc(ctx, url, fields, { deleteFields = [] } = {}) {
   const body = { ...fields };
   for (const name of deleteFields) delete body[name];
   const names = [...new Set([...Object.keys(body), ...deleteFields])];

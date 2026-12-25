@@ -890,7 +890,6 @@ function TradeForm({
     exitDate: form.exitDate,
     contract: { ...contractSpec, contracts: totalContracts },
     pnlFromExchange: trade?.pnlFromExchange,
-    accountCurrency: trade?.accountCurrency,
   }] : []), [contractSpec, form.pair, form.direction, form.entryDate, form.exitDate, avgEntry, liveExits, totalContracts, trade]);
   const rateOn = useUsdRates(contractDraft);
   const priced = useMemo(() => {
@@ -1009,7 +1008,7 @@ function TradeForm({
   }, [form.direction, quantityMath, avgEntry, liveExits, riskStopLoss, totalUnits,
       form.leverage, form.pnlFromExchange, form.pnlPercent, isFutures, pointValue, totalContracts, isStocks]);
 
-  // An instrument our list does not have (BTCUSD at a CFD broker) still shows,
+  // An instrument our list does not have (a future from Interactive Brokers) still shows,
   // and can be chosen again, in the trade that came with it.
   const ownPair = trade?.pair || trade?.symbol || '';
   const instrumentOptions = useMemo(() => {
@@ -1554,7 +1553,6 @@ function TradeForm({
   // An exit price answers the error, wherever it was typed.
   const netError = costs.fromNet ? undefined : fieldErrors.brokerNet;
   const costsNote = (() => {
-    if (!inDollars && trade?.accountCurrency) return { text: `הסכומים כאן ב-${amountUnit}, המטבע של החשבון אצל הברוקר.` };
     if (!inDollars) return { text: `אין כרגע שער ל-${amountUnit}, ולכן הסכומים כאן ב-${amountUnit}. הם יהפכו לדולר לבד כשיהיה שער.` };
     if (!takesBrokerNet) return { text: 'לנכס הזה אין חישוב רווח, ולכן הברוטו והנטו ריקים.' };
     if (netTyped && !costs.fromNet && !netError) return { text: 'חסר מחיר יציאה. אחרי שתמלא אותו, העמלה תחושב מהנטו.', warn: true };

@@ -48,17 +48,6 @@ const SYMBOL_ALIASES = {
 // Account-type tails: EURUSDm, EURUSD.pro, XAUUSD-ECN, US30.cash, EURUSD+.
 const SUFFIXES = ['MICRO', 'MINI', 'CASH', 'SPOT', 'ECN', 'RAW', 'PRO', 'STD', 'VIP', 'M', 'I', 'C', 'R', 'X', 'Z', 'S', 'B', 'E'];
 
-/**
- * Trades the TradeOS program in MetaTrader 5 sent by itself. Their externalId
- * carries the position number, which is the ticket in the HTML report, so a
- * report imported later skips them.
- */
-export const MT5_SYNC_SOURCE = 'mt5_sync';
-export const mt5ExternalId = (position) => `mt5:${position}`;
-
-/** Names one row of a report for good. `seconds` is the entry time as the import stored it. */
-export const mtImportKey = (ticket, symbol, seconds) => ['mt_import', ticket, symbol, seconds].join('|');
-
 /** CFD spec for a MetaTrader symbol ("eurusd", "EURUSD.r", "XAUUSDm", "GOLD"), or null. */
 export function mtInstrumentFor(raw) {
   const text = String(raw ?? '').trim().replace(/^[#!]+/, '');
@@ -83,21 +72,6 @@ export function mtInstrumentFor(raw) {
 }
 
 /**
- * The broker's name for an instrument that is not in our list, without the
- * account-type tail: "BTCUSD.r" and "BTCUSDm" are BTCUSD. Names with spaces
- * ("Volatility 75 Index") stay whole.
- */
-export function mtPlainSymbol(raw) {
-  let text = String(raw ?? '').trim().replace(/^[#!]+/, '').replace(/[#+!]+$/, '');
-  // One capital letter after a dot is a share class (BRK.B), not an account type.
-  const dotted = text.match(/^(.{3,})[._-]([a-z]|[A-Za-z]{2,5})$/);
-  if (dotted && SUFFIXES.includes(dotted[2].toUpperCase())) [, text] = dotted;
-  const tail = text.match(/^([A-Z0-9]{3,})[a-z]{1,5}$/);
-  if (tail) [, text] = tail;
-  return text.slice(0, 30);
-}
-
-/**
  * Money one lot makes when the price moves by 1.0, from what the broker paid.
  * It is in the account's currency whatever the pair is quoted in, so the risk
  * of a yen pair comes out in dollars, and a broker with another contract size
@@ -111,7 +85,7 @@ export function paidPointValue({ direction, entryPrice, exitPrice, lots, profit 
 }
 
 /** The listed value while the broker's own numbers agree with it, else theirs. */
-export function closestPointValue(listed, paid) {
+function closestPointValue(listed, paid) {
   if (!(paid > 0)) return listed > 0 ? listed : 0;
   if (listed > 0 && Math.abs(paid / listed - 1) <= 0.02) return listed;
   return paid;
@@ -236,9 +210,6 @@ export const MT_SKIP_REASON_LABELS = {
  */
 export function buildMtImportTrades(rows = [], opts = {}) {
   const seen = existingImportKeys(opts.existingTrades);
-  const synced = new Set((opts.existingTrades || [])
-    .filter((t) => t?.source === MT5_SYNC_SOURCE && t.externalId)
-    .map((t) => `${t.externalId}|${t.pair}`));
   const trades = [];
   const counts = {};
   const unknownSymbols = new Set();
@@ -257,9 +228,8 @@ export function buildMtImportTrades(rows = [], opts = {}) {
       skip('invalid_row');
       continue;
     }
-    const ticket = String(row.ticket || '').trim();
-    const importKey = mtImportKey(ticket, spec.symbol, Math.floor(entryDate.getTime() / 1000));
-    if (seen.has(importKey) || synced.has(`${mt5ExternalId(ticket)}|${spec.symbol}`)) {
+    const importKey = ['mt_import', String(row.ticket || '').trim(), spec.symbol, Math.floor(entryDate.getTime() / 1000)].join('|');
+    if (seen.has(importKey)) {
       skip('duplicate');
       continue;
     }

@@ -10,7 +10,7 @@ describe('limit orders of the journal', () => {
     for (const over of [
       { orderType: 'market' }, { orderType: undefined }, { status: 'closed', exitPrice: 110 }, { limitTriggered: true },
       // A position of an exchange, whose first order was a limit order.
-      { source: 'bybit' }, { source: 'mt5_sync' }, { source: 'csv_import' },
+      { source: 'bybit' }, { source: 'mt_import' }, { source: 'csv_import' },
       { status: 'partial', exits: [{ price: 105, percent: 50 }] }, { exits: [{ price: 105, percent: 50 }] },
     ]) expect(mayWait(order(over)), JSON.stringify(over)).toBe(false);
     expect(mayWait(null)).toBe(false);

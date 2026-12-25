@@ -498,6 +498,19 @@ describe('public API v1', () => {
     expect(after.status).toBe(401);
   });
 
+  it('opens nothing for a key of the MetaTrader connection, which was taken out', async () => {
+    const db = memoryDb();
+    const key = `tosmt5_${'a'.repeat(43)}`;
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
+    const hash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    db.put(`apiKeyIndex/${hash}`, { uid: { stringValue: 'user1' }, keyId: { stringValue: 'k1' } });
+    db.put('users/user1/apiKeys/k1', { name: { stringValue: 'MetaTrader 5' }, scope: { stringValue: 'mt5' }, revokedAt: { nullValue: null } });
+    expect((await call('/api/v1/trades', { db, token: key })).status).toBe(401);
+    expect((await call('/api/v1/mt5/positions', { method: 'POST', db, token: key, body: {} })).status).toBe(401);
+    // Also for the owner, there is no such address any more.
+    for (const method of ['GET', 'POST']) expect([404, 405]).toContain((await call('/api/v1/mt5/connections', { method, db, body: method === 'POST' ? {} : undefined })).status);
+  });
+
   it('lists the caller\'s journals and selects one by id or name', async () => {
     const db = memoryDb();
     db.put('users/user1/journals/j-bybit', {
