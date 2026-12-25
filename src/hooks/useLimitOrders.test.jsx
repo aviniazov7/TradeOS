@@ -14,16 +14,16 @@ const none = () => null;
 let view = null;
 let last = null;
 let renders = 0;
-function Probe({ trades, priceOf }) {
-  renders += 1;
-  last = useLimitOrders(trades, priceOf);
+function Probe({ trades, priceOf, onList }) {
+  onList(useLimitOrders(trades, priceOf));
   return null;
 }
+const seen = (list) => { last = list; renders += 1; };
 const settle = () => act(async () => { await new Promise((r) => { setTimeout(r, 0); }); await new Promise((r) => { setTimeout(r, 0); }); });
 async function mount(trades, priceOf = none) {
   const root = createRoot(document.createElement('div'));
   view = {
-    show: (nextTrades, nextPrice = priceOf) => act(async () => { root.render(<Probe trades={nextTrades} priceOf={nextPrice} />); }),
+    show: (nextTrades, nextPrice = priceOf) => act(async () => { root.render(<Probe trades={nextTrades} priceOf={nextPrice} onList={seen} />); }),
     leave: () => act(async () => { root.unmount(); }),
   };
   await view.show(trades);
