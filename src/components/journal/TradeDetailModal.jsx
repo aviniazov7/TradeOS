@@ -15,6 +15,7 @@ import { MISTAKE_LABELS, getContractSpec, isCfdSpec } from '../../utils/constant
 import { setupLabel, tradeSetups } from '../../utils/setupStats';
 import { asStringList } from '../../utils/tradeLists';
 import { tradeCosts } from '../../utils/tradeCosts';
+import { rateNumber } from '../../utils/tradeCurrency';
 import { grossPnl } from '../../utils/tradeExport';
 import { formatCost, formatQuoteAmount } from '../../utils/pairCatalog';
 import { readCustomValue } from '../../utils/customTradeFields';
@@ -129,8 +130,8 @@ export default function TradeDetailModal({
     return formatCurrency(Math.abs(n)).replace('+', '');
   };
 
-  // P&L in the money the pair is quoted in, like the table: "$" for dollars,
-  // "1,900.00 JPY" for a yen pair. No lot spec means no P&L at all.
+  // P&L in dollars, like the table. A yen pair that waits for its exchange rate
+  // shows "1,900.00 JPY". No lot spec means no P&L at all.
   const currency = trade.contract?.currency;
   const hasPnl = num(trade.netPnl) !== null || num(trade.pnl) !== null;
   const formatPnl = (v) => (hasPnl
@@ -296,6 +297,8 @@ export default function TradeDetailModal({
               { label: 'ברוטו', value: formatPnl(grossPnl(trade)) },
               ...costItems,
               { label: 'נטו', value: formatPnl(pnl), cls: pnlColor(pnl) },
+              // What the profit was turned into dollars with.
+              { label: `שער ${trade.contract?.quote}`, value: rateNumber(trade.contract) },
             ]}
           />
         )}

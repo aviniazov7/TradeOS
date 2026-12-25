@@ -6,6 +6,7 @@ import {
 import { weeklyPushText } from '../src/utils/weeklySummaryText.js';
 import { shardOf } from './cronShards.js';
 import { decodeFields, docIdFromName } from './firestoreValues.js';
+import { putInDollars } from './usdRates.js';
 
 // The weekly summary as a notification. The numbers and the words come from
 // the same files the site uses (src/utils/weeklySummary*.js).
@@ -74,7 +75,7 @@ export async function weeklyMessage({ week, now, query }) {
     if (rows.length >= TRADES_LIMIT) weeks = Math.min(weeks, fullWeeksSince(Date.parse(last[fields[i]]), week));
   });
 
-  const summary = buildWeeklySummary([...trades.values()], { week, today: israelClock(now).day, weeks: Math.max(1, weeks) });
+  const summary = buildWeeklySummary(await putInDollars([...trades.values()]), { week, today: israelClock(now).day, weeks: Math.max(1, weeks) });
   const text = weeklyPushText(summary, { tooMany: weeks < 1 });
   return { push: text && { ...text, url: `/weekly?w=${week}`, tag: `weekly-${week}` } };
 }

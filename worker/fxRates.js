@@ -56,16 +56,15 @@ export function parseBoiCsv(text) {
 }
 
 /**
- * Parse Yahoo's chart JSON → { 'YYYY-MM-DD': close }. A daily bar's timestamp
- * is midnight in the exchange's timezone (Europe/London for FX), so the date
- * is read in THAT zone — reading it in UTC shifts BST days one day back.
+ * Yahoo's daily chart JSON → [{ day, high, low, close }]. A daily bar's
+ * timestamp is midnight in the exchange's timezone (Europe/London for FX), so
+ * the date is read in THAT zone: reading it in UTC shifts BST days one day back.
  */
-export function parseYahooChart(json) {
-  const out = {};
+export function parseYahooDays(json) {
   const res = json?.chart?.result?.[0];
   const ts = res?.timestamp;
-  const closes = res?.indicators?.quote?.[0]?.close;
-  if (!Array.isArray(ts) || !Array.isArray(closes)) return out;
+  const quote = res?.indicators?.quote?.[0];
+  if (!Array.isArray(ts) || !Array.isArray(quote?.close)) return [];
   const tz = res?.meta?.exchangeTimezoneName || 'Europe/London';
   let fmt;
   try {
@@ -73,11 +72,18 @@ export function parseYahooChart(json) {
   } catch {
     fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' });
   }
-  for (let i = 0; i < ts.length; i++) {
-    const rate = Number(closes[i]);
-    if (!isSaneRate(rate)) continue;
-    const day = fmt.format(new Date(ts[i] * 1000));
-    if (isValidDay(day)) out[day] = Math.round(rate * 10000) / 10000;
+  return ts
+    .map((t, i) => ({
+      day: fmt.format(new Date(t * 1000)), high: Number(quote.high?.[i]), low: Number(quote.low?.[i]), close: Number(quote.close[i]),
+    }))
+    .filter(({ day }) => isValidDay(day));
+}
+
+/** The closes of USDILS: { 'YYYY-MM-DD': 3.65 }. */
+export function parseYahooChart(json) {
+  const out = {};
+  for (const { day, close } of parseYahooDays(json)) {
+    if (isSaneRate(close)) out[day] = Math.round(close * 10000) / 10000;
   }
   return out;
 }

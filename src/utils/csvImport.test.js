@@ -185,6 +185,16 @@ describe('buildImportTrades — futures journal', () => {
     expect(passesRules(trades[0])).toBe(true);
   });
 
+  it('turns a size in dollars into lots, also for a pair that pays in yen', () => {
+    // A lot of USDJPY is 100,000 dollars. It used to be read as 15,000,000.
+    const { trades } = fromCsv(
+      'symbol,size (usd),entry,exit,date\nUSDJPY,10000,150,152,2026-12-02 15:00\nEURUSD,11000,1.1,1.12,2026-12-02 15:00',
+      { assetClass: 'futures_cme' },
+    );
+    expect(trades.map((t) => t.quantity)).toEqual([expect.closeTo(0.1, 8), expect.closeTo(0.1, 8)]);
+    expect(trades.map((t) => t.positionSize)).toEqual([expect.closeTo(10000, 6), expect.closeTo(11000, 6)]);
+  });
+
   it('skips unknown contracts', () => {
     const { trades, counts } = fromCsv('symbol,contracts,entry,date\nXYZ,1,100,2024-01-02', { assetClass: 'futures_cme' });
     expect(trades).toHaveLength(0);

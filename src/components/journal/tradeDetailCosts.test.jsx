@@ -3,6 +3,7 @@ import { act } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRoot } from 'react-dom/client';
 import TradeDetailModal from './TradeDetailModal';
+import { tradeInDollars } from '../../utils/tradeCurrency';
 
 vi.mock('./TradeScreenshots', () => ({ default: () => null }));
 vi.mock('./TradeExcursion', () => ({ default: () => null }));
@@ -89,7 +90,7 @@ describe('trade details: gross, costs and net', () => {
     expect(strip(RESULT)).toMatchObject({ ברוטו: '+$100.00', נטו: '+$95.00' });
   });
 
-  it('names the currency of a pair that is not in dollars', async () => {
+  it('names the currency of a pair that waits for its exchange rate', async () => {
     await mount(gold({
       pair: 'USDJPY',
       contract: { symbol: 'USDJPY', contracts: 0.1, pointValue: 100000, tickSize: 0.001, kind: 'cfd', currency: 'JPY' },
@@ -99,6 +100,17 @@ describe('trade details: gross, costs and net', () => {
     expect(row['ברוטו']).toBe('+2,000.00 JPY');
     expect(row['נטו']).toBe('+1,900.00 JPY');
     expect(document.body.textContent).not.toContain('$1,900.00');
+    expect(document.body.textContent).not.toContain('שער');
+  });
+
+  it('shows a yen trade in dollars, with the rate it was turned with', async () => {
+    await mount(tradeInDollars(gold({
+      pair: 'USDJPY',
+      contract: { symbol: 'USDJPY', contracts: 0.1, pointValue: 100000, tickSize: 0.001, kind: 'cfd', currency: 'JPY' },
+      entryPrice: 150, exitPrice: 152, stopLoss: 149, originalStopLoss: 149, pnl: 20000, commission: 0, swap: 0, fees: 0, netPnl: 20000,
+    })));
+    expect(strip(RESULT)).toMatchObject({ ברוטו: '+$131.58', נטו: '+$131.58', 'שער JPY': '152.00' });
+    expect(strip('פרטי עסקה')).toMatchObject({ 'גודל פוזיציה': '$10,000.00', סיכון: '$65.79' });
   });
 
   it('lists the costs of an open trade with its details, with no result yet', async () => {
