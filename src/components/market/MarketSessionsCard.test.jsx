@@ -14,6 +14,8 @@ describe('MarketSessionsCard', () => {
     vi.useRealTimers();
   });
 
+  const text = (id) => el.querySelector(`[data-testid="${id}"]`)?.textContent;
+
   function render(date) {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
     vi.setSystemTime(date);
@@ -45,10 +47,43 @@ describe('MarketSessionsCard', () => {
     expect(view.active().sort()).toEqual(['sydney', 'tokyo']);
   });
 
-  it('on Saturday highlights nothing and shows every market closed', () => {
+  it('on Saturday highlights nothing, and says when every market opens', () => {
     const view = render(new Date(Date.UTC(2026, 11, 19, 12, 0)));
     expect(view.active()).toEqual([]);
-    expect(el.querySelector('[data-testid="active-session"]')).toBeNull();
-    expect(view.card('london').textContent).toContain('סגור');
+    expect(text('active-session')).toBe('הכול סגור עכשיו');
+    expect(text('day-off')).toBe('סופ״ש');
+    expect(view.card('london').textContent).toContain('סגור · סופ״ש');
+    expect(view.card('london').textContent).toContain('נפתח ביום שני, 10:00');
+    expect(text('next-market')).toContain('Sydney');
+  });
+
+  it('on Christmas says that everything is closed, and why', () => {
+    const view = render(new Date(Date.UTC(2026, 11, 25, 12, 22)));
+    expect(view.active()).toEqual([]);
+    expect(text('active-session')).toBe('הכול סגור עכשיו');
+    expect(text('day-off')).toBe('כריסמס');
+    for (const key of ['london', 'frankfurt', 'newyork', 'sydney']) {
+      expect(view.card(key).textContent).toContain('סגור · כריסמס');
+      expect(view.card(key).textContent).not.toContain('נסגר בעוד');
+    }
+    expect(view.card('newyork').textContent).toContain('נפתח ביום שני, 15:00');
+    // Monday is a holiday in London too.
+    expect(view.card('london').textContent).toContain('נפתח ביום שלישי, 10:00');
+    expect(text('next-market')).toBe('הבא:🇯🇵Tokyoביום שני, 02:00');
+  });
+
+  it('does not count New York before it opens', () => {
+    const view = render(new Date(Date.UTC(2026, 11, 14, 12, 22)));
+    expect(text('active-session')).toBe('סשן פעיל: לונדון');
+    expect(view.active()).toEqual(['london']);
+    expect(view.card('newyork').textContent).toContain('נפתח בעוד 38 דק׳');
+    expect(view.card('london').textContent).toContain('נסגר בעוד 4:38');
+    expect(el.textContent).toContain('יום שני, 14:22');
+  });
+
+  it('says when a day is short', () => {
+    const view = render(new Date(Date.UTC(2026, 11, 24, 11, 0)));
+    expect(view.card('london').textContent).toContain('נסגר בעוד 1:30 · יום קצר');
+    expect(view.card('frankfurt').textContent).toContain('סגור · ערב כריסמס');
   });
 });

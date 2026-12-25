@@ -1,6 +1,9 @@
 // Stocks support: the popular-ticker list for search, logo sources, and the
 // US market session (pre / open / after-hours / closed) in New York time.
 
+import { earlyClose, isTradingDay, marketHoliday } from './marketHolidays';
+import { clockIn } from './marketSessions';
+
 // Shown before the user types, and searched locally first (instant).
 export const POPULAR_STOCKS = [
   { symbol: 'AAPL', name: 'Apple' },
@@ -75,21 +78,20 @@ export function stockLogoUrls(symbol) {
   ];
 }
 
-// US equities session in New York time. Holidays are not modelled — on a
-// market holiday this says "open" until the quote feed's own state wins.
+// US equities session in New York time, without weekends and holidays. On a
+// short day the bell is at 13:00.
 export function usMarketSession(now = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false,
-  }).formatToParts(now);
-  const get = (t) => parts.find((p) => p.type === t)?.value;
-  const day = get('weekday');
-  const mins = (parseInt(get('hour'), 10) % 24) * 60 + parseInt(get('minute'), 10);
-  if (day === 'Sat' || day === 'Sun') return 'CLOSED';
-  if (mins >= 4 * 60 && mins < 9 * 60 + 30) return 'PRE';
-  if (mins >= 9 * 60 + 30 && mins < 16 * 60) return 'REGULAR';
-  if (mins >= 16 * 60 && mins < 20 * 60) return 'POST';
+  const { date, minutes } = clockIn('America/New_York', now.getTime());
+  if (!isTradingDay('newyork', date)) return 'CLOSED';
+  const close = earlyClose('newyork', date) ?? 16 * 60;
+  if (minutes >= 4 * 60 && minutes < 9 * 60 + 30) return 'PRE';
+  if (minutes >= 9 * 60 + 30 && minutes < close) return 'REGULAR';
+  if (minutes >= close && minutes < close + 4 * 60) return 'POST';
   return 'CLOSED';
 }
+
+/** The holiday that keeps the American exchanges closed today, in Hebrew, or null. */
+export const usMarketHoliday = (now = new Date()) => marketHoliday('newyork', clockIn('America/New_York', now.getTime()).date);
 
 export const SESSION_LABELS = {
   REGULAR: { label: 'השוק פתוח', tone: 'profit' },
