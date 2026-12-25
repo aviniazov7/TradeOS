@@ -54,7 +54,8 @@ const MENTAL_FIELDS = [
 // label→value pairs: two columns on phones, four from sm up. Labels sit at
 // the row start (right in RTL) and values align at the column end, so
 // everything scans as clean columns instead of a dense run-on line. Values
-// render LTR so prices don't flip in RTL.
+// render LTR so prices don't flip in RTL. A number gets smaller when it does not
+// fit and is never cut. Only words (`text`) end with "…".
 function Strip({ title, items }) {
   const visible = items.filter(
     (it) => it.value !== null && it.value !== undefined && it.value !== '' && it.value !== '—'
@@ -63,19 +64,22 @@ function Strip({ title, items }) {
   return (
     <div className="bg-bg-tertiary/60 border border-border-primary/60 rounded-xl px-4 py-2.5">
       <div className="text-[11px] font-semibold text-text-muted mb-1.5">{title}</div>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-8 gap-y-1.5">
-        {visible.map((it) => (
-          <div key={it.label} className="flex items-center justify-between gap-2 min-w-0">
-            <span className="text-[11px] text-text-muted shrink-0">{it.label}</span>
-            <span
-              className={`text-[13px] font-semibold text-left truncate ${it.cls || 'text-text-primary'}`}
-              dir="ltr"
-              title={typeof it.value === 'string' ? it.value : undefined}
-            >
-              {it.value}
-            </span>
-          </div>
-        ))}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 sm:gap-x-8 gap-y-1.5">
+        {visible.map((it) => {
+          const Value = it.text ? 'span' : FitText;
+          return (
+            <div key={it.label} className="flex items-center justify-between gap-2 min-w-0">
+              <span className="text-[11px] text-text-muted shrink-0">{it.label}</span>
+              <Value
+                className={`text-[13px] font-semibold text-left ${it.text ? 'truncate' : ''} ${it.cls || 'text-text-primary'}`}
+                dir="ltr"
+                title={typeof it.value === 'string' ? it.value : undefined}
+              >
+                {it.value}
+              </Value>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -138,6 +142,13 @@ export default function TradeDetailModal({
   const formatPnl = (v) => (hasPnl
     ? formatQuoteAmount(v, currency, { signed: true }) || formatCurrency(v)
     : '—');
+  // Cents say nothing about a position of thousands, and take room on a phone.
+  const formatSize = (v) => {
+    const n = num(v);
+    if (n === null) return null;
+    const digits = Math.abs(n) < 1000 ? 2 : 0;
+    return formatQuoteAmount(n, currency, { digits }) || formatCurrency(Math.abs(n), digits).replace('+', '');
+  };
   const costs = tradeCosts(trade);
   const costItems = costs.split
     ? [
@@ -326,7 +337,7 @@ export default function TradeDetailModal({
         <Strip
           title="פרטי עסקה"
           items={[
-            { label: 'גודל פוזיציה', value: formatQuoteAmount(trade.positionSize, currency) || formatMoney(trade.positionSize) },
+            { label: 'גודל פוזיציה', value: formatSize(trade.positionSize) },
             { label: 'סיכון', value: initialRiskUsd(trade) > 0 ? formatMoney(initialRiskUsd(trade)) : null },
             {
               label: isCfd ? 'לוטים' : isFutures ? 'חוזים' : 'מינוף',
@@ -335,12 +346,12 @@ export default function TradeDetailModal({
                 : trade.leverage ? `x${trade.leverage}` : null,
             },
             ...(showsResult ? [] : costItems),
-            { label: 'אסטרטגיה', value: trade.strategy || null },
-            { label: 'סטאפ', value: setups.length ? setups.map(setupLabel).join(' · ') : null },
-            { label: 'טריגר', value: trade.trigger || null },
-            { label: 'טווח זמן', value: trade.timeframe || null },
-            { label: 'סשן', value: trade.session || null },
-            { label: 'איך נסגרה', value: status === 'closed' ? CLOSE_REASON_LABELS[trade.closeReason] || null : null },
+            { label: 'אסטרטגיה', value: trade.strategy || null, text: true },
+            { label: 'סטאפ', value: setups.length ? setups.map(setupLabel).join(' · ') : null, text: true },
+            { label: 'טריגר', value: trade.trigger || null, text: true },
+            { label: 'טווח זמן', value: trade.timeframe || null, text: true },
+            { label: 'סשן', value: trade.session || null, text: true },
+            { label: 'איך נסגרה', value: status === 'closed' ? CLOSE_REASON_LABELS[trade.closeReason] || null : null, text: true },
           ]}
         />
         {trade.accountCurrency && (

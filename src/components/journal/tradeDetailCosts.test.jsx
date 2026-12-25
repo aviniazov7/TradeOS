@@ -110,7 +110,22 @@ describe('trade details: gross, costs and net', () => {
       entryPrice: 150, exitPrice: 152, stopLoss: 149, originalStopLoss: 149, pnl: 20000, commission: 0, swap: 0, fees: 0, netPnl: 20000,
     })));
     expect(strip(RESULT)).toMatchObject({ ברוטו: '+$131.58', נטו: '+$131.58', 'שער JPY': '152.00' });
-    expect(strip('פרטי עסקה')).toMatchObject({ 'גודל פוזיציה': '$10,000.00', סיכון: '$65.79' });
+    expect(strip('פרטי עסקה')).toMatchObject({ 'גודל פוזיציה': '$10,000', סיכון: '$65.79' });
+  });
+
+  it('never cuts a number, and leaves the cents out of a position of thousands', async () => {
+    await mount(gold({ positionSize: 1325400.75, strategy: 'A strategy with a long name of its own' }));
+    expect(strip('פרטי עסקה')).toMatchObject({ 'גודל פוזיציה': '$1,325,401', אסטרטגיה: 'A strategy with a long name of its own' });
+    const value = (label) => [...document.querySelectorAll('span')].find((el) => el.textContent === label).nextElementSibling;
+    // A number gets smaller until it fits (FitText). Only words end with "…".
+    expect(value('גודל פוזיציה').className).not.toContain('truncate');
+    expect(value('ברוטו').className).not.toContain('truncate');
+    expect(value('אסטרטגיה').className).toContain('truncate');
+  });
+
+  it('keeps the cents of a small position', async () => {
+    await mount(gold({ positionSize: 512.4 }));
+    expect(strip('פרטי עסקה')).toMatchObject({ 'גודל פוזיציה': '$512.40' });
   });
 
   it('lists the costs of an open trade with its details, with no result yet', async () => {
