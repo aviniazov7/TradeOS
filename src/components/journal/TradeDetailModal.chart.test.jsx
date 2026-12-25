@@ -77,6 +77,17 @@ describe('the details of a trade, with its chart', () => {
     expect(text()).toContain('1.50R');
   });
 
+  it('call an order that waits by its name, until its price comes', async () => {
+    await mount(running({ orderType: 'limit', limitTriggered: false }));
+    expect(text()).toContain('Limit ממתין');
+    await now(107.5, true);
+    expect(text()).toContain('Limit ממתין');
+    await now(99.9);
+    expect(text()).not.toContain('Limit ממתין');
+    expect(text()).toContain('פתוחה');
+    expect(text()).toContain('רווח/הפסד צף-$2.00');
+  });
+
   it('forget the price of one trade when another one is opened', async () => {
     await mount(running());
     await now(107.5);

@@ -21,6 +21,8 @@ import PageHeader from '../shared/PageHeader';
 import StockMarketPanel from '../stocks/StockMarketPanel';
 import PropFirmPanel from '../propfirm/PropFirmPanel';
 import { useStockQuotes } from '../../hooks/useStockQuotes';
+import { useLimitOrders } from '../../hooks/useLimitOrders';
+import { isWaiting } from '../../utils/limitOrders';
 import { stockSymbol } from '../../utils/stocks';
 import { headerPrimaryBtn, headerAiBtnDense, headerIconBtnDense, headerPlusBtnDense } from '../shared/headerStyles';
 import { GUIDANCE_FEATURE_NAME } from '../../utils/guidanceName';
@@ -130,28 +132,23 @@ export default function TradeJournal() {
     journals,
     activeJournalId,
   }), [demoMode.active, loading, realTrades, journals, activeJournalId]);
-  const trades = demoOverlay.trades;
   const showingDemo = demoOverlay.active;
   const { prices } = useCryptoPrices();
   // Stock journals: live quotes for the tickers that are still open.
   const isStockJournal = activeJournal?.assetClass === 'stocks';
   const openStockSymbols = useMemo(
-    () => trades.filter((t) => t.assetClass === 'stocks' && !isClosedTrade(t)).map((t) => t.pair),
-    [trades],
+    () => demoOverlay.trades.filter((t) => t.assetClass === 'stocks' && !isClosedTrade(t)).map((t) => t.pair),
+    [demoOverlay.trades],
   );
   const { quotes: stockQuotes } = useStockQuotes(openStockSymbols, { enabled: openStockSymbols.length > 0 });
   // Stable between price ticks so the memoized live P&L below can depend on them.
   const livePriceOf = useCallback((trade) => (trade.assetClass === 'stocks'
     ? stockQuotes[stockSymbol(trade.pair)]?.price
     : prices[getCoinFromPair(trade.pair)]?.price), [prices, stockQuotes]);
-  const isLimitPending = useCallback((trade) => {
-    if (trade.orderType !== 'limit' || trade.exitPrice > 0) return false;
-    if (trade.limitTriggered) return false; // triggered → active, not pending
-    const currentPrice = livePriceOf(trade);
-    if (!currentPrice || !trade.entryPrice) return true; // no price data → assume pending
-    const entry = parseFloat(trade.entryPrice);
-    return trade.direction === 'long' ? currentPrice > entry : currentPrice < entry;
-  }, [livePriceOf]);
+  // A future stands away from the price of its coin, and gold is priced here by a coin of its own.
+  const orderPriceOf = useCallback((trade) => (
+    trade.assetClass === 'futures_cme' || getCoinFromPair(trade.pair) === 'XAU' ? null : livePriceOf(trade)), [livePriceOf]);
+  const trades = useLimitOrders(demoOverlay.trades, orderPriceOf);
   const [searchParams, setSearchParams] = useSearchParams();
   const [formOpen, setFormOpen] = useState(false);
   const [editingTrade, setEditingTrade] = useState(null);
@@ -485,17 +482,16 @@ export default function TradeJournal() {
   }, [trades, filters, pendingDeletes]);
   const hasActiveFilters = Object.values(filters).some(Boolean);
 
-  // Live P&L of every open position in view, from the same price feed the
-  // limit-order check uses. Pending limits haven't filled, so they have none.
+  // Live P&L of every open position in view. An order that waits has none.
   const liveById = useMemo(() => {
     const map = {};
     filteredTrades.forEach((t) => {
-      if (isClosedTrade(t) || isLimitPending(t)) return;
+      if (isClosedTrade(t) || isWaiting(t)) return;
       const live = computeUnrealized(t, livePriceOf(t));
       if (live) map[t.id] = live;
     });
     return map;
-  }, [filteredTrades, isLimitPending, livePriceOf]);
+  }, [filteredTrades, livePriceOf]);
 
   const sortedTrades = useMemo(() => sortJournalTrades(filteredTrades, sort, liveById), [filteredTrades, sort, liveById]);
   const changeSort = (key) => setSort((cur) => (
@@ -876,7 +872,7 @@ export default function TradeJournal() {
                 onDelete={handleDeleteWithUndo}
                 onShare={setShareTarget}
                 customFields={customFields}
-                isLimitPending={isLimitPending}
+                isLimitPending={isWaiting}
                 returnBook={returnBook}
               />
               {sortedTrades.length > visibleCount && (

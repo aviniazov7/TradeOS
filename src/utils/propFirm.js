@@ -1,5 +1,6 @@
 import { isClosedTrade, localDayKey, partialRealizedPnl, safePnl } from './calculations';
 import { PROP_FIRM_PRESETS } from './constants';
+import { isWaiting } from './limitOrders';
 
 /**
  * Prop-firm challenge evaluator — pure, deterministic, no I/O.
@@ -158,7 +159,7 @@ function collectTradingDays(trades, events, startKey, todayKey) {
   const days = new Set(events.map((e) => e.day));
   (trades || []).forEach((t) => {
     if (!t) return;
-    if (t.orderType === 'limit' && !t.limitTriggered && !isClosedTrade(t)) return; // never filled
+    if (isWaiting(t)) return; // not filled yet
     const d = localDayKey(t.entryDate);
     if (d && (!startKey || d >= startKey) && d <= todayKey) days.add(d);
   });

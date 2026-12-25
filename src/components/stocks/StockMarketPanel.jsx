@@ -4,6 +4,7 @@ import StockLogo from './StockLogo';
 import FitText from '../shared/FitText';
 import { isClosedTrade } from '../../utils/calculations';
 import { formatCurrency, LRM } from '../../utils/formatters';
+import { isWaiting } from '../../utils/limitOrders';
 import { stockSymbol, usMarketHoliday, usMarketSession, SESSION_LABELS } from '../../utils/stocks';
 
 const TONE_CLS = {
@@ -40,7 +41,7 @@ export default function StockMarketPanel({ trades, quotes, hidden = false }) {
   // (share-weighted average entry), longs and shorts netted by direction sign.
   const holdings = useMemo(() => {
     const map = {};
-    trades.filter((t) => !isClosedTrade(t) && !(t.orderType === 'limit' && !t.limitTriggered)).forEach((t) => {
+    trades.filter((t) => !isClosedTrade(t) && !isWaiting(t)).forEach((t) => {
       const sym = stockSymbol(t.pair);
       const shares = Number(t.quantity) || 0;
       const entry = Number(t.entryPrice) || 0;

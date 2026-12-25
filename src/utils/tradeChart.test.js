@@ -168,6 +168,21 @@ describe('the trade against the market', () => {
     expect(waits({ entryPrice: 90 }, [flat(at - 2 * HOUR, 88, 92), ...candles])).toBe(true);
     expect(waits({ entryPrice: 90, limitTriggered: true })).toBe(false);
     expect(waits({ entryPrice: 90, orderType: 'market' })).toBe(false);
+    // A position of an exchange, with an average price of several fills.
+    expect(waits({ entryPrice: 90, source: 'bybit' })).toBe(false);
+    // The price jumped over it.
+    expect(waits({ entryPrice: 90 }, [flat(at + HOUR, 80, 85)])).toBe(false);
+  });
+
+  it('believes the journal about the candle an order was written in', () => {
+    // Written seven minutes into a candle that was at its price, and is above it again.
+    const wrote = { ...flat(at - 7 * 60000, 89, 104), c: 103 };
+    const t = open({ orderType: 'limit', entryPrice: 90 });
+    const waits = (over, list) => waitsForEntry({ trade: { ...t, ...over }, times: tradeTimes(t), candles: list, tf: '15m' });
+    expect(waits({}, [wrote])).toBe(false);
+    expect(waits({ limitTriggered: false }, [wrote])).toBe(true);
+    expect(waits({ limitTriggered: false }, [{ ...wrote, c: 89.5 }])).toBe(false);
+    expect(waits({ limitTriggered: false }, [wrote, flat(at + 8 * 60000, 89, 104)])).toBe(false);
   });
 
   it('says what an open trade makes now', () => {
