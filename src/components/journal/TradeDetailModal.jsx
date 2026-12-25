@@ -11,7 +11,7 @@ import {
   formatDuration,
   formatDateTime,
 } from '../../utils/formatters';
-import { MISTAKE_LABELS, getContractSpec, isCfdSpec } from '../../utils/constants';
+import { CLOSE_REASON_LABELS, MISTAKE_LABELS, getContractSpec, isCfdSpec } from '../../utils/constants';
 import { setupLabel, tradeSetups } from '../../utils/setupStats';
 import { asStringList } from '../../utils/tradeLists';
 import { tradeCosts } from '../../utils/tradeCosts';
@@ -19,7 +19,7 @@ import { rateNumber } from '../../utils/tradeCurrency';
 import { grossPnl } from '../../utils/tradeExport';
 import { formatCost, formatQuoteAmount } from '../../utils/pairCatalog';
 import { readCustomValue } from '../../utils/customTradeFields';
-import { initialRiskUsd, isClosedTrade, signedTradeR, tradeShownPercent, tradeDurationMs } from '../../utils/calculations';
+import { initialRiskUsd, isClosedTrade, isInDollars, signedTradeR, tradeShownPercent, tradeDurationMs } from '../../utils/calculations';
 import TradeExcursion from './TradeExcursion';
 import FitText from '../shared/FitText';
 import {
@@ -108,7 +108,8 @@ export default function TradeDetailModal({
     v > 0 ? 'text-profit' : v < 0 ? 'text-loss' : 'text-breakeven';
 
   const isFutures = trade.assetClass === 'futures_cme';
-  const isCfd = isCfdSpec(getContractSpec(trade.contract?.symbol || trade.pair || trade.symbol));
+  // A broker's own instrument (BTCUSD as a CFD) is in lots too, though it is not in our list.
+  const isCfd = isCfdSpec(trade.contract) || isCfdSpec(getContractSpec(trade.contract?.symbol || trade.pair || trade.symbol));
   const sizeCount = trade.contract?.contracts ?? trade.quantity ?? null;
   const formatLots = (v) => {
     const n = num(v);
@@ -325,7 +326,7 @@ export default function TradeDetailModal({
         <Strip
           title="פרטי עסקה"
           items={[
-            { label: 'גודל פוזיציה', value: formatMoney(trade.positionSize) },
+            { label: 'גודל פוזיציה', value: formatQuoteAmount(trade.positionSize, currency) || formatMoney(trade.positionSize) },
             { label: 'סיכון', value: initialRiskUsd(trade) > 0 ? formatMoney(initialRiskUsd(trade)) : null },
             {
               label: isCfd ? 'לוטים' : isFutures ? 'חוזים' : 'מינוף',
@@ -339,8 +340,16 @@ export default function TradeDetailModal({
             { label: 'טריגר', value: trade.trigger || null },
             { label: 'טווח זמן', value: trade.timeframe || null },
             { label: 'סשן', value: trade.session || null },
+            { label: 'איך נסגרה', value: status === 'closed' ? CLOSE_REASON_LABELS[trade.closeReason] || null : null },
           ]}
         />
+        {trade.accountCurrency && (
+          <p className="text-[11px] text-text-muted px-1">
+            החשבון אצל הברוקר ב-<bdi>{trade.accountCurrency}</bdi>. {isInDollars(trade)
+              ? 'הסכומים הומרו לדולר לפי השער ביום הסגירה.'
+              : 'אין כרגע שער למטבע הזה, ולכן הסכומים כאן לא הומרו ולא נכנסים לסיכומים.'}
+          </p>
+        )}
       </div>
 
       {status === 'closed' && <TradeExcursion key={`path-${trade.id}`} trade={trade} />}

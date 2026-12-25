@@ -30,7 +30,11 @@ vi.mock('../shared/Modal', () => ({
   default: ({ isOpen, children, title }) => (isOpen ? <div><h2>{title}</h2>{children}</div> : null),
 }));
 
-vi.mock('../shared/ConfirmDialog', () => ({ default: () => null }));
+vi.mock('../shared/ConfirmDialog', () => ({
+  default: ({ isOpen, title, message, confirmText, onConfirm }) => (isOpen ? (
+    <div role="alertdialog"><h2>{title}</h2><p>{message}</p><button type="button" onClick={onConfirm}>{confirmText}</button></div>
+  ) : null),
+}));
 
 vi.mock('react-hot-toast', () => {
   const toast = vi.fn();
@@ -70,6 +74,29 @@ describe('ApiKeysSection', () => {
     const shown = view.el.querySelector('[data-testid="api-key-prefix"]').textContent;
     expect(shown).toContain('tos_secretv');
     expect(shown).not.toContain('tos_secretvalue1234567890');
+    await view.cleanup();
+  });
+
+  it('says what stops when the key of MetaTrader 5 is cancelled', async () => {
+    revokeApiKey.mockResolvedValue({});
+    const view = await mount();
+    await act(async () => {
+      onData([
+        { id: 'k1', name: 'Agent', prefix: 'tos_secretv', createdAt: '2026-06-15T12:00:00.000Z', revokedAt: null },
+        { id: 'k2', name: 'MetaTrader 5', scope: 'mt5', prefix: 'tosmt5_abcdefgh', createdAt: '2026-06-14T12:00:00.000Z', revokedAt: null },
+      ]);
+    });
+    const cancel = async (index) => {
+      const buttons = [...view.el.querySelectorAll('button')].filter((b) => /ביטול|בטל/.test(b.textContent + (b.getAttribute('aria-label') || '')));
+      await act(async () => { buttons[index].click(); });
+      return view.el.querySelector('[role="alertdialog"]').textContent;
+    };
+    expect(await cancel(0)).toContain('סוכנים שמשתמשים בו יפסיקו לעבוד מיד');
+    const text = await cancel(1);
+    expect(text).toContain('MetaTrader 5 יפסיק לשלוח עסקאות ליומן');
+    expect(text).not.toContain('סוכנים');
+    await act(async () => { view.el.querySelector('[role="alertdialog"] button').click(); });
+    expect(revokeApiKey).toHaveBeenCalledWith('k2');
     await view.cleanup();
   });
 });

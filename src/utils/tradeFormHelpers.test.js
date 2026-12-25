@@ -27,6 +27,7 @@ import {
   freshTradeChoices,
   parseInstrumentSize,
   defaultInstrumentChoice,
+  formContractSpec,
   canMoveStopToBreakeven,
   riskBudgetCheck,
   riskToStop,
@@ -321,6 +322,58 @@ describe('CFD size and Vantage defaults', () => {
     expect(gc).toBeGreaterThan(-1);
     expect(xau).toBeGreaterThan(cfdHeader);
     expect(cfdHeader).toBeGreaterThan(gc);
+  });
+});
+
+describe('formContractSpec', () => {
+  const synced = (contract, trade = {}) => ({
+    pair: contract.symbol, direction: 'long', entryPrice: 100, exitPrice: 101, pnlFromExchange: 50, contract, ...trade,
+  });
+
+  it('uses our list for a new trade and for a trade typed by hand', () => {
+    expect(formContractSpec('XAUUSD')).toBe(getContractSpec('XAUUSD'));
+    expect(formContractSpec('USDJPY', { pair: 'USDJPY', contract: { symbol: 'USDJPY', pointValue: 9, tickSize: 1 } }))
+      .toBe(getContractSpec('USDJPY'));
+    expect(formContractSpec('BTCUSDT')).toBeNull();
+    expect(formContractSpec('')).toBeNull();
+  });
+
+  it('keeps what a point was worth in the account of a trade the broker sent', () => {
+    const trade = synced({ symbol: 'USDJPY', pointValue: 668.9, tickSize: 0.001, contracts: 1, kind: 'cfd' });
+    expect(formContractSpec('USDJPY', trade)).toEqual({ symbol: 'USDJPY', pointValue: 668.9, tickSize: 0.001, kind: 'cfd' });
+    // An index with another contract size.
+    const index = synced({ symbol: 'NAS100', pointValue: 20, tickSize: 0.01, contracts: 0.5, kind: 'cfd' });
+    expect(formContractSpec('NAS100', index)).toEqual({ symbol: 'NAS100', pointValue: 20, tickSize: 0.01, kind: 'cfd' });
+    // Nothing differs from our list, so its note still fits.
+    const gold = synced({ symbol: 'XAUUSD', pointValue: 100, tickSize: 0.01, contracts: 0.1, kind: 'cfd' });
+    expect(formContractSpec('XAUUSD', gold)).toMatchObject({ pointValue: 100, note: '100 oz/lot' });
+  });
+
+  it('knows an instrument that only the broker has', () => {
+    const trade = synced({ symbol: 'BTCUSD', pointValue: 1, tickSize: 0.01, contracts: 0.5, kind: 'cfd' });
+    expect(formContractSpec('BTCUSD', trade)).toEqual({ symbol: 'BTCUSD', pointValue: 1, tickSize: 0.01, kind: 'cfd' });
+    expect(formContractSpec('BTCUSD')).toBeNull();
+  });
+
+  it('goes back to our list when another instrument is chosen', () => {
+    const trade = synced({ symbol: 'USDJPY', pointValue: 668.9, tickSize: 0.001, contracts: 1, kind: 'cfd' });
+    expect(formContractSpec('EURUSD', trade)).toBe(getContractSpec('EURUSD'));
+  });
+
+  it('leaves CME contracts as they are', () => {
+    const trade = synced({ symbol: 'NQ', pointValue: 19, tickSize: 0.25, contracts: 1 });
+    expect(formContractSpec('NQ', trade)).toBe(getContractSpec('NQ'));
+  });
+
+  it('turns the yen of an older MetaTrader report into the money the broker paid', () => {
+    // 1 lot of USDJPY from 150.00 to 150.50, paid $332: imported with 100,000 yen a point.
+    const old = synced(
+      { symbol: 'USDJPY', pointValue: 100000, tickSize: 0.001, contracts: 1 },
+      { entryPrice: 150, exitPrice: 150.5, pnlFromExchange: 332 },
+    );
+    expect(formContractSpec('USDJPY', old)).toEqual({ symbol: 'USDJPY', pointValue: 664, tickSize: 0.001, kind: 'cfd' });
+    // Closed where it was opened: nothing to work it out from.
+    expect(formContractSpec('USDJPY', { ...old, exitPrice: 150, pnlFromExchange: 0 })).toBe(getContractSpec('USDJPY'));
   });
 });
 

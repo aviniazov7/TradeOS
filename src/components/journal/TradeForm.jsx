@@ -34,7 +34,7 @@ import {
   aggregateFills, exitsClosedPercent, syncExitSize, remainderClose, storedExit, hasCommissionPreset, estimateCommission,
   buildChecklistRows, checklistAdherence, loadLastTradeChoices, saveLastTradeChoices,
   triggerFitsStrategy, triggersForStrategy, freshTradeChoices,
-  parseInstrumentSize, defaultInstrumentChoice,
+  parseInstrumentSize, defaultInstrumentChoice, formContractSpec,
   canMoveStopToBreakeven, breakevenStopValue, closeDateWithoutExitPrice, dropAutoCloseDate,
   riskBudgetCheck, riskToStop, riskSizedNotional, stopDistancePct, rMultiple, plannedRewardRisk,
 } from '../../utils/tradeFormHelpers';
@@ -418,11 +418,18 @@ function TradeForm({
         };
       });
       const fromTps = asList(trade.tps).map(p => ({ price: String(p), percent: '', contracts: '', quantity: '', date: null, dateEdited: false, kind: '' }));
-      let loadedAdditionalExits = fromExits.length || fromTps.length
-        ? [...fromExits, ...fromTps]
-        : parseFloat(trade.exitPrice) > 0
-          ? [{ price: String(trade.exitPrice), percent: '100', contracts: isFuturesTrade ? String(trade.contract?.contracts ?? '') : '', quantity: totalQty ? String(+Number(totalQty).toPrecision(10)) : '', date: parseDate(trade.exitDate), dateEdited: !!parseDate(trade.exitDate), kind: '' }]
-          : [];
+      const onlyExit = parseFloat(trade.exitPrice) > 0;
+      let loadedAdditionalExits = [];
+      if (fromExits.length || fromTps.length) {
+        loadedAdditionalExits = [...fromExits, ...fromTps];
+      } else if (onlyExit && isFuturesTrade) {
+        // The futures form has a field for the price that closed the whole
+        // position, so it shows there and not among the partial exits. Its time
+        // is the trade's own close date.
+        loadedAdditionalExits = [{ price: String(trade.exitPrice), date: null, kind: 'price' }];
+      } else if (onlyExit) {
+        loadedAdditionalExits = [{ price: String(trade.exitPrice), percent: '100', contracts: '', quantity: totalQty ? String(+Number(totalQty).toPrecision(10)) : '', date: parseDate(trade.exitDate), dateEdited: !!parseDate(trade.exitDate), kind: '' }];
+      }
       const closeRow = [...loadedAdditionalExits].reverse().find((e) => e.kind === 'stop' || e.kind === 'price');
       loadedAdditionalExits = loadedAdditionalExits.filter((e) => e.kind !== 'stop' && e.kind !== 'price');
       setCloseKind(closeRow?.kind || '');
@@ -469,7 +476,7 @@ function TradeForm({
         shares: trade.assetClass === 'stocks' && storedQty ? String(+Number(storedQty).toFixed(6)) : '',
         contracts: (() => {
           if (!isFuturesTrade) return trade.contract?.contracts != null ? String(trade.contract.contracts) : '1';
-          const loadedSpec = getContractSpec(trade.pair || trade.symbol || trade.contract?.symbol);
+          const loadedSpec = formContractSpec(trade.pair || trade.symbol || trade.contract?.symbol, trade);
           const raw = baseFill ? baseFill.quantity : trade.contract?.contracts;
           if (raw == null || raw === '') return loadedSpec?.kind === 'cfd' ? '0.1' : '1';
           if (loadedSpec?.kind === 'cfd') {
@@ -481,7 +488,8 @@ function TradeForm({
         pair: trade.pair || trade.symbol || 'BTCUSDT',
         orderType: trade.orderType || 'market',
         strategy: trade.strategy || '',
-        timeframe: trade.timeframe || '4H',
+        // Stored without a timeframe (it came from a broker): leave it so.
+        timeframe: trade.timeframe ?? '4H',
         customTimeframe: '',
         entryPrice: baseFill ? String(baseFill.price) : (trade.entryPrice ?? ''),
         exitPrice: '',
@@ -676,7 +684,7 @@ function TradeForm({
   // the instrument as it is listed; its value in dollars is `priced`, below.
   // A listed CFD (XAUUSD, EURUSD, NAS100, …) uses lot × point value even when
   // the journal itself is crypto. A USDT gold token stays a coin.
-  const marketSpec = getContractSpec(form.pair);
+  const marketSpec = useMemo(() => formContractSpec(form.pair, trade), [form.pair, trade]);
   const isFutures = form.assetClass === 'futures_cme' || marketSpec?.kind === 'cfd';
   const contractSpec = isFutures ? marketSpec : null;
   const marketCategory = categoryForSymbol(form.pair);
@@ -691,7 +699,7 @@ function TradeForm({
   // Futures total = first fill + scale-in contracts; computed from a form
   // snapshot so the exit handlers below can use it inside setForm updaters.
   const totalContractsOf = (f) => {
-    const spec = f.assetClass === 'futures_cme' ? getContractSpec(f.pair) : null;
+    const spec = f.assetClass === 'futures_cme' ? formContractSpec(f.pair, trade) : null;
     const size = (raw) => parseInstrumentSize(raw, spec);
     return size(f.contracts)
       + (f.scaleIns || []).reduce((s, a) => s + (parseFloat(a.price) > 0 ? size(a.size) : 0), 0);
@@ -882,6 +890,7 @@ function TradeForm({
     exitDate: form.exitDate,
     contract: { ...contractSpec, contracts: totalContracts },
     pnlFromExchange: trade?.pnlFromExchange,
+    accountCurrency: trade?.accountCurrency,
   }] : []), [contractSpec, form.pair, form.direction, form.entryDate, form.exitDate, avgEntry, liveExits, totalContracts, trade]);
   const rateOn = useUsdRates(contractDraft);
   const priced = useMemo(() => {
@@ -963,7 +972,10 @@ function TradeForm({
         .filter(e => parseFloat(e.price) > 0 && parseFloat(e.contracts) > 0)
         .map(e => ({ price: parseFloat(e.price), contracts: parseFloat(e.contracts) }));
       if (!entry || !pointValue || !totalContracts || !futExits.length) return null;
-      const pnl = calculateFuturesContractsPnL(form.direction, entry, futExits, pointValue);
+      // What the broker paid is what gets saved, so it is what the preview shows.
+      const pnl = typeof form.pnlFromExchange === 'number'
+        ? form.pnlFromExchange
+        : calculateFuturesContractsPnL(form.direction, entry, futExits, pointValue);
       const notional = calculateFuturesNotional(entry, pointValue, totalContracts);
       const pnlPercent = notional ? (pnl / notional) * 100 : 0;
       const weightedExit = calculateWeightedExitPrice(futExits.map(e => ({ price: e.price, percent: e.contracts })));
@@ -996,6 +1008,15 @@ function TradeForm({
     return { pnl, pnlPercent, rrRatio };
   }, [form.direction, quantityMath, avgEntry, liveExits, riskStopLoss, totalUnits,
       form.leverage, form.pnlFromExchange, form.pnlPercent, isFutures, pointValue, totalContracts, isStocks]);
+
+  // An instrument our list does not have (BTCUSD at a CFD broker) still shows,
+  // and can be chosen again, in the trade that came with it.
+  const ownPair = trade?.pair || trade?.symbol || '';
+  const instrumentOptions = useMemo(() => {
+    const listed = instrumentMenuOptions();
+    if (!formContractSpec(ownPair, trade) || getContractSpec(ownPair)) return listed;
+    return [{ header: 'מהברוקר' }, { value: ownPair, label: ownPair, dir: 'ltr' }, ...listed];
+  }, [ownPair, trade]);
 
   // Trading plans: the active ones, plus the plan this trade is already
   // linked to even if it was deactivated since.
@@ -1183,9 +1204,9 @@ function TradeForm({
   };
 
   const selectInstrument = (sym) => {
-    const next = getContractSpec(sym);
+    const next = formContractSpec(sym, trade);
     setForm((f) => {
-      const prev = getContractSpec(f.pair);
+      const prev = formContractSpec(f.pair, trade);
       let contracts = f.contracts;
       if (prev?.kind === 'cfd' && next?.kind !== 'cfd') {
         contracts = String(Math.max(1, Math.round(parseFloat(contracts) || 1)));
@@ -1422,7 +1443,9 @@ function TradeForm({
             ? parseFloat(trade.originalStopLoss)
             : (parseFloat(trade.stopLoss) || sl || 0))
           : (sl || 0),
-        takeProfit: 0,
+        // The target the broker had on record. A manual trade keeps its targets
+        // with the exits.
+        takeProfit: trade?.pnlFromExchange != null && parseFloat(trade.takeProfit) > 0 ? trade.takeProfit : 0,
         quantity,
         positionSize: ps,
         riskAmount: parseFloat(form.riskAmount) || 0,
@@ -1531,6 +1554,7 @@ function TradeForm({
   // An exit price answers the error, wherever it was typed.
   const netError = costs.fromNet ? undefined : fieldErrors.brokerNet;
   const costsNote = (() => {
+    if (!inDollars && trade?.accountCurrency) return { text: `הסכומים כאן ב-${amountUnit}, המטבע של החשבון אצל הברוקר.` };
     if (!inDollars) return { text: `אין כרגע שער ל-${amountUnit}, ולכן הסכומים כאן ב-${amountUnit}. הם יהפכו לדולר לבד כשיהיה שער.` };
     if (!takesBrokerNet) return { text: 'לנכס הזה אין חישוב רווח, ולכן הברוטו והנטו ריקים.' };
     if (netTyped && !costs.fromNet && !netError) return { text: 'חסר מחיר יציאה. אחרי שתמלא אותו, העמלה תחושב מהנטו.', warn: true };
@@ -1832,7 +1856,7 @@ function TradeForm({
                   <SelectDropdown
                     value={form.pair}
                     onChange={selectInstrument}
-                    options={instrumentMenuOptions()}
+                    options={instrumentOptions}
                     placeholder="בחר מכשיר..."
                   />
                 ) : isStocks ? (
@@ -1951,7 +1975,7 @@ function TradeForm({
               </Field>
               {isFutures && (
                 <Field label="מחיר יציאה" htmlFor="tt-exit" anchor="tt-field-exitPrice" error={fieldErrors.exitPrice}
-                  hint={closeKind === 'stop' ? 'נסגר בסטופ' : 'ריק = עסקה פתוחה'}>
+                  hint={closeKind === 'stop' ? 'נסגר בסטופ' : recordedExitPercent >= 99.95 ? 'נסגרה ביציאות חלקיות' : 'ריק = עסקה פתוחה'}>
                   <input id="tt-exit" type="number" step="any" value={closeKind === 'stop' ? '' : closePrice}
                     onChange={(e) => setQuickExit(e.target.value)}
                     aria-invalid={fieldErrors.exitPrice ? true : undefined}

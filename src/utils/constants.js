@@ -470,11 +470,16 @@ const LOCAL_EXCHANGE_LOGOS = {
   ibi: '/logos/exchanges/ibi.png',
   psagot: '/logos/exchanges/psagot.png',
   excellence: '/logos/exchanges/excellence.png',
+  // Our own neutral tile. A trade's `source` is looked up here too, so both
+  // ways a MetaTrader trade gets in show it.
+  metatrader5: '/logos/exchanges/metatrader5.svg',
+  mt5_sync: '/logos/exchanges/metatrader5.svg',
+  mt_import: '/logos/exchanges/metatrader5.svg',
 };
 
 // Logos that are square icons, not wide wordmarks: callers give them a square
 // box. Site favicons (any remote logo) are square too.
-export const SQUARE_EXCHANGE_LOGOS = new Set(['interactivebrokers', 'colmexpro', 'meitav', 'ibi', 'psagot', 'excellence']);
+export const SQUARE_EXCHANGE_LOGOS = new Set(['interactivebrokers', 'colmexpro', 'meitav', 'ibi', 'psagot', 'excellence', 'metatrader5', 'mt5_sync', 'mt_import']);
 // Square app icons for compact chips (icon + name). The exchange marks above
 // are wordmarks; these are the same brands' app icons. Brokers reuse their
 // square logo. Anything else falls back to getExchangeLogo().
@@ -541,6 +546,9 @@ export function getExchangeLogo(exchangeValue, options) {
   if (UNSET_EXCHANGE_IDS.has(guess.replace(/\.com$/, '')) || guess === 'other.com') return null;
   return `https://www.google.com/s2/favicons?domain=${guess}&sz=64`;
 }
+
+// How a trade the broker sent was closed (`closeReason`, see mt5Positions.js).
+export const CLOSE_REASON_LABELS = { stop: 'סטופ', target: 'יעד', stopout: 'Stop Out', expert: 'רובוט', manual: 'ידנית' };
 
 export const TIME_PERIODS = [
   { key: 'week', label: 'שבוע' },

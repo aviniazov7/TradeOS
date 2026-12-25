@@ -15,7 +15,7 @@ import {
   calculateFuturesNotional, calculateNetPnL, calculateWeightedExitPrice, getTradeResult, usesContractMath,
 } from './calculations';
 import { getContractSpec } from './constants';
-import { tradeCosts } from './tradeCosts';
+import { costFields, tradeCosts } from './tradeCosts';
 
 const DAY_MS = 86400000;
 /** A weekend and a holiday beside it. */
@@ -53,6 +53,12 @@ export function foreignQuote(trade) {
   return spec?.currency && spec.currency !== 'USD' && num(pointValue) === spec.pointValue ? spec.currency : '';
 }
 
+/**
+ * MetaTrader on an account in euros: every amount of the trade is in euros, also
+ * the P&L that the broker paid, whatever the pair is quoted in.
+ */
+const inAccountMoney = (trade) => Boolean(trade.accountCurrency) && trade.accountCurrency === trade.contract?.currency;
+
 /** On USDJPY the price is the rate. EURJPY and the DAX need the rate of the day. */
 export const priceIsRate = (symbol, quote) => getContractSpec(symbol)?.symbol === `USD${quote}`;
 
@@ -74,7 +80,7 @@ function closeOf(trade) {
  */
 function paidRate(trade) {
   const paid = trade.pnlFromExchange;
-  if (!isNumber(paid) || Math.abs(paid) < 1) return 0;
+  if (!isNumber(paid) || Math.abs(paid) < 1 || inAccountMoney(trade)) return 0;
   const move = (closeOf(trade).price - num(trade.entryPrice)) * (trade.direction === 'short' ? -1 : 1);
   const rate = paid / (move * num(trade.contract.pointValue) * num(trade.contract.contracts));
   return rate > 0 && Number.isFinite(rate) ? rate : 0;
@@ -111,13 +117,14 @@ export function listedContract(contract) {
  * A trade on its way to the journal, with its contract in dollars. The costs,
  * and a P&L that a broker reported, are in dollars already. While the rate is
  * not known the contract says which currency it is in, and the trade is turned
- * when it is read.
+ * when it is read. One that is still in the money of its account waits for that
+ * too: its P&L has to be turned with it.
  *
  * @param {(currency: string, day: string) => number} [rateOn] see makeRateOn
  */
 export function withDollarContract(trade, rateOn) {
   const quote = foreignQuote(trade);
-  if (!quote) return trade;
+  if (!quote || inAccountMoney(trade)) return trade;
   const rate = rateOf(trade, quote, rateOn);
   return rate ? { ...trade, contract: dollarContract(trade.contract, quote, rate) } : waiting(trade, quote);
 }
@@ -130,6 +137,15 @@ export function contractNotional({ entryPrice, contract, pair, symbol }) {
   const { quote, usdRate, pointValue, contracts } = contract;
   const inDollars = usdRate > 0 && priceIsRate(pair || symbol || contract.symbol, quote);
   return calculateFuturesNotional(inDollars ? tidy(1 / usdRate) : entryPrice, pointValue, contracts);
+}
+
+const cents = (v) => Math.round(v * 100) / 100 || 0;
+
+/** The costs at `rate`, in whole cents. A commission and a swap go on adding up to the total. */
+function costsInDollars(trade, rate) {
+  const { commission, swap, split } = tradeCosts(trade);
+  if (split) return costFields(cents(commission * rate), cents(swap * rate));
+  return isNumber(trade.fees) ? { fees: cents(trade.fees * rate) } : {};
 }
 
 /** A stored trade in dollars. One that is already, or whose rate is not known, comes back as it is. */
@@ -147,14 +163,13 @@ export function tradeInDollars(trade, rateOn) {
   };
   // How far the price went against and for the trade was priced by the size.
   convert('mae', 'mfe');
-  if (isNumber(trade.pnlFromExchange)) return out;
+  const whole = inAccountMoney(trade);
+  if (whole) convert('pnlFromExchange');
+  else if (isNumber(trade.pnlFromExchange)) return out;
   convert('pnl');
   // The form asked for the costs in the currency of the pair. An import and the
   // API had them in dollars, and took them off an amount that was not.
-  if (trade.contract.currency && trade.contract.costs !== 'USD') {
-    convert('fees', 'commission', 'swap');
-    for (const field of ['fees', 'commission', 'swap']) if (isNumber(out[field])) out[field] = Math.round(out[field] * 100) / 100;
-  }
+  if (whole || (trade.contract.currency && trade.contract.costs !== 'USD')) Object.assign(out, costsInDollars(trade, rate));
   if (!isNumber(out.pnl)) {
     convert('netPnl');
     return out;

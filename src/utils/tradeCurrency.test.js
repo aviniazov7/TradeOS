@@ -188,6 +188,48 @@ describe('trades that came from a broker', () => {
   });
 });
 
+describe('MetaTrader on an account that is not in dollars', () => {
+  // Gold, 10 dollars up on one lot. The broker paid 920 euros and charged 6.40 and 1.10.
+  const euro = (more) => ({
+    ...typed('XAUUSD', { entry: 2650, stop: 2640, exit: 2660, lots: 1 }), accountCurrency: 'EUR',
+    pnlFromExchange: 920, pnl: 920, commission: 6.4, swap: 1.1, fees: 7.5, netPnl: 912.5,
+    contract: { symbol: 'XAUUSD', pointValue: 92, tickSize: 0.01, contracts: 1, kind: 'cfd', currency: 'EUR' }, ...more,
+  });
+
+  it('turns every amount at the rate of the day, also what the broker paid', () => {
+    const trade = tradeInDollars(euro(), rateOn);
+    expect(trade.pnl).toBeCloseTo(920 * 1.07, 8);
+    expect(trade.pnlFromExchange).toBe(trade.pnl);
+    expect(trade).toMatchObject({ commission: 6.85, swap: 1.18, fees: 8.03, accountCurrency: 'EUR' });
+    expect(trade.netPnl).toBeCloseTo(920 * 1.07 - 8.03, 8);
+    expect(trade.contract).toMatchObject({ pointValue: 98.44, currency: 'USD', quote: 'EUR', usdRate: 1.07 });
+    expect(signedTradeR(trade)).toBeCloseTo(912.47 / 920, 3);
+    expect(tradeInDollars(trade, rateOn)).toBe(trade);
+  });
+
+  it('needs the rate of its day, and is counted only when there is one', () => {
+    expect(rateYears([euro()])).toEqual([2026]);
+    const waiting = tradeInDollars(euro(), () => 0);
+    expect(waiting).toEqual(euro());
+    expect(safePnl(waiting)).toBe(0);
+    expect(signedTradeR(waiting)).toBeCloseTo(912.5 / 920, 8);
+    // There are no rates for the zloty at all.
+    expect(isInDollars(tradeInDollars(euro({ accountCurrency: 'PLN', contract: { ...euro().contract, currency: 'PLN' } }), rateOn))).toBe(false);
+  });
+
+  it('is never turned in halves: a trade that is saved while it waits keeps all of its amounts', () => {
+    const trade = euro();
+    expect(withDollarContract(trade, rateOn)).toBe(trade);
+  });
+
+  it('takes the rate from the price when the pair is that same currency', () => {
+    const cad = typed('USDCAD', { entry: 1.4, stop: 1.39, exit: 1.42 });
+    const trade = tradeInDollars({ ...cad, accountCurrency: 'CAD', pnlFromExchange: 200 }, () => 0);
+    expect(trade.pnl).toBeCloseTo(200 / 1.42, 6);
+    expect(trade.positionSize).toBeCloseTo(10000, 4);
+  });
+});
+
 describe('a trade with no currency on it (a CSV file, the API)', () => {
   const bare = (more) => {
     const { contract, ...trade } = usdJpy(more);

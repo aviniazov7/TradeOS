@@ -515,6 +515,38 @@ Backtest example:
 }
 ```
 
+## MetaTrader 5 connections
+
+A program in the user's own MetaTrader 5 adds the trades that close there to a journal. How it works is in [METATRADER.md](METATRADER.md). The app makes and manages the connection, so these routes accept only a Firebase ID token, like key management.
+
+| Route | Body | Answer |
+|---|---|---|
+| `POST /api/v1/mt5/connections` | `{ "journalId", "from", "timeZone" }` | `201` `{ id, key, journalId }` |
+| `PATCH /api/v1/mt5/connections/{id}` | `{ "journalId" }` | `200` `{ id, journalId }`. The next trades go to that journal |
+| `POST /api/v1/mt5/connections/{id}/key` | none | `200` `{ id, key }`. The previous key stops at once |
+| `DELETE /api/v1/keys/{id}` | none | Disconnects. The trades stay in the journal |
+
+- `journalId` is a live journal of the caller. Another one is `404` (`journal not found`).
+- `from` is `now` (default), `30d` or `365d`: how far back the first run goes.
+- `timeZone` is the browser's IANA zone. It is how a trade that already came from an HTML report is recognised.
+- At most 5 connections (`409`). A new key counts in the limit of 10 new keys an hour (`429`).
+- `key` starts with `tosmt5_` and is only in this answer. It opens `POST /api/v1/mt5/sync` and nothing else: every other route, and MCP, answer it with `403`.
+
+`GET /api/v1/keys` lists a connection next to the API keys. It does not count in the 10 active API keys.
+
+### POST /api/v1/mt5/sync
+
+The program calls this, not agents. It sends the account, the two clocks and the deals of up to 40 closed positions as JSON, and reads text lines of `name=value`:
+
+```
+ok=1
+from=1782950400
+added=2
+more=1
+```
+
+`from` answers a start (`"start": true`): the moment to send from, on the broker's clock. `more=1` asks for the same message again, because only a part of it was handled. A refusal is `error=…`, `wait=` (seconds until the next try) and `message=`, which the program shows on the chart: `key` (401), `account` or `journal` (409), `size` (413), `data` (400), `limit` or `rate` (429), `server` (503).
+
 ## Local test
 
 ```bash

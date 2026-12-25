@@ -118,15 +118,15 @@ describe('MT4 detailed statement', () => {
     expect(eur).toMatchObject({
       pair: 'EURUSD', direction: 'long', assetClass: 'futures_cme', status: 'closed', source: 'mt_import',
       entryPrice: 1.095, exitPrice: 1.1, stopLoss: 1.09, originalStopLoss: 1.09, takeProfit: 1.105,
-      quantity: 0.1, fees: 1, pnlFromExchange: 50,
+      quantity: 0.1, commission: 0.7, swap: 0.3, fees: 1, pnlFromExchange: 50,
       contract: { symbol: 'EURUSD', pointValue: 100000, tickSize: 0.00001, contracts: 0.1 },
     });
     expect(eur.entryDate).toEqual(new Date(2026, 11, 1, 9, 30, 0));
     expect(eur.exitDate).toEqual(new Date(2026, 11, 1, 14, 0, 0));
-    expect(gold).toMatchObject({ pair: 'XAUUSD', direction: 'short', stopLoss: 0, fees: 3.5, pnlFromExchange: 250 });
+    expect(gold).toMatchObject({ pair: 'XAUUSD', direction: 'short', stopLoss: 0, commission: 3.5, swap: 0, fees: 3.5, pnlFromExchange: 250 });
     expect(gold.takeProfit).toBeUndefined();
-    // Positive swap with no commission: a credit, so it goes into the profit.
-    expect(gj).toMatchObject({ pair: 'GBPJPY', fees: 0, pnlFromExchange: 337.53 });
+    // A swap that was paid to the trader. The fees are never negative, so the swap itself says it.
+    expect(gj).toMatchObject({ pair: 'GBPJPY', commission: 0, swap: -4.2, fees: 0, pnlFromExchange: 333.33 });
   });
 
   it('stores net P&L equal to profit + commission + taxes + swap', () => {

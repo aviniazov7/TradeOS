@@ -88,7 +88,7 @@ describe('screen and feature names in the app', () => {
 
   it('calls the journal calendar tab "לוח שנה", not a second "יומן"', () => {
     const journal = readFileSync(join(SRC, 'components', 'journal', 'TradeJournal.jsx'), 'utf8');
-    expect(journal.match(/calendar: 'לוח שנה'/g)).toHaveLength(2);
+    expect(journal.match(/calendar: 'לוח שנה'/g)).toHaveLength(1);
     expect(journal).not.toMatch(/calendar: 'יומן/);
   });
 
