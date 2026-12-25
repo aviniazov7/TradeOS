@@ -5,7 +5,7 @@ import '../../src/index.css';
 import { createRoot } from 'react-dom/client';
 import { LazyMotion, domAnimation } from 'framer-motion';
 import { MemoryRouter } from 'react-router-dom';
-import { LoggedOutAuth } from '../../src/contexts/AuthContext';
+import { LoggedOutAuth } from '../../src/contexts/AuthProvider';
 import JournalAnalyticsTab from '../../src/components/journal/JournalAnalyticsTab';
 import TradeTable from '../../src/components/journal/TradeTable';
 import MonthlyCalendar from '../../src/components/journal/MonthlyCalendar';

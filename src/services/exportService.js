@@ -3,8 +3,11 @@
 // "=" cannot become a formula. SheetJS is not in the client graph.
 
 import { getUserCollectionDocs, getUserProfile } from './firestoreService';
+import { getUsdRates, loadUsdRates } from './fxService';
 import { buildXlsx } from './xlsxSafe';
+import { isInDollars } from '../utils/calculations';
 import { CONTEXT_LABELS, readContext } from '../utils/tradeContext';
+import { makeRateOn, rateYears, tradesInDollars } from '../utils/tradeCurrency';
 import {
   ASSET_CLASS_LABELS, tradeAssetClass, tradeUnits, exitsSummary, exportedCosts, grossPnl, signedR, statusLabel,
 } from '../utils/tradeExport';
@@ -27,6 +30,16 @@ const join = (v) => (Array.isArray(v) ? v.filter(Boolean).join(', ') : '');
 // The market context of a trade, for the trades and the backtests sheets.
 const CONTEXT_COLUMNS = Object.entries(CONTEXT_LABELS)
   .map(([key, header]) => ({ header, get: (t) => readContext(t)[key] }));
+
+// The money of a trade. Empty while the trade waits for the exchange rate of
+// its day: its amounts are in yen or pounds until then.
+const inDollars = (get) => (t) => (isInDollars(t) ? fmtNum(get(t)) : '');
+
+/** The trades as the journal shows them. An old one is stored in the currency of its pair. */
+async function tradesOfJournal(stored) {
+  await Promise.all(rateYears(stored).map(loadUsdRates)).catch(() => { /* its money stays out of the file */ });
+  return tradesInDollars(stored, makeRateOn(getUsdRates()));
+}
 
 // Map each collection → ordered list of { header, get } columns. Anything not
 // in this list is dropped from the workbook (no Firestore ids, no internal
@@ -51,12 +64,12 @@ const SHEETS = {
       { header: 'כמות', get: (t) => fmtNum(tradeUnits(t).qty, 6) },
       { header: 'יחידת כמות', get: (t) => tradeUnits(t).unit },
       { header: 'מינוף', get: (t) => fmtNum(t.leverage, 0) },
-      { header: 'גודל פוזיציה ($)', get: (t) => fmtNum(t.positionSize) },
+      { header: 'גודל פוזיציה ($)', get: inDollars((t) => t.positionSize) },
       { header: 'יציאות', get: (t) => exitsSummary(t) },
-      { header: 'P&L ברוטו ($)', get: (t) => fmtNum(grossPnl(t)) },
-      { header: 'עמלות', get: (t) => fmtNum(exportedCosts(t).commission) },
-      { header: 'סוואפ', get: (t) => fmtNum(exportedCosts(t).swap) },
-      { header: 'P&L נטו ($)', get: (t) => fmtNum(t.netPnl ?? t.pnl) },
+      { header: 'P&L ברוטו ($)', get: inDollars(grossPnl) },
+      { header: 'עמלות', get: inDollars((t) => exportedCosts(t).commission) },
+      { header: 'סוואפ', get: inDollars((t) => exportedCosts(t).swap) },
+      { header: 'P&L נטו ($)', get: inDollars((t) => t.netPnl ?? t.pnl) },
       { header: 'אחוז P&L', get: (t) => fmtNum(t.pnlPercent) },
       // The field is rrRatio (t.rr never existed — the column exported empty
       // forever). Stored unsigned; the sign comes from the net P&L. This
@@ -178,8 +191,9 @@ export async function exportToExcel(user) {
 
   let total = 0;
   for (const [colKey, def] of Object.entries(SHEETS)) {
-    const docs = await getUserCollectionDocs(user.uid, colKey).catch(() => []);
-    if (!docs.length) continue;
+    const stored = await getUserCollectionDocs(user.uid, colKey).catch(() => []);
+    if (!stored.length) continue;
+    const docs = colKey === 'trades' ? await tradesOfJournal(stored) : stored;
     sheets.push({ name: def.title, rows: sheetRows(docs, def.columns) });
     total += docs.length;
   }

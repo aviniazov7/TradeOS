@@ -64,8 +64,8 @@ describe('AccessibilityWidget', () => {
     expect(css.indexOf("html[data-push-nudge='open'] .a11y-fab")).toBeGreaterThan(chat);
   });
 
-  it('does not reserve nav clearance on pages without the tab bar', async () => {
-    const view = await mount('/login');
+  it.each(['/login', '/welcome', '/demo', '/share/abc', '/redeem/CODE', '/accessibility'])('does not reserve nav clearance on pages without the tab bar: %s', async (path) => {
+    const view = await mount(path);
     const fab = document.querySelector('[data-testid="a11y-fab"]');
     expect(fab.className).toContain('bottom-[calc(env(safe-area-inset-bottom,0px)+0.75rem)]');
     expect(fab.className).not.toContain('6.25rem');

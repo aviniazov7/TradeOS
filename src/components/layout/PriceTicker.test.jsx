@@ -12,6 +12,8 @@ vi.mock('../../hooks/useWorkerQuotes', () => ({ useWorkerQuotes: (path) => (path
 vi.mock('../../services/coingeckoApi', () => ({ fetchPrices: vi.fn(async () => ({})) }));
 
 const { default: PriceTicker } = await import('./PriceTicker');
+const { useTicker } = await import('../../hooks/useTicker');
+const Strip = () => <PriceTicker ticker={useTicker()} />;
 
 let root;
 let el;
@@ -20,7 +22,7 @@ const show = async (symbols) => {
   el = document.createElement('div');
   document.body.appendChild(el);
   root = createRoot(el);
-  await act(async () => { root.render(<PriceTicker />); });
+  await act(async () => { root.render(<Strip />); });
 };
 
 beforeAll(() => { globalThis.IS_REACT_ACT_ENVIRONMENT = true; });
