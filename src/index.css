@@ -103,6 +103,8 @@ body {
   --color-breakeven: var(--status-warning);
   --color-long: var(--status-long);
   --color-short: var(--status-short);
+  --color-flat: var(--status-flat);
+  --color-flat-tint: var(--status-flat-tint);
   --color-chart-purple: var(--chart-3);
 }
 

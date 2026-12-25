@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { useUserSetupTypes } from '../../hooks/useUserSetupTypes';
 import { CONTEXT_LABELS, DIRECTION_BIASES, MARKET_REGIMES, cleanContext } from '../../utils/tradeContext';
+import { BIAS_TONES } from './biasTones';
 import StrategySelector from './StrategySelector';
 
 function Label({ name, hebrew, children }) {
@@ -13,21 +14,23 @@ function Label({ name, hebrew, children }) {
   );
 }
 
+const PLAIN = {
+  chosen: 'border-accent-primary/30 bg-accent-primary/15 text-accent-primary',
+  rest: 'border-border-primary bg-bg-tertiary text-text-muted hover:text-text-primary',
+};
+
 // One answer out of a few. Pressing the chosen one again clears it. A saved answer
 // that is not in the list is shown as well, so that editing a trade does not lose it.
-function Chips({ name, options, value, onChange }) {
+function Chips({ name, options, value, onChange, tones = {} }) {
   const shown = value && !options.includes(value) ? [...options, value] : options;
   return (
     <div className="flex flex-wrap gap-1.5" role="group" aria-label={name}>
       {shown.map((option) => {
         const chosen = value === option;
+        const tone = tones[option] || PLAIN;
         return (
           <button key={option} type="button" aria-pressed={chosen} onClick={() => onChange(chosen ? '' : option)}
-            className={`h-8 cursor-pointer rounded-lg border px-3 text-[11px] font-medium transition-colors ${
-              chosen
-                ? 'border-accent-primary/30 bg-accent-primary/15 text-accent-primary'
-                : 'border-border-primary bg-bg-tertiary text-text-muted hover:text-text-primary'
-            }`}>
+            className={`h-8 cursor-pointer rounded-lg border px-3 text-[11px] font-medium transition-colors ${chosen ? tone.chosen : tone.rest}`}>
             {option}
           </button>
         );
@@ -78,7 +81,7 @@ export default function MarketContextFields({ value, onChange, className = '' })
         </div>
         <div>
           <Label name={CONTEXT_LABELS.directionBias} hebrew="הכיוון שציפית לו" />
-          <Chips name={CONTEXT_LABELS.directionBias} options={DIRECTION_BIASES}
+          <Chips name={CONTEXT_LABELS.directionBias} options={DIRECTION_BIASES} tones={BIAS_TONES}
             value={value.directionBias} onChange={(next) => onChange('directionBias', next)} />
         </div>
       </div>

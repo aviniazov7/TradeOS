@@ -105,11 +105,14 @@
   --status-info: #64d2ff;
   --status-long: #30d158;
   --status-short: #ff453a;
+  /* neither up nor down */
+  --status-flat: #ffd60a;
   --news-medium: #ff9f0a;
 
   --status-profit-tint: rgba(48, 209, 88, 0.14);
   --status-loss-tint: rgba(255, 69, 58, 0.14);
   --status-warning-tint: rgba(255, 159, 10, 0.14);
+  --status-flat-tint: rgba(255, 214, 10, 0.14);
   --status-info-tint: rgba(100, 210, 255, 0.13);
   --status-neutral-tint: rgba(255, 255, 255, 0.07);
 
@@ -193,12 +196,14 @@
   --status-info: var(--p-apple-blue);
   --status-long: #248a3d;
   --status-short: #d70015;
+  --status-flat: #806000;
   /* a dot beside a --status-loss one, which the warning color is too close to */
   --news-medium: #d97706;
 
   --status-profit-tint: rgba(36, 138, 61, 0.10);
   --status-loss-tint: rgba(215, 0, 21, 0.08);
   --status-warning-tint: rgba(201, 52, 0, 0.09);
+  --status-flat-tint: rgba(255, 204, 0, 0.24);
   --status-info-tint: rgba(0, 102, 204, 0.08);
   --status-neutral-tint: rgba(0, 0, 0, 0.05);
 
@@ -420,6 +425,8 @@
   --color-breakeven: var(--status-warning);
   --color-long: var(--status-long);
   --color-short: var(--status-short);
+  --color-flat: var(--status-flat);
+  --color-flat-tint: var(--status-flat-tint);
   --color-chart-purple: var(--chart-3);
   --accent-gradient: var(--gradient-accent);
 }
