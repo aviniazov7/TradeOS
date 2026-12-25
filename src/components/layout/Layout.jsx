@@ -76,7 +76,9 @@ export default function Layout() {
         className="absolute inset-0 mt-[5.5rem] md:mt-16 overflow-y-auto overflow-x-hidden overscroll-y-contain"
         style={{ WebkitOverflowScrolling: 'touch' }}
       >
-        <main className="p-3 md:p-6 pb-[calc(env(safe-area-inset-bottom,0px)+10.5rem)] lg:pb-6">
+        {/* The bottom bar shows below lg, so the room under the page goes up to there. A
+            p-* at md would take it away on a tablet: it comes later in the CSS than pb-*. */}
+        <main className="px-3 pt-3 md:px-6 md:pt-6 pb-[calc(env(safe-area-inset-bottom,0px)+10.5rem)] lg:pb-6">
           <StagingBanner className="mb-3 -mx-3 md:-mx-6 -mt-3 md:-mt-6" />
           <EmailVerifyBanner />
           <DemoChrome />

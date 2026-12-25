@@ -62,7 +62,7 @@ describe('details of a trade that came from MetaTrader', () => {
   it('shows them in euros, and says so, when there is no rate', async () => {
     await open(euro);
     expect(text()).toContain('+500.00 EUR');
-    expect(text()).toContain('גודל פוזיציה50,000.00 EUR');
+    expect(text()).toContain('גודל פוזיציה50,000 EUR');
     expect(text()).toContain('אין כרגע שער למטבע הזה, ולכן הסכומים כאן לא הומרו ולא נכנסים לסיכומים.');
     expect(text()).not.toContain('$');
   });
