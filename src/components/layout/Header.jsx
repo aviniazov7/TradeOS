@@ -5,8 +5,10 @@ import { m } from 'framer-motion';
 import { Menu, X } from 'lucide-react';
 import PriceTicker from './PriceTicker';
 import GlobalSearch from './GlobalSearch';
+import { useTicker } from '../../hooks/useTicker';
 
 export default function Header({ onToggleSidebar, sidebarOpen }) {
+  const ticker = useTicker();
   return (
     // No bottom border or edge ring: the glass fill alone sets the header off
     // from the page, so it does not read as a separate strip.
@@ -49,7 +51,7 @@ export default function Header({ onToggleSidebar, sidebarOpen }) {
           is a full-width row under the controls, so symbols are not sliced
           between the search button and the avatar. */}
       <div className="hidden md:block flex-1 overflow-hidden min-w-0 h-full">
-        <PriceTicker />
+        <PriceTicker ticker={ticker} />
       </div>
       {/* Centered on the phone row only. Absolute so the avatar and the
           burger stay on the edges; the link sits above the empty flex gap. */}
@@ -71,7 +73,7 @@ export default function Header({ onToggleSidebar, sidebarOpen }) {
       </Link>
       </div>
       <div data-testid="mobile-ticker" className="relative md:hidden h-8 border-t border-border-primary/70 overflow-hidden px-2">
-        <PriceTicker />
+        <PriceTicker ticker={ticker} />
       </div>
     </header>
   );

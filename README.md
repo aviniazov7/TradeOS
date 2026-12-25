@@ -251,7 +251,7 @@ The Firebase web config is public by design; the security boundary is Firestore 
 ```bash
 npm test             # Vitest unit tests (src/ and worker/)
 npm run test:rules   # Firestore rules in the emulator (needs Java + Firebase CLI)
-npm run lint         # ~160 known pre-existing errors; don't add new ones in files you touch
+npm run lint         # must report 0 errors
 npm run build        # must pass on every PR
 ```
 

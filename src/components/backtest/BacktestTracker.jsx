@@ -31,7 +31,7 @@ import TimeframeSelector from '../shared/TimeframeSelector';
 import StrategySelector from '../shared/StrategySelector';
 import { SESSIONS, getSessionClasses } from '../../utils/constants';
 import { resolveTypedSymbol } from '../../utils/pairCatalog';
-import { defaultBacktestPair, backtestTradeSnapshot, sessionForDate } from '../../utils/backtestForm';
+import { defaultBacktestPair, defaultBacktestTimeframe, backtestTradeSnapshot, sessionForDate } from '../../utils/backtestForm';
 import { NEWS, fittingNews, readTradeNews, savedNews } from '../../utils/econNews';
 import { formatDate, formatDateShort, formatTime } from '../../utils/formatters';
 import { formatRText } from '../../utils/signedNumbers';
@@ -50,9 +50,9 @@ const ReplayTab = lazy(() => import('./replay/ReplayTab'));
 // A function, not a module-level object: the default date must be "now" at the
 // moment the form opens, not frozen at app load (a tab left open for two days
 // was silently stamping backtests with a stale date + wrong auto-session).
-const makeDefaultForm = (pair = 'BTCUSDT') => ({
+const makeDefaultForm = (pair = 'BTCUSDT', timeframe = '4H') => ({
   pair, direction: 'long', strategy: '', trigger: '',
-  timeframe: '4H', session: '', date: new Date().toISOString(),
+  timeframe, session: '', date: new Date().toISOString(),
   ...EMPTY_CONTEXT,
   maxR: '', stopDistancePct: '', rResult: '', result: 'win',
   entryChartUrl: '', managementChartUrl: '', notes: '', news: [], exitDate: '',
@@ -107,6 +107,7 @@ export default function BacktestTracker() {
   const [mobileStep, setMobileStep] = useState(0);
   // Pair saved in this session, per journal, before the trade list refreshes.
   const lastPairRef = useRef({});
+  const lastTimeframeRef = useRef({});
 
   const savedPairs = useMemo(() => {
     const seen = new Set();
@@ -186,7 +187,7 @@ export default function BacktestTracker() {
       pairs: activeJournal?.pairs,
       trades: backtests,
       lastUsed: lastPairRef.current[activeJournalId],
-    })));
+    }), defaultBacktestTimeframe({ trades: backtests, lastUsed: lastTimeframeRef.current[activeJournalId] })));
     setFormOpen(true);
     setMobileStep(0);
   };
@@ -224,8 +225,11 @@ export default function BacktestTracker() {
         await addBacktest(data);
         toast.success('העסקה נוספה');
       }
-      if (activeJournalId) lastPairRef.current[activeJournalId] = pair;
-      setForm({ ...makeDefaultForm(), pair, strategy: form.strategy, timeframe: form.timeframe, session: form.session });
+      if (activeJournalId) {
+        lastPairRef.current[activeJournalId] = pair;
+        lastTimeframeRef.current[activeJournalId] = form.timeframe;
+      }
+      setForm(makeDefaultForm(pair, form.timeframe));
       setEditingId(null);
       setFormOpen(false);
     } catch { toast.error('שגיאה בשמירה'); }

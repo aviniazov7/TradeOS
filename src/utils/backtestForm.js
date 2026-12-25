@@ -2,9 +2,17 @@ import { resolveTypedSymbol } from './pairCatalog';
 import { readContext } from './tradeContext';
 
 const FALLBACK_PAIR = 'BTCUSDT';
+const FALLBACK_TIMEFRAME = '4H';
 
 function tradeTime(trade) {
   const n = new Date(trade?.date || trade?.createdAt || 0).getTime();
+  return Number.isFinite(n) ? n : 0;
+}
+
+// When it was written down. The date of a backtest trade is the one on the chart.
+function savedTime(trade) {
+  const at = trade?.createdAt;
+  const n = (at?.toDate ? at.toDate() : new Date(at || 0)).getTime();
   return Number.isFinite(n) ? n : 0;
 }
 
@@ -26,6 +34,17 @@ export function defaultBacktestPair({ pairs, trades, lastUsed } = {}) {
     if (symbol) return symbol;
   }
   return FALLBACK_PAIR;
+}
+
+/**
+ * Timeframe for a new backtest trade: the last one saved in that journal, this
+ * session or before. The journal's own form remembers it too, and like there the
+ * strategy, the trigger and the direction are chosen for every trade.
+ */
+export function defaultBacktestTimeframe({ trades, lastUsed } = {}) {
+  if (lastUsed) return lastUsed;
+  const latest = [...(trades || [])].sort((a, b) => savedTime(b) - savedTime(a));
+  return latest.find((trade) => trade?.timeframe)?.timeframe || FALLBACK_TIMEFRAME;
 }
 
 /** Trading session by the hour on this device's clock. Empty without a date. */

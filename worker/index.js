@@ -4984,6 +4984,10 @@ async function handleRequest(request, env) {
     const token = (request.headers.get('Authorization') || '').replace('Bearer ', '');
     const uid = await verifyFirebaseToken(token);
     if (!uid) return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401, headers: { ...cors, 'Content-Type': 'application/json' } });
+    // Every one lists the devices, and KV has only so many lists a day for everybody.
+    if ((await bumpWindow(env, `rl:pushtest:${uid}`, 3600)).count > 10) {
+      return new Response(JSON.stringify({ error: 'שלחת הרבה התראות בדיקה בשעה האחרונה. נסה שוב מאוחר יותר.' }), { status: 429, headers: { ...cors, 'Content-Type': 'application/json' } });
+    }
     const asked = await request.json().catch(() => null);
     const result = await sendPushToUser(env, uid, {
       title: 'TradeOS 🔔',

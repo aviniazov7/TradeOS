@@ -93,11 +93,10 @@ export default function AccessibilityWidget() {
   }), []);
   const reset = useCallback(() => setPrefs({ ...DEFAULTS }), []);
 
-  // The public pages (login, accessibility statement, coupon landing) have no
-  // mobile bottom nav, so the button sat 96px up — right over the login form's
-  // footer. Only lift it where the nav actually is.
+  // The public pages have no mobile bottom nav, so the button sat 96px up —
+  // right over the login form's footer. Only lift it where the nav actually is.
   const { pathname } = useLocation();
-  const hasBottomNav = !/^\/(login|accessibility|redeem)(\/|$)/.test(pathname);
+  const hasBottomNav = !/^\/(login|welcome|demo|redeem|share|accessibility)(\/|$)/.test(pathname);
   const anyActive = prefs.font !== 100 || prefs.contrast || prefs.links || prefs.readable || prefs.stopMotion || prefs.bigCursor;
 
   return (

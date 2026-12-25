@@ -143,6 +143,8 @@ describe('the chart in the details of a trade', () => {
     expect(view.el.contains(box)).toBe(false);
     // The window under it does not take this Escape. See Modal.
     expect(document.querySelector('[data-popover]')).toBe(get('trade-chart-full'));
+    // Over the header, the bottom bar and the bar that asks to allow notifications (z-[90]).
+    expect(Number(get('trade-chart-full').className.match(/z-\[(\d+)\]/)[1])).toBeGreaterThan(90);
     await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
     expect(get('trade-chart-full')).toBeNull();
     expect(view.el.contains(box)).toBe(true);

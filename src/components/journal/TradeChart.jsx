@@ -210,7 +210,7 @@ function TradeChart({ trade, market, times, onPrice }) {
     <>
       <div ref={slot} className="mb-3 -mx-2.5 sm:mx-0" />
       {full && createPortal(
-        <div ref={stage} data-popover data-testid="trade-chart-full" className="fixed inset-0 z-[70] bg-bg-primary pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]" />,
+        <div ref={stage} data-popover data-testid="trade-chart-full" className="fixed inset-0 z-[95] bg-bg-primary pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]" />,
         document.body,
       )}
       {createPortal(

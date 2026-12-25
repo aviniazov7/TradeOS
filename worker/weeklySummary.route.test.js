@@ -276,6 +276,12 @@ describe('POST /push/weekly', () => {
     expect(outside.messages).toEqual([]);
   });
 
+  it('the test message stops after ten in an hour', async () => {
+    for (let i = 0; i < 10; i += 1) expect((await call('/push/test')).status).toBe(200);
+    expect(await call('/push/test')).toMatchObject({ status: 429, json: { error: expect.stringContaining('נסה שוב מאוחר יותר') } });
+    expect(outside.messages).toHaveLength(10);
+  });
+
   it('stops after six in an hour', async () => {
     for (let i = 0; i < 6; i += 1) expect((await call('/push/weekly')).status).toBe(200);
     expect(await call('/push/weekly')).toMatchObject({ status: 429, json: { error: expect.stringContaining('נסה שוב מאוחר יותר') } });

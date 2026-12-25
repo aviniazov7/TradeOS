@@ -83,6 +83,21 @@ describe('market context in the backtest form', () => {
     expect(chosen()).toEqual([]);
   });
 
+  it('the next trade starts on the timeframe of the last one, and on nothing else of it', async () => {
+    const timeframe = () => [...dialog().querySelectorAll('button')].map((b) => b.textContent.trim()).find((text) => /^(\d+[mHDW]|\d+ (דק|שע))/.test(text));
+    state.backtests = [{ ...OLD_TRADE, timeframe: '15m', createdAt: new Date('2026-12-01') }];
+    render();
+    openNew();
+    expect(dialog().textContent).toContain('15m');
+    expect(dialog().textContent).not.toContain('Pullback');
+    chooseStrategy();
+    await save();
+    expect(state.add.mock.calls[0][0]).toMatchObject({ timeframe: '15m', strategy: 'Pullback' });
+    openNew();
+    expect(timeframe()).toBe('15m');
+    expect(dialog().textContent).not.toContain('Pullback');
+  });
+
   it('is not required: a trade without it is saved in the shape it always had', async () => {
     render();
     openNew();
