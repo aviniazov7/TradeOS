@@ -10,6 +10,10 @@ export const textWidth = (text, size = 11, weight = 'normal') => utils.calcTextW
 
 const digitsOf = (chart) => chart.getSymbol()?.pricePrecision;
 
+const past = new WeakSet();
+/** A chart of a trade that is over: its last candle is only where the loading stopped, and not a price of now. */
+export const hideLastPrice = (chart) => { past.add(chart); };
+
 /** A price on its own color, from side to side of the axis. */
 export const axisTag = ({ chart, bounding, y, price, color }) => ({
   type: 'text',
@@ -27,7 +31,7 @@ export const axisTag = ({ chart, bounding, y, price, color }) => ({
  */
 export function priceTags(chart, pixel) {
   const lines = chart.getOverlays({ groupId: 'trade' }).filter((o) => o.name === 'replayLine' && Number.isFinite(o.points[0]?.value));
-  const candle = chart.getDataList().slice(-1)[0];
+  const candle = past.has(chart) ? null : chart.getDataList().slice(-1)[0];
   const text = (price) => priceText(price, digitsOf(chart));
   const prices = lines.map((o) => o.points[0].value);
   const same = candle ? prices.findIndex((price) => text(price) === text(candle.close)) : -1;

@@ -8,7 +8,7 @@ import { firstOpen } from '../../../utils/newsMarks';
 import { TF_MS, nextCandles } from '../../../utils/replayMarket';
 import { indicatorType } from '../../../utils/replayPrefs';
 import { timeTicks } from '../../../utils/timeTicks';
-import { priceTags, textWidth } from './chartAxes';
+import { hideLastPrice, priceTags, textWidth } from './chartAxes';
 import { createEndButton, createLegend, createWatermark, setLegendSize } from './chartLegend';
 import { chartDate, registerReplayParts } from './chartParts';
 import { alpha, chartStyles, priceText, readChartColors } from './chartTheme';
@@ -58,19 +58,22 @@ function numberText(id, value, digits) {
 }
 
 /**
- * @param replay   from createReplay, already prepared
+ * @param replay   from createReplay, already prepared, or the prices of a journal trade from createTradeFeed
+ * @param over     the chart is about a trade that is over: no price of now, and a way back to the trade
+ * @param brief    for a small chart: its corner has numbers only for the candle under the pointer
  * @param reach    how close the pointer must be to a line to drag it (px)
  * @param on       { line(id, price, final), drawn(drawing), moved(drawing), select(id | null), remove(id),
  *                   hover({ at, price } | null) the candle the pointer is on, and its price unless it is on a strip,
  *                   indicator(key, 'edit' | 'remove') a button beside its numbers,
  *                   news({ key, events, x, top, bottom } | null, pressed) with the place of the mark in the window }
  */
-export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on = {} }) {
+export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on = {}, over = false, brief = false }) {
   registerReplayParts();
   const { kind, symbol } = replay.market;
   const digits = replay.state().decimals ?? 2;
   let tf = timeframe;
   let choice = look;
+  let quiet = brief;
   let colors = readChartColors(look);
   let push = null;
   let generation = 0;
@@ -100,7 +103,9 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
   chart.setSymbol({ ticker: symbol, pricePrecision: digits, volumePrecision: 0 });
   chart.setPeriod(PERIOD[tf]);
   // Room beside the last candle for the labels of a trade.
-  chart.setOffsetRightDistance(dom.clientWidth < 500 ? 88 : 110);
+  const labels = dom.clientWidth < 500 ? 88 : 110;
+  chart.setOffsetRightDistance(labels);
+  if (over) hideLastPrice(chart);
   chart.setBarSpace(dom.clientWidth < 500 ? 6 : 8);
 
   /** When every candle opens, with the next ones after the last. */
@@ -187,18 +192,19 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
       if (type === 'init') {
         generation += 1;
         const bars = replay.candles(tf).map(toBar);
-        callback(bars, { forward: bars.length > 0, backward: false });
+        callback(bars, { forward: bars.length > 0, backward: bars.length > 0 && Boolean(replay.loadNewer) });
         return;
       }
-      // KLineChart calls the older side "forward".
-      if (type !== 'forward') { callback([], false); return; }
+      // KLineChart calls the older side "forward", and the newer one "backward".
+      const load = { forward: replay.loadOlder, backward: replay.loadNewer }[type];
+      if (!load) { callback([], false); return; }
       const mine = generation;
-      replay.loadOlder(tf, timestamp)
+      load(tf, timestamp)
         .then(({ candles, more }) => ({ bars: candles.map(toBar), more }))
         // Try again the next time the user reaches the edge.
         .catch(() => ({ bars: [], more: true }))
         .then(({ bars, more }) => {
-          if (!disposed && mine === generation) callback(bars, { forward: more, backward: false });
+          if (!disposed && mine === generation) callback(bars, { forward: false, backward: false, [type]: more });
         });
     },
     subscribeBar({ callback }) { push = callback; },
@@ -227,7 +233,7 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
       ...(box ? [{
         id: 'trade:box', name: 'replayBox', lock: true, zLevel: 1, onRightClick: keep,
         points: [{ timestamp: at, value: box.entry }],
-        extendData: { stop: box.stop, target: box.target, up: alpha(colors.profit, 0.12), down: alpha(colors.loss, 0.12) },
+        extendData: { stop: box.stop, target: box.target, until: box.until, up: alpha(colors.profit, 0.12), down: alpha(colors.loss, 0.12) },
       }] : []),
       ...lines.map((l) => ({
         id: `trade:${l.id}`,
@@ -262,6 +268,21 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
     points: [{ timestamp: t.entryAt, value: t.entry }, { timestamp: t.exitAt, value: t.exit }],
     extendData: { color: tone(t.tone), text: t.text, long: t.long },
   })));
+
+  // The ways in and out of one trade of the journal: { long, entries, exits } with { at, price, tone }.
+  let fills = { entries: [], exits: [] };
+  const drawFills = () => sync('fills', [
+    ...fills.exits.map((e, i) => ({
+      id: `fill:out:${i}`, name: 'tradeExit', lock: true, zLevel: 5, onRightClick: keep,
+      points: [{ timestamp: fills.entries[0]?.at ?? e.at, value: fills.entries[0]?.price ?? e.price }, { timestamp: e.at, value: e.price }],
+      extendData: { color: tone(e.tone), edge: colors.background },
+    })),
+    ...fills.entries.map((e, i) => ({
+      id: `fill:in:${i}`, name: 'tradeEntry', lock: true, zLevel: 6, onRightClick: keep,
+      points: [{ timestamp: e.at, value: e.price }],
+      extendData: { color: colors.accent, edge: colors.background, long: fills.long },
+    })),
+  ]);
 
   let news = { all: [], open: null };
   let pointed = null; // the mark under the pointer
@@ -404,9 +425,10 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
   const corner = createLegend(chart.getDom(CANDLES, 'main'), pressed);
   const name = createWatermark(chart.getDom(CANDLES, 'main'));
   const end = createEndButton(chart.getDom(CANDLES, 'main'), () => {
-    if (offScale()) fitScale();
-    chart.scrollToRealTime();
-  });
+    if (offScale() || over) fitScale();
+    if (home) show(home);
+    else chart.scrollToRealTime();
+  }, over ? { icon: 'home', label: 'חזרה לעסקה' } : {});
   const strips = new Map(); // indicator key → the words of its strip
 
   function rowOf(item, index, up) {
@@ -425,7 +447,7 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
   /** The first line over the chart: its name, the four prices and the change. Where they do not fit, the prices go under the name, and in a narrow window two by two. */
   function headline(candle, before, color, width) {
     const title = (...words) => ({ text: [symbol, tf, ...words].join(' · '), bold: true });
-    if (!candle) return [[title()]];
+    if (!candle) return [[title(...(quiet ? [replay.source.label] : []))]];
     const prices = [['O', candle.open], ['H', candle.high], ['L', candle.low], ['C', candle.close]].map(([label, price]) => ({ label, text: priceText(price, digits), color }));
     const change = candle.close - before;
     const sign = change > 0 ? '+' : '';
@@ -433,6 +455,7 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
     const fits = (parts) => textWidth(parts.map(({ label = '', text }) => label + text).join(''), 11, 600) + parts.length * 8 + 30 <= width;
     const line = [title(replay.source.label), ...prices, moved];
     if (fits(line)) return [line];
+    if (quiet) return [[title(replay.source.label)], ...(fits(prices) ? [prices] : [prices.slice(0, 2), prices.slice(2)])];
     return [[title(), moved], ...(fits(prices) ? [prices] : [prices.slice(0, 2), prices.slice(2)])];
   }
 
@@ -444,7 +467,8 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
     const index = wanted === null ? list.length - 1 : Math.max(0, Math.min(list.length - 1, wanted));
     const candle = list[index];
     const color = !candle || candle.close === candle.open ? colors.soft : candle.close > candle.open ? colors.up : colors.down;
-    const lines = headline(candle, list[index - 1]?.close ?? candle?.open, color, width);
+    // A small chart keeps its corner for the candle under the pointer.
+    const lines = headline(quiet && wanted === null ? null : candle, list[index - 1]?.close ?? candle?.open, color, width);
     const look = { color: colors.text, background: alpha(colors.background, 0.65), width };
     const items = [...shown.values()];
     const size = corner.show({ ...look, lines, list: items.filter((item) => item.main).map((item) => rowOf(item, index, color)) });
@@ -468,20 +492,71 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
     // KLineChart fits itself to its box on its own.
     const { width, height } = chart.getSize(CANDLES, 'main');
     if (fitted !== `${width}x${height}`) {
+      // In a box of another size it is still the whole trade, unless the user went elsewhere.
+      const again = home && (!placed || (fitted && placed === place()));
       fitted = `${width}x${height}`;
       writeName();
+      if (again) queueMicrotask(() => { if (!disposed) show(home); });
     }
     const cross = ownCross();
     tellPlace(cross);
     writeLegend(cross);
     makeRoom();
-    end.show(chart.getVisibleRange().to < chart.getDataList().length || offScale());
+    end.show(outOfSight());
+  }
+
+  // ── What the chart is about ─────────────────────────────────────────────
+
+  let home = null; // the last thing show() was asked for
+  let placed = ''; // where that was, to tell whether the user moved the chart since
+  // The candle at the right edge, or how far it is from the last one while new ones come.
+  function place() {
+    const { realTo } = chart.getVisibleRange();
+    return `${chart.getBarSpace().bar}:${over ? opens().at(realTo - 1) : realTo - chart.getDataList().length}`;
+  }
+
+  /** The last candle, or a trade that is over, is not on the screen any more. */
+  function outOfSight() {
+    const { from, to } = chart.getVisibleRange();
+    if (!over || !home) return to < chart.getDataList().length || offScale();
+    return (indexAt(home.to) ?? 0) < from || (indexAt(home.from) ?? 0) >= to;
+  }
+
+  /**
+   * Show a trade: the candles from `from` to `to`, or to the last one, as large
+   * as the screen allows and with some of the market around them. One that is
+   * too long for the screen is shown from where it began, and an open one up to now.
+   */
+  function show(what) {
+    home = what;
+    placed = '';
+    const { from, to = null } = what;
+    const { width = 0 } = chart.getSize(CANDLES, 'main') || {};
+    const count = chart.getDataList().length;
+    if (!width || !count) return;
+    // The labels of the lines are at the right. The candles under them are hard to read.
+    const side = Math.min(labels, width / 3);
+    const start = Math.min(indexAt(from) ?? 0, count - 1);
+    const finish = to === null ? count - 1 : Math.min(indexAt(to) ?? 0, count - 1);
+    const bars = finish - start + 1;
+    const before = Math.max(8, Math.round(bars / 4));
+    const after = to === null ? 0 : Math.max(4, Math.round(bars / 7));
+    let space = Math.min(9, (width - side) / (before + bars + after));
+    let last = finish + after;
+    if (space < 2) {
+      space = 6;
+      // The way in is a third into the screen.
+      if (to !== null) last = start + Math.round(((width - side) / space) * 0.7);
+    }
+    chart.setBarSpace(space);
+    chart.scrollToDataIndex(last + Math.round(side / space));
+    placed = place();
   }
 
   const drawAxes = () => sync('axes', [
     { id: 'axes:paint', name: 'replayPaint', extendData: { painted } },
     { id: 'axes:bold', name: 'replayBold', zLevel: 0, extendData: { color: colors.text, marks: () => bold } },
-    { id: 'axes:last', name: 'replayLast', zLevel: 99, extendData: { up: colors.up, down: colors.down, flat: colors.soft } },
+    ...(over ? [] : [{ id: 'axes:last', name: 'replayLast', zLevel: 99, extendData: { up: colors.up, down: colors.down, flat: colors.soft } }]),
   ].map((o) => ({ lock: true, points: [{ value: 0 }], ...o })));
 
   function applyLook() {
@@ -492,6 +567,7 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
     drawTrade();
     drawLevels();
     drawTrades();
+    drawFills();
     drawNews();
     drawCross();
     writeName();
@@ -559,6 +635,10 @@ export function createReplayChart(dom, { replay, timeframe, look, reach = 7, on 
     setTrade(view) { layers.trade = view; drawTrade(); },
     setLevels(levels) { layers.levels = levels; drawLevels(); },
     setTrades(trades) { layers.trades = trades; drawTrades(); },
+    setFills(next) { fills = next; drawFills(); },
+    show,
+    /** Numbers in the corner all the time, or only for the candle under the pointer. */
+    setBrief(next) { quiet = next; refreshAxis(); },
     /** The news of the symbol, and the key of the mark that is open. */
     setNews(all, open = null) { news = { all, open }; drawNews(); },
     setDrawings(list) { drawings = list; drawDrawings(); },

@@ -30,6 +30,7 @@ A trading journal and analytics platform for crypto, stocks and futures traders:
 - Three asset classes — crypto, stocks and CME futures — with their own forms, fees and risk maths. Several journals per user (free plan: 2).
 - Single-screen **trade ticket**: entry, stop, targets, scale-in fills, exits with per-target percentages, commission and swap (or the net P&L the broker shows, and the commission is worked out from it), trade plan checklist and adherence, up to four TradingView chart links (snapshot preview when the link is a `tradingview.com/x/` share), notes, tags, strategy and timeframe memory. Older chart screenshots saved as Firestore data URLs still display, read-only.
 - Automatic P&L, ROI, **R-multiple** (against the *original* stop), fees from per-journal **commission presets**, **MAE / MFE** excursion, partial exits and break-even moves.
+- **A chart in the details of every trade** (`TradeChart.jsx`): candles with the entry, the stop, the targets and the exits, what came before and after, and a choice of timeframe. While a trade is open the chart moves with the price, and the window shows its floating P&L and R. Prices: coins and gold straight from Bybit (gold's future stands in for dates before Bybit listed it), forex, indices and stocks from Yahoo through `/candles`. A future or an index is moved onto the fills of the trade, because a broker's price is some points away from it. Yahoo keeps candles under an hour for 59 days, so an older trade there has hours.
 - Optional **market context** on every trade and backtest trade: market regime, session, setup type (with your own) and direction bias. The statistics page and the backtest dashboard split the results by each of them, and by asset, strategy, direction and timeframe, and conclude nothing from a group under 10 trades.
 - Filters (pair, strategy, result, tag, dates) that persist across reloads; monthly calendar with daily P&L; CSV import/export; MetaTrader 4/5 HTML statement import (closed trades, saved as CFD/forex with the statement's P&L, commission and swap); duplicate detection; 5-second undo for deletes.
 - **Prop-firm tracker** (profit target, daily/overall drawdown rules) per journal.
@@ -158,7 +159,7 @@ flowchart TD
 
 | Layer | Technology |
 |---|---|
-| UI | React 19, Vite 7, Tailwind CSS 4, Framer Motion, Recharts, KLineChart (simulator only), Lucide icons, React Router 7 |
+| UI | React 19, Vite 7, Tailwind CSS 4, Framer Motion, Recharts, KLineChart (the simulator and the chart of a trade), Lucide icons, React Router 7 |
 | Data | Cloud Firestore (security rules), Firebase Auth (Google + email), Firebase Hosting |
 | Server | Cloudflare Workers + KV (HTTP and cron), Web Push (VAPID), Firebase Cloud Functions (admin notifications, `europe-west1`) |
 | Integrations | Exchange REST APIs (HMAC signed server-side), TradingView embeds, Groq (AI), Gmail SMTP (email), Moralis (wallets), Bank of Israel (FX rates) |

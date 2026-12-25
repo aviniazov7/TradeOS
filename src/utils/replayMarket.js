@@ -155,9 +155,10 @@ export function readyDaysEnd(source, kind, now = Date.now()) {
 
 // When a trading day opens: midnight UTC for crypto, 17:00 New York for forex,
 // 18:00 New York for CME futures (after their daily hour off) and 09:30 for
-// US stocks.
+// US stocks. Other exchanges ('world') open and close inside one UTC day.
 const DAY_OPEN = {
   crypto: { ny: false, at: 0 },
+  world: { ny: false, at: 0 },
   forex: { ny: true, at: 17 * HOUR },
   metal: { ny: true, at: 18 * HOUR },
   index: { ny: true, at: 18 * HOUR },

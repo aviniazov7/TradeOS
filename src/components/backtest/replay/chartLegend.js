@@ -9,6 +9,7 @@ const drawing = (inner) => `<svg viewBox="0 0 24 24" width="13" height="13" fill
 const ICONS = {
   grip: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><circle cx="9" cy="5" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="9" cy="19" r="1.7"/><circle cx="15" cy="5" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="15" cy="19" r="1.7"/></svg>',
   end: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h11M11 6l6 6-6 6M20 5v14"/></svg>',
+  home: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>',
   edit: drawing('<path d="M4 7h7M19 7h1M4 17h1M13 17h7"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/>'),
   remove: drawing('<path d="M6 6l12 12M18 6L6 18"/>'),
 };
@@ -151,9 +152,9 @@ export function createWatermark(host) {
   };
 }
 
-/** A round button in the corner, for when the last candle is out of sight. */
-export function createEndButton(host, onPress) {
-  const node = button(host, { icon: 'end', label: 'לנר האחרון', className: 'absolute right-3 bottom-8 z-[3] w-8 h-8 rounded-full border border-border-hover bg-bg-overlay text-text-secondary hover:text-text-primary shadow-lg', onPress });
+/** A round button in the corner, for when the last candle is out of sight, or the trade the chart is about. */
+export function createEndButton(host, onPress, { icon = 'end', label = 'לנר האחרון' } = {}) {
+  const node = button(host, { icon, label, className: 'absolute right-3 bottom-8 z-[3] w-8 h-8 rounded-full border border-border-hover bg-bg-overlay text-text-secondary hover:text-text-primary shadow-lg', onPress });
   node.hidden = true;
   return { show: (on) => { node.hidden = !on; } };
 }

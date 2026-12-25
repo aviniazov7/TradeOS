@@ -18,7 +18,7 @@ const TIMEOUT_MS = 12000;
 const BYBIT_BUSY = [10006, 10018, 10429];
 const isUnknownSymbol = ({ retCode, retMsg }) => retCode === 10029 || (retCode === 10001 && /symbol/i.test(retMsg));
 
-const BYBIT_CODE = {
+export const BYBIT_CODE = {
   '1m': '1', '5m': '5', '15m': '15', '30m': '30', '1H': '60', '2H': '120', '4H': '240', '1D': 'D', '1W': 'W',
 };
 const BINANCE_CODE = {

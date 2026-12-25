@@ -40,7 +40,7 @@ function fakeChart() {
     convertFromPixel: ({ x, y }) => (x === undefined ? { value: y } : { dataIndex: Math.floor(x / 8) }),
     createIndicator: vi.fn(), overrideIndicator: vi.fn(), removeIndicator: vi.fn(),
   };
-  for (const name of ['setSymbol', 'setPeriod', 'setOffsetRightDistance', 'setBarSpace', 'overrideYAxis', 'overrideXAxis', 'setStyles', 'setPaneOptions', 'executeAction', 'scrollToRealTime']) chart[name] = vi.fn();
+  for (const name of ['setSymbol', 'setPeriod', 'setOffsetRightDistance', 'setBarSpace', 'overrideYAxis', 'overrideXAxis', 'setStyles', 'setPaneOptions', 'executeAction', 'scrollToRealTime', 'scrollToDataIndex']) chart[name] = vi.fn();
   // Whatever it is told, the price axis of the library follows the candles again after it.
   chart.overrideYAxis = vi.fn(() => { chart.pulled = false; });
   return chart;
@@ -480,6 +480,135 @@ describe('one chart of the simulator', () => {
     const { pane } = open();
     pane.dispose();
     expect(lib.disposed).toBe(1);
+  });
+});
+
+describe('the chart of one trade of the journal', () => {
+  beforeEach(() => { lib.chart = fakeChart(); lib.disposed = 0; });
+  afterEach(() => { document.body.innerHTML = ''; });
+
+  /** Two hundred candles, from 50 to 250, and more on both sides. */
+  function trade({ over = true, brief = true, width = 900 } = {}) {
+    lib.chart.size = { width: width - 60, height: 300 };
+    const feed = {
+      market: { kind: 'crypto', symbol: 'BTCUSDT' },
+      source: { label: 'Bybit' },
+      state: () => ({ decimals: 2, clock: 250 * FIVE, price: 349.5 }),
+      candles: (_tf, from = 0) => Array.from({ length: 200 }, (_, i) => candle(50 + i)).filter((c) => c.t >= from),
+      loadOlder: vi.fn(async (_tf, before) => ({ candles: [candle(48), candle(49)].filter((c) => c.t < before), more: false })),
+      loadNewer: vi.fn(async (_tf, after) => ({ candles: [candle(250), candle(251)].filter((c) => c.t > after), more: true })),
+    };
+    const dom = document.createElement('div');
+    Object.defineProperty(dom, 'clientWidth', { value: width });
+    return { pane: createReplayChart(dom, { replay: feed, timeframe: '5m', look: LOOK, over, brief }), feed };
+  }
+  const shown = () => ({ space: lib.chart.setBarSpace.mock.calls.at(-1)[0], last: lib.chart.scrollToDataIndex.mock.calls.at(-1)[0] });
+
+  it('loads newer candles too', async () => {
+    const { feed } = trade();
+    expect(lib.chart.more).toEqual({ forward: true, backward: true });
+    const got = vi.fn();
+    lib.chart.loader.getBars({ type: 'backward', timestamp: 249 * FIVE, callback: got });
+    await vi.waitFor(() => expect(got).toHaveBeenCalled());
+    expect(feed.loadNewer).toHaveBeenCalledWith('5m', 249 * FIVE);
+    expect(got.mock.calls[0][0].map((b) => b.timestamp / FIVE)).toEqual([250, 251]);
+    expect(got.mock.calls[0][1]).toEqual({ forward: false, backward: true });
+    // The simulator never does: later candles are the future.
+    open();
+    expect(lib.chart.more).toEqual({ forward: true, backward: false });
+  });
+
+  it('shows the whole trade as large as the screen allows', () => {
+    const { pane } = trade();
+    // 40 candles with 10 before and 6 after them, beside 110 px for the labels.
+    pane.show({ from: 100 * FIVE + 60000, to: 139 * FIVE });
+    expect(shown()).toEqual({ space: 9, last: 89 + 6 + Math.round(110 / 9) });
+    pane.show({ from: 60 * FIVE, to: 219 * FIVE });
+    expect(shown().space).toBeCloseTo(730 / (40 + 160 + 23));
+    // The same trade on a phone.
+    lib.chart = fakeChart();
+    const phone = trade({ width: 340 }).pane;
+    phone.show({ from: 100 * FIVE, to: 139 * FIVE });
+    expect(shown().space).toBeCloseTo((280 - 88) / (40 + 10 + 6));
+    // Too long for it: from the way in on.
+    phone.show({ from: 60 * FIVE, to: 240 * FIVE });
+    expect(shown()).toEqual({ space: 6, last: 10 + Math.round((192 / 6) * 0.7) + Math.round(88 / 6) });
+  });
+
+  it('shows an open one up to the last candle', () => {
+    const { pane } = trade({ over: false });
+    pane.show({ from: 230 * FIVE, to: null });
+    expect(shown()).toEqual({ space: 9, last: 199 + Math.round(110 / 9) });
+  });
+
+  it('has a way back only when the trade is out of sight', () => {
+    const { pane } = trade();
+    pane.show({ from: 100 * FIVE, to: 139 * FIVE });
+    const back = press('חזרה לעסקה');
+    lib.chart.range = { from: 40, to: 110, realFrom: 40, realTo: 110 };
+    paint();
+    expect(back.hidden).toBe(true);
+    // Only its end is still there.
+    lib.chart.range = { from: 80, to: 180, realFrom: 80, realTo: 180 };
+    paint();
+    expect(back.hidden).toBe(true);
+    lib.chart.range = { from: 95, to: 199, realFrom: 95, realTo: 199 };
+    paint();
+    expect(back.hidden).toBe(false);
+    lib.chart.scrollToDataIndex.mockClear();
+    back.click();
+    expect(lib.chart.scrollToDataIndex).toHaveBeenCalledTimes(1);
+    expect(lib.chart.scrollToRealTime).not.toHaveBeenCalled();
+  });
+
+  it('fits the trade to a box of another size, unless the user went elsewhere', async () => {
+    const { pane } = trade();
+    lib.chart.range = { from: 40, to: 110, realFrom: 40, realTo: 110 };
+    pane.show({ from: 100 * FIVE, to: 139 * FIVE });
+    paint();
+    lib.chart.scrollToDataIndex.mockClear();
+    lib.chart.size = { width: 1300, height: 700 };
+    paint();
+    await Promise.resolve();
+    expect(lib.chart.scrollToDataIndex).toHaveBeenCalledTimes(1);
+    lib.chart.range = { from: 0, to: 70, realFrom: 0, realTo: 70 }; // dragged
+    lib.chart.size = { width: 840, height: 300 };
+    paint();
+    await Promise.resolve();
+    expect(lib.chart.scrollToDataIndex).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no price of now when the trade is over', () => {
+    trade();
+    expect(overlay('axes:last')).toBeUndefined();
+    lib.chart = fakeChart();
+    trade({ over: false });
+    expect(overlay('axes:last')).toBeDefined();
+  });
+
+  it('keeps its corner for the candle under the pointer', () => {
+    const { pane } = trade();
+    pane.setIndicators([]);
+    paint();
+    expect(words()).toEqual(['BTCUSDT · 5m · Bybit']);
+    lib.chart.cross = { x: 20, y: 114, paneId: 'candle_pane' };
+    paint();
+    expect(words()[0]).toContain('O152.00');
+    lib.chart.cross = {};
+    pane.setBrief(false);
+    paint();
+    expect(words()[0]).toContain('C349.50');
+  });
+
+  it('marks every way in and out, with a line between them', () => {
+    const { pane } = trade();
+    pane.setFills({ long: false, entries: [{ at: 100 * FIVE, price: 150 }, { at: 110 * FIVE, price: 158 }], exits: [{ at: 139 * FIVE, price: 140, tone: 'profit' }] });
+    expect(inGroup('fills').map((o) => [o.id, o.name, ...o.points.map((p) => `${p.timestamp / FIVE} ${p.value}`)])).toEqual([
+      ['fill:out:0', 'tradeExit', '100 150', '139 140'], ['fill:in:0', 'tradeEntry', '100 150'], ['fill:in:1', 'tradeEntry', '110 158'],
+    ]);
+    expect(overlay('fill:in:0').extendData.long).toBe(false);
+    pane.setFills({ long: true, entries: [], exits: [] });
+    expect(inGroup('fills')).toEqual([]);
   });
 });
 

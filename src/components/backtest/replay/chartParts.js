@@ -247,16 +247,19 @@ const OVERLAYS = [
       });
     },
   },
-  // Risk and reward areas from the entry on. points: [entry], extendData: { stop, target, up, down }
+  // Risk and reward areas from the entry on, up to `until` when the trade is
+  // over. points: [entry], extendData: { stop, target, up, down, until }
   {
     name: 'replayBox',
     totalStep: 2,
-    createPointFigures: ({ overlay, coordinates, bounding, yAxis }) => {
-      const { stop, target, up, down } = overlay.extendData;
+    createPointFigures: ({ chart, overlay, coordinates, bounding, yAxis }) => {
+      const { stop, target, up, down, until } = overlay.extendData;
       const { x, y } = coordinates[0];
+      // In and out in one candle is still an area to see.
+      const end = until ? Math.max(x + chart.getBarSpace().bar, chart.convertToPixel({ timestamp: until }, { paneId: 'candle_pane' }).x) : bounding.width;
       const area = (price, color) => {
         const other = yAxis.convertToPixel(price);
-        return { type: 'rect', ignoreEvent: true, attrs: { x, y: Math.min(y, other), width: Math.max(0, bounding.width - x), height: Math.abs(other - y) }, styles: { style: 'fill', color, borderSize: 0 } };
+        return { type: 'rect', ignoreEvent: true, attrs: { x, y: Math.min(y, other), width: Math.max(0, end - x), height: Math.abs(other - y) }, styles: { style: 'fill', color, borderSize: 0 } };
       };
       return [
         ...(Number.isFinite(stop) ? [area(stop, down)] : []),
@@ -297,6 +300,30 @@ const OVERLAYS = [
         { type: 'text', ignoreEvent: true, attrs: { x: b.x + 7, y: b.y, text, align: 'left', baseline: 'middle' }, styles: tag(color, 10) },
       ];
     },
+  },
+  // Where a trade of the journal went in: an arrow at the price, with an edge
+  // that keeps it readable on a candle. extendData: { color, edge, long }
+  {
+    name: 'tradeEntry',
+    totalStep: 2,
+    createPointFigures: ({ overlay: { extendData: { color, edge, long } }, coordinates: [{ x, y }] }) => {
+      const s = long ? 1 : -1;
+      return [{
+        type: 'polygon',
+        ignoreEvent: true,
+        attrs: { coordinates: [{ x, y: y + s }, { x: x - 6, y: y + 11 * s }, { x: x + 6, y: y + 11 * s }] },
+        styles: { style: 'stroke_fill', color, borderColor: edge, borderSize: 1.5 },
+      }];
+    },
+  },
+  // Where it went out, with a line from the way in. points: [in, out], extendData: { color, edge }
+  {
+    name: 'tradeExit',
+    totalStep: 3,
+    createPointFigures: ({ overlay: { extendData: { color, edge } }, coordinates: [from, to] }) => [
+      { type: 'line', ignoreEvent: true, attrs: { coordinates: [from, to] }, styles: { color, size: 1.5, style: 'dashed', dashedValue: [4, 3] } },
+      { type: 'circle', ignoreEvent: true, attrs: { x: to.x, y: to.y, r: 4.5 }, styles: { style: 'stroke_fill', color, borderColor: edge, borderSize: 1.5 } },
+    ],
   },
   // Economic news: a pill at the bottom, under the candle it came in, and a line
   // up from the ones that move the market. A full dot is out, a ring is still

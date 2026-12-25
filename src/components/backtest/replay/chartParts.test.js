@@ -215,6 +215,29 @@ describe('the lines of the trade', () => {
   });
 });
 
+describe('a trade of the journal', () => {
+  const pixels = { convertToPixel: (v) => v };
+
+  it('has its areas only from the way in to the way out', () => {
+    const chart = { getBarSpace: () => ({ bar: 8 }), convertToPixel: ({ timestamp }) => ({ x: timestamp }) };
+    const areas = (extendData) => parts.overlays.replayBox.createPointFigures({ chart, overlay: { extendData: { up: 'green', down: 'red', ...extendData } }, coordinates: [{ x: 100, y: 150 }], bounding, yAxis: pixels })
+      .map(({ attrs, styles }) => [styles.color, attrs.x, attrs.y, attrs.width, attrs.height]);
+    expect(areas({ stop: 190, target: 90, until: 260 })).toEqual([['red', 100, 150, 160, 40], ['green', 100, 90, 160, 60]]);
+    // An open one goes on to the edge, and one that closed in its first candle is still seen.
+    expect(areas({ stop: 190 })).toEqual([['red', 100, 150, 500, 40]]);
+    expect(areas({ target: 90, until: 100 })).toEqual([['green', 100, 90, 8, 60]]);
+  });
+
+  it('has an arrow from below into a long, and from above into a short', () => {
+    const arrow = (long) => parts.overlays.tradeEntry.createPointFigures({ overlay: { extendData: { color: 'blue', edge: 'black', long } }, coordinates: [{ x: 50, y: 100 }] })[0].attrs.coordinates.map((p) => p.y - 100);
+    expect(arrow(true)).toEqual([1, 11, 11]);
+    expect(arrow(false)).toEqual([-1, -11, -11]);
+    const [line, dot] = parts.overlays.tradeExit.createPointFigures({ overlay: { extendData: { color: 'green', edge: 'black' } }, coordinates: [{ x: 50, y: 100 }, { x: 90, y: 70 }] });
+    expect(line.attrs.coordinates).toEqual([{ x: 50, y: 100 }, { x: 90, y: 70 }]);
+    expect(dot.attrs).toMatchObject({ x: 90, y: 70 });
+  });
+});
+
 describe('a price on its tag', () => {
   // KLineChart's own text on a pretend canvas, which keeps the colors it was painted with.
   function painted(styles) {

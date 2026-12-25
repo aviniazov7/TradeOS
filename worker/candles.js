@@ -35,11 +35,15 @@ export const YAHOO_FUT = {
 // quote. SI=F is silver in $/oz. NAS100/US100 follow the Nasdaq-100 future
 // (NQ=F) — the cash index ^NDX is rejected by the symbol check (leading ^).
 // The client rebases these bars onto the fill so a stable basis is not MAE.
+// The DAX and the FTSE have no future there. Their own index has the candles of
+// the hours its exchange is open.
 export const CFD_YAHOO = {
   XAUUSD: 'GC=F',
   XAGUSD: 'SI=F',
   NAS100: 'NQ=F',
   US100: 'NQ=F',
+  GER40: '^GDAXI',
+  UK100: '^FTSE',
 };
 
 // Bybit kline intervals (minutes → API code).
