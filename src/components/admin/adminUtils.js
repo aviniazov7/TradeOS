@@ -175,7 +175,7 @@ export function systemChecks({ health, globalAi, aiTest, fbUsage }) {
     id: 'cron',
     name: 'התראות ברקע (Cron)',
     status: cronAge == null || cronAge > CRON_STALE_MS ? 'bad' : 'ok',
-    sub: health.cronLast ? `ריצה אחרונה ${relativeActive(health.cronLast)} · כל 10 דקות` : 'עדיין לא רץ',
+    sub: health.cronLast ? `רץ כל 10 דקות. סימן חיים נרשם פעם בשעה, האחרון ${relativeActive(health.cronLast)}` : 'עדיין לא רץ',
     issue: health.cronLast ? `ה-Cron לא רץ ${relativeActive(health.cronLast).replace('לפני ', '')}` : 'ה-Cron לא רץ',
   });
 

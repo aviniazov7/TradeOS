@@ -94,7 +94,7 @@ describe('loadCalendarWeek', () => {
     expect(kv.put).toHaveBeenCalledTimes(1);
   });
 
-  it('asks again after two hours, and keeps the saved week when the source refuses', async () => {
+  it('asks again when the saved list is old, and keeps the saved week when the source refuses', async () => {
     const kv = fakeKv({ [CALENDAR_KV_KEY]: { events: EVENTS, at: NOW } });
     const later = NOW + CALENDAR_REFRESH_MS;
     const refused = await loadCalendarWeek({ kv, now: later, fetchImpl: answers('<html>Request Denied</html>', 429), init: {} });

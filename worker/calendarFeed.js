@@ -3,24 +3,25 @@
 //
 // The export allows an address two downloads in five minutes. Workers share
 // their outgoing addresses, so other people's Workers use that up and most of
-// our requests are refused. One download that works is therefore kept in KV
-// for the rest of the week, and every location, the page and the push alert
-// read that copy. A list of another week is never served: with none for this
+// our requests are refused. A GitHub Action downloads the list from an address
+// of its own every three hours and puts it in KV (scripts/save-calendar.mjs).
+// Every location, the page and the push alert read that copy, and the Worker
+// asks the source itself only when it gets old. A list of another week is never served: with none for this
 // week /calendar answers 502, and the page and the alert use the official
 // release dates instead (src/utils/econCalendarWeek.js).
 
-import { isThisWeek } from '../src/utils/econCalendarWeek.js';
+import { isThisWeek } from '../src/utils/thisWeek.js';
 
 export const CALENDAR_UPSTREAM = 'https://nfs.faireconomy.media/ff_calendar_thisweek.json';
 export const CALENDAR_TIMEOUT_MS = 8000;
 export const CALENDAR_KV_KEY = 'calendar:week';
-// Ask the source again after two hours: about 12 KV writes a day.
-export const CALENDAR_REFRESH_MS = 2 * 60 * 60 * 1000;
+// Longer than the time between two runs of the Action, which can start late.
+export const CALENDAR_REFRESH_MS = 5 * 60 * 60 * 1000;
 // Older than this, the page says when the list is from.
 export const CALENDAR_STALE_MS = 24 * 60 * 60 * 1000;
 export const CALENDAR_MISS_CACHE = 'https://cache.tradeos/calendar-miss';
 const MISS_SECONDS = 5 * 60;
-const KV_TTL_SECONDS = 8 * 24 * 60 * 60;
+export const CALENDAR_KV_TTL_SECONDS = 8 * 24 * 60 * 60;
 
 // A normal browser profile. The previous TradeOS user-agent was refused by
 // the source when the request came from a Worker.
@@ -95,7 +96,7 @@ export async function readSavedCalendar(kv, now = Date.now()) {
 
 async function saveCalendar(kv, events, at) {
   try {
-    await kv?.put(CALENDAR_KV_KEY, JSON.stringify({ at, events }), { expirationTtl: KV_TTL_SECONDS });
+    await kv?.put(CALENDAR_KV_KEY, JSON.stringify({ at, events }), { expirationTtl: CALENDAR_KV_TTL_SECONDS });
   } catch (err) {
     console.error('calendar save', err?.message || err);
   }
@@ -123,7 +124,7 @@ async function saveMiss(cache, miss) {
  * there is none, `at` is when it was downloaded, and `error` with `status`
  * say why the source did not answer.
  *
- * The source is asked only when the saved list is missing or two hours old.
+ * The source is asked only when the saved list is missing or five hours old.
  * `cache` makes a location that was refused wait five minutes. The cron passes
  * none and tries on each of its ticks, ten minutes apart.
  */
