@@ -161,7 +161,7 @@ flowchart TD
 | UI | React 19, Vite 7, Tailwind CSS 4, Framer Motion, Recharts, KLineChart (the simulator and the chart of a trade), Lucide icons, React Router 7 |
 | Data | Cloud Firestore (security rules), Firebase Auth (Google + email), Firebase Hosting |
 | Server | Cloudflare Workers + KV (HTTP and cron), Web Push (VAPID), Firebase Cloud Functions (admin notifications, `europe-west1`) |
-| Integrations | Exchange REST APIs (HMAC signed server-side), TradingView embeds, Groq (AI), Gmail SMTP (email), Moralis (wallets), Bank of Israel (FX rates) |
+| Integrations | Exchange REST APIs (HMAC signed server-side), TradingView embeds, Groq (AI), Gmail SMTP (email), Alchemy (wallets), Bank of Israel (FX rates) |
 | Quality | Vitest (unit tests), `@firebase/rules-unit-testing` (rules, in the emulator), ESLint, GitHub Actions |
 | Documents | jsPDF, a small formula-safe xlsx writer, html-to-image (exports and share cards) |
 
@@ -205,7 +205,7 @@ Values are not in this repository. Set Worker secrets in the Cloudflare dashboar
 | `GROQ_API_KEY` | TradeAI |
 | `GEMINI_API_KEY` | Optional Gemini route (off unless `GEMINI_ENABLED` is true) |
 | `GMAIL_APP_PASSWORD` | Outbound SMTP |
-| `MORALIS_API_KEY` | Wallet lookups |
+| `ALCHEMY_API_KEY` | Wallet lookups (Ethereum and the networks like it, Solana). Without it only Bitcoin wallets are read |
 | `SEC_CONTACT_EMAIL` | Contact address the Worker sends to SEC EDGAR in its User-Agent (`/insider/latest`). Without it the route answers 503 and the stocks view of "כסף גדול" shows the reason |
 | `VAPID_JWK` | Web Push |
 | `UNSUBSCRIBE_SECRET` | One-click email unsubscribe |
