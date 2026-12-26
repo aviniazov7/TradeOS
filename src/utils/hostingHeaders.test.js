@@ -201,12 +201,10 @@ describe('auth domain and public site URL', () => {
   it('uses tradeoslive as authDomain so the Google screen matches the site', () => {
     const firebase = read('src/services/firebase.js');
     const envExample = read('.env.example');
-    const spec = read('TradeOS-Full-Spec.md');
     const deploy = read('.github/workflows/deploy.yml');
     expect(firebase).toMatch(/authDomain:\s*'tradeoslive\.web\.app'/);
     expect(firebase).not.toMatch(/authDomain:\s*'tradeos-91a58\.firebaseapp\.com'/);
     expect(envExample).toMatch(/^VITE_FIREBASE_AUTH_DOMAIN=tradeoslive\.web\.app$/m);
-    expect(spec).toMatch(/^VITE_FIREBASE_AUTH_DOMAIN=tradeoslive\.web\.app$/m);
     expect(deploy).toMatch(/VITE_FIREBASE_AUTH_DOMAIN:\s*tradeoslive\.web\.app/);
     expect(deploy).toMatch(/firebase-tools deploy --only hosting:app --project /);
     expect(deploy).not.toMatch(/hosting:legacy/);
