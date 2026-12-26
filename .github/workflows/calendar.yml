@@ -1,0 +1,44 @@
+name: Economic calendar
+
+# Puts this week's economic calendar in KV for the Workers. They cannot
+# download it themselves: the source limits each address, and Workers share
+# theirs. See docs/ECONOMIC_CALENDAR.md and scripts/save-calendar.mjs.
+#
+# A schedule runs from main only, and fills production and staging. A push to
+# dev that changes this file or its code fills staging, to check it there.
+on:
+  schedule:
+    - cron: '23 */3 * * *'
+  push:
+    branches: [dev, main]
+    paths:
+      - .github/workflows/calendar.yml
+      - scripts/save-calendar.mjs
+      - worker/calendarFeed.js
+      - src/utils/thisWeek.js
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: calendar
+  cancel-in-progress: false
+
+jobs:
+  save:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Save this week's list
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ba3af41d3a78e629471174633c957cc9
+          STAGING_KV: ac57c9487d5044eda008e06100a05758
+          PRODUCTION_KV: ${{ github.ref == 'refs/heads/main' && '5c66041d98aa4229a52afeb2f5b1f652' || '' }}
+        # Not quoted: outside main PRODUCTION_KV is empty and must not count.
+        run: node scripts/save-calendar.mjs $STAGING_KV $PRODUCTION_KV
