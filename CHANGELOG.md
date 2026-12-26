@@ -6,7 +6,7 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ### Changed
 
-- #878 The last line of the profile shows the version and the build number, without the date of the update.
+- #880 The RELEASES rows for v2.6.1 link its two merges.
 
 ## 2.6.1 - 2026-12-27
 
@@ -16,6 +16,7 @@ PATCH. `APP_VERSION` moves to `2.6.1`. Wallets of Ethereum, the networks like it
 
 - #874 The market card of the home page is "היום בשוק" and says what to know before a trade: the next big economic release and when it is, which session is open and until when, fear and greed, and the dominance of BTC. The market cap and the 24h volume are on the market page only. A press on the release opens the economic calendar.
 - #876 `APP_VERSION` moves to `2.6.1`, and the RELEASES row for v2.6.0 links its merge.
+- #878 The last line of the profile shows the version and the build number, without the date of the update.
 
 ### Fixed
 
