@@ -43,7 +43,7 @@ vi.mock('../../../data/econNews.json', () => {
 import { askSimulatorCoach } from '../../../services/aiCoachService';
 import { ReplayDataError } from '../../../services/replayCandles';
 
-const realImmediate = globalThis.setImmediate;
+const realTimeout = globalThis.setTimeout;
 const NOW = Date.parse('2026-12-22T09:00:00Z');
 const FIVE = TF_MS['5m'];
 // Where a new simulation starts by default: 30 days back, at 15:00 on this device.
@@ -452,10 +452,10 @@ describe('the simulator', () => {
     const CLAIMS = 'תביעות אבטלה שבועיות';
     const CPI = 'מדד המחירים לצרכן';
     const CUT = 'החלטת ריבית פתאומית של הפד';
-    /** They are in a file of their own, so they come a moment after the charts. A real moment: a file is not read by the pretend clock. */
+    /** They are in a file of their own, so they come a moment after the charts. A real moment, by a real clock: a slow machine needs more turns to read a file, and the pretend clock does not wait for it. */
     const loaded = async () => {
       if (side() !== 'עסקה') await click('עסקה');
-      for (let i = 0; i < 200 && !find('news-today'); i += 1) await act(async () => { await new Promise(realImmediate); });
+      for (let i = 0; i < 300 && !find('news-today'); i += 1) await act(async () => { await new Promise((done) => { realTimeout(done, 10); }); });
       expect(find('news-today')).not.toBeNull();
     };
     /** The list of today: the text of each row. */

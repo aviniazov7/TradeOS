@@ -23,7 +23,14 @@ const JOURNAL = {
 /** The lists of journals that have to be loaded with their rows. */
 export const JOURNAL_LISTS = Object.fromEntries(Object.entries(JOURNAL).map(([kind, { list }]) => [kind, list]));
 
-export const journalOf = (kind, row) => row[JOURNAL[kind]?.key] || '';
+const DELETED = 'deleted';
+
+/** The journal of a row: its id, '' for none, or one id for all the journals that are gone. */
+export function journalOf(data, kind, row) {
+  const { key, list } = JOURNAL[kind] || {};
+  const id = row[key] || '';
+  return !id || data[list]?.some((journal) => journal.id === id) ? id : DELETED;
+}
 
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 export const isDay = (value) => DAY.test(value);
@@ -41,15 +48,16 @@ function dateOf(kind, row) {
   return date && !Number.isNaN(date.getTime()) ? date : null;
 }
 
-/** The journals that hold rows of this kind, the fullest first: [{ id, name, count }]. */
+/** The journals that hold rows of this kind, the fullest first, and last the rows of no journal: [{ id, name, count }]. */
 export function journalsWith(data, kind) {
   const list = data[JOURNAL[kind]?.list];
   if (!list) return [];
   const names = new Map(list.map((journal) => [journal.id, journal.name]));
   const counts = new Map();
-  for (const row of data[kind] || []) counts.set(journalOf(kind, row), (counts.get(journalOf(kind, row)) || 0) + 1);
-  return [...counts].sort((a, b) => b[1] - a[1])
-    .map(([id, count]) => ({ id, count, name: names.get(id) || (id ? 'יומן שנמחק' : 'בלי יומן') }));
+  for (const id of (data[kind] || []).map((row) => journalOf(data, kind, row))) counts.set(id, (counts.get(id) || 0) + 1);
+  const none = { '': 'בלי יומן', [DELETED]: 'יומן שנמחק' };
+  return [...counts].map(([id, count]) => ({ id, count, name: none[id] || names.get(id) || 'יומן' }))
+    .sort((a, b) => (a.id in none) - (b.id in none) || b.count - a.count);
 }
 
 /** The years the user has something from, the newest first. */
@@ -69,7 +77,7 @@ export function chosenRows(data, kind, { journals = {}, year = null } = {}) {
   if (!DATE[kind]) return rows;
   const only = journals[kind]?.length ? new Set(journals[kind]) : null;
   return rows
-    .filter((row) => !only || only.has(journalOf(kind, row)))
+    .filter((row) => !only || only.has(journalOf(data, kind, row)))
     .map((row) => ({ row, date: dateOf(kind, row) }))
     .filter(({ date }) => !year || date?.getFullYear() === year)
     .sort((a, b) => (b.date?.getTime() ?? -Infinity) - (a.date?.getTime() ?? -Infinity) || 0)

@@ -84,6 +84,22 @@ describe('choosing what to export', () => {
     expect(service.load).toHaveBeenCalledTimes(1);
   });
 
+  it('turns a kind on when one of its journals is picked', async () => {
+    await open();
+    await press('הכל');
+    expect(dialog().querySelectorAll('[role="group"][aria-label="יומנים של עסקאות"] [aria-pressed="true"]')).toHaveLength(0);
+    await press('Gold');
+    expect(lines()).toMatchObject({ 'עסקאות': 'on 1', 'יומנים': 'off 2', 'בקטסטים': 'off 1' });
+    // The tick turns it off and on again with the same journal.
+    await press('עסקאות');
+    await press('עסקאות');
+    expect(button('Gold').getAttribute('aria-pressed')).toBe('true');
+    await press('עסקאות');
+    await press('כל היומנים');
+    expect(lines()['עסקאות']).toBe('on 4');
+    expect(main().textContent).toBe('ייצוא 4 שורות');
+  });
+
   it('goes back to all the journals when every one of them is picked, and to everything with one press', async () => {
     await open();
     await press('Main');

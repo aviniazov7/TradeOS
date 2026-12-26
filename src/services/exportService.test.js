@@ -67,10 +67,10 @@ describe('the Excel file of a user', () => {
 
   it('says in which journal every trade and every backtest is', async () => {
     files.docs = {
-      journals: [{ id: 'j1', name: 'Main' }], trades: [{ id: 'a', pair: 'BTCUSDT', journalId: 'j1' }, { id: 'b', pair: 'ETHUSDT' }],
+      journals: [{ id: 'j1', name: 'Main' }], trades: [{ id: 'a', pair: 'BTCUSDT', journalId: 'j1' }, { id: 'b', pair: 'ETHUSDT' }, { id: 'e', pair: 'XRPUSDT', journalId: 'gone' }],
       backtestJournals: [{ id: 'j1', name: 'Tests' }], backtests: [{ id: 'c', pair: 'SOLUSDT', backtestJournalId: 'j1' }],
     };
-    expect((await rows()).map((trade) => trade['יומן'])).toEqual(['Main', 'בלי יומן']);
+    expect((await rows()).map((trade) => trade['יומן'])).toEqual(['Main', 'בלי יומן', 'יומן שנמחק']);
     expect((await rows('בקטסטים')).map((trade) => trade['יומן'])).toEqual(['Tests']);
   });
 
