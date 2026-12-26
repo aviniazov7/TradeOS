@@ -305,7 +305,7 @@ Notes from experience:
 | Marketing version `APP_VERSION` (currently `2.6.1`) | `src/utils/constants.js` | **by hand**, only for a user-visible milestone — see [`docs/VERSIONING.md`](docs/VERSIONING.md) |
 | Cache version `CACHE_NAME` (`tradeos-vN`) | `public/sw.js` | **automatically** on every push to `main` (`scripts/bump-version.mjs`) — never edit it |
 
-The profile page footer shows both, for example `TradeOS v2.6.1 · build 372 · 27/12/2026`: the marketing version, the build number (the `N` of `CACHE_NAME`) and the build date.
+The profile page footer shows both, for example `TradeOS v2.6.1 · build 372`: the marketing version and the build number (the `N` of `CACHE_NAME`).
 
 ### Silent updates
 

@@ -4,6 +4,10 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ## Unreleased
 
+### Changed
+
+- #878 The last line of the profile shows the version and the build number, without the date of the update.
+
 ## 2.6.1 - 2026-12-27
 
 PATCH. `APP_VERSION` moves to `2.6.1`. Wallets of Ethereum, the networks like it and Solana work again, and the market card of the home page says what to know before a trade.

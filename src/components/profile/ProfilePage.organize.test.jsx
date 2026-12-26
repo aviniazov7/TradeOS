@@ -92,6 +92,13 @@ describe('organized profile settings', () => {
     });
   });
 
+  it('ends with the version and the build number, and not with when the site was updated', async () => {
+    const view = await mount('/profile');
+    const line = [...document.querySelectorAll('p, div, span')].filter((n) => !n.children.length && n.textContent.trim().startsWith('TradeOS v')).at(-1);
+    expect(line.textContent.trim()).toMatch(/^TradeOS v\d+\.\d+\.\d+ · build \d+$/);
+    await view.cleanup();
+  });
+
   it('lists every setting in one column, with no category sidebar', async () => {
     const view = await mount();
     const text = () => document.body.textContent;
