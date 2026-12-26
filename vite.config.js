@@ -25,7 +25,6 @@ export default defineConfig({
   ],
   define: {
     __APP_BUILD__: JSON.stringify(swBuild),
-    __APP_BUILD_DATE__: JSON.stringify(new Date().toISOString()),
   },
   test: {
     alias: {
