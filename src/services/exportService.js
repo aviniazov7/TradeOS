@@ -296,7 +296,7 @@ export async function exportToExcel(user, { data, kinds, journals, year }) {
     const docs = kinds.includes(kind) ? chosenRows(data, kind, { journals, year }) : [];
     if (!docs.length) continue;
     const names = new Map(journalsWith(data, kind).map(({ id, name }) => [id, name]));
-    sheets.push({ name: def.title, rows: sheetRows(docs, def, (row) => names.get(journalOf(kind, row))) });
+    sheets.push({ name: def.title, rows: sheetRows(docs, def, (row) => names.get(journalOf(data, kind, row))) });
     total += docs.length;
   }
 
