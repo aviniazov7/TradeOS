@@ -23,7 +23,7 @@ import JournalAnalyticsTab from '../journal/JournalAnalyticsTab';
 import BacktestTradeModal from '../backtest/BacktestTradeModal';
 import BacktestAnalytics from '../backtest/BacktestAnalytics';
 import { computeDashboardStats } from '../../utils/dashboardStats';
-import { exportToExcel } from '../../services/exportService';
+import { exportToExcel, loadExportData } from '../../services/exportService';
 
 const CONTEXT = { marketRegime: 'High Volatility', setupType: 'Mean Reversion', directionBias: 'Bullish' };
 const LIVE = {
@@ -110,7 +110,8 @@ describe('the Excel file', () => {
     URL.createObjectURL = () => 'blob:test';
     URL.revokeObjectURL = () => {};
     files.docs = { trades: [LIVE, { ...LIVE, ...CONTEXT }], backtests: [TEST, { ...TEST, ...CONTEXT }] };
-    await exportToExcel({ uid: 'u1', metadata: {} });
+    const user = { uid: 'u1', metadata: {} };
+    await exportToExcel(user, { ...await loadExportData(user), kinds: ['trades', 'backtests'] });
     const names = ['סשן', 'Market Regime', 'Setup Type', 'Direction Bias'];
     const sheets = files.sheets.filter((sheet) => sheet.rows[0].includes('Market Regime'));
     expect(sheets).toHaveLength(2);
