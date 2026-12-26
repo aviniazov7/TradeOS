@@ -1,100 +1,68 @@
-# TradeOS — פיצ'רים עתידיים
+# Ideas for what comes next
 
-## ⭐ הבא בתור: Auto-Live — עסקאות אוטומטיות מהבורסה
+What is here is an idea, not a promise. What the app does today is in [`README.md`](README.md).
 
-**הרעיון:** מחברים את הבורסה פעם אחת — ומאותו רגע כל עסקה שנפתחת בבורסה
-מטופלת אוטומטית, בלי סנכרון ידני ובלי להגדיר כלום:
+## ⭐ Auto-Live: trades that write themselves
 
-1. **התראת פוש מיידית** — "🔵 נפתחה עסקה BTCUSDT Long · כניסה 64,200 · מינוף 10x"
-2. **העסקה נוצרת אוטומטית ביומן** (`status: open`) ומופיעה לבד במסלול הלייב
-3. **בסגירה** — העסקה נסגרת אוטומטית ביומן עם ה-P&L מהבורסה + התראת תוצאה
+**The idea:** connect the exchange once, and from that moment every trade that
+opens there is handled without a manual sync and without any setup:
 
-**מה כבר קיים בתשתית (נבדק):**
-- cron ב-Worker שמזהה פוזיציות חדשות ושולח פוש — עובד היום ל-Bybit בלבד
-- כתיבת אדמין ל-Firestore מה-Worker (`FIREBASE_SERVICE_ACCOUNT` + `firebaseAdminPatchUser`)
-- מושכי פוזיציות פתוחות ל-Bybit ול-MEXC (endpoint `/exchange/open-positions`)
-- פוזיציות חיות מהבורסה בטאב "פוזיציות פתוחות" ביומן, וכרטיס סיכום קומפקטי בדשבורד
+1. **A push at once:** "🔵 BTCUSDT Long opened · entry 64,200 · 10x"
+2. **The trade is created in the journal** (`status: open`) and shows up as a live one
+3. **When it closes,** it closes in the journal with the P&L of the exchange, and a push says how it ended
 
-**מה חסר:**
-- `firebaseAdminCreateTrade()` ב-Worker (יצירת מסמך, אותו דפוס כמו ה-PATCH הקיים)
-- חיווט יצירה/סגירה אוטומטית ל-cron + `externalId` יציב למניעת כפילות מול סנכרון ידני
-- polling פוזיציות ל-MEXC / OKX / Bitget (כל בורסה API שונה — OKX/Bitget מאפס)
-- תג "🔴 LIVE" בכרטיס העסקה + toggle הפעלה בהגדרות
+**What is there:** a cron that finds new positions and sends a push, open
+positions of the exchange in the journal tab "פוזיציות פתוחות", and a Worker
+that can write to Firestore.
 
-**עלות (נותח):** ~0 ₪ בשכבות החינם הנוכחיות, בתנאי שכותבים snapshot ל-KV
-רק כשיש שינוי (פתיחה/סגירה) ולא בכל טיק. בערך 30 כתיבות KV ביום למשתמש
-פעיל. צוואר בקבוק ראשון: ~30 משתמשים פעילים → Workers Paid (5$/חודש) פותר
-עד מאות משתמשים. Firestore נשאר חינם גם ב-100 משתמשים (~3K כתיבות/יום מול
-מכסת 20K).
+**What is missing:**
+- A function in the Worker that creates a trade
+- Creating and closing from the cron, with a fixed `externalId`, so a manual sync does not make a second copy
+- A "LIVE" mark on the trade, and a switch in the settings
 
-**מגבלה ידועה:** ה-cron רץ כל 10 דקות → עיכוב של עד ~10 דק', לא real-time.
+**Cost:** close to zero on the free tiers, as long as KV is written only when
+something changes (an open or a close) and not on every tick. The first limit
+is around 30 active users, and Workers Paid (5 dollars a month) solves it.
 
-**בנייה בשלבים:** ① Bybit מקצה-לקצה (הכי קרוב לגמור) → ② MEXC → ③ OKX/Bitget
-(דורשים בדיקה עם מפתחות אמיתיים).
+**In steps:** Bybit from end to end → MEXC → OKX and Bitget, which need a check
+with real keys.
 
----
+## Goals and challenges
+- Monthly goals: win rate, a minimum of trades, a limit for a day's loss
+- A progress bar, and a push when a goal is close
+- "30 days challenge": days in a row with a mental score above 7
 
-## 1. חיבור MT5 — עתידי (לא קיים כרגע)
-- כרטיס החיבור והמדריך הוסרו מהאפליקציה עד שתהיה תמיכה אמיתית
-- אפשרות עתידית: EA (Expert Advisor) ששולח עסקאות ל-Webhook בזמן אמת
-- אפשרות עתידית: MetaAPI (שירות צד שלישי, free tier לחשבון אחד)
+## Comparing periods
+- This month against the last one, side by side
+- Win rate, P&L, profit factor and expectancy in one table, with what got better and what got worse
 
-## 2. יעדים ואתגרים אישיים
-- הגדרת יעדים חודשיים: win rate, מינימום עסקאות, הגבלת הפסד יומי
-- פס התקדמות ויזואלי
-- התראה בטלגרם כשמתקרב ליעד
-- "אתגר 30 יום" — רצף ימים עם ציון מנטלי מעל 7
+## Before the entry
+- A limit for a day's loss, with an alert (belongs to the goals)
+- A risk score for a trade before it opens
 
-## 3. דוח שבועי / חודשי אוטומטי
-- סיכום מעוצב (תמונה/PDF) שנשלח בטלגרם
-- כולל: P&L, win rate, עסקה הכי טובה/גרועה, מגמות שיפור, ציון מנטלי
-- אפשר לבנות ב-Worker עם cron שבועי (digest שבועי לאדמין כבר קיים — לשכפל פר-משתמש)
+## While a trade is open
+- A running timer, the distance from the stop and the target, and the exposure of all open trades together
+- A reminder to look at the trade every few minutes
 
-## 4. השוואת תקופות
-- "החודש הזה vs חודש שעבר" — גרפים זה לצד זה
-- מגמות שיפור/הידרדרות
-- טבלת השוואה: win rate, P&L, profit factor, expectancy
+## MetaTrader 5, live
+- Report files of MT4 and MT5 can be imported. A live connection was built and removed in December 2026, because it needed a program that runs all the time on the trader's computer.
+- Another way, for a later time: a service such as MetaApi
 
-## 5. מחשבון גודל פוזיציה — ✅ בוצע
-- ~~חישוב גודל פוזיציה לפי % סיכון מהחשבון~~ ✅ קיים (`PositionCalculator`)
-- נשאר: הגבלת הפסד יומי עם התראה (חלק מפיצ'ר היעדים)
-- נשאר: "Risk Score" לכל עסקה לפני כניסה
+## A community feed
+- Sharing trades in a public feed (opt-in), likes, comments, following traders
+- **Careful:** it needs many Firestore reads and writes, and can go over the free quota
 
-## 6. מצב Live Trading — 🔶 חלקי
-- ~~dashboard לעסקאות פתוחות~~ ✅ קיים (כרטיס סיכום בדשבורד + טאב "פוזיציות פתוחות" ביומן, מהבורסה)
-- נשאר: P&L חי בדולרים/אחוזים, טיימר רץ, מרחק מ-SL/TP, סיכום חשיפה כולל
-- נשאר: תזכורת "בדוק את העסקה" כל X דקות
-- משתלב עם פיצ'ר ה-Auto-Live (למעלה)
+## Done since this list was written
+- Position size by risk (the calculator)
+- AI coach and one TradeAI chat that answers from the trader's own trades
+- Sync with the exchanges
+- A weekly summary, as a page and as a push (#843)
+- Replay: a simulator on charts of the past (#840), and a chart for every trade (#862)
+- What one rule would have changed in closed trades (#842)
+- Charts on a trade, as TradingView links
 
-## 7. Social Feed — קהילה
-- שיתוף עסקאות בפיד ציבורי (opt-in)
-- לייקים, תגובות, follow סוחרים
-- **זהירות**: צורך הרבה Firestore reads/writes, יכול לפרוץ את המכסה החינמית
-
-## 8. בוט AI לניתוח עסקאות — ✅ בוצע
-- ~~ניתוח אוטומטי של דפוסי מסחר~~ ✅ קיים (AI Coach + AI Chat)
-- נשאר: דשבורד "כמה עלתה לי כל טעות" (Mistake Analytics)
-
-## 9. חיבור ישיר לבורסות — ✅ בוצע
-- ~~סנכרון עם Bybit, MEXC, OKX, Bitget~~ ✅ קיים (sync ידני + upsert)
-- השלב הבא: Auto-Live (למעלה) — שיהפוך את הסנכרון לאוטומטי לגמרי
-
-## 10. Replay עסקה
-- ציר זמן ויזואלי: כניסה → תנודות → יציאה
-- שילוב עם צילומי מסך שהמשתמש מעלה (דורש הפעלת Firebase Storage)
-- למידה מעסקאות ישנות
-
-## 11. צילומי מסך על עסקאות
-- צירוף תמונת setup לעסקה והצגה ב-TradeCard
-- דורש: הפעלת Firebase Storage + rules + רכיב העלאה
-- פותח את הדלת ל-Replay עסקה (#10)
-
----
-
-## סדר עדיפות מומלץ (מעודכן)
-1. **Auto-Live שלב 1 — Bybit** (התשתית קיימת, ערך וואו)
-2. יעדים ואתגרים + הגבלת הפסד יומי (מוטיבציה, משמעת, engagement)
-3. דוח שבועי אישי בטלגרם (Worker כבר קיים, הרחבה קלה)
-4. השוואת תקופות (אנליטיקס כבר קיים, הרחבה)
-5. צילומי מסך על עסקאות (מבוקש ביומני מסחר)
-6. הכל השאר — לפי ביקוש
+## Suggested order
+1. Auto-Live on Bybit
+2. Goals, with the limit for a day's loss
+3. Comparing periods
+4. The rest, by what users ask for
