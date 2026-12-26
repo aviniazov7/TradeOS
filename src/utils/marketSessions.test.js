@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MARKETS, activeSession, marketState } from './marketSessions';
+import { MARKETS, activeSession, marketState, sessionNow } from './marketSessions';
 
 const utc = (text) => Date.parse(`${text}Z`);
 const at = (ms) => new Date(ms).toISOString().slice(0, 16);
@@ -68,5 +68,25 @@ describe('the live session', () => {
   it('is Frankfurt only when London is on holiday', () => {
     expect(session('2026-12-28T09:00')).toBe('Frankfurt');
     expect(activeSession((market) => ['frankfurt', 'london'].includes(market))).toEqual({ session: 'London', markets: ['london'] });
+  });
+});
+
+describe('the trading hours in one line', () => {
+  const line = (iso) => { const { open, session, at: ms, reason } = sessionNow(Date.parse(iso)); return [open, session, at(ms), reason]; };
+
+  it('names the live session and when it ends', () => {
+    // A Thursday in winter. Israel is two hours ahead of these times.
+    expect(line('2027-01-07T03:10:00Z')).toEqual([true, 'Asia', '2027-01-07T09:00', null]);
+    expect(line('2027-01-07T10:00:00Z')).toEqual([true, 'London', '2027-01-07T17:00', null]);
+    // The overlap ends when London closes, and New York goes on alone.
+    expect(line('2027-01-07T14:10:00Z')).toEqual([true, 'London/NY Overlap', '2027-01-07T17:00', null]);
+    expect(line('2027-01-07T18:00:00Z')).toEqual([true, 'New York', '2027-01-07T22:00', null]);
+  });
+
+  it('says why everything is closed, and what opens first', () => {
+    // Saturday. Sydney has a holiday on Monday, so Tokyo opens the week.
+    expect(line('2026-12-26T20:40:00Z')).toEqual([false, 'Asia', '2026-12-28T00:00', 'סופ״ש']);
+    expect(line('2026-12-25T20:00:00Z').slice(0, 1)).toEqual([false]);
+    expect(line('2026-12-25T20:00:00Z')[3]).toBe('כריסמס');
   });
 });
