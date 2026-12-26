@@ -4,6 +4,10 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ## Unreleased
 
+### Fixed
+
+- #885 The AI brief of the news does not get stuck when the daily quota of Groq runs out: it goes on to another model, as the chat does. It is built about once an hour and only when at least three headlines are new, or after three hours. It was built every half hour and used most of the quota that users share.
+
 ### Changed
 
 - #881 The economic calendar gets this week's list from a GitHub Action every three hours. The source limits each address and refused most requests of the Worker, so for days the page had only the big releases. The Worker asks the source itself only when the saved list is five hours old. In the admin panel the line of the background job says that its sign of life is written once an hour.
