@@ -6,6 +6,7 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ### Fixed
 
+- #886 The site does not use up its daily lists of Cloudflare KV. Pending journal shares are looked up once a day for each user, and not on every request. When the lists do run out, the economic calendar, the news brief and the other background jobs that do not need them go on.
 - #885 The AI brief of the news does not get stuck when the daily quota of Groq runs out: it goes on to another model, as the chat does. It is built about once an hour and only when at least three headlines are new, or after three hours. It was built every half hour and used most of the quota that users share.
 
 ### Changed
