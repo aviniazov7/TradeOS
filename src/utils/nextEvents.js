@@ -18,11 +18,14 @@ const place = ({ title }) => { const i = FIRST.findIndex((name) => name.test(tit
  * @param week this week's list from the source, or null. The official dates are used after it, and instead of it.
  */
 export function eventsAhead(week, now = Date.now()) {
-  const from = week ? calendarWeek(now).end : now;
+  const ahead = (events) => events.filter(({ country, impact, date }) => country === 'USD' && impact !== 'Low' && impact !== 'Holiday' && Date.parse(date) > now);
+  const listed = ahead(week || []);
+  const times = new Set(listed.map(({ date }) => Date.parse(date)));
+  // On a Saturday the list can already be next week's: what it has is not counted again.
+  const official = ahead(officialEvents(week ? calendarWeek(now).end : now, now + AHEAD_MS)).filter(({ date }) => !times.has(Date.parse(date)));
   const moments = new Map();
-  for (const event of [...(week || []), ...officialEvents(from, now + AHEAD_MS)]) {
+  for (const event of [...listed, ...official]) {
     const at = Date.parse(event.date);
-    if (event.country !== 'USD' || !(at > now) || event.impact === 'Low' || event.impact === 'Holiday') continue;
     moments.set(at, [...(moments.get(at) || []), event]);
   }
   return [...moments].sort(([a], [b]) => a - b).map(([at, events]) => {

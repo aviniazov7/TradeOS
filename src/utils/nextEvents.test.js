@@ -32,6 +32,11 @@ describe('the economic releases that are ahead', () => {
     for (const list of [official, eventsAhead(WEEK, NOW)]) expect(new Set(list.map(({ at }) => at)).size).toBe(list.length);
   });
 
+  it('are not counted twice on a Saturday, when the list of next week is already out', () => {
+    const saturday = Date.parse('2027-01-02T10:00:00Z');
+    expect(eventsAhead(WEEK, saturday).find(({ at }) => at === Date.parse(JOBS))).toMatchObject({ title: 'השינוי במספר המועסקים במגזר הלא-חקלאי', more: 2 });
+  });
+
   it('show the next strong one, and in a quiet week the next of any size', () => {
     expect(pickNext(eventsAhead(WEEK, NOW), NOW).at).toBe(Date.parse(JOBS));
     // The minute it is out, the next one.
