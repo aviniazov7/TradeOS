@@ -1,88 +1,89 @@
-# ניהול גרסאות ושחרור — TradeOS
+# Versions and releases
 
-> מדריך החלטה: **מתי ואיך מעלים גרסה.** נכתב כך שכל סוכן AI (או מפתח) יידע
-> לבד מתי כדאי להעלות את מספר הגרסה, בלי לשאול. אם אתה סוכן שעובד ברפו — **קרא
-> את זה לפני שמשחררים לפרודקשן.**
+> A decision guide: **when and how to raise the version.** It is written so that
+> any AI agent or developer can decide alone. An agent that works in this
+> repository **reads it before a release to production.**
 
 ---
 
-## שני מספרים נפרדים — אל תבלבל ביניהם
+## Two separate numbers
 
-| | מה זה | מי מעדכן | איפה |
+| | What it is | Who changes it | Where |
 |--|-------|----------|------|
-| **APP_VERSION** | הגרסה השיווקית (למשתמש) | ✋ **ידני בלבד** | `src/utils/constants.js` |
-| **CACHE_NAME** | מזהה קאש ל-Service Worker | 🤖 **אוטומטי** בכל push ל-main | `public/sw.js` |
+| **APP_VERSION** | The version of the product, which users see | ✋ **by hand only** | `src/utils/constants.js` |
+| **CACHE_NAME** | The cache id of the Service Worker | 🤖 **by itself**, on every push to `main` | `public/sw.js` |
 
-- **APP_VERSION** לא נעוץ למספר במסמך הזה. מקור האמת הוא `src/utils/constants.js`, והתג האחרון `vX.Y.Z` (GitHub Release). הוא לא עולה לבד. עולה רק כשמישהו מחליט.
-- **CACHE_NAME** (`tradeos-v###`) עולה אוטומטית בכל דיפלוי ל-main (דרך
-  `scripts/bump-version.mjs`) — זה מה שמפעיל את חלון "גרסה חדשה זמינה" ומכריח
-  את הדפדפן לטעון קוד חדש. **לא נוגעים בו ידנית.**
+- **APP_VERSION** is not written in this document. Its source is `src/utils/constants.js`, with the last tag `vX.Y.Z` and its GitHub Release. It never goes up by itself, only when somebody decides.
+- **CACHE_NAME** (`tradeos-v###`) goes up on every deploy to `main`, through
+  `scripts/bump-version.mjs`. That is what makes the browser load the new code
+  the next time the site is opened. There is no update message. **Never change
+  it by hand.**
 
-**המסקנה:** שחרור רגיל לפרודקשן **לא דורש** לגעת ב-APP_VERSION. ה-CACHE_NAME
-יעלה לבד והמשתמשים יקבלו את העדכון. מעלים את APP_VERSION רק כשרוצים להכריז על
-גרסה חדשה משמעותית.
-
----
-
-## מתי להעלות את APP_VERSION? (Semantic Versioning: MAJOR.MINOR.PATCH)
-
-הפורמט הוא `X.Y.Z`. הנה חוקי ההחלטה:
-
-### 🔴 MAJOR — `X.0.0` (למשל 2.0.0 → 3.0.0)
-שינוי גדול שמרגיש כמו "אפליקציה חדשה" או שובר תאימות:
-- עיצוב-מחדש מלא / שינוי מבנה ניווט (למשל מעבר ל-4 טאבים)
-- מעבר תשתית גדול (למשל Firebase → Supabase)
-- הסרת פיצ'ר מרכזי או שינוי שמשנה איך משתמשים באפליקציה
-
-### 🟡 MINOR — `X.Y.0` (למשל 2.0.0 → 2.1.0)
-פיצ'ר חדש **משמעותי** שהמשתמש ישים לב אליו, בלי לשבור כלום:
-- מסך/כלי חדש (סוכן AI, מאמן, כרטיס ביצועים חדש)
-- אינטגרציה חדשה (בורסה חדשה, ספק AI)
-- יכולת חדשה בולטת
-
-### 🟢 PATCH — `X.Y.Z` (למשל 2.0.0 → 2.0.1)
-תיקונים ושיפורים קטנים, בלי פיצ'ר חדש בולט:
-- תיקוני באגים
-- שיפורי עיצוב/UI קטנים
-- שיפורי ביצועים
-- שינויי צבע/טקסט
-
-### ❌ מתי **לא** להעלות APP_VERSION
-- שינוי פנימי בלבד (refactor, ניקוי קוד, שינוי ב-Worker/אדמין)
-- תיקון שאף משתמש לא ירגיש
-- → פשוט משחררים, ה-CACHE_NAME יעלה לבד.
-
-**כלל אצבע לסוכן:** אם אתה מתלבט — זה כנראה PATCH או "בלי שינוי". MINOR/MAJOR
-שמורים לדברים שהמשתמש **בוודאות** ירגיש. **בכל מקרה של ספק — אל תעלה APP_VERSION,
-רק שחרר.** העלאת APP_VERSION היא החלטה של הבעלים (אבי), לא ברירת מחדל.
+**So:** a normal release to production does **not** need a new APP_VERSION.
+CACHE_NAME goes up by itself and users get the update. Raise APP_VERSION only to
+announce a version that matters.
 
 ---
 
-## איך מעלים APP_VERSION (כשהוחלט)
-1. ערוך `src/utils/constants.js` → `export const APP_VERSION = 'X.Y.Z';`
-2. זה הכל. אל תיגע ב-CACHE_NAME (הוא עולה לבד ב-main).
-3. שחרר כרגיל (dev → main).
+## When to raise APP_VERSION (Semantic Versioning: MAJOR.MINOR.PATCH)
+
+The form is `X.Y.Z`:
+
+### 🔴 MAJOR: `X.0.0` (for example 2.0.0 → 3.0.0)
+A big change that feels like a new app, or that breaks compatibility:
+- A full redesign, or a new structure of the navigation (for example four tabs)
+- A big move of the infrastructure (for example Firebase → Supabase)
+- A main feature is removed, or the way the app is used changes
+
+### 🟡 MINOR: `X.Y.0` (for example 2.0.0 → 2.1.0)
+A new feature that the user will **notice**, with nothing broken:
+- A new screen or tool (an AI agent, a coach, a new performance card)
+- A new integration (an exchange, an AI provider)
+- A new ability that stands out
+
+### 🟢 PATCH: `X.Y.Z` (for example 2.0.0 → 2.0.1)
+Fixes and small improvements, with no big new feature:
+- Bug fixes
+- Small improvements of the design
+- Performance
+- Colors and wording
+
+### ❌ When **not** to raise APP_VERSION
+- An internal change only (refactor, cleaning, the Worker, the admin panel)
+- A fix that no user will feel
+- → Just release. CACHE_NAME goes up by itself.
+
+**Rule of thumb for an agent:** if you are not sure, it is a PATCH or no change.
+MINOR and MAJOR are for what the user will **surely** feel. **In doubt, do not
+raise APP_VERSION, just release.** Raising it is the owner's decision, not a
+default.
 
 ---
 
-## תהליך השחרור לפרודקשן (מזכיר — ראה גם CLAUDE.md)
+## How to raise APP_VERSION, once it was decided
+1. Edit `src/utils/constants.js` → `export const APP_VERSION = 'X.Y.Z';`
+2. Put the same number in `README.md`, `CLAUDE.md` and the newest heading of `CHANGELOG.md`. `releaseVersion.test.js` compares them.
+3. Do not touch CACHE_NAME. It goes up by itself on `main`.
+4. Release as usual (`dev` → `main`).
+
+---
+
+## A release to production, in short (see `docs/RELEASES.md` and CLAUDE.md)
+
 ```
-feature/fix branch → PR → dev  →  (בדיקה בסטייג'ינג)  →  PR → main  →  🚀 פרודקשן
+feature/fix branch → PR → dev  →  (check on staging)  →  PR → main  →  🚀 production
 ```
-- **מרג' רק ל-dev** קודם. הבעלים מאשר לפני קידום ל-main.
-- push ל-main = בנייה + bump אוטומטי של CACHE_NAME + דיפלוי Hosting (live) + Worker (פרודקשן).
-- rollback: Firebase Hosting → Release history → Rollback (שניות).
+
+- **Merge into `dev` first.** The owner approves before anything moves to `main`.
+- A push to `main` builds, raises CACHE_NAME, and deploys Hosting (live) and the Workers (production).
+- Way back: Firebase Hosting → Release history → Rollback (seconds).
 
 ---
 
-## היסטוריה
-- **2.0.0** (יולי 2026) — שחרור גדול: הסרת בוט, מעבר ל-Web Push, פאנל אדמין
-  מורחב, שיפורי מובייל, נעיצת הגרסה על 2.0.0 עם CACHE_NAME אוטומטי.
-- **2.1.0** (אוקטובר 2026) — יומן מניות עם מחירים חיים ולוגואים, דוח מס בשקלים,
-  מעקב חשבונות פרופ, סנכרון Hyperliquid ו-MAE/MFE, צילומי גרף לעסקה, מפת התפתחות
-  אישית, עיצוב מחדש של יומני בוקר/ערב, האזור המנטלי, חדשות ומנוע ויקוף, ותיקוני
-  חישובים (R מהסטופ המקורי, אחוז הצלחה אחיד).
-- **2.2.0** (אוקטובר 2026) — ברוקר Vantage, זהב/כסף/נאסד"ק כ-CFD בלוטים,
-  הוספת עסקה מהירה, מדדי היומן בשורת הכותרת, תשואה לפי יתרה, סיכון מהסטופ
-  ו-MAE/MFE ל-CFD, והסרת מנוע ויקוף.
-- **2.2.1** (אוקטובר 2026) — תשואה לפי יתרה בכל המקומות כולל כרטיס שיתוף, סטטיסטיקות היומן בשורה אחת בנייד.
+## History
+- **2.0.0** (July 2026): a big release. The bot was removed, notifications moved to Web Push, a bigger admin panel, better on phones, and the version fixed at 2.0.0 with an automatic CACHE_NAME.
+- **2.1.0** (October 2026): a stocks journal with live prices and logos, a tax report in shekels, prop accounts, Hyperliquid sync and MAE/MFE, chart pictures on a trade, a personal development map, new morning and evening journals, the mental area, news and the Wyckoff engine, and fixed calculations (R from the original stop, one win rate everywhere).
+- **2.2.0** (October 2026): the Vantage broker, gold, silver and Nasdaq as CFDs in lots, a quick trade form, the journal's numbers in its title, return by balance, risk from the stop and MAE/MFE for CFDs, and the Wyckoff engine removed.
+- **2.2.1** (October 2026): return by balance everywhere, share cards included, and the journal's statistics in one line on a phone.
+
+Later versions are in [`CHANGELOG.md`](../CHANGELOG.md) and in the GitHub Releases.

@@ -1,33 +1,33 @@
-## מה משתנה
+## What changes
 
-<!-- תיאור קצר: איזה פיצ'ר/באג/שיפור -->
+<!-- In short: which feature, bug or improvement -->
 
-## למה
+## Why
 
-<!-- ההקשר — מה המשתמש מקבל / איזו בעיה זה פותר -->
+<!-- What the user gets, or which problem it solves -->
 
-## איך בודקים
+## How to check
 
-ה-bot של GitHub Actions יוסיף תגובה לקישור Preview ייחודי תוך 1-2 דקות.
-פתחו את הקישור ובדקו:
+The GitHub Actions bot adds a comment with a preview link within 1-2 minutes.
+Open it and check:
 
-- [ ] הפיצ'ר עובד כמצופה ב-Preview
-- [ ] `npm run build` עובר
-- [ ] אין שגיאות lint חדשות
-- [ ] בדקתי בנייד (אם השינוי קשור ל-UI)
-- [ ] אם יש שינוי במודל הנתונים — תאמתי שכללי Firestore עדיין נכונים
-- [ ] אם יש שינוי ב-Worker — בדקתי שזה עובד מול Worker staging
+- [ ] It works as expected in the preview
+- [ ] `npm run build` passes
+- [ ] No new lint errors
+- [ ] Checked on a phone (when the UI changes)
+- [ ] The Firestore rules are still right (when the data model changes)
+- [ ] It works with the staging Worker (when the Worker changes)
 
-## רשימת תיוג (אופציונלי)
+## Kind of change (optional)
 
-- 🎁 פיצ'ר חדש
-- 🐛 תיקון באג
-- 🎨 שיפור עיצוב
-- ⚡ ביצועים
-- 🔒 אבטחה
-- 📝 תיעוד/CLAUDE.md/README
+- 🎁 New feature
+- 🐛 Bug fix
+- 🎨 Design
+- ⚡ Performance
+- 🔒 Security
+- 📝 Docs, CLAUDE.md, README
 
 ---
 
-> 💡 **לפני מיזוג ל-main:** ודא שהקישור Preview עובד מקצה לקצה.
-> Production נפרס אוטומטית ברגע שזה ממוזג ל-main — בלי דרך חזרה מהירה.
+> 💡 **Before a merge into `main`:** make sure the preview works from end to end.
+> Production is deployed by itself the moment it is merged.

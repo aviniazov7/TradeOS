@@ -1,104 +1,99 @@
-# שחרור גרסאות — TradeOS
+# Releases
 
-המסמך הזה קובע מתי מותר לקדם קוד, ואיך רושמים את השחרור. `docs/VERSIONING.md` נשאר ההסבר להבדל בין `APP_VERSION` (גרסת המוצר, ידנית) לבין `CACHE_NAME` (קאש של ה-Service Worker, עולה לבד בכל דחיפה ל-`main`). אם יש סתירה לגבי אישור — המסמך הזה גובר.
+This document says when code may move forward, and how a release is written down. `docs/VERSIONING.md` explains the difference between `APP_VERSION` (the version of the product, by hand) and `CACHE_NAME` (the cache of the Service Worker, which goes up by itself on every push to `main`). When the two documents disagree about an approval, this one wins.
 
-מקור האמת לגרסה הנוכחית הוא `APP_VERSION` ב-`src/utils/constants.js`, והתג האחרון `vX.Y.Z` עם ה-GitHub Release שלו. `package.json` עומד על `0.0.0` וזה לא מספר המוצר. לא פותחים `1.0.0` חדש: המספור ממשיך מהגרסה שכבר רשומה שם.
+The source of the current version is `APP_VERSION` in `src/utils/constants.js`, with the last tag `vX.Y.Z` and its GitHub Release. `package.json` stays at `0.0.0` and is not the version of the product. Do not start a new `1.0.0`: the numbers go on from the version that is there.
 
-## זרימה
+## The flow
 
 ```
-PR של פיצ'ר  →  dev  →  בדיקה ב-staging  →  PR ‏dev→main (merge commit)  →  תג vX.Y.Z
+feature PR  →  dev  →  check on staging  →  PR dev→main (merge commit)  →  tag vX.Y.Z
 ```
 
-1. ענף פיצ'ר נפתח מ-`dev`. ה-PR נכנס ל-`dev` רק אחרי שאברהם כותב במפורש **מזג**.
-2. אחרי המיזוג ל-`dev` בודקים ב-staging. ערוץ `dev` וה-Worker ‏`trade-os-staging` חולקים את Firestore של הפרודקשן. לא שומרים נתונים אמיתיים בבדיקה, ולא לוחצים שמירה על תוכנית או על מפתח בורסה.
-3. שחרור הוא PR מ-`dev` אל `main` עם **merge commit**, לא squash. הוא רץ רק אחרי שאברהם כותב במפורש **מזגי לפרוד**. המילה «תקין» אינה אישור, לא ל-`dev` ולא לפרודקשן.
-4. אסור `force push`. לא ל-`dev`, לא ל-`main`, ולא לענף של השחרור.
+1. A feature branch starts from `dev`. Its PR enters `dev` only after the owner writes in so many words **"מזגי"** ("merge").
+2. After the merge into `dev`, check on staging. The `dev` channel and the Worker `trade-os-staging` share the production Firestore. Do not save real data in a check, and do not press save on a plan or on an exchange key.
+3. A release is a PR from `dev` into `main` with a **merge commit**, not a squash. It runs only after the owner writes in so many words **"מזגי לפרוד"** ("merge to production"). The word "תקין" ("fine") is not an approval, not for `dev` and not for production.
+4. No `force push`. Not to `dev`, not to `main`, and not to the branch of a release.
 
-דחיפה ל-`main` מפעילה את הפרודקשן: Hosting, ה-Worker ‏`trade-os`, וגם את `tradeos-alerts`. `scripts/bump-version.mjs` מעלה רק את `CACHE_NAME`. הוא לא נוגע ב-`APP_VERSION`.
+A push to `main` runs production: Hosting, the Worker `trade-os`, and `tradeos-alerts`. `scripts/bump-version.mjs` raises only `CACHE_NAME`. It does not touch `APP_VERSION`.
 
-## מספור
+## Numbers
 
-הפורמט הוא `MAJOR.MINOR.PATCH`. המספר הבא יוצא מה-`APP_VERSION` הנוכחי, לא ממספר קבוע במסמך הזה.
+The form is `MAJOR.MINOR.PATCH`. The next number comes from the current `APP_VERSION`, not from a number in this document.
 
-| | מתי | דוגמה (לא הגרסה הנוכחית) |
+| | When | Example (not the current version) |
 |--|--|--|
-| **PATCH** | תיקון באג בלבד | `X.Y.Z` → `X.Y.(Z+1)`, למשל `2.3.0` → `2.3.1` |
-| **MINOR** | פיצ'ר חדש, או שינוי תואם לאחור | `X.Y.Z` → `X.(Y+1).0`, למשל `2.3.0` → `2.4.0` |
-| **MAJOR** | שבירה: חוזה API או MCP, מודל נתונים שדורש מיגרציה, או הסרת פיצ'ר | `X.Y.Z` → `(X+1).0.0`, למשל `2.3.0` → `3.0.0` |
+| **PATCH** | A bug fix only | `X.Y.Z` → `X.Y.(Z+1)`, for example `2.3.0` → `2.3.1` |
+| **MINOR** | A new feature, or a change that stays compatible | `X.Y.Z` → `X.(Y+1).0`, for example `2.3.0` → `2.4.0` |
+| **MAJOR** | A break: the contract of the API or of MCP, a data model that needs a migration, or a feature that is removed | `X.Y.Z` → `(X+1).0.0`, for example `2.3.0` → `3.0.0` |
 
-את המספר מעלים רק בתוך שחרור שאושר. PR רגיל ל-`dev` לא משנה את `APP_VERSION`, לא את `package.json`, ולא יוצר תג.
+The number goes up only inside a release that was approved. A normal PR into `dev` does not change `APP_VERSION` or `package.json`, and makes no tag.
 
-## מתי משחררים
+## When to release
 
-אחרי שמנה מצטברת ב-`dev` ונבדקה ב-staging. באג דחוף יכול לצאת לבד כ-PATCH.
+After a batch is in `dev` and was checked on staging. An urgent bug can go out alone, as a PATCH.
 
-מציעים שחרור כשממתינים 3 PR משמעותיים או יותר, או פיצ'ר שהמשתמש רואה. לא משחררים סמוך לשבת, לחג, או מאוחר בלילה לפי שעון ישראל, אלא אם התקלה דחופה ואברהם אישר את הדחיפות בנפרד.
+Suggest a release when three PRs that matter are waiting, or a feature that users see. Do not release close to Shabbat, to a holiday, or late at night in Israel, unless the problem is urgent and the owner approved the urgency separately.
 
-## לפני השחרור
+## Before a release
 
-- `npm test` עובר.
-- staging נבדק על מה שנכנס מאז השחרור הקודם.
-- אין סודות ב-diff.
-- שינוי כללי Firestore, מיגרציה, או כתיבה לנתוני פרודקשן מסומנים בנפרד ודורשים אישור נפרד מאברהם. אישור השחרור לא מכסה אותם.
-- ניהול עסק: לפרסם קודם את כללי `users/{uid}/businessEntries` לפרודקשן, ורק אחרי שהפרסום הצליח להפוך את `BUSINESS_LEDGER_FIRESTORE_ENABLED` ב-`src/services/businessLedgerStore.js` ל-`true`. כל עוד הדגל `false` העמוד נשאר על דמו ולא קורא ולא כותב ל-Firestore. אסור להדליק את הדגל לפני פרסום הכללים.
-- מחברת: לפרסם קודם את כללי `users/{uid}/notebookEntries` לפרודקשן (אישור נפרד מאברהם), ורק אחרי שהפרסום הצליח להפוך את `NOTEBOOK_FIRESTORE_ENABLED` ב-`src/services/notebookStore.js` ל-`true`. כל עוד הדגל `false` העמוד נשאר על דמו ולא קורא ולא כותב ל-Firestore. אסור להדליק את הדגל לפני פרסום הכללים.
-- סודות ה-Worker לא השתנו, או שהשינוי רשום במפורש.
-- תוכנית חזרה: `git revert` של ה-merge commit על `main` (בלי force push), ואז Rollback ל-release הקודם ב-Firebase Hosting. ה-Worker חוזר לפריסה של הקומיט הקודם על `main`. `CACHE_NAME` שכבר עלה לא מורידים ידנית.
+- `npm test` passes.
+- Staging was checked for what entered since the last release.
+- No secrets in the diff.
+- A change of the Firestore rules, a migration, or a write to production data is marked separately and needs a separate approval of the owner. The approval of the release does not cover them.
+- Income and expenses: publish the rules of `users/{uid}/businessEntries` to production first, and only when that succeeded set `BUSINESS_LEDGER_FIRESTORE_ENABLED` in `src/services/businessLedgerStore.js` to `true`. While the flag is `false` the page stays a demo, and does not read or write Firestore. Never turn the flag on before the rules are published.
+- Notebook: publish the rules of `users/{uid}/notebookEntries` to production first (a separate approval of the owner), and only when that succeeded set `NOTEBOOK_FIRESTORE_ENABLED` in `src/services/notebookStore.js` to `true`. While the flag is `false` the page stays a demo, and does not read or write Firestore. Never turn the flag on before the rules are published.
+- The secrets of the Workers did not change, or the change is written down.
+- The way back: `git revert` of the merge commit on `main` (no force push), and then a rollback to the previous release in Firebase Hosting. The Workers go back to the deploy of the previous commit on `main`. A `CACHE_NAME` that went up is not lowered by hand.
 
-## אחרי השחרור
+## After a release
 
-1. תג `vX.Y.Z` על ה-merge commit ב-`main`. לא יוצרים תג לפני שהמיזוג אושר.
-2. GitHub Release עם הערות בעברית ורשימת ה-PR.
-3. רשומה ב-`CHANGELOG.md`. מה שהיה תחת `Unreleased` עובר לגרסה, ו-`Unreleased` מתרוקן.
-4. שורה חדשה בראש הטבלה «שחרורים קודמים» במסמך הזה, לכל שחרור.
+1. The tag `vX.Y.Z` on the merge commit on `main`. No tag before the merge was approved.
+2. A GitHub Release with short notes in English and the numbers of the PRs. A cloud session of Claude may not create a Release (403), so the owner publishes it, from a link that fills in the tag and the commit: `https://github.com/aviniazov7/TradeOS/releases/new?tag=vX.Y.Z&target=<sha>&title=vX.Y.Z`.
+3. An entry in `CHANGELOG.md`. What was under `Unreleased` moves to the version, and `Unreleased` is empty.
+4. A new row at the top of the table "Past releases" in this document, for every release.
 
-## תבנית הערות שחרור
+## The form of release notes
 
 ```markdown
-# vX.Y.Z
+## New
+- What the user can do now (#NNN)
 
-תאריך: YYYY-MM-DD (שעון ישראל)
-טווח: PATCH | MINOR | MAJOR
-מאישור: מזגי לפרוד
+## Better
+- What works better (#NNN)
 
-## מה השתנה
-- #NNN כותרת קצרה בעברית
+## Changed
+- What the user has to know, such as limits of a plan (#NNN)
 
-## בדיקות
-- npm test עבר
-- staging נבדק
-
-## לא כלול באישור
-- כללי Firestore / מיגרציה / נתוני פרודקשן: אין | פורט, באישור נפרד
-- סודות Worker: ללא שינוי | פורט
-
-## חזרה לאחור
-revert של merge commit <sha> על main, ו-rollback של Hosting ל-release הקודם.
+## Security
+- What is safer (#NNN)
 ```
 
-## שחרורים קודמים
+Only the headings that have something under them. The approval, the checks, changes of the Firestore rules and of secrets, and the way back are written in the release PR from `dev` into `main`.
 
-השורה העליונה היא השחרור האחרון. תגיות `git` קיימות מ-`v2.3.0`. לפני כן המיזוגים מ-`dev` ל-`main` יצאו בלי תג, ו-`APP_VERSION` נשאר `2.2.1` עד #655.
+## Past releases
 
-| תאריך (ישראל) | מיזוג | מה נכנס, לפי היסטוריית git | תג | APP_VERSION |
+The top row is the last release. `git` tags exist from `v2.3.0`. Before that the merges from `dev` into `main` had no tag, and `APP_VERSION` stayed `2.2.1` until #655.
+
+| Date (Israel) | Merge | What entered, by the git history | Tag | APP_VERSION |
 |--|--|--|--|--|
+| 2026-12-27 | [#882](https://github.com/aviniazov7/TradeOS/pull/882) `52f47a1` | #880 to #881, `94c830a` to `46f1390` | none | 2.6.1 |
 | 2026-12-27 | [#879](https://github.com/aviniazov7/TradeOS/pull/879) `c55501f` | #878, `183140f` | [v2.6.1](https://github.com/aviniazov7/TradeOS/releases/tag/v2.6.1) | 2.6.1 |
-| 2026-12-27 | [#877](https://github.com/aviniazov7/TradeOS/pull/877) `57f9ade` | #874 עד #876, `b0ca798` עד `72c6843` | אין | 2.6.1 |
-| 2026-12-26 | [#872](https://github.com/aviniazov7/TradeOS/pull/872) `6586822` | #834 עד #871, `7bdfba5` עד `2dc81d7` | [v2.6.0](https://github.com/aviniazov7/TradeOS/releases/tag/v2.6.0) | 2.6.0 |
-| 2026-12-20 | [#833](https://github.com/aviniazov7/TradeOS/pull/833) `02615ef` | #831 עד #832, `ae6c13c` עד `d5a9cb9` | אין | 2.5.0 |
-| 2026-12-19 | [#830](https://github.com/aviniazov7/TradeOS/pull/830) `8f9c134` | #827 עד #829, `15f1dc4` עד `ed5fc86` | אין | 2.5.0 |
-| 2026-12-16 | [#826](https://github.com/aviniazov7/TradeOS/pull/826) `bbfa97a` | #821 עד #825, `3fe81f5` עד `9414394` | אין | 2.5.0 |
-| 2026-12-16 | [#820](https://github.com/aviniazov7/TradeOS/pull/820) `8ebf4d5` | #814 עד #819, `e1791c8` עד `5042fd6` | אין | 2.5.0 |
-| 2026-12-15 | [#813](https://github.com/aviniazov7/TradeOS/pull/813) `9975b3a` | #796 עד #812, `87e2c71` עד `0bcc078` | אין | 2.5.0 |
-| 2026-12-13 | [#795](https://github.com/aviniazov7/TradeOS/pull/795) `ffd28b4` | #781 עד #794, `1014fad` עד `c808d72` | אין | 2.5.0 |
-| 2026-12-12 | [#780](https://github.com/aviniazov7/TradeOS/pull/780) `f00850e` | #775 עד #779, `e93bbcd` עד `fafff6f` | אין | 2.5.0 |
-| 2026-12-11 | [#774](https://github.com/aviniazov7/TradeOS/pull/774) `201724b` | #769 עד #773, `e0787e0` עד `2e492a2` | אין | 2.5.0 |
-| 2026-12-11 | [#767](https://github.com/aviniazov7/TradeOS/pull/767) `d57b69d` | #762 עד #766, `36b8ceb` עד `c296e29` | אין | 2.5.0 |
-| 2026-12-10 | [#760](https://github.com/aviniazov7/TradeOS/pull/760) `6bbaa53` | #713 עד #759 (בלי #719), `f3c639a` עד `a639b33` | [v2.5.0](https://github.com/aviniazov7/TradeOS/releases/tag/v2.5.0) | 2.5.0 |
+| 2026-12-27 | [#877](https://github.com/aviniazov7/TradeOS/pull/877) `57f9ade` | #874 to #876, `b0ca798` to `72c6843` | none | 2.6.1 |
+| 2026-12-26 | [#872](https://github.com/aviniazov7/TradeOS/pull/872) `6586822` | #834 to #871, `7bdfba5` to `2dc81d7` | [v2.6.0](https://github.com/aviniazov7/TradeOS/releases/tag/v2.6.0) | 2.6.0 |
+| 2026-12-20 | [#833](https://github.com/aviniazov7/TradeOS/pull/833) `02615ef` | #831 to #832, `ae6c13c` to `d5a9cb9` | none | 2.5.0 |
+| 2026-12-19 | [#830](https://github.com/aviniazov7/TradeOS/pull/830) `8f9c134` | #827 to #829, `15f1dc4` to `ed5fc86` | none | 2.5.0 |
+| 2026-12-16 | [#826](https://github.com/aviniazov7/TradeOS/pull/826) `bbfa97a` | #821 to #825, `3fe81f5` to `9414394` | none | 2.5.0 |
+| 2026-12-16 | [#820](https://github.com/aviniazov7/TradeOS/pull/820) `8ebf4d5` | #814 to #819, `e1791c8` to `5042fd6` | none | 2.5.0 |
+| 2026-12-15 | [#813](https://github.com/aviniazov7/TradeOS/pull/813) `9975b3a` | #796 to #812, `87e2c71` to `0bcc078` | none | 2.5.0 |
+| 2026-12-13 | [#795](https://github.com/aviniazov7/TradeOS/pull/795) `ffd28b4` | #781 to #794, `1014fad` to `c808d72` | none | 2.5.0 |
+| 2026-12-12 | [#780](https://github.com/aviniazov7/TradeOS/pull/780) `f00850e` | #775 to #779, `e93bbcd` to `fafff6f` | none | 2.5.0 |
+| 2026-12-11 | [#774](https://github.com/aviniazov7/TradeOS/pull/774) `201724b` | #769 to #773, `e0787e0` to `2e492a2` | none | 2.5.0 |
+| 2026-12-11 | [#767](https://github.com/aviniazov7/TradeOS/pull/767) `d57b69d` | #762 to #766, `36b8ceb` to `c296e29` | none | 2.5.0 |
+| 2026-12-10 | [#760](https://github.com/aviniazov7/TradeOS/pull/760) `6bbaa53` | #713 to #759 (without #719), `f3c639a` to `a639b33` | [v2.5.0](https://github.com/aviniazov7/TradeOS/releases/tag/v2.5.0) | 2.5.0 |
 | 2026-11-19 | [#712](https://github.com/aviniazov7/TradeOS/pull/712) `535697c` | #710 `2725443` | [v2.4.1](https://github.com/aviniazov7/TradeOS/releases/tag/v2.4.1) | 2.4.1 |
 | 2026-11-11 | [#709](https://github.com/aviniazov7/TradeOS/pull/709) `298570f` | #704 `9174dcd`, #705 `0360ec9`, #707 `4561f48` | [v2.4.0](https://github.com/aviniazov7/TradeOS/releases/tag/v2.4.0) | 2.4.0 |
 | 2026-11-10 | [#703](https://github.com/aviniazov7/TradeOS/pull/703) `74f0a2e` | #701 `571e4e4` | [v2.3.1](https://github.com/aviniazov7/TradeOS/releases/tag/v2.3.1) | 2.3.1 |
-| 2026-11-10 | [#698](https://github.com/aviniazov7/TradeOS/pull/698) `7f7cfba` | #657–#697 | [v2.3.0](https://github.com/aviniazov7/TradeOS/releases/tag/v2.3.0) | 2.3.0 |
-| 2026-11-09 | [#655](https://github.com/aviniazov7/TradeOS/pull/655) `be50d54` | #643–#654 | אין | 2.2.1 |
-| 2026-11-01 | [#642](https://github.com/aviniazov7/TradeOS/pull/642) `a8fe995` | #641 | אין | 2.2.1 |
+| 2026-11-10 | [#698](https://github.com/aviniazov7/TradeOS/pull/698) `7f7cfba` | #657 to #697 | [v2.3.0](https://github.com/aviniazov7/TradeOS/releases/tag/v2.3.0) | 2.3.0 |
+| 2026-11-09 | [#655](https://github.com/aviniazov7/TradeOS/pull/655) `be50d54` | #643 to #654 | none | 2.2.1 |
+| 2026-11-01 | [#642](https://github.com/aviniazov7/TradeOS/pull/642) `a8fe995` | #641 | none | 2.2.1 |
