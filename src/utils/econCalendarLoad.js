@@ -8,6 +8,8 @@ import { formatDateTime } from './formatters';
 export const CALENDAR_CACHE_TTL_MS = 60 * 60 * 1000;
 export const CALENDAR_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
+const CALENDAR_CACHE_KEY = 'tradeos_econ_calendar_v3';
+
 export const CALENDAR_OFFICIAL_NOTICE = 'היומן המלא שלנו לא זמין כרגע, ולכן כאן רק האירועים הגדולים של השבוע, בלי תחזיות. ביומן של TradingView יש את כל האירועים עם התחזיות.';
 export const CALENDAR_FULL_NOTICE = 'זה היומן של TradingView, עם כל האירועים והתחזיות.';
 export const CALENDAR_LOAD_ERROR = 'היומן הכלכלי לא זמין כרגע. המקור לא הגיב, ואין עדכון שמור להצגה.';
@@ -30,6 +32,18 @@ export function readCalendarCache(raw, now = Date.now()) {
   } catch {
     return null;
   }
+}
+
+export function loadCalendarCopy() {
+  try { return readCalendarCache(localStorage.getItem(CALENDAR_CACHE_KEY)); } catch { return null; }
+}
+
+export function saveCalendarCopy({ events, at, stale }) {
+  try {
+    // An old list must not look fresh, or "נסה שוב" would skip the network
+    // for an hour.
+    localStorage.setItem(CALENDAR_CACHE_KEY, JSON.stringify({ data: events, at, ts: stale ? at : Date.now() }));
+  } catch { /* quota or private mode */ }
 }
 
 /** This week from the Worker as { events, at, stale }, or null when it has none. */

@@ -883,7 +883,7 @@ export default function MarketOverview() {
         if (binanceCats.length > 0) setCategories(binanceCats.slice(0, 6));
       }
 
-      // Same source as the home "השוק עכשיו" card (CoinPaprika, then the
+      // Same source as the home "היום בשוק" card (CoinPaprika, then the
       // worker's CoinGecko proxy). A direct paprika fetch used to fail here
       // and leave שווי שוק on "—" while home already showed $2.93T.
       try {

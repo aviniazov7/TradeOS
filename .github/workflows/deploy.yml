@@ -175,7 +175,7 @@ jobs:
           # never took effect).
           ENV_FLAG: ''
           VAPID_JWK: ${{ secrets.VAPID_JWK }}
-          MORALIS_API_KEY: ${{ secrets.MORALIS_API_KEY }}
+          ALCHEMY_API_KEY: ${{ secrets.ALCHEMY_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
@@ -210,7 +210,7 @@ jobs:
             return 1
           }
           put_secret VAPID_JWK
-          put_secret MORALIS_API_KEY
+          put_secret ALCHEMY_API_KEY
           put_secret GEMINI_API_KEY
           put_secret GROQ_API_KEY
           put_secret FIREBASE_SERVICE_ACCOUNT
@@ -238,7 +238,7 @@ jobs:
         working-directory: worker
         env:
           VAPID_JWK: ${{ secrets.VAPID_JWK }}
-          MORALIS_API_KEY: ${{ secrets.MORALIS_API_KEY }}
+          ALCHEMY_API_KEY: ${{ secrets.ALCHEMY_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
@@ -278,7 +278,7 @@ jobs:
             return 1
           }
           put_secret VAPID_JWK
-          put_secret MORALIS_API_KEY
+          put_secret ALCHEMY_API_KEY
           put_secret GEMINI_API_KEY
           put_secret GROQ_API_KEY
           put_secret FIREBASE_SERVICE_ACCOUNT

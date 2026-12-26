@@ -70,6 +70,13 @@ export function marketState(market, now = Date.now()) {
   }
 }
 
+/** Why there is no trading today, when that is what most of these markets say. */
+export function dayOff(markets) {
+  const reasons = markets.map((s) => s.reason).filter(Boolean);
+  const count = (reason) => reasons.filter((r) => r === reason).length;
+  return reasons.sort((a, b) => count(b) - count(a))[0] || null;
+}
+
 /**
  * The session that is on, by the markets that are really open.
  * @param open (market) → boolean
@@ -83,4 +90,21 @@ export function activeSession(open) {
   if (open('london')) return { session: 'London', markets: ['london'] };
   if (asia.length) return { session: 'Asia', markets: asia };
   return open('frankfurt') ? { session: 'Frankfurt', markets: ['frankfurt'] } : { session: null, markets: [] };
+}
+
+/**
+ * The trading hours in one line: { open, session, at, reason }. `at` is when the session ends. With everything
+ * closed `session` is the next one, `at` is when it starts, and `reason` is why today is a day off.
+ */
+export function sessionNow(now = Date.now()) {
+  const states = Object.fromEntries(Object.keys(MARKETS).map((market) => [market, marketState(market, now)]));
+  const { session, markets } = activeSession((market) => states[market].open);
+  if (session) {
+    const ends = markets.map((market) => states[market].until);
+    // The overlap is over when one of the two closes, and Asia when the last of its markets does.
+    return { open: true, session, at: session === 'London/NY Overlap' ? Math.min(...ends) : Math.max(...ends), reason: null };
+  }
+  const all = Object.values(states);
+  const at = Math.min(...all.map((s) => s.from));
+  return { open: false, session: activeSession((market) => marketState(market, at).open).session, at, reason: dayOff(all) };
 }

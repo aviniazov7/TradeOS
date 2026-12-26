@@ -190,19 +190,10 @@ export default function Dashboard() {
 
   // Global market data + latest news
   const [globalMarket, setGlobalMarket] = useState(() => readSessionCache('globalMarket', 5 * 60 * 1000));
-  const [marketAt, setMarketAt] = useState(() => {
-    try {
-      const raw = sessionStorage.getItem('tradeos_cache:globalMarket');
-      const parsed = raw ? JSON.parse(raw) : null;
-      return typeof parsed?.at === 'number' ? parsed.at : null;
-    } catch { return null; }
-  });
   const [marketRefreshing, setMarketRefreshing] = useState(false);
-  const [marketFailed, setMarketFailed] = useState(false);
-  // Bumped by the card's "נסה שוב" to run the load again from scratch.
+  // Bumped by the card's refresh button to run the load again from scratch.
   const [marketAttempt, setMarketAttempt] = useState(0);
   const retryMarket = useCallback(() => {
-    setMarketFailed(false);
     setMarketRefreshing(true);
     setMarketAttempt((n) => n + 1);
   }, []);
@@ -219,25 +210,19 @@ export default function Dashboard() {
     const controller = new AbortController();
     let retryTimer;
     // CoinPaprika first, the worker's CoinGecko proxy as the fallback — see
-    // services/globalMarket. After the last failed attempt the card shows an
-    // error with a retry instead of "loading" forever.
+    // services/globalMarket.
     const fetchMarket = async (attempt = 0) => {
       try {
         const data = await fetchGlobalMarket({ signal: controller.signal });
         if (!controller.signal.aborted) {
           setGlobalMarket(data);
-          setMarketAt(Date.now());
-          setMarketFailed(false);
           setMarketRefreshing(false);
           writeSessionCache('globalMarket', data);
         }
       } catch (e) {
         if (e.name === 'AbortError') return;
         if (attempt < 2) retryTimer = setTimeout(() => fetchMarket(attempt + 1), 3000 * (attempt + 1));
-        else if (!controller.signal.aborted) {
-          setMarketFailed(true);
-          setMarketRefreshing(false);
-        }
+        else if (!controller.signal.aborted) setMarketRefreshing(false);
       }
     };
     fetchMarket();
@@ -654,7 +639,7 @@ export default function Dashboard() {
 
       <Reveal>
         <div className="split split--market">
-          <MarketCard market={globalMarket} fng={fng} failed={marketFailed} onRetry={retryMarket} updatedAt={marketAt} refreshing={marketRefreshing} />
+          <MarketCard market={globalMarket} fng={fng} onRetry={retryMarket} refreshing={marketRefreshing} />
           <HomePanel title="חדשות" link="לכל החדשות" onLink={() => navigate('/news')} className="news" titleId="newsTitle">
             <NewsList items={latestNews} max={3} failed={newsFailed} onRetry={retryNews} />
           </HomePanel>

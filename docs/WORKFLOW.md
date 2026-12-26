@@ -79,7 +79,7 @@ Google sign-in also needs the channel origin and `https://<channel-host>/__/auth
 A push to `dev` copies these GitHub Actions secrets onto `trade-os-staging` when they are set:
 
 - `VAPID_JWK`
-- `MORALIS_API_KEY`
+- `ALCHEMY_API_KEY`
 - `GEMINI_API_KEY`
 - `GROQ_API_KEY`
 - `FIREBASE_SERVICE_ACCOUNT`

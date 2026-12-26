@@ -1,4 +1,4 @@
-// Global crypto market stats for the home page's "השוק עכשיו" card, in the
+// Global crypto market stats for the home page's "היום בשוק" card, in the
 // CoinGecko /global `data` shape the card reads. CoinPaprika is tried first
 // (free, CORS-open, and what the market page already uses); the worker's
 // CoinGecko proxy is the fallback. The proxy alone left the card on "טוען…"

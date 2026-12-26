@@ -176,7 +176,7 @@ describe('home dashboard', () => {
     expect(text).toContain('יומן ראשי');
     expect(text).toContain('BTCUSDT');
     expect(text).toContain('קיצורי דרך');
-    expect(text).toContain('השוק עכשיו');
+    expect(text).toContain('היום בשוק');
     expect(text).not.toContain('$52,480');
     expect(text).not.toContain('47 עסקאות');
     expect(view.el.querySelector('[dir="ltr"]')).toBeTruthy();
@@ -187,15 +187,38 @@ describe('home dashboard', () => {
   it('brings the market and the news again when the page is pulled down, in the same page', async () => {
     const view = await mount();
     const page = view.el.querySelector('.home-dash');
-    const [market, news, asked] = [fetchGlobalMarket.mock.calls.length, fetchNewsFeed.mock.calls.length, fetch.mock.calls.length];
+    const askedFor = (part) => fetch.mock.calls.filter(([url]) => String(url).includes(part)).length;
+    // The calendar is asked a moment after the page is here.
+    for (let i = 0; i < 100 && view.el.querySelector('section.market').textContent.includes('טוען'); i += 1) await act(async () => { await new Promise((done) => { setTimeout(done, 20); }); });
+    const [market, news, mood, calendar] = [fetchGlobalMarket.mock.calls.length, fetchNewsFeed.mock.calls.length, askedFor('alternative.me'), askedFor('/calendar')];
     fetchNewsFeed.mockResolvedValueOnce([{ title: 'כותרת חדשה', link: 'https://example.com/new', pubDate: new Date().toISOString(), sourceLabel: 'Example' }]);
     await act(async () => { await refreshData(); });
     expect(fetchGlobalMarket).toHaveBeenCalledTimes(market + 1);
     expect(fetchNewsFeed).toHaveBeenCalledTimes(news + 1);
-    expect(fetch).toHaveBeenCalledTimes(asked + 1);
+    expect(askedFor('alternative.me')).toBe(mood + 1);
+    for (let i = 0; i < 100 && askedFor('/calendar') === calendar; i += 1) await act(async () => { await new Promise((done) => { setTimeout(done, 20); }); });
+    expect(askedFor('/calendar')).toBe(calendar + 1);
     expect(view.text()).toContain('כותרת חדשה');
     expect(view.el.querySelector('.home-dash')).toBe(page);
     await view.unmount();
+  });
+
+  it('says what to know before a trade: the next release, the trading hours and the mood', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-26T20:40:00Z'), toFake: ['Date'] });
+    const view = await mount();
+    const card = view.el.querySelector('section.market');
+    for (let i = 0; i < 100 && card.textContent.includes('טוען'); i += 1) await act(async () => { await new Promise((done) => { setTimeout(done, 20); }); });
+    const text = card.textContent.replace(/\s+/g, ' ');
+    expect(text).toContain('האירוע הבאיום רביעי, 21:00פרוטוקול ישיבת ה-FOMC');
+    expect(text).toContain('שעות מסחראסיה נפתחת ביום שני, 02:00סגור · סופ״ש');
+    expect(text).toContain('40 · פחד');
+    expect(text).toContain('54.0%');
+    // What does not help to decide is on the market page only.
+    expect(text).not.toMatch(/שווי שוק|נפח/);
+    await act(async () => { [...card.querySelectorAll('button')].find((b) => b.textContent.includes('האירוע הבא')).click(); });
+    expect(view.el.querySelector('[data-testid="loc"]').textContent).toBe('/news?tab=calendar');
+    await view.unmount();
+    vi.useRealTimers();
   });
 
   it('persists hidden balances and still opens the existing new-trade flow', async () => {

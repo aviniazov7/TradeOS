@@ -27,6 +27,7 @@ import { purgeUserResidue } from './accountPurge.js';
 import { handleCspReport } from './cspReport.js';
 import { calendarAlertBody, CALENDAR_ALERT_TITLE, upcomingAlerts } from './calendarAlert.js';
 import { calendarHttpResponse, loadCalendarWeek, readSavedCalendar } from './calendarFeed.js';
+import { readWallet, walletErrorMessage, walletKind } from './walletHoldings.js';
 import { officialEvents } from '../src/utils/econCalendarWeek.js';
 import { emailShell, APP_URL, C as EMAIL_C, bg as emailBg, txt as emailTxt, esc as emailEsc, para as emailPara } from './emailTheme.js';
 import { buildDigestEmail, digestInboxText } from './adminDigest.js';
@@ -6465,129 +6466,23 @@ async function handleRequest(request, env) {
     }
   }
 
-  // On-chain wallet net worth + holdings via Moralis (read-only public data).
-  // Auth-gated so it can't be used to burn the Moralis quota anonymously.
+  // What a public wallet address holds (worker/walletHoldings.js). Only for
+  // signed-in users, so nobody else can use up the monthly quota of the source.
   if (request.method === 'POST' && path === '/wallet') {
+    const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
     const token = (request.headers.get('Authorization') || '').replace('Bearer ', '');
     const uid = await verifyFirebaseToken(token);
-    if (!uid) return new Response(JSON.stringify({ ok: false, error: 'unauthorized' }), { status: 401, headers: { ...cors, 'Content-Type': 'application/json' } });
-    // Per-user rate limit — /wallet fans out several Moralis calls, so a tight
-    // loop could burn the shared MORALIS quota for everyone.
-    const _wrl = await bumpWindow(env, `rl:wallet:${uid}`, 60);
-    if (_wrl.count > 15) return new Response(JSON.stringify({ ok: false, error: 'יותר מדי בקשות, נסה שוב בעוד רגע.' }), { status: 429, headers: { ...cors, 'Content-Type': 'application/json' } });
-    if (!env.MORALIS_API_KEY) return new Response(JSON.stringify({ ok: false, error: 'מעקב ארנקים לא מוגדר בשרת' }), { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } });
+    if (!uid) return reply({ ok: false, error: 'unauthorized' }, 401);
+    // Per-user limit: one wallet is a few requests to the source.
+    const { count } = await bumpWindow(env, `rl:wallet:${uid}`, 60);
+    if (count > 15) return reply({ ok: false, error: 'יותר מדי בקשות, נסה שוב בעוד רגע.' }, 429);
+    const { address } = await request.json().catch(() => ({})) || {};
+    if (!walletKind(address)) return reply({ ok: false, error: 'כתובת ארנק לא תקינה (EVM / Solana / Bitcoin)' }, 400);
     try {
-      const { address } = await request.json().catch(() => ({}));
-      const a = address || '';
-      const isEvm = /^0x[a-fA-F0-9]{40}$/.test(a);
-      // Bitcoin: bech32 (bc1…) or legacy/P2SH (1…/3…, ≤35 chars). Checked
-      // before Solana since legacy BTC and Solana both use base58 — length
-      // disambiguates (Solana keys are 40–44 chars).
-      const isBtc = /^bc1[a-z0-9]{25,62}$/.test(a) || /^[13][a-km-zA-HJ-NP-Z1-9]{25,34}$/.test(a);
-      const isSol = !isEvm && !isBtc && /^[1-9A-HJ-NP-Za-km-z]{40,44}$/.test(a);
-      if (!isEvm && !isBtc && !isSol) {
-        return new Response(JSON.stringify({ ok: false, error: 'כתובת ארנק לא תקינה (EVM / Solana / Bitcoin)' }), { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } });
-      }
-      const mHeaders = { 'X-API-Key': env.MORALIS_API_KEY, accept: 'application/json' };
-
-      // ---- Bitcoin (mempool.space for balance + Binance for price) ----
-      if (isBtc) {
-        const r = await fetch(`https://mempool.space/api/address/${a}`);
-        if (!r.ok) return new Response(JSON.stringify({ ok: false, error: `Bitcoin lookup failed (${r.status})` }), { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } });
-        const d = await r.json().catch(() => ({}));
-        const cs = d.chain_stats || {}; const ms = d.mempool_stats || {};
-        const sats = (cs.funded_txo_sum || 0) - (cs.spent_txo_sum || 0) + (ms.funded_txo_sum || 0) - (ms.spent_txo_sum || 0);
-        const btc = sats / 1e8;
-        let price = 0;
-        try { const pr = await fetch(`${BINANCE_SPOT}/ticker/price?symbol=BTCUSDT`); price = parseFloat((await pr.json()).price) || 0; } catch { /* price optional */ }
-        const usd = btc * price;
-        const tokens = btc > 0 ? [{ symbol: 'BTC', name: 'Bitcoin', usd, amount: btc, chain: 'bitcoin', logo: null }] : [];
-        return new Response(JSON.stringify({ ok: true, totalUsd: usd, chains: usd > 0 ? [{ chain: 'bitcoin', usd }] : [], tokens }), { headers: { ...cors, 'Content-Type': 'application/json' } });
-      }
-
-      // ---- Solana ----
-      if (isSol) {
-        const sol = 'https://solana-gateway.moralis.io';
-        const pRes = await fetch(`${sol}/account/mainnet/${encodeURIComponent(a)}/portfolio`, { headers: mHeaders });
-        const pData = await pRes.json().catch(() => ({}));
-        if (!pRes.ok) return new Response(JSON.stringify({ ok: false, error: pData.message || `Moralis ${pRes.status}` }), { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } });
-
-        const price = async (mint) => {
-          try {
-            const r = await fetch(`${sol}/token/mainnet/${mint}/price`, { headers: mHeaders });
-            if (!r.ok) return 0;
-            const d = await r.json();
-            return parseFloat(d.usdPrice) || 0;
-          } catch { return 0; }
-        };
-
-        let totalUsd = 0;
-        let tokens = [];
-
-        // Native SOL.
-        const nativeSol = parseFloat(pData.nativeBalance?.solana ?? pData.nativeBalance?.lamports / 1e9) || 0;
-        if (nativeSol > 0) {
-          const sp = await price('So11111111111111111111111111111111111111112'); // wrapped SOL
-          const usd = nativeSol * sp;
-          if (usd > 0) { totalUsd += usd; tokens.push({ symbol: 'SOL', name: 'Solana', usd, amount: nativeSol, chain: 'solana', logo: null }); }
-        }
-
-        // SPL tokens — price the top handful (bounded to protect the quota).
-        for (const tok of (pData.tokens || []).slice(0, 15)) {
-          const amount = parseFloat(tok.amount ?? tok.amountFormatted) || 0;
-          if (amount <= 0 || !tok.mint) continue;
-          const pr = await price(tok.mint);
-          const usd = amount * pr;
-          if (usd < 1) continue;
-          totalUsd += usd;
-          tokens.push({ symbol: tok.symbol || '?', name: tok.name || '', usd, amount, chain: 'solana', logo: tok.logo || null });
-        }
-
-        tokens.sort((a, b) => b.usd - a.usd);
-        return new Response(JSON.stringify({ ok: true, totalUsd, chains: [{ chain: 'solana', usd: totalUsd }], tokens }), { headers: { ...cors, 'Content-Type': 'application/json' } });
-      }
-
-      // ---- EVM ----
-      const base = 'https://deep-index.moralis.io/api/v2.2';
-
-      // 1) Net worth (total + per-chain).
-      const nwRes = await fetch(`${base}/wallets/${address}/net-worth?exclude_spam=true&exclude_unverified_contracts=true`, { headers: mHeaders });
-      const nw = await nwRes.json().catch(() => ({}));
-      if (!nwRes.ok) return new Response(JSON.stringify({ ok: false, error: nw.message || `Moralis ${nwRes.status}` }), { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } });
-      const totalUsd = parseFloat(nw.total_networth_usd) || 0;
-      const chains = (nw.chains || [])
-        .map((c) => ({ chain: c.chain, usd: parseFloat(c.networth_usd) || 0 }))
-        .filter((c) => c.usd > 0)
-        .sort((a, b) => b.usd - a.usd);
-
-      // 2) Token holdings for the top chains that actually hold value (bounded).
-      let tokens = [];
-      for (const c of chains.slice(0, 4)) {
-        try {
-          const tRes = await fetch(`${base}/wallets/${address}/tokens?chain=${c.chain}&exclude_spam=true`, { headers: mHeaders });
-          const t = await tRes.json().catch(() => ({}));
-          if (tRes.ok && Array.isArray(t.result)) {
-            for (const tok of t.result) {
-              const usd = parseFloat(tok.usd_value) || 0;
-              if (usd < 1) continue; // ignore dust
-              tokens.push({
-                symbol: tok.symbol || '?',
-                name: tok.name || '',
-                usd,
-                amount: parseFloat(tok.balance_formatted) || 0,
-                chain: c.chain,
-                logo: tok.logo || null,
-              });
-            }
-          }
-        } catch { /* one chain failing shouldn't drop the whole wallet */ }
-      }
-      tokens.sort((a, b) => b.usd - a.usd);
-      tokens = tokens.slice(0, 30);
-
-      return new Response(JSON.stringify({ ok: true, totalUsd, chains, tokens }), { headers: { ...cors, 'Content-Type': 'application/json' } });
+      return reply({ ok: true, ...await readWallet({ address, key: env.ALCHEMY_API_KEY, cache: edgeCache }) });
     } catch (err) {
-      return new Response(JSON.stringify({ ok: false, error: err.message }), { status: 500, headers: { ...cors, 'Content-Type': 'application/json' } });
+      console.error('wallet', err?.code || err?.name || 'error', err?.status || '');
+      return reply({ ok: false, error: walletErrorMessage(err) }, 502);
     }
   }
 
