@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo } from 'react';
 import { m } from 'framer-motion';
 import { Clock } from 'lucide-react';
-import { activeSession, marketState, SESSION_LABELS_HE } from '../../utils/marketSessions';
+import { activeSession, dayOff, marketState, SESSION_LABELS_HE } from '../../utils/marketSessions';
+import { TIME, until, WEEKDAY } from '../../utils/untilTime';
 
 const SESSIONS = [
   { key: 'sydney',    label: 'Sydney',    flag: '🇦🇺', color: '#14b8a6', bg: 'rgba(20,184,166,' },
@@ -10,28 +11,6 @@ const SESSIONS = [
   { key: 'london',    label: 'London',    flag: '🇬🇧', color: '#3b82f6', bg: 'rgba(59,130,246,' },
   { key: 'newyork',   label: 'New York',  flag: '🇺🇸', color: '#a855f7', bg: 'rgba(168,85,247,' },
 ];
-
-const MIN_MS = 60 * 1000;
-const DAY_MS = 24 * 60 * MIN_MS;
-const israel = (options) => new Intl.DateTimeFormat('he-IL', { timeZone: 'Asia/Jerusalem', ...options });
-const DAY = israel({ weekday: 'long' });
-const TIME = israel({ hour: '2-digit', minute: '2-digit' });
-
-function duration(ms) {
-  const minutes = Math.ceil(ms / MIN_MS);
-  const hours = Math.floor(minutes / 60);
-  return hours > 0 ? `${hours}:${String(minutes % 60).padStart(2, '0')}` : `${minutes} דק׳`;
-}
-
-/** How long until a moment, or its day and hour in Israel when it is more than a day away. */
-const until = (at, now) => (at - now < DAY_MS ? `בעוד ${duration(at - now)}` : `ב${DAY.format(at)}, ${TIME.format(at)}`);
-
-/** Why there is no trading today, when that is what most of the markets say. */
-function dayOff(markets) {
-  const reasons = markets.map((s) => s.reason).filter(Boolean);
-  const count = (reason) => reasons.filter((r) => r === reason).length;
-  return reasons.sort((a, b) => count(b) - count(a))[0] || null;
-}
 
 export default function MarketSessionsCard() {
   const [now, setNow] = useState(() => Date.now());
@@ -78,7 +57,7 @@ export default function MarketSessionsCard() {
               : <span className="font-semibold text-text-primary">הכול סגור עכשיו</span>}
           </span>
           <span aria-hidden>•</span>
-          <span>{DAY.format(now)}, {TIME.format(now)}</span>
+          <span>{WEEKDAY.format(now)}, {TIME.format(now)}</span>
           {next && (
             <>
               {/* On a phone this is a line of its own. */}

@@ -18,8 +18,9 @@ import {
   CALENDAR_OFFICIAL_NOTICE,
   calendarStaleNotice,
   fetchCalendarWeek,
+  loadCalendarCopy,
   officialWeek,
-  readCalendarCache,
+  saveCalendarCopy,
 } from '../../utils/econCalendarLoad';
 import { headlineNeedsTranslation } from '../../utils/newsHeadline';
 import { dropInvalidTranslations, isHebrewSafeText, isHebrewSafeTranslation, preferredHeadline, safeHebrew } from '../../utils/newsScript';
@@ -141,19 +142,6 @@ function saveHeCache(map, key = HE_CACHE_KEY) {
 
 // ─── Economic Calendar (Forex Factory, fetched by the Worker) ───
 const WORKER_URL = import.meta.env.VITE_WORKER_URL || 'https://trade-os.tradeos.workers.dev';
-const CALENDAR_CACHE_KEY = 'tradeos_econ_calendar_v3';
-
-function loadCalendarCopy() {
-  try { return readCalendarCache(localStorage.getItem(CALENDAR_CACHE_KEY)); } catch { return null; }
-}
-
-function saveCalendarCopy({ events, at, stale }) {
-  try {
-    // An old list must not look fresh, or "נסה שוב" would skip the network
-    // for an hour.
-    localStorage.setItem(CALENDAR_CACHE_KEY, JSON.stringify({ data: events, at, ts: stale ? at : Date.now() }));
-  } catch { /* quota or private mode */ }
-}
 
 const COUNTRIES = CALENDAR_COUNTRIES;
 const COUNTRY_CODES = COUNTRIES.map((c) => c.code);

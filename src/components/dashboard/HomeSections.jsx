@@ -1,10 +1,15 @@
+import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { scoreReady, streakDaysLabel, MIN_SCORE_TRADES, profitFactorText, winRateText } from '../../utils/homeStats';
 import { ChevronLeft, RefreshCw } from 'lucide-react';
 import CoinIcon from '../shared/CoinIcon';
 import FitText from '../shared/FitText';
-import { formatCurrency, formatCurrencyShort, formatCompactUsd, formatRelativeTime, LRM } from '../../utils/formatters';
+import { useNow } from '../terminal/terminalHooks';
+import { useNextEvent } from '../../hooks/useNextEvent';
+import { formatCurrency, formatCurrencyShort, formatRelativeTime, LRM } from '../../utils/formatters';
 import { safePnl, tradeRMultiple } from '../../utils/calculations';
+import { SESSION_LABELS_HE, sessionNow } from '../../utils/marketSessions';
+import { TIME, until, whenIs } from '../../utils/untilTime';
 
 // The home page's sections, all on the same surface: rounded-2xl cards, a
 // bold title + a quiet link, big tabular numbers, one thin colour bar.
@@ -283,61 +288,66 @@ const FNG_HE = {
   'Extreme Fear': 'פחד קיצוני', Fear: 'פחד', Neutral: 'ניטרלי', Greed: 'תאווה', 'Extreme Greed': 'תאווה קיצונית',
 };
 
-// Market in four numbers.
-function updatedLabel(at) {
-  if (!at) return '';
-  const mins = Math.max(0, Math.floor((Date.now() - at) / 60000));
-  if (mins < 1) return 'עודכן עכשיו';
-  if (mins < 60) return `עודכן לפני ${mins} דק׳`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 48) return `עודכן לפני ${hrs} שע׳`;
-  return `עודכן לפני ${Math.floor(hrs / 24)} ימים`;
+/** One line across the card: what it is, when, and under them the thing itself. */
+function MarketLine({ label, when, soon = false, dot, children, onClick }) {
+  const Tag = onClick ? 'button' : 'div';
+  return (
+    <Tag type={onClick && 'button'} onClick={onClick} className="market-cell market-cell--line">
+      <span className="market-cell__label">{label}</span>
+      <span className={`market-cell__when${soon ? ' is-warning' : ''}`}>{when}</span>
+      <strong className="market-cell__value is-text">
+        {dot && <i aria-hidden className={`market-dot is-${dot}`} />}
+        {children}
+      </strong>
+    </Tag>
+  );
 }
 
-export function MarketCard({ market, fng, failed = false, onRetry, updatedAt = null, refreshing = false, className = '' }) {
+/** What to know before a trade: the next economic release, who is open, and the mood of the market. */
+export function MarketCard({ market, fng, onRetry, refreshing = false, className = '' }) {
   const navigate = useNavigate();
-  const chg = market?.market_cap_change_percentage_24h_usd;
+  const now = useNow(30_000);
+  const event = useNextEvent(now);
+  const hours = useMemo(() => sessionNow(now), [now]);
+  const session = SESSION_LABELS_HE[hours.session];
+  const btc = market?.market_cap_percentage?.btc;
   const fngVal = fng ? Number(fng.value) : null;
   const fngCls = fngVal == null ? '' : fngVal >= 55 ? 'profit' : fngVal <= 45 ? 'loss' : '';
   const refresh = onRetry ? (
-    <button type="button" className={`icon-btn${refreshing ? ' is-spinning' : ''}`} onClick={onRetry} aria-label="רענון נתוני שוק" title="רענון נתוני שוק">
+    <button type="button" className={`icon-btn${refreshing ? ' is-spinning' : ''}`} onClick={onRetry} aria-label="רענון נתוני שוק" title="רענון נתוני שוק" disabled={refreshing}>
       <RefreshCw className="w-4 h-4" aria-hidden />
     </button>
   ) : null;
   return (
-    <HomePanel title="השוק עכשיו" link="לסקירה" onLink={() => navigate('/market')} className={`market ${className}`} titleId="marketTitle" tools={refresh}>
-      {market ? (
-        <>
-          <div className="market-grid">
-            <div className="market-cell">
-              <span className="market-cell__label">שווי שוק</span>
-              <strong className="market-cell__value">{formatCompactUsd(market.total_market_cap?.usd)}</strong>
-              {chg != null && <span className={`market-cell__delta ${chg >= 0 ? 'profit' : 'loss'}`}>{chg >= 0 ? '+' : ''}{chg.toFixed(1)}%</span>}
-            </div>
-            <div className="market-cell">
-              <span className="market-cell__label">פחד ותאווה</span>
-              <strong className="market-cell__value is-text">
-                {fngVal == null ? '—' : <><span className="num">{fngVal}</span> · <span className={fngCls}>{FNG_HE[fng.value_classification] || fng.value_classification}</span></>}
-              </strong>
-            </div>
-            <div className="market-cell">
-              <span className="market-cell__label">דומיננטיות BTC</span>
-              <strong className="market-cell__value">{market.market_cap_percentage?.btc != null ? `${market.market_cap_percentage.btc.toFixed(1)}%` : '—'}</strong>
-            </div>
-            <div className="market-cell">
-              <span className="market-cell__label">נפח 24 שעות</span>
-              <strong className="market-cell__value">{formatCompactUsd(market.total_volume?.usd)}</strong>
-            </div>
-          </div>
-          {updatedAt ? <div className="market-updated">{updatedLabel(updatedAt)}</div> : null}
-        </>
-      ) : failed ? (
-        <div className="market-status" role="status">
-          <p>נתוני השוק לא זמינים כרגע</p>
+    <HomePanel title="היום בשוק" link="לסקירה" onLink={() => navigate('/market')} className={`market ${className}`} titleId="marketTitle" tools={refresh}>
+      <div className="market-grid">
+        <MarketLine
+          label="האירוע הבא"
+          when={event ? whenIs(event.at, now) : null}
+          soon={!!event && event.at - now < 60 * 60 * 1000}
+          dot={event && (event.strong ? 'strong' : 'medium')}
+          onClick={() => navigate('/news?tab=calendar')}
+        >
+          {event ? `${event.title}${event.more ? ` ועוד ${event.more}` : ''}` : event === null ? 'אין אירוע גדול בשבועיים הקרובים' : 'טוען…'}
+        </MarketLine>
+        <MarketLine
+          label="שעות מסחר"
+          when={hours.open ? `עד ${TIME.format(hours.at)}` : `${session} נפתחת ${until(hours.at, now)}`}
+          dot={hours.open ? 'open' : 'closed'}
+        >
+          {hours.open ? session : `סגור${hours.reason ? ` · ${hours.reason}` : ''}`}
+        </MarketLine>
+        <div className="market-cell">
+          <span className="market-cell__label">פחד ותאווה</span>
+          <strong className="market-cell__value is-text">
+            {fngVal == null ? '—' : <><span className="num">{fngVal}</span> · <span className={fngCls}>{FNG_HE[fng.value_classification] || fng.value_classification}</span></>}
+          </strong>
         </div>
-      ) : (
-        <p className="market-status">טוען נתוני שוק…</p>
-      )}
+        <div className="market-cell">
+          <span className="market-cell__label">דומיננטיות BTC</span>
+          <strong className="market-cell__value">{btc != null ? `${btc.toFixed(1)}%` : '—'}</strong>
+        </div>
+      </div>
     </HomePanel>
   );
 }

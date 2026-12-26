@@ -4,6 +4,10 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ## Unreleased
 
+### Changed
+
+- #874 The market card of the home page is "היום בשוק" and says what to know before a trade: the next big economic release and when it is, which session is open and until when, fear and greed, and the dominance of BTC. The market cap and the 24h volume are on the market page only. A press on the release opens the economic calendar.
+
 ### Fixed
 
 - #875 Wallets of Ethereum, the networks like it and Solana are read again. Moralis ended its free plan and refused every request, so the page showed an error in English. The balances and prices now come from Alchemy, seven networks and Solana, and a wallet that cannot be read says so in Hebrew. A token that nobody knows is not counted, because scam tokens come with a price of their own. The server needs the secret `ALCHEMY_API_KEY`, and `MORALIS_API_KEY` is not read any more. Bitcoin wallets did not change.
