@@ -9,7 +9,7 @@ import { fetchWalletData } from '../../services/walletService';
 import { formatCurrency } from '../../utils/formatters';
 import Card from '../shared/Card';
 import BlockchainAnimation from '../shared/BlockchainAnimation';
-import { FREE_LIMITS } from '../../utils/constants';
+import { FREE_LIMITS, upTo } from '../../utils/constants';
 import { pageVariants, pageTransition } from '../../utils/animations';
 import { onRefresh } from '../../utils/pageRefresh';
 
@@ -118,7 +118,7 @@ export default function WalletsPage({ embedded = false }) {
       return;
     }
     if (!isPremium && wallets.length >= FREE_LIMITS.wallets) {
-      toast.error(`במסלול החינמי אפשר עד ${FREE_LIMITS.wallets} ארנקים. שדרג ל-Premium לארנקים ללא הגבלה.`);
+      toast.error(`במסלול החינמי אפשר ${upTo(FREE_LIMITS.wallets, 'ארנק אחד', 'ארנקים')}. שדרג ל-Premium לארנקים ללא הגבלה.`);
       navigate('/premium');
       return;
     }

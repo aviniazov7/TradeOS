@@ -1,3 +1,5 @@
+import { GUIDANCE_FEATURE_NAME } from './guidanceName';
+
 // App version — bumped on each release. Shown in the sidebar so it's
 // easy to confirm which version a device is actually running.
 export const APP_VERSION = '2.5.0';
@@ -325,20 +327,24 @@ export const DEFAULT_LEVERAGE = 1;
 // Soft limits for the free tier. Premium removes them. Enforced client-side as
 // a freemium gate (server-authoritative billing comes with the checkout phase).
 export const FREE_LIMITS = {
-  journals: 2,
-  wallets: 2,
+  journals: 1,
+  wallets: 1,
   exchanges: 1,
-  aiPerDay: 20,
+  // Questions to the AI. The worker enforces it (AI_DAILY_LIMIT).
+  aiPerDay: 5,
   // Premium-only: daily chart-image analyses (mirrors the worker's
   // AI_IMAGE_DAILY_LIMIT). Free users get none.
   aiImagesPremium: 10,
   // Prop-firm cash book. Free keeps the list and the monthly net.
   // The chart, the copyable report, and a longer list are Premium.
-  businessEntries: 15,
+  businessEntries: 1,
   // Trader notebook. Free keeps the list and text search.
   // A longer list and the tag filter are Premium.
-  notebookEntries: 20,
+  notebookEntries: 1,
 };
+
+/** A limit in words: "יומן אחד", or "עד 3 יומנים" when it is more than one. */
+export const upTo = (count, one, many = '') => (count === 1 ? one : `עד ${count} ${many}`.trim());
 
 // Premium pricing is billed in ILS. The journal stays in USD on purpose:
 // the charge is shekels, the trades are dollars. Do not convert one into the other.
@@ -349,20 +355,21 @@ export const PREMIUM_PRICING = {
 
 // Marketing copy for the upgrade page (free vs premium comparison).
 export const PREMIUM_FEATURES = [
-  { icon: 'Sparkles', title: 'תשובות AI מהירות', free: 'בסיסי', premium: 'מהיר ועדיף' },
+  // What the AI reads in the journal: see coachScopeTrades.
+  { icon: 'Sparkles', title: `${GUIDANCE_FEATURE_NAME} עם AI`, free: 'חודש אחרון', premium: 'כל העסקאות' },
   // Premium AI chat is soft-capped at 200/day (mirrors the worker's
   // AI_PREMIUM_LIMITS.day) — NOT truly unlimited, so say the real number.
   { icon: 'Bot', title: 'TradeAI', free: `${FREE_LIMITS.aiPerDay} ליום`, premium: '200 ליום' },
   { icon: 'Image', title: 'ניתוח גרפים מתמונה', free: '—', premium: `${FREE_LIMITS.aiImagesPremium} ליום` },
   { icon: 'ChartCandlestick', title: 'סימולטור מסחר על גרפים מהעבר, עם AI', free: '—', premium: 'כלול' },
   { icon: 'Layers', title: 'מסחר בכמה שווקים', free: 'סוג אחד', premium: 'הכל' },
-  { icon: 'BookOpen', title: 'יומני מסחר', free: `עד ${FREE_LIMITS.journals}`, premium: 'ללא הגבלה' },
-  { icon: 'Wallet', title: "ארנקים על הבלוקצ'יין", free: `עד ${FREE_LIMITS.wallets}`, premium: 'ללא הגבלה' },
-  { icon: 'Link2', title: 'חיבורי בורסה', free: `עד ${FREE_LIMITS.exchanges}`, premium: 'ללא הגבלה' },
+  { icon: 'BookOpen', title: 'יומני מסחר', free: upTo(FREE_LIMITS.journals, 'יומן אחד'), premium: 'ללא הגבלה' },
+  { icon: 'Wallet', title: "ארנקים על הבלוקצ'יין", free: upTo(FREE_LIMITS.wallets, 'ארנק אחד'), premium: 'ללא הגבלה' },
+  { icon: 'Link2', title: 'חיבורי בורסה', free: upTo(FREE_LIMITS.exchanges, 'חיבור אחד'), premium: 'ללא הגבלה' },
   { icon: 'Bell', title: 'התראות עסקאות', free: 'בסיסי', premium: 'מתקדם' },
   { icon: 'BarChart3', title: 'אנליטיקה מתקדמת', free: '—', premium: 'כלול' },
-  { icon: 'Briefcase', title: 'הכנסות והוצאות', free: `עד ${FREE_LIMITS.businessEntries}`, premium: 'ללא הגבלה' },
-  { icon: 'NotebookPen', title: 'מחברת', free: `עד ${FREE_LIMITS.notebookEntries}`, premium: 'ללא הגבלה' },
+  { icon: 'Briefcase', title: 'הכנסות והוצאות', free: upTo(FREE_LIMITS.businessEntries, 'רשומה אחת'), premium: 'ללא הגבלה' },
+  { icon: 'NotebookPen', title: 'מחברת', free: upTo(FREE_LIMITS.notebookEntries, 'רשומה אחת'), premium: 'ללא הגבלה' },
   // Premium-gated page that was missing from the table entirely, so the one
   // feature nobody else has was also the one nobody was told about.
   { icon: 'Trophy', title: 'Polymarket: מכ"ם כסף חכם', free: '—', premium: 'כלול' },

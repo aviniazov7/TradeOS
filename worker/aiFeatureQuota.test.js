@@ -1,11 +1,14 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import worker from './index.js';
 import { createMemoryQuotaNamespace } from './aiQuotaActor.js';
+import { FREE_LIMITS } from '../src/utils/constants.js';
 import { translationSource, trBucketKey } from './newsTranslateCache.js';
 
 // News translation, coin project descriptions and the coach all spend the
-// same TradeAI quota. A spent quota must not reach the provider. A failed
-// provider call refunds the slot. The old free coach counter (5/month) does not.
+// same TradeAI quota on Premium. On the free plan the news has an allowance of
+// its own, because a page asks for it by itself. A spent quota must not reach
+// the provider. A failed provider call refunds the slot. The old free coach
+// counter (5/month) does not.
 
 const PROJECT = 'tradeos-91a58';
 let privateKey;
@@ -131,9 +134,9 @@ function installFetch() {
   restoreFetch = () => { globalThis.fetch = real; };
 }
 
-function used(kv, uid) {
+function used(kv, uid, counter = 'u') {
   const raw = kv.store.get(`aiq:${uid}`);
-  return raw ? JSON.parse(raw).u : 0;
+  return raw ? JSON.parse(raw)[counter] : 0;
 }
 
 describe('shared TradeAI quota', () => {
@@ -156,7 +159,7 @@ describe('shared TradeAI quota', () => {
     expect(used(kv, uid)).toBe(0);
   });
 
-  it('charges a news translation and does not call the model when the free quota is spent', async () => {
+  it('translates the news of a free user without using up the questions', async () => {
     installFetch();
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const uid = 'news-free-ok';
@@ -167,24 +170,39 @@ describe('shared TradeAI quota', () => {
     const body = await ok.json();
     expect(body.items?.[0]?.title).toBe('ביטקוין עולה');
     expect(body.quotaExceeded).toBeUndefined();
-    expect(used(kv, uid)).toBe(1);
+    expect([used(kv, uid), used(kv, uid, 'a')]).toEqual([0, 1]);
     expect(groq.calls).toBe(1);
+  });
 
-    const spentUid = 'news-free-spent';
-    const spentKv = memoryKv({
-      [`planflag:${spentUid}`]: planFlag(false),
-      [`aiq:${spentUid}`]: quotaDoc(20),
-    });
-    groq.calls = 0;
-    const spent = await post(envFor(spentKv), spentUid, '/news/translate', {
-      items: [{ title: 'Ethereum fees fall', desc: '' }],
-    });
+  it('goes on translating when the questions are spent, up to an allowance of its own', async () => {
+    installFetch();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const uid = 'news-free-spent';
+    const kv = memoryKv({ [`planflag:${uid}`]: planFlag(false), [`aiq:${uid}`]: quotaDoc(5, { a: 14 }) });
+    const env = envFor(kv);
+    expect((await post(env, uid, '/news/translate', { items: [{ title: 'Ethereum fees fall', desc: '' }] })).status).toBe(200);
+    expect(groq.calls).toBe(1);
+    const spent = await post(env, uid, '/news/translate', { items: [{ title: 'Gold is flat', desc: '' }] });
     expect(spent.status).toBe(429);
-    const spentBody = await spent.json();
-    expect(spentBody.quotaExceeded).toBe(true);
-    expect(spentBody.items).toEqual([null]);
-    expect(groq.calls).toBe(0);
-    expect(used(spentKv, spentUid)).toBe(20);
+    expect(await spent.json()).toMatchObject({ quotaExceeded: true, items: [null] });
+    expect(groq.calls).toBe(1);
+    expect([used(kv, uid), used(kv, uid, 'a')]).toEqual([5, 15]);
+  });
+
+  it('gives a free user the number of questions the site promises', async () => {
+    installFetch();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    groq.body = { choices: [{ message: { content: 'ביטקוין הוא רשת תשלומים.' } }] };
+    const uid = 'free-questions';
+    const kv = memoryKv({ [`planflag:${uid}`]: planFlag(false), [`aiq:${uid}`]: quotaDoc(FREE_LIMITS.aiPerDay - 1) });
+    const env = envFor(kv);
+    const ask = () => post(env, uid, '/ai-project-desc', { coinName: 'Bitcoin', symbol: 'BTC' });
+    expect((await ask()).status).toBe(200);
+    const over = await ask();
+    expect(over.status).toBe(429);
+    expect(await over.json()).toMatchObject({ quotaExceeded: true, limit: FREE_LIMITS.aiPerDay });
+    const usage = await worker.fetch(new Request('https://tradeos.test/ai-usage', { headers: { Authorization: `Bearer ${await firebaseToken(uid)}` } }), env);
+    expect(await usage.json()).toMatchObject({ used: FREE_LIMITS.aiPerDay, limit: FREE_LIMITS.aiPerDay });
   });
 
   it('charges a premium news translation against the higher daily cap', async () => {
@@ -213,7 +231,7 @@ describe('shared TradeAI quota', () => {
     expect(res.status).toBe(200);
     expect((await res.json()).items).toEqual([null]);
     expect(groq.calls).toBeGreaterThan(0);
-    expect(used(kv, uid)).toBe(0);
+    expect([used(kv, uid), used(kv, uid, 'a')]).toEqual([0, 0]);
   });
 
   it('refunds a news translation when the provider throws', async () => {

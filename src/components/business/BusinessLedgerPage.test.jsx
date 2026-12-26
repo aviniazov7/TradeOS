@@ -151,7 +151,9 @@ describe('הכנסות והוצאות', () => {
     expect(document.querySelector('[data-testid="business-premium-lock"]')).toBeNull();
     expect(document.querySelector('[data-testid="business-report"]')).toBeTruthy();
     expect(document.querySelector('[data-testid="business-chart"]')).toBeTruthy();
-    expect(text()).toContain('מתוך 15');
+    expect(text()).toContain('במסלול החינמי אפשר רשומה אחת.');
+    // The examples are not the user's, so they do not use up the one entry.
+    expect(document.querySelector('[data-testid="business-add"]').disabled).toBe(false);
     await view.cleanup();
   });
 
@@ -168,8 +170,8 @@ describe('הכנסות והוצאות', () => {
     await view.cleanup();
   });
 
-  it('stops a free book at 15 entries', async () => {
-    const rows = Array.from({ length: 15 }, (_, index) => ({
+  it.each([[1, 'במסלול החינמי אפשר רשומה אחת.'], [3, 'כל 3 הרשומות שלך נשמרות.']])('takes no more on the free plan with %i entries, and hides none of them', async (count, note) => {
+    const rows = Array.from({ length: count }, (_, index) => ({
       id: `row-${index}`,
       kind: 'expense',
       category: 'other',
@@ -185,7 +187,10 @@ describe('הכנסות והוצאות', () => {
         store={createMemoryBusinessLedgerStore(rows)}
       />,
     );
-    expect(net('USD').getAttribute('data-net')).toBe('-15');
+    expect(net('USD').getAttribute('data-net')).toBe(String(-count));
+    expect(text()).toContain(note);
+    // What is there can still be changed and deleted.
+    expect([...document.querySelectorAll('button')].filter((b) => b.textContent.trim() === 'עריכה' && !b.disabled)).toHaveLength(count);
     expect(document.querySelector('[data-testid="business-add"]').disabled).toBe(true);
     expect(text()).toContain('שדרג ל-Premium');
     await view.cleanup();

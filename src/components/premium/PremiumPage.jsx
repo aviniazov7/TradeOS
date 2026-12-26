@@ -93,7 +93,7 @@ export default function PremiumPage() {
       <PageHeader
         icon={Crown}
         title="TradeOS Premium"
-        subtitle={isPremium ? 'המנוי שלך פעיל: כל הכלים פתוחים' : 'כל הכלים, בלי מגבלות'}
+        subtitle={isPremium ? 'כל הכלים פתוחים' : 'כל הכלים, בלי מגבלות'}
       />
 
       <div className="space-y-4">
@@ -112,7 +112,7 @@ export default function PremiumPage() {
                     נשארו <b className="text-text-primary">{timeLeft}</b> · עד {expiresAt}
                   </p>
                 ) : (
-                  <p className="text-sm text-text-secondary mt-0.5">גישה ללא הגבלת זמן. תודה על התמיכה!</p>
+                  <p className="text-sm text-text-secondary mt-0.5">מסלול Premium, ללא הגבלת זמן</p>
                 )}
               </div>
             </div>
