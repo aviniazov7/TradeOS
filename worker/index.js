@@ -62,8 +62,9 @@ import { handleCoinGecko } from './coingeckoProxy.js';
 import { verifyExchangeKeyReadOnly, KeyPermissionError, STORABLE_EXCHANGES } from './exchangeKeyPermissions.js';
 import { handleIbkrFlexRoute } from './ibkrFlex.js';
 import { exchangeConnectBody } from '../src/utils/exchangeConnectErrors.js';
-import { NEWS_FEEDS, NEWS_MARKETS, DIGEST_MARKETS, normalizeNewsMarket, parseRssItems, handleNewsFeed, collectNewsFeed, pickDigestHeadlines, storyAssets } from './newsFeed.js';
+import { NEWS_FEEDS, NEWS_MARKETS, DIGEST_MARKETS, normalizeNewsMarket, parseRssItems, handleNewsFeed, collectNewsFeed } from './newsFeed.js';
 import { digestFromArticles } from './newsDigestFallback.js';
+import { refreshDigest } from './newsDigest.js';
 import { resolveCryptoQuotes } from './cryptoQuotes.js';
 import { edgeCache, setEdgeCacheHost } from './edgeCache.js';
 import { safeNotificationPath } from './pushNavigate.js';
@@ -3546,156 +3547,9 @@ async function handleDataChat(request, env, cors) {
 }
 
 // ==================== AI News Digest ====================
-// One digest for ALL users: cron pulls the RSS feeds server-side, a single
-// Groq call clusters duplicate stories and ranks what actually matters, and
-// the result sits in KV (news:digest:{market}). Clients read the prepared
-// blob — zero AI cost per user. The full article list is the same idea:
-// GET /news/feed reads those RSS feeds here (worker/newsFeed.js) instead of
-// the browser calling rss2json.
-
-const NEWS_DIGEST_REFRESH_MIN = 30;
-const NEWS_MAX_AGE_HOURS = 24;   // ignore older items
-
-const NEWS_EDITOR_BASE = `אתה עורך חדשות בכיר בדסק שוקי הון. תקבל רשימת כותרות (JSON) שנאספו ממספר אתרי חדשות ב-24 השעות האחרונות.
-
-המשימה: לזהות את 5-7 הסיפורים שבאמת חשובים לסוחר, ולדרג אותם.
-
-כללים:
-- קבץ כותרות שמסקרות את אותו סיפור (אותו אירוע = סיפור אחד). סיקור על ידי כמה מקורות הוא אות לחשיבות.
-- דלג על ספאם, פרסומות, ניתוחי מחיר גנריים, וכתבות דעה שוליות.
-- headline: כותרת חדה בעברית (עד 12 מילים). why: שורה אחת בעברית: למה זה חשוב לסוחר עכשיו.
-- עברית בלבד. שמות חברות, טיקרים וראשי תיבות (JPMorgan, BlackRock, ETF, XRP) באותיות לטיניות או בתעתיק עברי. בלי גוג'ראטי, דוונאגרי, קירילית, סינית או ערבית.
-- ids: מזהי הכותרות המקוריות ששייכות לסיפור (לפחות אחת).
-
-החזר JSON בלבד, במבנה:
-{"stories":[{"ids":[3,17],"headline":"...","why":"...","impact":"high","category":"רגולציה"}]}`;
-
-const NEWS_EDITOR_PROMPTS = {
-  crypto: `${NEWS_EDITOR_BASE}
-
-ספציפית לשוק הקריפטו:
-- impact: "high" רק לאירוע שבאמת מזיז שוק (רגולציה, ETF, פריצה גדולה, החלטת ריבית, קריסה/אימוץ מוסדי). אחרת "medium".
-- category: אחת מ: "רגולציה", "מאקרו", "שוק", "טכנולוגיה", "אבטחה", "אימוץ".`,
-  stocks: `${NEWS_EDITOR_BASE}
-
-ספציפית לשוק המניות:
-- impact: "high" רק לאירוע שבאמת מזיז שוק (החלטת ריבית/פד, דוח של ענקית טק, מיזוג גדול, נתון מאקרו מפתיע, קריסה). אחרת "medium".
-- category: אחת מ: "מאקרו", "דוחות", "שוק", "טכנולוגיה", "רגולציה", "סחורות".`,
-  all: `${NEWS_EDITOR_BASE}
-
-ספציפית לשוק ההון כולו (מניות, קריפטו, זהב וסחורות, אג"ח וריבית, מט"ח):
-- לכל כותרת יש שדה assets עם סוגי הנכסים שהיא נוגעת בהם.
-- בחר 8-10 סיפורים. אם יש סיפור חשוב בסוג נכס שלא מיוצג, העדף אותו על פני סיפור חמישי מאותו סוג.
-- impact: "high" רק לאירוע שבאמת מזיז שוק (החלטת ריבית, נתון מאקרו מפתיע, דוח של ענקית, רגולציה, ETF, פריצה גדולה, זינוק חד בנפט או בזהב). אחרת "medium".
-- category: אחת מ: "מאקרו", "ריבית", "מניות", "דוחות", "קריפטו", "סחורות", "מט"ח", "רגולציה", "טכנולוגיה".`,
-};
-
-// The whole-market digest asks for more stories so each asset filter on the
-// page still has something to show.
-const NEWS_DIGEST_STORY_CAP = { all: 10 };
-const NEWS_DIGEST_MAX_TOKENS = { all: 1800 };
-
-
-async function buildNewsDigest(env, market) {
-  const feeds = NEWS_FEEDS[market] || [];
-  if (!feeds.length || !env.GROQ_API_KEY) return null;
-
-  // Cheap per-market lock so a cron tick and an on-demand request can't both
-  // burn a provider call. Not atomic; the worst case is one duplicate build,
-  // which is harmless. Cache API (per-colo) saves ~96 KV writes + 96 KV
-  // deletes per day vs. the old KV-based lock.
-  const lockCacheKey = new Request(`https://internal.tradeos/kv-cache/news-digest-lock/${market}`);
-  if (await edgeCache.match(lockCacheKey).catch(() => null)) return null;
-  // Fire-and-forget; a failed put means no lock and a harmless duplicate build.
-  edgeCache.put(lockCacheKey, new Response('1', {
-    headers: { 'Cache-Control': 'public, max-age=120' },
-  })).catch(() => {});
-
-  try {
-    const results = await Promise.allSettled(feeds.map(async (source) => {
-      const r = await fetch(source.rss, {
-        headers: { 'User-Agent': 'Mozilla/5.0 TradeOS' },
-        signal: AbortSignal.timeout(8000),
-      });
-      if (!r.ok) throw new Error(`${source.key} ${r.status}`);
-      return parseRssItems(await r.text(), source);
-    }));
-
-    const cutoff = Date.now() - NEWS_MAX_AGE_HOURS * 3600_000;
-    const headlines = pickDigestHeadlines(
-      results.filter((r) => r.status === 'fulfilled').map((r) => r.value),
-      { cutoff },
-    );
-    if (headlines.length < 5) return null; // most feeds down — keep the old digest
-
-    const modelInput = headlines.map((h, i) => ({
-      id: i,
-      title: h.title.slice(0, 200),
-      source: h.sourceLabel,
-      ...(market === 'all' ? { assets: h.assets || [] } : {}),
-    }));
-
-    const groqRes = await fetch(GROQ_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.GROQ_API_KEY}` },
-      body: JSON.stringify({
-        model: GROQ_MODEL,
-        ...reasoningOpt(GROQ_MODEL),
-        messages: [
-          { role: 'system', content: NEWS_EDITOR_PROMPTS[market] || NEWS_EDITOR_PROMPTS.crypto },
-          { role: 'user', content: JSON.stringify(modelInput) },
-        ],
-        temperature: 0.3,
-        max_tokens: NEWS_DIGEST_MAX_TOKENS[market] || 1200,
-        response_format: { type: 'json_object' },
-      }),
-    });
-    if (!groqRes.ok) {
-      console.error('news digest groq error:', groqRes.status, await groqRes.text().catch(() => ''));
-      return null;
-    }
-    const data = await groqRes.json();
-    let parsed;
-    try { parsed = JSON.parse(data.choices?.[0]?.message?.content || ''); } catch { return null; }
-    const rawStories = Array.isArray(parsed?.stories) ? parsed.stories : [];
-
-    // Map the model's headline ids back to real links ourselves — the model
-    // never sees URLs, so it can't hallucinate them.
-    const stories = rawStories.slice(0, NEWS_DIGEST_STORY_CAP[market] || 8).map((s) => {
-      const ids = (Array.isArray(s.ids) ? s.ids : [])
-        .map(Number) // LLMs in JSON mode drift to "3" — coerce before validating
-        .filter((i) => Number.isInteger(i) && i >= 0 && i < headlines.length);
-      if (!ids.length) return null;
-      return {
-        headline: String(s.headline || '').slice(0, 160),
-        why: String(s.why || '').slice(0, 240),
-        impact: s.impact === 'high' ? 'high' : 'medium',
-        category: String(s.category || 'שוק').slice(0, 20),
-        assets: storyAssets(headlines, ids),
-        sources: ids.slice(0, 4).map((i) => ({
-          label: headlines[i].sourceLabel,
-          link: headlines[i].link,
-          title: headlines[i].title.slice(0, 200),
-        })),
-      };
-    }).filter((s) => s && s.headline);
-    if (!stories.length) return null;
-
-    // A headline that arrived in the wrong script is stored as the English
-    // source instead, so the client translates it again under the stricter prompt.
-    const { digest } = sanitizeDigest({ market, updatedAt: Date.now(), stories });
-    await env.ALERTS_KV.put(`news:digest:${market}`, JSON.stringify(digest), { expirationTtl: 60 * 60 * 24 * 2 });
-    await env.ALERTS_KV.put(`news:digest:${market}:ts`, String(digest.updatedAt), { expirationTtl: 60 * 60 * 24 * 2 });
-    return digest;
-  } catch (err) {
-    console.error('news digest build failed:', err);
-    return null;
-  } finally {
-    // Release the Cache API lock so on-demand requests can build immediately
-    // after the cron finishes, rather than waiting for the 120 s TTL to lapse.
-    edgeCache.delete(lockCacheKey).catch(() => {});
-  }
-}
+// The AI brief of the news is prepared by the cron in worker/newsDigest.js.
+// The full article list is the same idea: GET /news/feed reads those RSS feeds
+// here (worker/newsFeed.js) instead of the browser calling rss2json.
 
 // ---- Feed translation (batch, KV-cached) ------------------------------------
 // Titles/descriptions are English; users read Hebrew. Translations are cached
@@ -3925,17 +3779,14 @@ async function handleNewsTranslate(request, env, cors) {
   }
 }
 
-// Cron hook: rebuild each market's digest when it's older than
-// NEWS_DIGEST_REFRESH_MIN. Reads only the tiny :ts keys per tick.
+// Cron hook: the brief of each market, when it is due (worker/newsDigest.js).
 async function refreshNewsDigest(env) {
+  const ai = { apiKey: env.GROQ_API_KEY, url: GROQ_URL, models: [GROQ_MODEL, ...GROQ_TEXT_FALLBACKS], retryable: AI_RETRYABLE, reasoningOpt };
   for (const market of DIGEST_MARKETS) {
-    if (!NEWS_FEEDS[market]?.length) continue;
     try {
-      const ts = parseInt((await env.ALERTS_KV.get(`news:digest:${market}:ts`)) || '0', 10);
-      if (ts && Date.now() - ts < NEWS_DIGEST_REFRESH_MIN * 60_000) continue;
-      await buildNewsDigest(env, market);
+      await refreshDigest({ kv: env.ALERTS_KV, market, ai });
     } catch (e) {
-      console.error(`news digest refresh failed (${market}):`, e);
+      console.error(`news digest refresh failed (${market}):`, e?.message || e);
     }
   }
 }
