@@ -346,7 +346,7 @@ export default function WalletsPage({ embedded = false }) {
         })}
 
         <div className="flex items-center justify-center gap-1.5 text-[11px] text-text-muted pt-2">
-          <ExternalLink className="w-3 h-3" /> רשתות EVM + Solana + Bitcoin · Moralis & mempool.space
+          <ExternalLink className="w-3 h-3" /> רשתות EVM + Solana + Bitcoin · Alchemy & mempool.space
         </div>
       </div>
     </m.div>

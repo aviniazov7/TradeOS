@@ -9,8 +9,8 @@ async function authHeader() {
   return { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
 }
 
-// Fetch on-chain net worth + token holdings for an EVM address (via Moralis,
-// proxied through the worker so the API key stays server-side).
+// What a public address holds, through the worker, so the key of the source
+// stays on the server (worker/walletHoldings.js).
 export async function fetchWalletData(address) {
   const res = await fetch(`${WORKER_BASE}/wallet`, {
     method: 'POST',
