@@ -8,6 +8,7 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 - #881 The economic calendar gets this week's list from a GitHub Action every three hours. The source limits each address and refused most requests of the Worker, so for days the page had only the big releases. The Worker asks the source itself only when the saved list is five hours old. In the admin panel the line of the background job says that its sign of life is written once an hour.
 - #880 The RELEASES rows for v2.6.1 link its two merges.
+- #883 Release notes are short and in English, and the RELEASES row for the calendar release links its merge.
 
 ## 2.6.1 - 2026-12-27
 

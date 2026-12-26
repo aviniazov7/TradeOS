@@ -49,33 +49,27 @@ PR של פיצ'ר  →  dev  →  בדיקה ב-staging  →  PR ‏dev→main (
 ## אחרי השחרור
 
 1. תג `vX.Y.Z` על ה-merge commit ב-`main`. לא יוצרים תג לפני שהמיזוג אושר.
-2. GitHub Release עם הערות בעברית ורשימת ה-PR.
+2. GitHub Release עם הערות קצרות באנגלית, כמו כל מה שנכתב בריפו, עם מספרי ה-PR. סשן ענן של Claude לא יכול ליצור Release (403), אז אברהם מפרסם בעצמו, מקישור שממלא את התג ואת הקומיט: `https://github.com/aviniazov7/TradeOS/releases/new?tag=vX.Y.Z&target=<sha>&title=vX.Y.Z`.
 3. רשומה ב-`CHANGELOG.md`. מה שהיה תחת `Unreleased` עובר לגרסה, ו-`Unreleased` מתרוקן.
 4. שורה חדשה בראש הטבלה «שחרורים קודמים» במסמך הזה, לכל שחרור.
 
 ## תבנית הערות שחרור
 
 ```markdown
-# vX.Y.Z
+## New
+- What the user can do now (#NNN)
 
-תאריך: YYYY-MM-DD (שעון ישראל)
-טווח: PATCH | MINOR | MAJOR
-מאישור: מזגי לפרוד
+## Better
+- What works better (#NNN)
 
-## מה השתנה
-- #NNN כותרת קצרה בעברית
+## Changed
+- What the user has to know, such as limits of a plan (#NNN)
 
-## בדיקות
-- npm test עבר
-- staging נבדק
-
-## לא כלול באישור
-- כללי Firestore / מיגרציה / נתוני פרודקשן: אין | פורט, באישור נפרד
-- סודות Worker: ללא שינוי | פורט
-
-## חזרה לאחור
-revert של merge commit <sha> על main, ו-rollback של Hosting ל-release הקודם.
+## Security
+- What is safer (#NNN)
 ```
+
+כותבים רק את הכותרות שיש בהן משהו. האישור, הבדיקות, שינויים בכללי Firestore ובסודות, והדרך חזרה נרשמים ב-PR של השחרור מ-`dev` ל-`main`.
 
 ## שחרורים קודמים
 
@@ -83,6 +77,7 @@ revert של merge commit <sha> על main, ו-rollback של Hosting ל-release ה
 
 | תאריך (ישראל) | מיזוג | מה נכנס, לפי היסטוריית git | תג | APP_VERSION |
 |--|--|--|--|--|
+| 2026-12-27 | [#882](https://github.com/aviniazov7/TradeOS/pull/882) `52f47a1` | #880 עד #881, `94c830a` עד `46f1390` | אין | 2.6.1 |
 | 2026-12-27 | [#879](https://github.com/aviniazov7/TradeOS/pull/879) `c55501f` | #878, `183140f` | [v2.6.1](https://github.com/aviniazov7/TradeOS/releases/tag/v2.6.1) | 2.6.1 |
 | 2026-12-27 | [#877](https://github.com/aviniazov7/TradeOS/pull/877) `57f9ade` | #874 עד #876, `b0ca798` עד `72c6843` | אין | 2.6.1 |
 | 2026-12-26 | [#872](https://github.com/aviniazov7/TradeOS/pull/872) `6586822` | #834 עד #871, `7bdfba5` עד `2dc81d7` | [v2.6.0](https://github.com/aviniazov7/TradeOS/releases/tag/v2.6.0) | 2.6.0 |
