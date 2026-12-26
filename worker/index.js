@@ -72,7 +72,7 @@ import { cleanSubscription, isPushService } from './pushService.js';
 import { parseAltcoinSeasonIndex, fetchAltSeasonSeries, computeAltSeasonIndex } from './altcoinSeason.js';
 import { handlePublicApi } from './publicApi.js';
 import { exchangeRelayStub, linkedExchangeBalance, readExchangeBalanceWithRelay, UnsupportedExchangeError } from './exchangeBalance.js';
-import { handleJournalShare, bindPendingJournalShares, purgeUserJournalShares } from './journalShare.js';
+import { handleJournalShare, bindPendingOncePerDay, purgeUserJournalShares } from './journalShare.js';
 import { handleMcp } from './mcp.js';
 import { couponLimitedResponse, couponLookupAllowed, couponRedeemAllowed } from './couponThrottle.js';
 import { handleInsiderLatest } from './insiderTrades.js';
@@ -1396,8 +1396,8 @@ function verifiedEmailClaims(token) {
   }
 }
 
-// Any signed-in Worker call binds pending journal shares for that verified
-// email. Unverified addresses and token failures do nothing.
+// The first signed-in Worker call of the day binds pending journal shares for
+// that verified email. Unverified addresses and token failures do nothing.
 async function bindSharesOnVerifiedSession(request, env) {
   if (!env?.ALERTS_KV) return;
   const header = request.headers.get('Authorization') || '';
@@ -1408,7 +1408,7 @@ async function bindSharesOnVerifiedSession(request, env) {
     if (!uid) return;
     const claims = verifiedEmailClaims(match[1]);
     if (!claims?.emailVerified) return;
-    await bindPendingJournalShares(env.ALERTS_KV, {
+    await bindPendingOncePerDay(env.ALERTS_KV, edgeCache, {
       uid,
       email: claims.email,
       emailVerified: true,
@@ -2175,8 +2175,13 @@ async function handleCron(env, event) {
   } catch { /* best-effort, never blocks the jobs below */ }
 
   // Everything is Web Push, keyed by uid (#219). Schedules come from one
-  // list() of usettings:* (the schedule rides in each key's metadata).
-  const usettingsAll = await loadSettingsMap(env);
+  // list() of usettings:* (the schedule rides in each key's metadata). KV has
+  // 1,000 lists a day. When they are used up nobody's schedule is known, but
+  // the jobs that do not need one still run.
+  const usettingsAll = await loadSettingsMap(env).catch((e) => {
+    console.error('cron: settings not read', e?.message || e);
+    return {};
+  });
 
   const settingsMap = {};
   for (const [uid, settings] of Object.entries(usettingsAll)) {
