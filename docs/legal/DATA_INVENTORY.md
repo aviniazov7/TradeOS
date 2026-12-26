@@ -58,7 +58,7 @@
 | **Groq** | AI | ראו סעיף 3 | |
 | **Gmail (Google)** | שליחת מיילים (SMTP) | כתובת, שם ותוכן המייל | תיבת השולח מוגדרת כסוד של ה-Worker, לא בקוד |
 | **בורסות** (Bybit, Binance, MEXC, OKX, Bitget, Hyperliquid) | סנכרון עסקאות ויתרות | המפתחות של המשתמש, מה-Worker | |
-| **נתוני שוק** (Bybit, CoinGecko, CoinPaprika, Binance, alternative.me, Yahoo Finance, Polymarket, Moralis, mempool.space) | מחירים, חדשות, ארנקים | **חלק נקרא ישירות מהדפדפן, והספק רואה את כתובת ה-IP של המשתמש.** כתובות ארנק שהמשתמש מזין עוברות ל-Moralis ול-Polymarket | |
+| **נתוני שוק** (Bybit, CoinGecko, CoinPaprika, Binance, alternative.me, Yahoo Finance, Polymarket, Alchemy, mempool.space) | מחירים, חדשות, ארנקים | **חלק נקרא ישירות מהדפדפן, והספק רואה את כתובת ה-IP של המשתמש.** כתובות ארנק שהמשתמש מזין עוברות מה-Worker ל-Alchemy (Bitcoin: ל-mempool.space), ול-Polymarket | |
 | **לוח כלכלי ומדד עונת האלטים** (Forex Factory, Blockchain Center) | לוח אירועים ומדד altcoin season | כתובת ה-IP של Cloudflare, לא של המשתמש | נמשכים ב-Worker. הדפדפן לא קורא לפרוקסי פתוח |
 | **TradingView** | גרפים מוטמעים, ויומן כלכלי שנפתח בלחיצה כשהמקור הרגיל לא עונה | כתובת ה-IP והסימבול שנבחר. TradingView רשאית לקבוע עוגיות משלה | |
 | **Google Fonts** | גופנים | כתובת ה-IP | |
