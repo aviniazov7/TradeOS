@@ -5,7 +5,7 @@ they do when the source does not answer.
 
 ## The source
 
-The Worker downloads Forex Factory's public weekly export,
+The list is Forex Factory's public weekly export,
 `https://nfs.faireconomy.media/ff_calendar_thisweek.json`: every event of the
 week with its forecast and previous value, no key, updated about once an hour.
 
@@ -14,23 +14,25 @@ According to its users
 [2](https://www.forexfactory.com/thread/post/15166506)), an address may
 download it twice in five minutes and gets an HTML "Request Denied" page after
 that. Cloudflare sends all Workers' requests from shared addresses, so other
-people's Workers use up the limit and most of our requests are refused. The
-code is built around that: one download that works has to be enough.
+people's Workers use up the limit and most of our requests are refused. That
+is why a GitHub Action downloads the list, from an address of its own.
+The code still counts on one download that works being enough.
 
 ## Where the week is kept
 
 | Step | Where |
 |---|---|
-| The cron Worker (`tradeos-alerts`) asks on its main tick, every 10 minutes, once the saved list is two hours old | `checkEconomicCalendar` in `worker/index.js` |
-| A list that arrives is saved in KV under `calendar:week` as `{ at, events }` for 8 days: about 12 writes a day | `loadCalendarWeek` in `worker/calendarFeed.js` |
-| `GET /calendar` answers from KV. It asks the source itself only when the saved list is missing or two hours old, and a location that was refused waits five minutes | same |
+| A GitHub Action downloads the list every three hours and puts it in KV under `calendar:week`. From `main` it fills production and staging, and from `dev`, when its own code changes, staging only. A run with no list changes nothing and shows a warning | `.github/workflows/calendar.yml`, `scripts/save-calendar.mjs` |
+| When the saved list is five hours old, so the Action is late or got none, the cron Worker (`tradeos-alerts`) asks the source itself on its main tick, every 10 minutes | `checkEconomicCalendar` in `worker/index.js` |
+| A list that arrives is saved as `{ at, events }` for 8 days: about 8 writes a day | `loadCalendarWeek` in `worker/calendarFeed.js` |
+| `GET /calendar` answers from KV. It asks the source itself only when the saved list is missing or five hours old, and a location that was refused waits five minutes | same |
 | The browser keeps its own copy and asks the Worker again after an hour | `src/utils/econCalendarLoad.js` |
 
 `GET /calendar` sends `X-Calendar-Updated` (when the source gave the list) and,
 when that is over a day ago, `X-Calendar-Stale: 1`.
 
 A list of another week is never shown. The rule is `isThisWeek` in
-`src/utils/econCalendarWeek.js`, and the Worker and the page both apply it.
+`src/utils/thisWeek.js`, and the Action, the Worker and the page all apply it.
 
 ## When there is no list for this week
 
@@ -48,8 +50,12 @@ A list of another week is never shown. The rule is `isThisWeek` in
 - *Admin → System* shows a warning on "יומן כלכלי" when the list is over a day
   old or missing.
 
-Staging has no cron, so there the list is downloaded only when somebody opens
-the calendar.
+Staging has no cron. Its list comes from the Action, or from the source when
+somebody opens the calendar.
+
+GitHub stops the schedule of a public repository after 60 days without a
+commit. Then *Admin → System* shows the warning, and the schedule is turned on
+again in *Actions → Economic calendar*.
 
 ## The official dates
 

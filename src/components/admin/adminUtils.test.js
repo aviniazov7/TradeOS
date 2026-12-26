@@ -5,6 +5,14 @@ const HOUR = 60 * 60 * 1000;
 const health = (more) => ({ cronLast: Date.now(), pushConfigured: true, aiConfigured: true, ...more });
 const calendar = (more) => systemChecks({ health: health(more) }).services.find((s) => s.id === 'calendar');
 
+describe('the background job in the system checks', () => {
+  it('does not look late when its hourly sign of life is almost an hour old', () => {
+    const { status, sub } = systemChecks({ health: health({ cronLast: Date.now() - 58 * 60 * 1000 }) }).services.find((s) => s.id === 'cron');
+    expect(status).toBe('ok');
+    expect(sub).toContain('פעם בשעה');
+  });
+});
+
 describe('the economic calendar in the system checks', () => {
   it('is fine while the list is renewed', () => {
     expect(calendar({ calendarAt: Date.now() - 2 * HOUR })).toMatchObject({ status: 'ok', sub: "הרשימה עודכנה לפני 2 שע'" });

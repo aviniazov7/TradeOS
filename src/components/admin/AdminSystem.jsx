@@ -180,7 +180,7 @@ function ServiceDetails({ service, ...p }) {
   if (service.id === 'calendar') {
     return (
       <p className="text-sm text-text-secondary leading-relaxed">
-        הרשימה מגיעה מ-Forex Factory ומתרעננת כל שעתיים. כשהמקור לא עונה, היומן וההתראה לטלפון עובדים לפי הלוחות הרשמיים: רק האירועים הגדולים, בלי תחזיות.
+        הרשימה מגיעה מ-Forex Factory. אוטומציה ב-GitHub מורידה אותה כל 3 שעות. כשהמקור לא עונה, היומן וההתראה לטלפון עובדים לפי הלוחות הרשמיים: רק האירועים הגדולים, בלי תחזיות.
       </p>
     );
   }
