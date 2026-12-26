@@ -3,6 +3,7 @@ import {
   parseCSV, autoMapColumns, parseNumber, parseDate, buildImportTrades, importKeyOf,
   existingImportKeys, futuresSpecFor, mappingHasSize, describeSkipped,
 } from './csvImport';
+import { computeTradeFields } from './calculations';
 
 // Mirrors the Firestore create rule (isValidTrade) — every trade the import
 // produces must pass it, or the whole 499-row batch is rejected.
@@ -103,6 +104,22 @@ describe('buildImportTrades — validation', () => {
     expect(passesRules(trades[0])).toBe(true);
   });
 
+  it('reads a swap column with the sign of the broker', () => {
+    const { trades } = fromCsv([
+      'symbol,volume,entry,exit,profit,commission,swap,date',
+      'ETHUSDT,1,2000,2010,10,-0.7,-2,2024-01-02',
+      'BTCUSDT,1,2000,2010,10,-0.7,2,2024-01-02',
+      'SOLUSDT,1,2000,2010,10,-0.7,,2024-01-02',
+    ].join('\n'), {});
+    expect(trades[0]).toMatchObject({ commission: 0.7, swap: 2, fees: 2.7 });
+    expect(trades[1]).toMatchObject({ commission: 0.7, swap: -2, fees: 0 });
+    // No number in the cell: the trade knows only its commission, as before.
+    expect(trades[2].fees).toBe(0.7);
+    expect(trades[2]).not.toHaveProperty('swap');
+    expect(trades.every(passesRules)).toBe(true);
+    expect(trades.map((t) => computeTradeFields(t).netPnl)).toEqual([7.3, 11.3, 9.3]);
+  });
+
   it('skips rows with no size instead of writing quantity 0', () => {
     const { trades, counts } = fromCsv('pair,qty,entry,date\nETHUSDT,,2000,2024-01-02\nBTCUSDT,1,100,2024-01-03', {});
     expect(trades).toHaveLength(1);
@@ -166,6 +183,16 @@ describe('buildImportTrades — futures journal', () => {
     expect(trades[0].contract).toMatchObject({ symbol: 'XAUUSD', pointValue: 100, contracts: 0.1 });
     expect(trades[0].quantity).toBeCloseTo(0.1, 8);
     expect(passesRules(trades[0])).toBe(true);
+  });
+
+  it('turns a size in dollars into lots, also for a pair that pays in yen', () => {
+    // A lot of USDJPY is 100,000 dollars. It used to be read as 15,000,000.
+    const { trades } = fromCsv(
+      'symbol,size (usd),entry,exit,date\nUSDJPY,10000,150,152,2026-12-02 15:00\nEURUSD,11000,1.1,1.12,2026-12-02 15:00',
+      { assetClass: 'futures_cme' },
+    );
+    expect(trades.map((t) => t.quantity)).toEqual([expect.closeTo(0.1, 8), expect.closeTo(0.1, 8)]);
+    expect(trades.map((t) => t.positionSize)).toEqual([expect.closeTo(10000, 6), expect.closeTo(11000, 6)]);
   });
 
   it('skips unknown contracts', () => {

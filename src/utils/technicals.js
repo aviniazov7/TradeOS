@@ -68,6 +68,21 @@ const COIN_ALIASES = {
   tron: { aliases: ['trx', 'טרון', 'tron'], symbol: 'TRX' },
 };
 
+// Hebrew writes "the", "in", "to", "from" and "and" as letters in front of the word:
+// "הביטקוין", "בסולנה", "ומהזהב".
+const GLUED = /^[והבלמשכ].{3}/;
+
+/** The word, and what is left of it without those letters and without the "USDT" of a pair. */
+function forms(word) {
+  const out = [word];
+  for (let rest = word; GLUED.test(rest);) {
+    rest = rest.slice(1);
+    // "לדוג" is "for example", and not Dogecoin.
+    if (rest !== 'דוג') out.push(rest);
+  }
+  return out.flatMap((form) => [form, form.replace(/usd[tc]?$/, '')]);
+}
+
 /**
  * Detect a coin mentioned in free-form text.
  * Returns { coingeckoId, symbol } or null.
@@ -76,12 +91,12 @@ export function detectCoinFromText(text) {
   if (!text) return null;
   // Normalize: lowercase + split into words (handles Hebrew and English)
   const lower = text.toLowerCase();
-  const words = lower.split(/[\s,.\-?!:;]+/).filter(Boolean);
+  const words = new Set(lower.split(/[\s,.\-־?!:;"()/]+/).filter(Boolean).flatMap(forms));
 
   for (const [geckoId, { aliases, symbol }] of Object.entries(COIN_ALIASES)) {
     for (const alias of aliases) {
       // Check if any word matches the alias exactly, or if the full text contains multi-word aliases
-      if (words.includes(alias) || (alias.includes(' ') && lower.includes(alias))) {
+      if (words.has(alias) || (alias.includes(' ') && lower.includes(alias))) {
         return { coingeckoId: geckoId, symbol };
       }
     }

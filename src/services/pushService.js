@@ -45,6 +45,25 @@ function clearRegMarker() {
   try { localStorage.removeItem(PUSH_REG_MARKER); } catch { /* storage unavailable */ }
 }
 
+// ── Word to the other screens ───────────────────────────────────────────────
+// Notifications can be switched on from several places on one page. When one of
+// them does it, the others stop asking.
+const PUSH_CHANGE = 'tradeos:push-change';
+const announce = () => window.dispatchEvent(new Event(PUSH_CHANGE));
+
+/** Runs `listener` when notifications were allowed, refused, switched on or off in this window. Returns the way to stop. */
+export function onPushChange(listener) {
+  window.addEventListener(PUSH_CHANGE, listener);
+  return () => window.removeEventListener(PUSH_CHANGE, listener);
+}
+
+/** The browser's own question. Call it first thing after a tap: Safari shows it only then. */
+export async function askPushPermission() {
+  const answer = await Notification.requestPermission();
+  announce();
+  return answer;
+}
+
 async function getOrCreateSubscription() {
   const reg = await navigator.serviceWorker.ready;
   let sub = await reg.pushManager.getSubscription();
@@ -67,6 +86,7 @@ async function registerSubscription(sub) {
   if (!res.ok) throw new Error('רישום ההתראות נכשל');
   const uid = getAuth().currentUser?.uid || '';
   writeRegMarker(subscriptionSig(uid, json));
+  announce();
   return true;
 }
 
@@ -93,6 +113,13 @@ export async function ensurePushRegistered() {
   return true;
 }
 
+/** Is this browser subscribed to push right now? */
+export async function hasPushSubscription() {
+  if (!pushSupported()) return false;
+  const reg = await navigator.serviceWorker.ready;
+  return !!(await reg.pushManager.getSubscription());
+}
+
 // Remove this browser's push subscription.
 export async function unsubscribeFromPush() {
   if (!pushSupported()) return;
@@ -108,6 +135,7 @@ export async function unsubscribeFromPush() {
     });
   } catch { /* best effort */ }
   await sub.unsubscribe();
+  announce();
 }
 
 // Admin-only: schedule the two Premium-expiry reminders for a user. Called
@@ -351,12 +379,74 @@ export async function unregisterExchangeForPush(exchange) {
   } catch { /* best effort */ }
 }
 
+// A message the user asks for right after switching notifications on. The
+// server's list of devices can take a minute to show a new one, so this browser
+// introduces itself along with the request. Undefined when it gets none.
+async function thisDevice() {
+  try {
+    const reg = pushSupported() ? await navigator.serviceWorker.getRegistration() : null;
+    return (await reg?.pushManager.getSubscription())?.toJSON();
+  } catch {
+    return undefined;
+  }
+}
+
+// The push service can drop the address of a browser while the browser goes on
+// holding it. It needs a new one then.
+async function renewSubscription() {
+  const reg = await navigator.serviceWorker.ready;
+  await (await reg.pushManager.getSubscription())?.unsubscribe();
+  await registerSubscription(await getOrCreateSubscription());
+}
+const isGone = ({ status }) => status === 404 || status === 410;
+
+// A message that the user asks for from this browser. When the address of this
+// browser turns out to be gone, it gets a new one and asks once more.
+async function requestPush(path, body, failed) {
+  const ask = async () => {
+    const res = await fetch(`${WORKER_BASE}${path}`, {
+      method: 'POST',
+      headers: await authHeader(),
+      body: JSON.stringify({ ...body, subscription: await thisDevice() }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(data?.error || failed);
+    return data;
+  };
+  const first = await ask();
+  if (!first?.results?.some((one) => one.own && isGone(one))) return first;
+  try {
+    await renewSubscription();
+    return await ask();
+  } catch {
+    return first;
+  }
+}
+
 // Ask the worker to send a real push to all of the user's devices.
 // Returns the full diagnostic payload: { sent, total, results, hasVapid }.
 export async function sendTestPush() {
-  const res = await fetch(`${WORKER_BASE}/push/test`, { method: 'POST', headers: await authHeader() });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'שליחת ההתראה נכשלה');
+  const data = (await requestPush('/push/test', {}, 'שליחת ההתראה נכשלה')) || {};
   console.log('[push/test] result:', data);
   return data;
+}
+
+// Send the user's own weekly summary to all of their devices now. `week` is
+// its Sunday. The Worker builds it from the stored trades with the same code
+// the page uses. `supported` is false on a Worker from before the weekly
+// summary: it answers an unknown path with a line of text.
+export async function sendWeeklyPush(week) {
+  const data = await requestPush('/push/weekly', { week }, 'שליחת הסיכום נכשלה');
+  return data?.ok ? { ...data, supported: true } : { supported: false };
+}
+
+/** Why a push reached no device, in the user's words. Null when it reached one. */
+export function pushProblem({ sent, total, results, hasVapid }) {
+  if (sent > 0) return null;
+  if (!hasVapid) return 'חסר מפתח חתימה בשרת (VAPID). פנה למפתח.';
+  if (total === 0) return 'המכשיר לא נרשם. כבה והפעל התראות מחדש.';
+  if (results?.length && results.every(isGone)) return 'הרישום של המכשיר פג. כבה והפעל התראות מחדש.';
+  const { status, body } = results?.[0] || {};
+  const reason = status ? `שגיאה ${status}${body ? `: ${body}` : ''}` : 'השליחה נכשלה';
+  return `רשום ${total} מכשירים אך השליחה נכשלה: ${reason}`;
 }

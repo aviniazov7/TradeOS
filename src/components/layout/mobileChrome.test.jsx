@@ -98,6 +98,14 @@ describe('mobile chrome', () => {
     await view.cleanup();
   });
 
+  it('leaves accessibility to the round button on the side of every page', async () => {
+    const view = await mount(<Sidebar mobileOpen onClose={() => {}} />);
+    const aside = document.querySelector('aside');
+    expect(aside.textContent).toContain('מחשבון פוזיציה');
+    expect(aside.textContent).not.toContain('נגישות');
+    await view.cleanup();
+  });
+
   it('centers the TradeOS mark on the phone header and keeps the ticker row', async () => {
     const view = await mount(<Header onToggleSidebar={() => {}} sidebarOpen={false} />);
     const brand = document.querySelector('[data-testid="header-brand"]');
@@ -113,6 +121,11 @@ describe('mobile chrome', () => {
     expect(ticker.className).toContain('md:hidden');
     expect(ticker.textContent.length).toBeGreaterThan(0);
     expect(brand.compareDocumentPosition(ticker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The glass is drawn again with every scroll, so the moving prices are not inside it.
+    const glass = document.querySelector('[data-testid="header-glass"]');
+    expect(glass.style.backdropFilter || glass.style.webkitBackdropFilter).toBeTruthy();
+    expect(glass.children).toHaveLength(0);
+    for (let node = ticker; node; node = node.parentElement) expect(node.style.backdropFilter || '').toBe('');
     const desktopTicker = [...document.querySelectorAll('header div')].find((el) => el.className.includes('hidden') && el.className.includes('md:block'));
     expect(desktopTicker).toBeTruthy();
     expect(desktopTicker.contains(brand)).toBe(false);

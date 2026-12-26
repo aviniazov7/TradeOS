@@ -26,3 +26,19 @@ describe('global page search, big money', () => {
     }
   });
 });
+
+describe('global page search, TradeAI', () => {
+  it('finds the chat by its name and by what it does', () => {
+    for (const query of ['TradeAI', 'ai', "צ'אט", 'צ׳אט', 'איפה אני מפסיד', 'אסטרטגיה', 'ניתוח גרף', 'אנליסט']) {
+      expect(globalSearchPagePaths(query)).toContain('/trade-ai');
+    }
+  });
+});
+
+describe('global page search, weekly summary', () => {
+  it('finds it by what a trader would type', () => {
+    for (const query of ['סיכום שבועי', 'הסיכום השבועי', 'לשפר', 'weekly']) {
+      expect(globalSearchPagePaths(query)).toContain('/weekly');
+    }
+  });
+});

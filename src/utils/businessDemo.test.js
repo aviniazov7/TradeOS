@@ -28,10 +28,10 @@ describe('business demo entries', () => {
     expect(categoryChartSeries(rows, '2026-03', 'EUR')).toEqual([]);
   });
 
-  it('caps the free list at 15 and leaves the monthly net available', () => {
-    expect(FREE_LIMITS.businessEntries).toBe(15);
-    expect(businessEntryLimit(14, false).canAdd).toBe(true);
-    expect(businessEntryLimit(15, false)).toMatchObject({ cap: 15, canAdd: false });
+  it('caps the free list at one entry and leaves premium unlimited', () => {
+    expect(FREE_LIMITS.businessEntries).toBe(1);
+    expect(businessEntryLimit(0, false).canAdd).toBe(true);
+    expect(businessEntryLimit(1, false)).toMatchObject({ cap: 1, canAdd: false });
     expect(businessEntryLimit(40, true)).toMatchObject({ cap: null, canAdd: true });
   });
 });

@@ -7,6 +7,7 @@
 
 import { filterJournalShare, normalizeShareFields } from '../src/utils/journalShareFilter.js';
 import { decodeFields, docIdFromName, fsBase, sha256Hex } from './firestoreValues.js';
+import { putInDollars } from './usdRates.js';
 
 export const SHARE_MESSAGE = 'אם הכתובת רשומה ב-TradeOS, השיתוף נשמר.';
 export const NO_DATA = 'אין נתונים';
@@ -174,12 +175,12 @@ async function readTrades(fetchFn, token, base, uid, journalId) {
     throw err;
   }
   const rows = await res.json();
-  return (Array.isArray(rows) ? rows : [])
+  return putInDollars((Array.isArray(rows) ? rows : [])
     .filter((row) => row.document)
     .map((row) => {
       const data = decodeFields(row.document.fields);
       return { ...data, id: data.id || docIdFromName(row.document.name), journalId: data.journalId || journalId };
-    });
+    }));
 }
 
 async function putJson(kv, key, value, ttlSec) {

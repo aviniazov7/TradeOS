@@ -9,6 +9,7 @@ import Sidebar from '../layout/Sidebar';
 import GlobalSearch from '../layout/GlobalSearch';
 import { PREMIUM_FEATURES } from '../../utils/constants';
 import { createMemoryBusinessLedgerStore } from '../../services/businessLedgerStore';
+import { refreshData } from '../../utils/pageRefresh';
 
 const NOW = new Date('2026-03-20T12:00:00Z');
 const JOURNALS = [{ id: 'j-ftmo', name: 'FTMO 100K' }];
@@ -150,7 +151,9 @@ describe('הכנסות והוצאות', () => {
     expect(document.querySelector('[data-testid="business-premium-lock"]')).toBeNull();
     expect(document.querySelector('[data-testid="business-report"]')).toBeTruthy();
     expect(document.querySelector('[data-testid="business-chart"]')).toBeTruthy();
-    expect(text()).toContain('מתוך 15');
+    expect(text()).toContain('במסלול החינמי אפשר רשומה אחת.');
+    // The examples are not the user's, so they do not use up the one entry.
+    expect(document.querySelector('[data-testid="business-add"]').disabled).toBe(false);
     await view.cleanup();
   });
 
@@ -167,8 +170,8 @@ describe('הכנסות והוצאות', () => {
     await view.cleanup();
   });
 
-  it('stops a free book at 15 entries', async () => {
-    const rows = Array.from({ length: 15 }, (_, index) => ({
+  it.each([[1, 'במסלול החינמי אפשר רשומה אחת.'], [3, 'כל 3 הרשומות שלך נשמרות.']])('takes no more on the free plan with %i entries, and hides none of them', async (count, note) => {
+    const rows = Array.from({ length: count }, (_, index) => ({
       id: `row-${index}`,
       kind: 'expense',
       category: 'other',
@@ -184,9 +187,27 @@ describe('הכנסות והוצאות', () => {
         store={createMemoryBusinessLedgerStore(rows)}
       />,
     );
-    expect(net('USD').getAttribute('data-net')).toBe('-15');
+    expect(net('USD').getAttribute('data-net')).toBe(String(-count));
+    expect(text()).toContain(note);
+    // What is there can still be changed and deleted.
+    expect([...document.querySelectorAll('button')].filter((b) => b.textContent.trim() === 'עריכה' && !b.disabled)).toHaveLength(count);
     expect(document.querySelector('[data-testid="business-add"]').disabled).toBe(true);
     expect(text()).toContain('שדרג ל-Premium');
+    await view.cleanup();
+  });
+
+  it('shows a row from another device when the page is pulled down, and keeps the rows when that fails', async () => {
+    const store = createMemoryBusinessLedgerStore(sample);
+    const view = await mount(
+      <BusinessLedgerPage demo={false} isPremium journals={JOURNALS} now={NOW} store={store} />,
+    );
+    await store.save({ ...sample[0], id: 'other', amount: 100 });
+    expect(net('USD').getAttribute('data-net')).toBe('245');
+    await act(async () => { await refreshData(); });
+    expect(net('USD').getAttribute('data-net')).toBe('345');
+    store.list = async () => { throw new Error('offline'); };
+    await act(async () => { await refreshData(); });
+    expect(net('USD').getAttribute('data-net')).toBe('345');
     await view.cleanup();
   });
 

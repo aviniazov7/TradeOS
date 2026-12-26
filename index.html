@@ -15,13 +15,14 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.json" />
 
-    <!-- Open Graph (link previews). The og-image URL is bumped with a version
-         tag on every release so Telegram/WhatsApp/Twitter re-fetch the preview
-         instead of serving the old cached one. summary_large_image gives the
-         large hero card on Twitter/Telegram. -->
-    <meta property="og:title" content="TradeOS · יומן מסחר חכם" />
-    <meta property="og:description" content="__GUIDANCE_OG_DESCRIPTION__" />
-    <meta property="og:image" content="https://tradeoslive.web.app/og-image.png?v=2.1.0" />
+    <!-- Open Graph (link previews). The ?v= is the start of the image's SHA-256,
+         so a new picture gets a new address and Telegram/WhatsApp/Twitter fetch
+         it again instead of serving the old cached one. shareTags.test.js
+         checks it. summary_large_image gives the large hero card on
+         Twitter/Telegram. -->
+    <meta property="og:title" content="TradeOS, ניתוח ביצועי מסחר" />
+    <meta property="og:description" content="יומן מסחר בעברית לקריפטו, פורקס, זהב ומדדים. רואה לפי נכס, אסטרטגיה וסשן מה באמת עובד." />
+    <meta property="og:image" content="https://tradeoslive.web.app/og-image.png?v=6a6a147f" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:url" content="https://tradeoslive.web.app" />
@@ -30,9 +31,9 @@
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="TradeOS · יומן מסחר חכם" />
-    <meta name="twitter:description" content="__GUIDANCE_TWITTER_DESCRIPTION__" />
-    <meta name="twitter:image" content="https://tradeoslive.web.app/og-image.png?v=2.1.0" />
+    <meta name="twitter:title" content="TradeOS, ניתוח ביצועי מסחר" />
+    <meta name="twitter:description" content="יומן מסחר בעברית לקריפטו, פורקס, זהב ומדדים. רואה לפי נכס, אסטרטגיה וסשן מה באמת עובד." />
+    <meta name="twitter:image" content="https://tradeoslive.web.app/og-image.png?v=6a6a147f" />
 
     <!-- Heebo (Hebrew + Latin) and Inter are self-hosted from the JS bundle
          with font-display: swap, so the first paint does not wait on a

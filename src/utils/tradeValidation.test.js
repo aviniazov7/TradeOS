@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inspectApiTradePatch, prepareApiTrade } from './tradeValidation';
+import { inspectApiTradePatch, prepareApiTrade, storedTradeInput } from './tradeValidation';
 
 const base = {
   journalId: 'journal-1',
@@ -56,6 +56,36 @@ describe('prepareApiTrade', () => {
     expect(out.trade.quantity).toBe(2);
     expect(out.trade.fees).toBe(0.5);
     expect(out.trade.status).toBe('closed');
+  });
+
+  it('makes the total from a commission and a swap', () => {
+    expect(prepareApiTrade({ ...base, commission: 0.7, swap: '2' }).trade)
+      .toMatchObject({ commission: 0.7, swap: 2, fees: 2.7 });
+    // One part is enough, and a total that says something else gives way.
+    expect(prepareApiTrade({ ...base, commission: 0.7, fees: 9 }).trade)
+      .toMatchObject({ commission: 0.7, swap: 0, fees: 0.7 });
+    // Paid to the trader: the total stops at 0, where the rules want it.
+    expect(prepareApiTrade({ ...base, commission: 0.7, swap: -2 }).trade)
+      .toMatchObject({ commission: 0.7, swap: -2, fees: 0 });
+    expect(prepareApiTrade({ ...base, swap: 'free' }).error).toMatch(/swap/);
+  });
+
+  it('leaves a trade with only a total as it was', () => {
+    for (const extra of [{}, { commission: null, swap: '' }]) {
+      const { trade } = prepareApiTrade({ ...base, fees: 3, ...extra });
+      expect(trade.fees).toBe(3);
+      expect(trade).not.toHaveProperty('commission');
+      expect(trade).not.toHaveProperty('swap');
+    }
+  });
+
+  it('carries a stored commission and swap into a patch only while they are the total', () => {
+    const stored = { ...base, commission: 0.7, swap: 2, fees: 2.7 };
+    expect(storedTradeInput(stored, { notes: 'x' })).toMatchObject({ commission: 0.7, swap: 2 });
+    expect(storedTradeInput(stored, { swap: 1 })).toMatchObject({ commission: 0.7 });
+    expect(storedTradeInput(stored, { fees: 1 })).not.toHaveProperty('commission');
+    // A sync wrote a new total over them.
+    expect(storedTradeInput({ ...stored, fees: 8 }, { notes: 'x' })).not.toHaveProperty('swap');
   });
 
   it('drops unknown fields so callers cannot set derived pnl', () => {

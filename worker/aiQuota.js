@@ -11,6 +11,7 @@
 //     u: 3,                // daily AI requests (text quota / progress bar)
 //     i: 1,                // daily chart-image analyses
 //     b: 1,                // daily plan-builder submissions (separate cap)
+//     a: 2,                // daily requests a page makes by itself, free plan (separate cap)
 //     m: { s, c },         // rolling 1-minute window  (s = start ms, c = count)
 //     h: { s, c },         // rolling 1-hour window
 //     d: { s, c },         // rolling 24-hour window (premium soft cap)
@@ -44,6 +45,7 @@ export function normalizeQuotaDoc(raw, date) {
     u: sameDay ? n(doc.u) : 0,
     i: sameDay ? n(doc.i) : 0,
     b: sameDay ? n(doc.b) : 0,
+    a: sameDay ? n(doc.a) : 0,
     m: doc.m || null,
     h: doc.h || null,
     d: doc.d || null,
@@ -59,16 +61,18 @@ export function normalizeQuotaDoc(raw, date) {
  *   chargeDaily      — count this request against the daily `u` counter
  *   image            — the request carries a chart image (premium-only)
  *   planBuilder      — count this request against the daily `b` counter
+ *   auto             — nobody asked for it (news translation on the free plan):
+ *                      the daily charge goes to `a` and its cap, not to `u`
  *   limits           — { premium: {minute,hour,day}, freeBurstPerMin,
- *                        freeDaily, imageDaily, planBuilderDaily }
+ *                        freeDaily, freeAutoDaily, imageDaily, planBuilderDaily }
  *
  * Returns { deny: reason } (reason ∈ minute|hour|day|burst|imagePremium|
  * imageQuota|daily|planPremium|planBuilder) or { next } — the document to
  * persist. The check order matches the original route logic: rate windows →
- * image gate → image quota → daily quota → plan-builder quota. `b` is copied
- * onto every next document so a later chat charge does not wipe it.
+ * image gate → image quota → daily quota → plan-builder quota. `b` and `a` are
+ * copied onto every next document so a later chat charge does not wipe them.
  */
-export function planAiCharge(raw, { now, date, premium, chargeDaily, image, planBuilder, limits }) {
+export function planAiCharge(raw, { now, date, premium, chargeDaily, image, planBuilder, auto, limits }) {
   const doc = normalizeQuotaDoc(raw, date);
   const m = rollWindow(doc.m, now, AI_WINDOW_MS.minute);
   const h = rollWindow(doc.h, now, AI_WINDOW_MS.hour);
@@ -90,7 +94,11 @@ export function planAiCharge(raw, { now, date, premium, chargeDaily, image, plan
   }
 
   let u = doc.u;
-  if (chargeDaily) {
+  let a = doc.a;
+  if (chargeDaily && auto) {
+    a += 1;
+    if (a > limits.freeAutoDaily) return { deny: 'daily' };
+  } else if (chargeDaily) {
     u += 1;
     if (!premium && u > limits.freeDaily) return { deny: 'daily' };
   }
@@ -103,18 +111,19 @@ export function planAiCharge(raw, { now, date, premium, chargeDaily, image, plan
     if (!Number.isFinite(cap) || cap < 1 || b > cap) return { deny: 'planBuilder' };
   }
 
-  return { next: { date, u, i, b, m, h, d } };
+  return { next: { date, u, i, b, a, m, h, d } };
 }
 
 // Undo the daily/image/plan-builder part of a charge after a provider failure
 // (failed calls don't burn that counter). Rate windows are deliberately NOT
 // refunded — they exist to throttle hammering, failed or not. Returns the doc
 // to persist, or null when there is nothing to change (other day / already zero).
-export function planAiRefund(raw, { date, daily, image, planBuilder }) {
+export function planAiRefund(raw, { date, daily, image, planBuilder, auto }) {
   if (!raw || raw.date !== date) return null;
   const doc = normalizeQuotaDoc(raw, date);
   let changed = false;
-  if (daily && doc.u > 0) { doc.u -= 1; changed = true; }
+  const used = auto ? 'a' : 'u';
+  if (daily && doc[used] > 0) { doc[used] -= 1; changed = true; }
   if (image && doc.i > 0) { doc.i -= 1; changed = true; }
   if (planBuilder && doc.b > 0) { doc.b -= 1; changed = true; }
   return changed ? doc : null;

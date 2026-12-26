@@ -45,7 +45,7 @@ async function pickFile(name, text) {
     input.dispatchEvent(new Event('change', { bubbles: true }));
   });
   await vi.waitFor(() => {
-    if (!/MetaTrader [45]/.test(host.textContent) && !toast.error.mock.calls.length) throw new Error('not read yet');
+    if (!host.textContent.includes('תקינות') && !toast.error.mock.calls.length) throw new Error('not read yet');
   });
 }
 

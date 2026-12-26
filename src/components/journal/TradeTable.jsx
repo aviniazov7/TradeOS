@@ -1,8 +1,8 @@
 import { useState, useMemo, Fragment } from 'react';
 import { Pencil, Trash2, Share2, Eye, TrendingUp, TrendingDown, Check, ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react';
 import { formatDate, formatPrice, formatCurrency, formatPercent, formatSignedR } from '../../utils/formatters';
-import { cryptoQuantityPnl, formatQuoteAmount, formatSymbolPrice } from '../../utils/pairCatalog';
-import { isClosedTrade, safePnl, signedTradeR, tradeShownPercent, usesContractMath } from '../../utils/calculations';
+import { formatQuoteAmount, formatSymbolPrice } from '../../utils/pairCatalog';
+import { isClosedTrade, safePnl, signedTradeR, tradeShownPercent, usesContractMath, usesQuantityMath } from '../../utils/calculations';
 import { buildAccountReturnBook } from '../../utils/accountReturn';
 import { effectiveSetups, setupLabel } from '../../utils/setupStats';
 import { getExchangeLogo } from '../../utils/constants';
@@ -14,7 +14,7 @@ import FitText from '../shared/FitText';
 function showPnl(trade, value) {
   const quote = formatQuoteAmount(value, trade?.contract?.currency, { signed: true });
   if (quote) return quote;
-  if (trade && !cryptoQuantityPnl(trade.pair) && !usesContractMath(trade)) return '—';
+  if (trade && !usesQuantityMath(trade) && !usesContractMath(trade)) return '—';
   return formatCurrency(value);
 }
 

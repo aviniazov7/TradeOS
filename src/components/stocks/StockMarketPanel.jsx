@@ -4,7 +4,8 @@ import StockLogo from './StockLogo';
 import FitText from '../shared/FitText';
 import { isClosedTrade } from '../../utils/calculations';
 import { formatCurrency, LRM } from '../../utils/formatters';
-import { stockSymbol, usMarketSession, SESSION_LABELS } from '../../utils/stocks';
+import { isWaiting } from '../../utils/limitOrders';
+import { stockSymbol, usMarketHoliday, usMarketSession, SESSION_LABELS } from '../../utils/stocks';
 
 const TONE_CLS = {
   profit: 'bg-profit/12 text-profit border-profit/30',
@@ -33,13 +34,14 @@ export default function StockMarketPanel({ trades, quotes, hidden = false }) {
   const now = useNyClock();
   const session = usMarketSession(now);
   const sess = SESSION_LABELS[session];
+  const holiday = usMarketHoliday(now);
   const nyTime = new Intl.DateTimeFormat('he-IL', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit' }).format(now);
 
   // One row per ticker: open positions in the same stock are merged
   // (share-weighted average entry), longs and shorts netted by direction sign.
   const holdings = useMemo(() => {
     const map = {};
-    trades.filter((t) => !isClosedTrade(t) && !(t.orderType === 'limit' && !t.limitTriggered)).forEach((t) => {
+    trades.filter((t) => !isClosedTrade(t) && !isWaiting(t)).forEach((t) => {
       const sym = stockSymbol(t.pair);
       const shares = Number(t.quantity) || 0;
       const entry = Number(t.entryPrice) || 0;
@@ -86,7 +88,7 @@ export default function StockMarketPanel({ trades, quotes, hidden = false }) {
           )}
           <span className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border text-xs font-semibold ${TONE_CLS[sess.tone]}`}>
             <span className={`w-1.5 h-1.5 rounded-full ${session === 'REGULAR' ? 'bg-profit animate-pulse' : session === 'CLOSED' ? 'bg-text-muted' : 'bg-breakeven'}`} />
-            {sess.label}
+            {sess.label}{holiday && ` · ${holiday}`}
             <span className="inline-flex items-center gap-1 text-text-muted font-normal"><Clock className="w-3 h-3" /> ניו יורק {nyTime}</span>
           </span>
         </div>

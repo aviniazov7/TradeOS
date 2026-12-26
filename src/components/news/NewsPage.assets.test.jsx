@@ -35,6 +35,7 @@ vi.mock('../../services/firestoreService', () => ({
 }));
 
 import NewsPage from './NewsPage';
+import { refreshData } from '../../utils/pageRefresh';
 
 const now = () => new Date().toISOString();
 
@@ -120,6 +121,43 @@ describe('NewsPage whole-market feed', () => {
     expect(container.querySelector('[data-testid="why-it-moved"]')).not.toBeNull();
     expect(container.textContent).toContain('זרם כסף לקרנות ביטקוין');
     expect(container.textContent).toContain('הזהב בשיא');
+  });
+
+  it('keeps the list on the screen while it loads again, and when the next one does not come', async () => {
+    await renderAt('/news');
+    const kept = container.querySelector('a[href="https://cnbc.example/nvda"]');
+    let answer;
+    news.fetchMarketNews.mockImplementation(() => new Promise((done) => { answer = done; }));
+    let refresh;
+    await act(async () => { refresh = refreshData(); });
+    expect(news.fetchMarketNews).toHaveBeenCalledTimes(2);
+    expect(news.fetchMarketDigest).toHaveBeenCalledTimes(2);
+    expect(articleTitles()).toHaveLength(4);
+    expect(container.querySelector('.animate-pulse')).toBeNull();
+
+    const fresh = { title: 'Ether rises', link: 'https://coindesk.example/eth', pubDate: new Date(Date.now() + 1000).toISOString(), sourceKey: 'coindesk', sourceLabel: 'CoinDesk', assets: ['crypto'] };
+    await act(async () => { answer([fresh, ...ARTICLES()]); await refresh; });
+    expect(articleTitles()).toHaveLength(5);
+    expect(articleTitles()[0]).toBe('Ether rises');
+    // An article that was there is not drawn again from the start.
+    expect(container.querySelector('a[href="https://cnbc.example/nvda"]')).toBe(kept);
+
+    news.fetchMarketNews.mockRejectedValue(new Error('offline'));
+    news.fetchMarketDigest.mockRejectedValue(new Error('offline'));
+    await act(async () => { await refreshData(); });
+    expect(articleTitles()).toHaveLength(5);
+    expect(container.textContent).toContain('הזהב בשיא');
+    expect(container.textContent).not.toContain('לא הצלחנו לטעון חדשות');
+  });
+
+  it('offers to try again when there is no list at all', async () => {
+    news.fetchMarketNews.mockRejectedValue(new Error('offline'));
+    await renderAt('/news');
+    expect(container.textContent).toContain('לא הצלחנו לטעון חדשות');
+    news.fetchMarketNews.mockResolvedValue(ARTICLES());
+    await act(async () => { [...container.querySelectorAll('button')].find((b) => b.textContent === 'נסה שוב').click(); });
+    expect(articleTitles()).toHaveLength(4);
+    expect(container.textContent).not.toContain('לא הצלחנו לטעון חדשות');
   });
 
   it('narrows the articles and the AI brief to the chosen asset, in the URL, without refetching', async () => {

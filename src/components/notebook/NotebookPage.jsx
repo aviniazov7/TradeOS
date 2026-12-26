@@ -14,7 +14,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useJournalContext } from '../../contexts/JournalContext';
 import { useDemoMode } from '../../hooks/useDemoMode';
 import { pageTransition, pageVariants } from '../../utils/animations';
-import { FREE_LIMITS } from '../../utils/constants';
+import { FREE_LIMITS, upTo } from '../../utils/constants';
 import {
   NOTEBOOK_LIMITS,
   groupNotebookByMonth,
@@ -36,11 +36,13 @@ import {
   notebookTagOptions,
   parseNotebookTags,
 } from './notebookView';
+import { onRefresh } from '../../utils/pageRefresh';
 
 const MotionDiv = m.div;
 
 const PURPOSE = 'כאן כותבים הערה חופשית ליום מסחר, לשבוע, לרעיון או ללקח. זה לא הערת עסקה ולא יומן הבוקר או הערב.';
 const SAVING_OFF = 'השמירה לחשבון עדיין לא מופעלת.';
+const FREE_ENTRIES = `במסלול החינמי אפשר ${upTo(FREE_LIMITS.notebookEntries, 'רשומה אחת', 'רשומות')}.`;
 
 const fieldClass = 'w-full min-h-11 bg-bg-tertiary border border-border-primary rounded-lg px-3 py-2 text-sm text-text-primary outline-none focus:border-accent-primary transition-colors';
 const labelClass = 'block text-xs font-medium text-text-secondary mb-1';
@@ -99,6 +101,9 @@ export default function NotebookPage({
   const liveDemo = useDemoMode();
   const journalCtx = useJournalContext();
   const premium = premiumProp == null ? !!auth.isPremium : premiumProp;
+  // The plan comes with the profile, a moment after the page. Until then nothing
+  // is said about limits, so Premium does not see the words of the free plan.
+  const free = !premium && (premiumProp != null || !!auth.profile);
   // Page demo is local. The shell demo flag turns itself off as soon as the
   // account has a real trade, which made the demo controls a no-op.
   const [pageDemo, setPageDemo] = useState(false);
@@ -126,7 +131,7 @@ export default function NotebookPage({
 
   useEffect(() => {
     let live = true;
-    bag.store.list().then((rows) => {
+    const load = () => bag.store.list().then((rows) => {
       if (!live) return;
       setBag((current) => (
         current.store === bag.store
@@ -134,12 +139,15 @@ export default function NotebookPage({
           : current
       ));
     });
-    return () => { live = false; };
+    load();
+    const offRefresh = onRefresh(load);
+    return () => { live = false; offRefresh(); };
   }, [bag.store]);
 
   const entries = bag.entries;
   const store = bag.store;
-  const limit = notebookEntryLimit(entries.length, premium);
+  // The examples of the demo are not entries of the user.
+  const limit = notebookEntryLimit(demo ? 0 : entries.length, !free);
   const storageOff = store.enabled === false;
   const [text, setText] = useState('');
   const [tag, setTag] = useState('');
@@ -185,7 +193,7 @@ export default function NotebookPage({
   const save = async (event) => {
     event.preventDefault();
     if (!editing && !limit.canAdd) {
-      setFormError(`במסלול החינמי אפשר עד ${FREE_LIMITS.notebookEntries} רשומות. שדרג ל-Premium לרשומות בלי הגבלה.`);
+      setFormError(`${FREE_ENTRIES} שדרג ל-Premium לרשומות בלי הגבלה.`);
       return;
     }
     const day = draft.date ? notebookLocalDay(draft.date) : '';
@@ -236,10 +244,11 @@ export default function NotebookPage({
         icon={NotebookPen}
         title="מחברת"
         subtitle="הערות חופשיות ליום, לשבוע, לרעיון או ללקח. בנפרד מהערת העסקה."
-        meta={!premium ? (
+        meta={free ? (
           <p className="text-xs text-text-muted">
-            <span className="num-mono">{entries.length}</span>
-            {` מתוך ${FREE_LIMITS.notebookEntries} רשומות במסלול החינמי. סינון לפי תגית ורשומות בלי הגבלה ב-Premium.`}
+            {limit.count > limit.cap
+              ? `כל ${limit.count} הרשומות שלך נשמרות. רשומות חדשות וסינון לפי תגית ב-Premium.`
+              : `${FREE_ENTRIES} רשומות בלי הגבלה וסינון לפי תגית ב-Premium.`}
           </p>
         ) : null}
         actions={(
@@ -321,7 +330,7 @@ export default function NotebookPage({
                   </button>
                 ))}
               </div>
-            ) : (
+            ) : free && (
               <div data-testid="notebook-tag-lock" className="flex items-start gap-2 rounded-lg border border-border-primary bg-bg-tertiary px-3 py-2.5">
                 <Crown className="w-4 h-4 text-accent-hover shrink-0 mt-0.5" />
                 <p className="text-xs text-text-secondary leading-relaxed">

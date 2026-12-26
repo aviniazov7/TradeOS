@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stockLogoUrls } from './stocks';
+import { stockLogoUrls, usMarketHoliday, usMarketSession } from './stocks';
 
 describe('stockLogoUrls', () => {
   it('prefers the local official mark for ticker names', () => {
@@ -32,5 +32,27 @@ describe('stockLogoUrls', () => {
     expect(urls[0]).toContain('financialmodelingprep.com');
     expect(urls.some((u) => u.includes('parqet.com'))).toBe(true);
     expect(stockLogoUrls('')).toEqual([]);
+  });
+});
+
+describe('usMarketSession', () => {
+  const session = (when) => usMarketSession(new Date(`${when}Z`));
+
+  it('follows the day in New York', () => {
+    expect(['2026-12-14T08:59', '2026-12-14T12:22', '2026-12-14T14:30', '2026-12-14T20:59', '2026-12-14T21:00', '2026-12-15T01:00'].map(session))
+      .toEqual(['CLOSED', 'PRE', 'REGULAR', 'REGULAR', 'POST', 'CLOSED']);
+    // In summer the bell is an hour earlier here.
+    expect(['2026-07-14T13:30', '2026-07-14T20:00'].map(session)).toEqual(['REGULAR', 'POST']);
+    expect(session('2026-12-19T15:00')).toBe('CLOSED');
+  });
+
+  it('is closed on a holiday, and says which', () => {
+    expect(['2026-12-25T12:22', '2026-12-25T15:00', '2026-11-26T15:00', '2027-01-01T15:00'].map(session)).toEqual(['CLOSED', 'CLOSED', 'CLOSED', 'CLOSED']);
+    expect(usMarketHoliday(new Date('2026-12-25T12:22Z'))).toBe('כריסמס');
+    expect(usMarketHoliday(new Date('2026-12-24T12:22Z'))).toBeNull();
+  });
+
+  it('closes at 13:00 on a short day', () => {
+    expect(['2026-12-24T17:59', '2026-12-24T18:00', '2026-12-24T21:59', '2026-12-24T22:00'].map(session)).toEqual(['REGULAR', 'POST', 'POST', 'CLOSED']);
   });
 });

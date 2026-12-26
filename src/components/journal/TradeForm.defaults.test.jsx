@@ -27,6 +27,9 @@ vi.mock('../../hooks/useUserTags', () => ({
 vi.mock('../../hooks/useUserSetups', () => ({
   useUserSetups: () => ({ allSetups: [], addSetup: () => {}, removeSetup: () => {} }),
 }));
+vi.mock('../../hooks/useUserSetupTypes', () => ({
+  useUserSetupTypes: () => ({ allSetupTypes: [], addSetupType: () => {}, removeSetupType: () => {} }),
+}));
 vi.mock('../../hooks/useUserMistakes', () => ({
   useUserMistakes: () => ({ allMistakes: [], addMistake: () => {}, removeMistake: () => {} }),
 }));
@@ -79,6 +82,19 @@ describe('new trade defaults', () => {
     });
     view = { unmount() { root.unmount(); el.remove(); } };
   }
+
+  it('explains the quantity in words that fit under it, on a phone too', () => {
+    render();
+    const help = () => [...document.querySelectorAll('p.truncate')].find((p) => p.parentElement.querySelector('#tt-qty'));
+    // A column of about 155 pixels has room for some thirty small letters. What is longer ends with "…".
+    expect(help().textContent).toBe('ריק = לפי הסיכון');
+    const input = document.getElementById('tt-qty');
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '0.5');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(help().textContent).toBe('כמות ידנית');
+  });
 
   it('does not reuse the previous direction, strategy, or trigger', () => {
     localStorage.setItem('tradeos_tradeForm_last_j1', JSON.stringify({

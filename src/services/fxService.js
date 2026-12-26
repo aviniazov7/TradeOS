@@ -40,3 +40,48 @@ export async function fetchUsdIlsRates(from, to, { signal } = {}) {
   if (closedRange && data.fallback.length === 0) writeLs(key, data);
   return data;
 }
+
+// ─── What other currencies are worth in dollars ─────────────────
+//
+// Only for a trade that pays in one and whose own price does not give the rate
+// (EURJPY, the DAX), see tradeCurrency.js. One table a year from the Worker's
+// /fx/usd: { JPY: { '2026-12-24': 0.0061784 }, EUR: … }. The browser's own
+// cache keeps them between visits.
+
+const HOUR_MS = 3600000;
+const USD_TIMEOUT_MS = 6000; // saving a trade waits for it
+const usdYears = new Map(); // year → { table, at }
+const usdLoading = new Map(); // year → promise
+const usdListeners = new Set();
+let usdTables = [];
+
+/** Every table that has arrived. A new list each time one does. */
+export const getUsdRates = () => usdTables;
+
+export function subscribeUsdRates(listener) {
+  usdListeners.add(listener);
+  return () => usdListeners.delete(listener);
+}
+
+/** Loads a year once, and the current one again after an hour. Never throws: without a rate the trade stays in its own currency. */
+export function loadUsdRates(year) {
+  const known = usdYears.get(year);
+  if (known && (year < new Date().getUTCFullYear() || Date.now() - known.at < HOUR_MS)) return Promise.resolve();
+  if (usdLoading.has(year)) return usdLoading.get(year);
+  const loading = (async () => {
+    try {
+      const res = await fetch(`${WORKER_URL}/fx/usd?year=${year}`, { signal: AbortSignal.timeout(USD_TIMEOUT_MS) });
+      const body = res.ok ? await res.json() : null;
+      if (!body?.rates) return;
+      usdYears.set(year, { table: body.rates, at: Date.now() });
+      usdTables = [...usdYears.values()].map(({ table }) => table);
+      usdListeners.forEach((listener) => listener());
+    } catch (err) {
+      console.warn('exchange rates', year, err?.message || err);
+    } finally {
+      usdLoading.delete(year);
+    }
+  })();
+  usdLoading.set(year, loading);
+  return loading;
+}

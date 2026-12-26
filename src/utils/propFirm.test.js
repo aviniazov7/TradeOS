@@ -173,6 +173,10 @@ describe('evaluatePropFirm — trading days', () => {
     ];
     const r = evaluatePropFirm(trades, ftmo(), { now: NOW });
     expect(r.days.count).toBe(2); // 08-03 + 08-07; the unfilled limit doesn't count
+    // Filled, or synced from an exchange: a day of trading like any other.
+    const filled = { id: 'f', status: 'open', orderType: 'limit', limitTriggered: true, entryDate: '2026-08-08T10:00:00' };
+    expect(evaluatePropFirm([...trades, filled], ftmo(), { now: NOW }).days.count).toBe(3);
+    expect(evaluatePropFirm([...trades, { ...filled, limitTriggered: undefined, source: 'bybit' }], ftmo(), { now: NOW }).days.count).toBe(3);
   });
 
   it('a trade at 00:30 local lands on that local day (not the UTC one)', () => {

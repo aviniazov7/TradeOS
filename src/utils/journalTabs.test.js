@@ -16,5 +16,8 @@ describe('resolveJournalTab', () => {
     expect(resolveJournalTab('analytics', { crypto: false })).toBe('analytics');
     expect(resolveJournalTab('week')).toBe('trades');
     expect(resolveJournalTab('week', { crypto: false })).toBe('trades');
+    // A tab that was on the test site for a day.
+    expect(resolveJournalTab('broker', { crypto: false })).toBe('trades');
+    expect(resolveJournalTab('broker')).toBe('trades');
   });
 });

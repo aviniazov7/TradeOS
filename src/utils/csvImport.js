@@ -7,6 +7,8 @@
 
 import { CFD_INSTRUMENTS, DEFAULT_LEVERAGE, FUTURES_CONTRACTS } from './constants';
 import { customFromCsvRow } from './customTradeFields';
+import { costFields } from './tradeCosts';
+import { contractNotional, withDollarContract } from './tradeCurrency';
 
 // Header aliases per field, in PRIORITY order: when a file has two columns
 // that both fit a field, the earlier alias wins (e.g. gross P&L over net).
@@ -26,6 +28,8 @@ export const COLUMN_MAP = {
   positionSize: ['positionsize', 'size', 'sizeusd', 'notional', 'value', 'amount', 'גודל עסקה', 'גודל'],
   leverage: ['leverage', 'lev', 'מינוף'],
   fees: ['fees', 'fee', 'commission', 'commissions', 'עמלות', 'עמלה'],
+  // With the broker's sign: a minus was charged, a plus was paid to the trader.
+  swap: ['swap', 'swaps', 'סוואפ'],
   // Brokers that report realized profit directly — used verbatim instead of
   // recomputing from price×qty (wrong when contract sizes vary). Treated as
   // GROSS of fees (netPnl = profit − fees), so gross aliases come first.
@@ -337,18 +341,18 @@ export function buildImportTrades(rows = [], mapping = {}, opts = {}) {
     const hasProfit = profitRaw !== '' && Number.isFinite(profitNum);
 
     // Size: units are taken as-is; a $ size is converted to units by the
-    // entry price (or to contracts by price × point value for futures).
+    // entry price (or to contracts by what one of them is worth in dollars).
+    const unitUsd = spec ? contractNotional(withDollarContract({
+      pair: spec.symbol, assetClass: 'futures_cme', entryPrice, contract: { ...spec, contracts: 1 },
+    })) : entryPrice;
     const unitsNum = Math.abs(parseNumber(get('quantity')));
     const usdNum = Math.abs(parseNumber(get('positionSize')));
     let quantity = 0;
     if (unitsNum > 0) {
       quantity = unitsNum;
     } else if (usdNum > 0) {
-      quantity = spec
-        ? (spec.kind === 'cfd'
-          ? usdNum / (entryPrice * spec.pointValue)
-          : Math.round(usdNum / (entryPrice * spec.pointValue)))
-        : usdNum / entryPrice;
+      quantity = usdNum / unitUsd;
+      if (spec && spec.kind !== 'cfd') quantity = Math.round(quantity);
     }
     let sizeEstimated = false;
     if (!(quantity > 0) || !Number.isFinite(quantity)) {
@@ -365,6 +369,7 @@ export function buildImportTrades(rows = [], mapping = {}, opts = {}) {
     const feesNum = parseNumber(get('fees'));
     // Rebates arrive as negative fees; the rules require fees ≥ 0.
     const fees = Number.isFinite(feesNum) ? Math.abs(feesNum) : 0;
+    const swapNum = parseNumber(get('swap'));
     const rawLeverage = Math.round(parseNumber(get('leverage'))) || DEFAULT_LEVERAGE;
     const leverage = assetClass === 'crypto' ? Math.min(200, Math.max(1, rawLeverage)) : 1;
     const exitDate = parseDate(get('exitDate'));
@@ -381,9 +386,9 @@ export function buildImportTrades(rows = [], mapping = {}, opts = {}) {
       stopLoss,
       originalStopLoss: stopLoss,
       quantity,
-      positionSize: spec ? entryPrice * spec.pointValue * quantity : entryPrice * quantity,
+      positionSize: unitUsd * quantity,
       leverage,
-      fees,
+      ...(Number.isFinite(swapNum) ? costFields(fees, -swapNum) : { fees }),
       ...(spec ? {
         contract: { symbol: spec.symbol, pointValue: spec.pointValue, tickSize: spec.tickSize, contracts: quantity },
       } : {}),

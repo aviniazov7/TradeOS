@@ -1,6 +1,9 @@
+import { useCallback, useState } from 'react';
 import Modal from '../shared/Modal';
+import TradeChartCard from './TradeChartCard';
 import TradeScreenshots from './TradeScreenshots';
 import TradingViewPreview from './TradingViewPreview';
+import MarketContextLine from '../shared/MarketContextLine';
 import { tradeChartLinks } from '../../utils/tradingViewLink';
 import {
   formatCurrency,
@@ -13,9 +16,17 @@ import {
 import { MISTAKE_LABELS, getContractSpec, isCfdSpec } from '../../utils/constants';
 import { setupLabel, tradeSetups } from '../../utils/setupStats';
 import { asStringList } from '../../utils/tradeLists';
+import { tradeCosts } from '../../utils/tradeCosts';
+import { rateNumber } from '../../utils/tradeCurrency';
+import { grossPnl } from '../../utils/tradeExport';
+import { formatCost, formatQuoteAmount } from '../../utils/pairCatalog';
 import { readCustomValue } from '../../utils/customTradeFields';
-import { initialRiskUsd, isClosedTrade, signedTradeR, tradeShownPercent, tradeDurationMs } from '../../utils/calculations';
+import { initialRiskUsd, isClosedTrade, isInDollars, signedTradeR, tradeShownPercent, tradeDurationMs } from '../../utils/calculations';
+import { computeUnrealized } from '../../utils/journalAnalytics';
+import { isWaiting } from '../../utils/limitOrders';
+import { floatingResult } from '../../utils/tradeChart';
 import TradeExcursion from './TradeExcursion';
+import FitText from '../shared/FitText';
 import {
   TrendingUp,
   TrendingDown,
@@ -48,7 +59,8 @@ const MENTAL_FIELDS = [
 // label→value pairs: two columns on phones, four from sm up. Labels sit at
 // the row start (right in RTL) and values align at the column end, so
 // everything scans as clean columns instead of a dense run-on line. Values
-// render LTR so prices don't flip in RTL.
+// render LTR so prices don't flip in RTL. A number gets smaller when it does not
+// fit and is never cut. Only words (`text`) end with "…".
 function Strip({ title, items }) {
   const visible = items.filter(
     (it) => it.value !== null && it.value !== undefined && it.value !== '' && it.value !== '—'
@@ -57,19 +69,22 @@ function Strip({ title, items }) {
   return (
     <div className="bg-bg-tertiary/60 border border-border-primary/60 rounded-xl px-4 py-2.5">
       <div className="text-[11px] font-semibold text-text-muted mb-1.5">{title}</div>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-8 gap-y-1.5">
-        {visible.map((it) => (
-          <div key={it.label} className="flex items-center justify-between gap-2 min-w-0">
-            <span className="text-[11px] text-text-muted shrink-0">{it.label}</span>
-            <span
-              className={`text-[13px] font-semibold text-left truncate ${it.cls || 'text-text-primary'}`}
-              dir="ltr"
-              title={typeof it.value === 'string' ? it.value : undefined}
-            >
-              {it.value}
-            </span>
-          </div>
-        ))}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 sm:gap-x-8 gap-y-1.5">
+        {visible.map((it) => {
+          const Value = it.text ? 'span' : FitText;
+          return (
+            <div key={it.label} className="flex items-center justify-between gap-2 min-w-0">
+              <span className="text-[11px] text-text-muted shrink-0">{it.label}</span>
+              <Value
+                className={`text-[13px] font-semibold text-left ${it.text ? 'truncate' : ''} ${it.cls || 'text-text-primary'}`}
+                dir="ltr"
+                title={typeof it.value === 'string' ? it.value : undefined}
+              >
+                {it.value}
+              </Value>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -86,6 +101,9 @@ export default function TradeDetailModal({
   strictAccount = false,
   customFields = [],
 }) {
+  // The price of now, from the chart of an open trade.
+  const [now, setNow] = useState(null);
+  const onPrice = useCallback((next) => setNow({ ...next, trade }), [trade]);
   if (!trade) return null;
 
   const pair = trade.pair || trade.symbol || '';
@@ -102,7 +120,8 @@ export default function TradeDetailModal({
     v > 0 ? 'text-profit' : v < 0 ? 'text-loss' : 'text-breakeven';
 
   const isFutures = trade.assetClass === 'futures_cme';
-  const isCfd = isCfdSpec(getContractSpec(trade.contract?.symbol || trade.pair || trade.symbol));
+  // An instrument that is not in our list may say itself that it is in lots.
+  const isCfd = isCfdSpec(trade.contract) || isCfdSpec(getContractSpec(trade.contract?.symbol || trade.pair || trade.symbol));
   const sizeCount = trade.contract?.contracts ?? trade.quantity ?? null;
   const formatLots = (v) => {
     const n = num(v);
@@ -123,6 +142,29 @@ export default function TradeDetailModal({
     if (n === null) return null;
     return formatCurrency(Math.abs(n)).replace('+', '');
   };
+
+  // P&L in dollars, like the table. A yen pair that waits for its exchange rate
+  // shows "1,900.00 JPY". No lot spec means no P&L at all.
+  const currency = trade.contract?.currency;
+  const hasPnl = num(trade.netPnl) !== null || num(trade.pnl) !== null;
+  const signed = (v) => formatQuoteAmount(v, currency, { signed: true }) || formatCurrency(v);
+  const formatPnl = (v) => (hasPnl ? signed(v) : '—');
+  // Cents say nothing about a position of thousands, and take room on a phone.
+  const formatSize = (v) => {
+    const n = num(v);
+    if (n === null) return null;
+    const digits = Math.abs(n) < 1000 ? 2 : 0;
+    return formatQuoteAmount(n, currency, { digits }) || formatCurrency(Math.abs(n), digits).replace('+', '');
+  };
+  const costs = tradeCosts(trade);
+  const costItems = costs.split
+    ? [
+      { label: 'עמלה', value: formatCost(costs.commission, currency) },
+      { label: 'סוואפ', value: formatCost(costs.swap, currency) },
+    ]
+    : [{ label: 'עמלות', value: num(trade.fees) === null ? null : formatCost(costs.total, currency) }];
+  // A running trade has costs but no result to take them from yet.
+  const showsResult = status !== 'open' && hasPnl;
 
   // TradingView links on the trade (up to four). Legacy single URL included.
   const chartLinks = tradeChartLinks(trade);
@@ -154,30 +196,39 @@ export default function TradeDetailModal({
   };
 
   // ── Status badge ──────────────────────────────────────────────────
-  const statusBadge =
-    status === 'open'
+  const live = now?.trade === trade ? now : null;
+  const waits = status === 'open' && (live ? live.waits : isWaiting(trade));
+  const statusBadge = waits
+    ? { cls: 'bg-bg-tertiary text-text-muted', text: 'Limit ממתין' }
+    : status === 'open'
       ? { cls: 'bg-breakeven/15 text-breakeven', text: 'פתוחה' }
       : status === 'partial'
         ? { cls: 'bg-breakeven/15 text-breakeven', text: 'חלקית' }
         : { cls: 'bg-bg-tertiary text-text-muted', text: 'נסגרה' };
 
-  const shownReturn = status === 'open' ? null : tradeShownPercent(trade, accountBalance, { strictAccount });
-  const onAccount = shownReturn?.onAccount === true;
+  // An open trade has no result yet. What it makes at the price on the chart, before costs.
+  const floating = status === 'open' && live && !waits ? floatingResult(trade, live.price) : null;
+  const result = floating ? floating.pnl ?? 0 : pnl;
+  const shownReturn = status !== 'open'
+    ? tradeShownPercent(trade, accountBalance, { strictAccount })
+    : floating && tradeShownPercent(trade, accountBalance, {
+      net: isInDollars(trade) ? floating.pnl ?? NaN : NaN, positionPercent: computeUnrealized(trade, live.price)?.percent, strictAccount,
+    });
   const returnPct = shownReturn?.percent;
   const kpis = [
     {
-      label: 'רווח/הפסד נטו',
-      value: formatCurrency(pnl),
-      cls: `text-2xl sm:text-3xl font-bold ${pnlColor(pnl)}`,
+      label: floating ? 'רווח/הפסד צף' : 'רווח/הפסד נטו',
+      value: !floating ? formatPnl(pnl) : floating.pnl === null ? '—' : signed(floating.pnl),
+      cls: `text-2xl sm:text-3xl font-bold ${pnlColor(result)}`,
     },
     {
-      label: status === 'open' ? 'תשואה נטו' : onAccount ? 'תשואה על היתרה' : 'תשואה על הפוזיציה',
-      value: status === 'open' || returnPct == null ? '—' : formatPercent(returnPct),
-      cls: `text-xl sm:text-2xl font-bold ${status === 'open' || returnPct == null ? 'text-text-primary' : pnlColor(returnPct)}`,
+      label: !shownReturn ? 'תשואה נטו' : shownReturn.onAccount ? 'תשואה על היתרה' : 'תשואה על הפוזיציה',
+      value: returnPct == null ? '—' : formatPercent(returnPct),
+      cls: `text-xl sm:text-2xl font-bold ${returnPct == null ? 'text-text-primary' : pnlColor(returnPct)}`,
     },
     {
-      label: 'מכפיל R נטו',
-      value: status === 'open' ? '—' : formatSignedR(signedTradeR(trade)),
+      label: floating ? 'מכפיל R' : 'מכפיל R נטו',
+      value: floating ? (floating.r === null ? '—' : formatSignedR(floating.r)) : status === 'open' ? '—' : formatSignedR(signedTradeR(trade)),
       cls: 'text-xl sm:text-2xl font-bold text-text-primary',
     },
   ];
@@ -253,20 +304,34 @@ export default function TradeDetailModal({
 
       {/* 2) KPI hero — the three numbers that matter, one glance */}
       <div
-        className={`rounded-2xl border bg-bg-tertiary mb-3 grid grid-cols-3 divide-x divide-x-reverse divide-border-primary ${
-          pnl > 0 ? 'border-profit/25' : pnl < 0 ? 'border-loss/25' : 'border-border-primary'
+        className={`rounded-2xl border bg-bg-tertiary mb-3 grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)] sm:grid-cols-3 divide-x divide-x-reverse divide-border-primary ${
+          result > 0 ? 'border-profit/25' : result < 0 ? 'border-loss/25' : 'border-border-primary'
         }`}
       >
         {kpis.map((k) => (
-          <div key={k.label} className="px-3 py-3 text-center">
+          <div key={k.label} className="min-w-0 px-1.5 sm:px-3 py-3 text-center">
             <div className="text-[11px] text-text-muted mb-0.5">{k.label}</div>
-            <div className={k.cls} dir="ltr">{k.value}</div>
+            <FitText as="div" className={k.cls} dir="ltr">{k.value}</FitText>
           </div>
         ))}
       </div>
 
-      {/* 3) Levels + trade info — two compact horizontal strips */}
+      <TradeChartCard key={`chart-${trade.id}`} trade={trade} onPrice={onPrice} />
+
+      {/* 3) From gross to net, levels, trade info — compact horizontal strips */}
       <div className="space-y-3">
+        {showsResult && (
+          <Strip
+            title="רווח ברוטו ונטו"
+            items={[
+              { label: 'ברוטו', value: formatPnl(grossPnl(trade)) },
+              ...costItems,
+              { label: 'נטו', value: formatPnl(pnl), cls: pnlColor(pnl) },
+              // What the profit was turned into dollars with.
+              { label: `שער ${trade.contract?.quote}`, value: rateNumber(trade.contract) },
+            ]}
+          />
+        )}
         <Strip
           title="רמות מחיר"
           items={[
@@ -276,7 +341,7 @@ export default function TradeDetailModal({
               ? partialExits.map((e, i) => ({
                   label: `TP${i + 1} · ${e.percent}%`,
                   value: formatPrice(e.price),
-                  cls: 'text-profit',
+                  cls: pnlColor((trade.direction === 'short' ? -1 : 1) * (num(e.price) - num(trade.entryPrice))),
                 }))
               : []),
             {
@@ -290,7 +355,7 @@ export default function TradeDetailModal({
         <Strip
           title="פרטי עסקה"
           items={[
-            { label: 'גודל פוזיציה', value: formatMoney(trade.positionSize) },
+            { label: 'גודל פוזיציה', value: formatSize(trade.positionSize) },
             { label: 'סיכון', value: initialRiskUsd(trade) > 0 ? formatMoney(initialRiskUsd(trade)) : null },
             {
               label: isCfd ? 'לוטים' : isFutures ? 'חוזים' : 'מינוף',
@@ -298,20 +363,21 @@ export default function TradeDetailModal({
                 ? formatLots(sizeCount)
                 : trade.leverage ? `x${trade.leverage}` : null,
             },
-            { label: 'עמלות', value: formatMoney(trade.fees) },
-            { label: 'אסטרטגיה', value: trade.strategy || null },
-            { label: 'סטאפ', value: setups.length ? setups.map(setupLabel).join(' · ') : null },
-            { label: 'טריגר', value: trade.trigger || null },
-            { label: 'טווח זמן', value: trade.timeframe || null },
-            { label: 'סשן', value: trade.session || null },
+            ...(showsResult ? [] : costItems),
+            { label: 'אסטרטגיה', value: trade.strategy || null, text: true },
+            { label: 'סטאפ', value: setups.length ? setups.map(setupLabel).join(' · ') : null, text: true },
+            { label: 'טריגר', value: trade.trigger || null, text: true },
+            { label: 'טווח זמן', value: trade.timeframe || null, text: true },
+            { label: 'סשן', value: trade.session || null, text: true },
           ]}
         />
       </div>
 
-      {status === 'closed' && <TradeExcursion key={trade.id} trade={trade} />}
+      {status === 'closed' && <TradeExcursion key={`path-${trade.id}`} trade={trade} />}
 
       {/* 5) Full-width details */}
       <div className="mt-3 space-y-3 text-xs">
+        <MarketContextLine trade={trade} />
         {MENTAL_FIELDS.some((f) => trade[f.key]) && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 bg-bg-tertiary/60 border border-border-primary/60 rounded-xl px-3 py-2">
             <span className="text-[11px] text-text-muted font-semibold">מנטלי</span>

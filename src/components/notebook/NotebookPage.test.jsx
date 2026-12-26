@@ -8,6 +8,7 @@ import NotebookPage from './NotebookPage';
 import Sidebar from '../layout/Sidebar';
 import GlobalSearch from '../layout/GlobalSearch';
 import { createMemoryNotebookStore } from '../../services/notebookStore';
+import { refreshData } from '../../utils/pageRefresh';
 import { displayNotebookDay } from './notebookView';
 
 const NOW = new Date('2026-03-20T12:00:00Z');
@@ -176,7 +177,9 @@ describe('מחברת', () => {
     expect(lesson.querySelector('strong').textContent).toBe('לא רדפתי');
     expect(document.querySelector('[data-testid="notebook-tag-lock"]')).toBeTruthy();
     expect(document.querySelector('[data-testid="notebook-tag-filter"]')).toBeNull();
-    expect(text()).toContain('מתוך 20');
+    expect(text()).toContain('במסלול החינמי אפשר רשומה אחת.');
+    // The examples are not the user's, so they do not use up the one entry.
+    expect(document.querySelector('[data-testid="notebook-add"]').disabled).toBe(false);
 
     const search = document.getElementById('notebook-search');
     await act(async () => { setValue(search, 'btc'); });
@@ -261,8 +264,8 @@ describe('מחברת', () => {
     await view.cleanup();
   });
 
-  it('stops a free notebook at 20 entries', async () => {
-    const rows = Array.from({ length: 20 }, (_, index) => ({
+  it.each([[1, 'במסלול החינמי אפשר רשומה אחת.'], [3, 'כל 3 הרשומות שלך נשמרות.']])('takes no more on the free plan with %i entries, and hides none of them', async (count, note) => {
+    const rows = Array.from({ length: count }, (_, index) => ({
       id: `row-${index}`,
       title: `הערה ${index}`,
       body: '',
@@ -280,7 +283,25 @@ describe('מחברת', () => {
     );
     expect(document.querySelector('[data-testid="notebook-add"]').disabled).toBe(true);
     expect(text()).toContain('שדרג ל-Premium');
-    expect(document.querySelectorAll('[data-testid^="notebook-entry-"]').length).toBe(20);
+    expect(text()).toContain(note);
+    expect(document.querySelectorAll('[data-testid^="notebook-entry-"]').length).toBe(count);
+    // What is there can still be changed and deleted.
+    expect([...document.querySelectorAll('button')].filter((b) => b.textContent.trim() === 'עריכה' && !b.disabled)).toHaveLength(count);
+    await view.cleanup();
+  });
+
+  it('shows a note from another device when the page is pulled down, and keeps the notes when that fails', async () => {
+    const store = createMemoryNotebookStore(sample);
+    const view = await mount(
+      <NotebookPage demo={false} isPremium journals={JOURNALS} now={NOW} store={store} />,
+    );
+    await store.save({ ...sample[0], id: 'other', title: 'מהמחשב' });
+    expect(text()).not.toContain('מהמחשב');
+    await act(async () => { await refreshData(); });
+    expect(text()).toContain('מהמחשב');
+    store.list = async () => { throw new Error('offline'); };
+    await act(async () => { await refreshData(); });
+    expect(text()).toContain('מהמחשב');
     await view.cleanup();
   });
 

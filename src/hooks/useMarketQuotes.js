@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { fetchStockQuotes } from '../services/stocksApi';
+import { onRefresh } from '../utils/pageRefresh';
 
 // The Worker serves at most 40 symbols per request.
 const CHUNK = 40;
@@ -48,6 +49,7 @@ export function useMarketQuotes(symbols) {
 
     load();
     const timer = setInterval(load, REFRESH_MS);
+    const offRefresh = onRefresh(load);
     const onVisible = () => { if (document.visibilityState === 'visible') load(); };
     document.addEventListener('visibilitychange', onVisible);
     return () => {
@@ -55,6 +57,7 @@ export function useMarketQuotes(symbols) {
       controller?.abort();
       clearTimeout(retry);
       clearInterval(timer);
+      offRefresh();
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [key]);

@@ -93,11 +93,10 @@ export default function AccessibilityWidget() {
   }), []);
   const reset = useCallback(() => setPrefs({ ...DEFAULTS }), []);
 
-  // The public pages (login, accessibility statement, coupon landing) have no
-  // mobile bottom nav, so the button sat 96px up — right over the login form's
-  // footer. Only lift it where the nav actually is.
+  // The public pages have no mobile bottom nav, so the button sat 96px up —
+  // right over the login form's footer. Only lift it where the nav actually is.
   const { pathname } = useLocation();
-  const hasBottomNav = !/^\/(login|accessibility|redeem)(\/|$)/.test(pathname);
+  const hasBottomNav = !/^\/(login|welcome|demo|redeem|share|accessibility)(\/|$)/.test(pathname);
   const anyActive = prefs.font !== 100 || prefs.contrast || prefs.links || prefs.readable || prefs.stopMotion || prefs.bigCursor;
 
   return (
@@ -107,7 +106,9 @@ export default function AccessibilityWidget() {
           It only lights up to the accent colour on hover/focus, and fades out
           while scrolling. Sits above the mobile bottom-nav (z-40). While the
           push banner is open, index.css lifts .a11y-fab above that bar so it
-          does not cover the banner's dismiss control (physical left, RTL). */}
+          does not cover the banner's dismiss control (physical left, RTL). On
+          a phone it also lifts it above the box of the chat, whose send button
+          is in this corner. */}
       <button
         type="button"
         onClick={() => setOpen(true)}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { fetchInsiderTrades } from '../services/insiderApi';
+import { onRefresh } from '../utils/pageRefresh';
 
 // The Worker refreshes its list every 10 minutes; checking every 5 keeps the
 // tab current without extra load.
@@ -27,12 +28,14 @@ export function useInsiderTrades() {
     };
     load();
     const timer = setInterval(load, REFRESH_MS);
+    const offRefresh = onRefresh(load);
     const onVisible = () => { if (document.visibilityState === 'visible') load(); };
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       cancelled = true;
       controller?.abort();
       clearInterval(timer);
+      offRefresh();
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, []);

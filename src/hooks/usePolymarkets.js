@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useKeyedState } from './useKeyedState';
 import { fetchMarkets, fetchHolders } from '../services/polymarketService';
 import { POLYMARKET as C } from '../config/polymarket';
+import { onRefresh } from '../utils/pageRefresh';
 
 // Module-level cache — the markets tab shouldn't refetch on every mount.
 let cache = { at: 0, data: null };
@@ -36,6 +37,12 @@ export function usePolymarkets() {
     return () => controller.abort();
   }, [nonce, shouldFetch, setSnap]);
 
+  useEffect(() => onRefresh(async () => {
+    const rows = await fetchMarkets({ limit: 60 });
+    cache = { at: Date.now(), data: rows };
+    setSnap((s) => ({ ...s, markets: rows, loading: false, error: '' }));
+  }), [setSnap]);
+
   return {
     markets: snap.markets || [],
     loading: snap.loading,
@@ -55,10 +62,11 @@ export function useMarketHolders(conditionId) {
   useEffect(() => {
     if (!conditionId) return undefined;
     const controller = new AbortController();
-    fetchHolders(conditionId, { signal: controller.signal })
-      .then((rows) => setSnap({ holders: rows, loading: false }))
-      .catch((e) => { if (e.name !== 'AbortError') setSnap((s) => ({ ...s, loading: false })); });
-    return () => controller.abort();
+    const load = () => fetchHolders(conditionId, { signal: controller.signal })
+      .then((rows) => setSnap({ holders: rows, loading: false }));
+    load().catch((e) => { if (e.name !== 'AbortError') setSnap((s) => ({ ...s, loading: false })); });
+    const offRefresh = onRefresh(load);
+    return () => { offRefresh(); controller.abort(); };
   }, [conditionId, setSnap]);
 
   return snap;

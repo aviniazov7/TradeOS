@@ -12,7 +12,7 @@
 
 <br/>
 
-<img src="public/og-image.png" alt="TradeOS — Smart Trading Journal" width="720" />
+<img src="public/og-image.png" alt="TradeOS, trading performance analysis" width="720" />
 
 </div>
 
@@ -27,10 +27,12 @@ A trading journal and analytics platform for crypto, stocks and futures traders:
 ## Features
 
 ### Trading journal
-- Three asset classes — crypto, stocks and CME futures — with their own forms, fees and risk maths. Several journals per user (free plan: 2).
-- Single-screen **trade ticket**: entry, stop, targets, scale-in fills, exits with per-target percentages, trade plan checklist and adherence, up to four TradingView chart links (snapshot preview when the link is a `tradingview.com/x/` share), notes, tags, strategy and timeframe memory. Older chart screenshots saved as Firestore data URLs still display, read-only.
+- Three asset classes — crypto, stocks and CME futures — with their own forms, fees and risk maths. Several journals per user (free plan: 1).
+- Single-screen **trade ticket**: entry, stop, targets, scale-in fills, exits with per-target percentages, commission and swap (or the net P&L the broker shows, and the commission is worked out from it), trade plan checklist and adherence, up to four TradingView chart links (snapshot preview when the link is a `tradingview.com/x/` share), notes, tags, strategy and timeframe memory. Older chart screenshots saved as Firestore data URLs still display, read-only.
 - Automatic P&L, ROI, **R-multiple** (against the *original* stop), fees from per-journal **commission presets**, **MAE / MFE** excursion, partial exits and break-even moves.
-- Filters (pair, strategy, result, tag, dates) that persist across reloads; monthly calendar with daily P&L; CSV import/export; MetaTrader 4/5 HTML statement import (closed trades, saved as CFD/forex with the statement's P&L, commission and swap); duplicate detection; 5-second undo for deletes.
+- **A chart in the details of every trade** (`TradeChart.jsx`): candles with the entry, the stop, the targets and the exits, what came before and after, and a choice of timeframe. While a trade is open the chart moves with the price, and the window shows its floating P&L and R. Prices: coins and gold straight from Bybit (gold's future stands in for dates before Bybit listed it), forex, indices and stocks from Yahoo through `/candles`. A future or an index is moved onto the fills of the trade, because a broker's price is some points away from it. Yahoo keeps candles under an hour for 59 days, so an older trade there has hours.
+- Optional **market context** on every trade and backtest trade: market regime, session, setup type (with your own) and direction bias. The statistics page and the backtest dashboard split the results by each of them, and by asset, strategy, direction and timeframe, and conclude nothing from a group under 10 trades.
+- Filters (pair, strategy, result, tag, dates) that persist across reloads; monthly calendar with daily P&L; CSV import/export; an Excel file of all the data or of a chosen part of it (profile); MetaTrader 4/5 HTML statement import (closed trades, saved as CFD/forex with the statement's P&L, commission and swap); duplicate detection; 5-second undo for deletes.
 - **Prop-firm tracker** (profit target, daily/overall drawdown rules) per journal.
 - **Stocks journal** with company logos and live quotes (via the Worker); an **exchange** tab only for crypto journals.
 - Entry and exit times can't be set in the future, nor an exit before the entry.
@@ -50,10 +52,16 @@ A trading journal and analytics platform for crypto, stocks and futures traders:
 - Portfolio value and equity curve (week / month / all), an AI "agent" read of your trades with the TradeAI avatar, win rate, win/loss ratio, profit factor, streaks, performance score, recent trades, per-journal cards, market snapshot and news.
 - An exchange row: the connected venues and their balance, plus one line of every exchange and broker that can still be added (API venues open the connection tab, Israeli brokers open the CSV import).
 - Small samples are shown honestly: no score before 5 closed trades, no win/loss ratio until there is a loss.
+- **Weekly summary** (`/weekly`, from a line on the home page): the week's net and days, what worked, what cost money, and one habit to change, found over eight weeks of closed trades. The page and the push notification run the same code (`src/utils/weeklySummary.js`).
 
 ### Analytics & backtesting
+- **Risk analysis** ("ניתוח סיכון", on the backtest dashboard and in the journal's analytics tab): max drawdown in R and as a percent of the peak, Sharpe and Sortino per trade, the longest losing streak, the worst day and trade, and 1,000 Monte Carlo scenarios drawn from the trader's own R results. Trades without an R are left out and counted, and a small sample (under 20) is marked. The numbers come from `src/utils/riskAnalysis.js`.
 - Equity, session (Israel time), day-of-week and duration analysis; Sharpe, Sortino, Calmar, drawdown and recovery.
+- **Improvements** ("שיפורים", a view in the journal's analytics tab): replays the closed trades as if a rule had been on, and shows the difference in money, the two equity lines, and the trades behind it. The engine is `src/utils/whatIf.js`: it judges each trade only by what was known when it opened, and suggests a rule only when it paid in both halves of the period.
 - Separate **backtest journals** with their own analytics and a shareable strategy view. The public API and MCP can read them, plus trading plans, morning/evening journals, and live-journal risk rules. Stats accept `groupBy=session|setup|weekday|hour`. Writes stay on live journals. Business ledger and notebook stay off the API. See [docs/API.md](docs/API.md) and [docs/MCP.md](docs/MCP.md).
+- **Simulator** ("סימולטור", the third tab of `/backtest`, Premium): trade a chart of the past candle by candle. On a computer it fills the window like a trading platform, and the settings, the trade and the AI open only when they are needed. Up to four charts on one clock with one crosshair, that can be dragged to any side and resized, indicators, drawing tools, yesterday's and today's high and low, and entry, stop and targets that can be dragged on the chart. Nothing after the clock is shown. A trade that closes is saved to the backtest journal by itself with its prices, R, highest R, how far it went against, exits, session and a small chart. The place, the open trade and the look of the charts are saved in the account, so the simulator opens at the same candle on any device. A guide goes over the screen and explains it. The AI can read the chart, check a plan before the entry, and review a trade or the whole run; it gets percents and R only, never a date or a price.
+  - Economic news (US releases, and rate decisions of the big central banks) are marked under the candle they came in, with no result before its time. The ones that come out during a trade are saved with it. A trade typed in by hand can take them from a list of its day. The data is a file in the app: [docs/ECON_NEWS.md](docs/ECON_NEWS.md).
+  - Prices: crypto comes from Bybit or Binance straight to the browser. Gold, forex, indices and stocks come from Yahoo through the Worker's `/candles`, which has about 60 days of 5-minute candles; gold falls back to Bybit for older dates.
 
 ### Portfolio, plans and tax
 - **Portfolio** (`/portfolio`): DCA plans and their performance, plus read-only on-chain wallet balances (EVM, Solana, Bitcoin).
@@ -66,8 +74,9 @@ A trading journal and analytics platform for crypto, stocks and futures traders:
 
 ### Market, news and AI
 - **Market**: crypto and the capital market. An asset-class filter (`?asset=`) opens indices (S&P 500 sector map, large-cap movers), commodities, a US Treasury yield curve with the 10Y-2Y and 10Y-3M spreads, and forex. Crypto keeps global stats (including 24h volume change), Fear & Greed, altcoin season, gainers/losers, heatmap, funding / open interest / long-short ratios and a live liquidation stream. **"כסף גדול"** (`?tab=money`) shows SEC Form 4 insider buys and sells for stocks and whale tracking for crypto. Polymarket is Premium. Every panel shows an error state with retry when a source fails.
-- **News**: one feed for the whole market with an asset-class filter, and an **economic calendar** with a switch for the "high-impact USD event in an hour" push. Headlines are translated to Hebrew through the shared TradeAI quota. When that quota is spent the feed stays in the original English, with no error.
-- **TradeAI**: chat, a chart analyzer and the AI coach, plus news translation and the coin-page project description. Every one of those model calls draws from one daily quota (the `AI_QUOTA` Durable Object): 20/day on the free plan, 200/day on Premium. The quota is checked before the provider is called, and a failed call is refunded. A spent quota hides the coin-page AI description. The separate free coach allowance of 5 runs/month is gone — coach uses this same quota. Numbers in AI answers stay left-to-right inside Hebrew text; all AI HTML is sanitized.
+- **The TradeAI chat** (`/trade-ai`): one chat for everything. `src/utils/dataChat/route.js` decides who answers each question. A question about the trader's own trades ("where do I lose the most", "what changed this month") is answered from the open journal: the browser reads the question, picks the trades of the signed-in user, and works out every number in code (`src/utils/dataChat/`). The model gets only that answer and the facts behind it, and puts them into simple words (`POST /ai-data-chat`, `worker/dataChat.js`). Its words are checked against the facts on the Worker and again in the browser. One wrong number, name or conclusion, and the answer that the code wrote is shown instead. Under every answer: how many trades, which period, which journal. A picture of a chart is analyzed by the vision model (Premium), the open risk and the trading plan are checked in place with no model, and the rest is a conversation with the model (`POST /ai-chat`). Conversations are kept on the device for each user, and the last 40 questions about the trades in the user's own account (`users/{uid}/settings/aiDataLog`).
+- **News**: one feed for the whole market with an asset-class filter, and an **economic calendar** with a switch for the "high-impact USD event in an hour" push. Headlines are translated to Hebrew when a page opens. On Premium that comes out of the shared TradeAI quota, and on the free plan it has an allowance of its own (15 requests a day), so it does not use up the user's questions. When it is spent the feed stays in the original English, with no error.
+- **TradeAI**: chat, a chart analyzer, the AI coach and the simulator's AI, plus news translation and the coin-page project description. Every one of those model calls draws from one daily quota (the `AI_QUOTA` Durable Object): 5/day on the free plan, 200/day on Premium. The news translation of a free user is counted apart. The quota is checked before the provider is called, and a failed call is refunded. A spent quota hides the coin-page AI description. The separate free coach allowance of 5 runs/month is gone — coach uses this same quota. Numbers in AI answers stay left-to-right inside Hebrew text; all AI HTML is sanitized.
 
 ### Landing page and demo
 - A logged-out visit to `/` opens the public landing page (`/welcome`). `/demo` is a sample-data journal built in the browser from a fixed seed, with no sign-in and no Firestore.
@@ -87,8 +96,9 @@ Everything is **Web Push** (VAPID, encrypted payloads) keyed by user id — no e
 |---|---|
 | Trade events | position opened / TP hit / SL hit (from exchange sync) |
 | Journal reminder | daily, at a time the user picks |
+| Weekly summary | once a week, on a day and hour the user picks (off by default): net, what worked, what cost money, and one thing to improve; opens that week |
 | Daily summary | end-of-day P&L, trade count, win rate |
-| Economic calendar | about an hour before a **high-impact USD** event — Hebrew event name, Israel time, forecast, previous value and a volatility warning; opens the calendar |
+| Economic calendar | about an hour before a **high-impact USD** event — Hebrew event name, Israel time, forecast and previous value (when the source has them) and a volatility warning; opens the calendar. When the source does not answer, this push and the calendar page use the official release dates ([docs/ECONOMIC_CALENDAR.md](docs/ECONOMIC_CALENDAR.md)) |
 | Unusual price move | only when price **and** volume break out together and corroborating coverage explains it |
 | Premium expiry | 3 days before and on the day |
 | Admin messages | one-off or bulk, sent by an admin |
@@ -148,7 +158,7 @@ flowchart TD
 
 | Layer | Technology |
 |---|---|
-| UI | React 19, Vite 7, Tailwind CSS 4, Framer Motion, Recharts, Lucide icons, React Router 7 |
+| UI | React 19, Vite 7, Tailwind CSS 4, Framer Motion, Recharts, KLineChart (the simulator and the chart of a trade), Lucide icons, React Router 7 |
 | Data | Cloud Firestore (security rules), Firebase Auth (Google + email), Firebase Hosting |
 | Server | Cloudflare Workers + KV (HTTP and cron), Web Push (VAPID), Firebase Cloud Functions (admin notifications, `europe-west1`) |
 | Integrations | Exchange REST APIs (HMAC signed server-side), TradingView embeds, Groq (AI), Gmail SMTP (email), Moralis (wallets), Bank of Israel (FX rates) |
@@ -240,7 +250,7 @@ The Firebase web config is public by design; the security boundary is Firestore 
 ```bash
 npm test             # Vitest unit tests (src/ and worker/)
 npm run test:rules   # Firestore rules in the emulator (needs Java + Firebase CLI)
-npm run lint         # ~160 known pre-existing errors; don't add new ones in files you touch
+npm run lint         # must report 0 errors
 npm run build        # must pass on every PR
 ```
 
@@ -292,10 +302,10 @@ Notes from experience:
 
 | What | Where | Who changes it |
 |---|---|---|
-| Marketing version `APP_VERSION` (currently `2.5.0`) | `src/utils/constants.js` | **by hand**, only for a user-visible milestone — see [`docs/VERSIONING.md`](docs/VERSIONING.md) |
+| Marketing version `APP_VERSION` (currently `2.6.0`) | `src/utils/constants.js` | **by hand**, only for a user-visible milestone — see [`docs/VERSIONING.md`](docs/VERSIONING.md) |
 | Cache version `CACHE_NAME` (`tradeos-vN`) | `public/sw.js` | **automatically** on every push to `main` (`scripts/bump-version.mjs`) — never edit it |
 
-The profile page footer shows both, for example `TradeOS v2.5.0 · build 363 · 11/12/2026`: the marketing version, the build number (the `N` of `CACHE_NAME`) and the build date.
+The profile page footer shows both, for example `TradeOS v2.6.0 · build 371 · 26/12/2026`: the marketing version, the build number (the `N` of `CACHE_NAME`) and the build date.
 
 ### Silent updates
 

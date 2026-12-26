@@ -7,6 +7,12 @@ function pluginNames(config) {
   return config.plugins.flat(Infinity).filter(Boolean).map((p) => p.name);
 }
 
+// Only the Cloudflare plugin may come and go. The rest load in every run.
+function expectAppPlugins(names) {
+  expect(names).toContainEqual(expect.stringMatching(/^vite:react/));
+  expect(names).toContainEqual(expect.stringMatching(/^@tailwindcss\/vite/));
+}
+
 async function loadConfig() {
   vi.resetModules();
   return (await import('../../vite.config.js')).default;
@@ -21,14 +27,14 @@ describe('vite.config.js plugins', () => {
     vi.stubEnv('VITEST', 'true');
     const names = pluginNames(await loadConfig());
     expect(names.some((n) => n.startsWith('vite-plugin-cloudflare'))).toBe(false);
-    expect(names).toContain('guidance-meta');
+    expectAppPlugins(names);
   });
 
   it('keeps the Cloudflare plugin for builds and the dev server', async () => {
     vi.stubEnv('VITEST', undefined);
     const names = pluginNames(await loadConfig());
     expect(names).toContain('vite-plugin-cloudflare');
-    expect(names).toContain('guidance-meta');
+    expectAppPlugins(names);
   });
 
   it('still points cloudflare:workers at the test stub', async () => {

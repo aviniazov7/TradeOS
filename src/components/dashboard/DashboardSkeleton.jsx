@@ -5,7 +5,7 @@ import './home.css';
 export default function DashboardSkeleton() {
   return (
     <div className="home-dash" aria-hidden>
-      <div>
+      <div className="masthead-pending">
         <div className="home-pending" style={{ height: 14, width: 180, marginBottom: 10 }} />
         <div className="home-pending" style={{ height: 32, width: 220 }} />
       </div>

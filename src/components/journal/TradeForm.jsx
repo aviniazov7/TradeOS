@@ -14,6 +14,7 @@ import NumberStepper from '../shared/NumberStepper';
 import TimeframeSelector from '../shared/TimeframeSelector';
 import StrategySelector from '../shared/StrategySelector';
 import MultiSelector from '../shared/MultiSelector';
+import MarketContextFields from '../shared/MarketContextFields';
 import { MISTAKE_LABELS, TAG_LABELS, SESSIONS, getContractSpec, instrumentMenuOptions, DEFAULT_LEVERAGE, TRIGGER_LABELS } from '../../utils/constants';
 import { tradeSetups } from '../../utils/setupStats';
 import { asList, asStringList } from '../../utils/tradeLists';
@@ -25,6 +26,7 @@ import { useUserTags } from '../../hooks/useUserTags';
 import { useUserSetups } from '../../hooks/useUserSetups';
 import { useUserMistakes } from '../../hooks/useUserMistakes';
 import { useTradingPlans } from '../../hooks/useTradingPlans';
+import { useUsdRates } from '../../hooks/useUsdRates';
 import { useJournalContext } from '../../contexts/JournalContext';
 import {
   isOnOrAfterMinute, isAfterMinute, exitPickerInjectTimes,
@@ -32,13 +34,16 @@ import {
   aggregateFills, exitsClosedPercent, syncExitSize, remainderClose, storedExit, hasCommissionPreset, estimateCommission,
   buildChecklistRows, checklistAdherence, loadLastTradeChoices, saveLastTradeChoices,
   triggerFitsStrategy, triggersForStrategy, freshTradeChoices,
-  parseInstrumentSize, defaultInstrumentChoice,
+  parseInstrumentSize, defaultInstrumentChoice, formContractSpec,
   canMoveStopToBreakeven, breakevenStopValue, closeDateWithoutExitPrice, dropAutoCloseDate,
   riskBudgetCheck, riskToStop, riskSizedNotional, stopDistancePct, rMultiple, plannedRewardRisk,
 } from '../../utils/tradeFormHelpers';
-import { calculatePnLPercent, calculateRR, calculateNetPnL, calculatePartialPnL, calculateWeightedExitPrice, calculateFuturesContractsPnL, calculateFuturesNotional, initialStopLoss, isStopOnRiskSide, isClosedTrade, safePnl, tradeShownPercent } from '../../utils/calculations';
-import { categoryForSymbol, cryptoQuantityPnl, formatQuoteAmount } from '../../utils/pairCatalog';
+import { calculatePnLPercent, calculateRR, calculateNetPnL, calculatePartialPnL, calculateWeightedExitPrice, calculateFuturesContractsPnL, calculateFuturesNotional, computeTradeFields, initialStopLoss, isStopOnRiskSide, isClosedTrade, safePnl, tradeShownPercent, usesQuantityMath } from '../../utils/calculations';
+import { costInputs, costsToSave, formCosts, typedNumber } from '../../utils/tradeCosts';
+import { contractNotional, dayOf, priceIsRate, rateText, withDollarContract } from '../../utils/tradeCurrency';
+import { categoryForSymbol, cryptoQuantityPnl, formatCost, formatQuoteAmount } from '../../utils/pairCatalog';
 import { getSessionFromDate } from '../../utils/sessions';
+import { EMPTY_CONTEXT, contextToSave, readContext } from '../../utils/tradeContext';
 import { formatCurrency, formatPercent } from '../../utils/formatters';
 import {
   customFormState, customPayload, customSaveProblem, tradeHasCustom,
@@ -73,7 +78,12 @@ const defaultForm = {
   positionSize: '',
   riskAmount: '',
   leverage: DEFAULT_LEVERAGE,
-  fees: '',
+  // Costs. All are typed as plain numbers, and empty is 0 (see tradeCosts.js).
+  commission: '',
+  swap: '',
+  swapCredit: false,
+  // Net P&L copied from the broker. Filled, it decides the commission.
+  brokerNet: '',
   entryDate: null,
   exitDate: null,
   // False while the close time is still the one the form filled in. Changing
@@ -88,6 +98,7 @@ const defaultForm = {
   emotionAfter: '',
   mistakes: [],
   session: '',
+  ...EMPTY_CONTEXT,
   chartLinks: [''],
   source: 'manual',
   focusRating: 3,
@@ -283,8 +294,8 @@ function TradeForm({
     return triggersForStrategy(form.strategy, merged, form.trigger);
   }, [allTriggers, customSetups, form.strategy, form.trigger]);
   const [saving, setSaving] = useState(false);
-  // Fees follow the journal's commission preset until the user types a fee.
-  // New trades start in auto mode; an existing trade keeps its stored fees
+  // The commission follows the journal's preset until the user types one.
+  // New trades start in auto mode; an existing trade keeps its stored cost
   // (often the exchange's real figure) unless the preset is re-applied.
   const [feesAuto, setFeesAuto] = useState(true);
   // Editing an existing trade keeps its stored size (units). The risk-based
@@ -407,11 +418,18 @@ function TradeForm({
         };
       });
       const fromTps = asList(trade.tps).map(p => ({ price: String(p), percent: '', contracts: '', quantity: '', date: null, dateEdited: false, kind: '' }));
-      let loadedAdditionalExits = fromExits.length || fromTps.length
-        ? [...fromExits, ...fromTps]
-        : parseFloat(trade.exitPrice) > 0
-          ? [{ price: String(trade.exitPrice), percent: '100', contracts: isFuturesTrade ? String(trade.contract?.contracts ?? '') : '', quantity: totalQty ? String(+Number(totalQty).toPrecision(10)) : '', date: parseDate(trade.exitDate), dateEdited: !!parseDate(trade.exitDate), kind: '' }]
-          : [];
+      const onlyExit = parseFloat(trade.exitPrice) > 0;
+      let loadedAdditionalExits = [];
+      if (fromExits.length || fromTps.length) {
+        loadedAdditionalExits = [...fromExits, ...fromTps];
+      } else if (onlyExit && isFuturesTrade) {
+        // The futures form has a field for the price that closed the whole
+        // position, so it shows there and not among the partial exits. Its time
+        // is the trade's own close date.
+        loadedAdditionalExits = [{ price: String(trade.exitPrice), date: null, kind: 'price' }];
+      } else if (onlyExit) {
+        loadedAdditionalExits = [{ price: String(trade.exitPrice), percent: '100', contracts: '', quantity: totalQty ? String(+Number(totalQty).toPrecision(10)) : '', date: parseDate(trade.exitDate), dateEdited: !!parseDate(trade.exitDate), kind: '' }];
+      }
       const closeRow = [...loadedAdditionalExits].reverse().find((e) => e.kind === 'stop' || e.kind === 'price');
       loadedAdditionalExits = loadedAdditionalExits.filter((e) => e.kind !== 'stop' && e.kind !== 'price');
       setCloseKind(closeRow?.kind || '');
@@ -458,7 +476,7 @@ function TradeForm({
         shares: trade.assetClass === 'stocks' && storedQty ? String(+Number(storedQty).toFixed(6)) : '',
         contracts: (() => {
           if (!isFuturesTrade) return trade.contract?.contracts != null ? String(trade.contract.contracts) : '1';
-          const loadedSpec = getContractSpec(trade.pair || trade.symbol || trade.contract?.symbol);
+          const loadedSpec = formContractSpec(trade.pair || trade.symbol || trade.contract?.symbol, trade);
           const raw = baseFill ? baseFill.quantity : trade.contract?.contracts;
           if (raw == null || raw === '') return loadedSpec?.kind === 'cfd' ? '0.1' : '1';
           if (loadedSpec?.kind === 'cfd') {
@@ -470,7 +488,8 @@ function TradeForm({
         pair: trade.pair || trade.symbol || 'BTCUSDT',
         orderType: trade.orderType || 'market',
         strategy: trade.strategy || '',
-        timeframe: trade.timeframe || '4H',
+        // Stored without a timeframe (it came from a broker): leave it so.
+        timeframe: trade.timeframe ?? '4H',
         customTimeframe: '',
         entryPrice: baseFill ? String(baseFill.price) : (trade.entryPrice ?? ''),
         exitPrice: '',
@@ -484,9 +503,7 @@ function TradeForm({
         positionSize: ps || '',
         riskAmount: derivedRisk,
         leverage: trade.leverage ?? DEFAULT_LEVERAGE,
-        // Trim float noise (e.g. an exchange-summed 5.07900000003) so the
-        // input shows a clean 5.079 instead of a 12-digit number.
-        fees: Number.isFinite(+trade.fees) && trade.fees !== '' ? +(+trade.fees).toPrecision(10) : '',
+        ...costInputs(trade),
         tags: asStringList(trade.tags),
         setups: tradeSetups(trade),
         mistakes: asStringList(trade.mistakes),
@@ -496,6 +513,7 @@ function TradeForm({
         // A saved session stays. An empty one is filled the same way the
         // auto-detect effect would, so that fill is part of the clean baseline.
         session: trade.session || (parseDate(trade.entryDate) ? (getSessionFromDate(trade.entryDate) || '') : ''),
+        ...readContext(trade),
         exitDate: parseDate(trade.exitDate),
         exitDateEdited: !!parseDate(trade.exitDate),
         focusRating: trade.focusRating ?? 3,
@@ -662,16 +680,17 @@ function TradeForm({
     });
   };
 
-  // CME futures mode (epic #32). Crypto stays the default path. contractSpec
-  // (pointValue/tickSize) drives dollar P&L; contractsNum replaces leverage.
+  // CME futures mode (epic #32). Crypto stays the default path. contractSpec is
+  // the instrument as it is listed; its value in dollars is `priced`, below.
   // A listed CFD (XAUUSD, EURUSD, NAS100, …) uses lot × point value even when
   // the journal itself is crypto. A USDT gold token stays a coin.
-  const marketSpec = getContractSpec(form.pair);
+  const marketSpec = useMemo(() => formContractSpec(form.pair, trade), [form.pair, trade]);
   const isFutures = form.assetClass === 'futures_cme' || marketSpec?.kind === 'cfd';
   const contractSpec = isFutures ? marketSpec : null;
-  const quoteCurrency = contractSpec?.currency || (cryptoQuantityPnl(form.pair) ? 'USD' : '');
   const marketCategory = categoryForSymbol(form.pair);
   const isCfd = contractSpec?.kind === 'cfd';
+  // Coins in dollars and shares: price move times size is the P&L.
+  const quantityMath = usesQuantityMath(form);
   const contractsNum = isFutures ? parseInstrumentSize(form.contracts, contractSpec) : 0;
   // Stocks: plain cash equity — size in shares, no leverage, dollar fees.
   const isStocks = form.assetClass === 'stocks';
@@ -680,7 +699,7 @@ function TradeForm({
   // Futures total = first fill + scale-in contracts; computed from a form
   // snapshot so the exit handlers below can use it inside setForm updaters.
   const totalContractsOf = (f) => {
-    const spec = f.assetClass === 'futures_cme' ? getContractSpec(f.pair) : null;
+    const spec = f.assetClass === 'futures_cme' ? formContractSpec(f.pair, trade) : null;
     const size = (raw) => parseInstrumentSize(raw, spec);
     return size(f.contracts)
       + (f.scaleIns || []).reduce((s, a) => s + (parseFloat(a.price) > 0 ? size(a.size) : 0), 0);
@@ -797,20 +816,10 @@ function TradeForm({
   const avgEntry = hasScaleIns ? fillsAgg.price : entryNum;
   const totalUnits = hasScaleIns ? fillsAgg.quantity : baseUnits;
   const totalContracts = isFutures ? totalUnits : 0;
-  const totalNotional = isFutures
-    ? calculateFuturesNotional(avgEntry, contractSpec?.pointValue, totalContracts)
-    : (hasScaleIns ? fillsAgg.notional : effectivePositionSize);
   const sizeUnitLabel = isCfd ? 'לוטים' : isFutures ? 'חוזים' : isStocks ? 'מניות' : 'יח׳';
   const sizeDigits = isCfd ? 4 : isFutures ? 0 : 6;
   // Exit price and close date are optional for every instrument, Vantage and
   // other CFDs included: an empty exit saves the trade as open.
-
-  // Calculated margin
-  const calculatedMargin = useMemo(() => {
-    const lev = isStocks ? 1 : (parseInt(form.leverage) || 1);
-    if (!totalNotional) return null;
-    return totalNotional / lev;
-  }, [totalNotional, form.leverage, isStocks]);
 
   // Futures aggregate from contracts so a full close lands on exactly 100%
   // (summing per-exit rounded percents would drift, e.g. 3×33.33 = 99.99).
@@ -868,6 +877,50 @@ function TradeForm({
     }];
   }, [form.additionalExits, closePreview]);
 
+  // The contract in dollars. A pair that pays in yen, pounds or euros is turned
+  // at the rate of the day it closes, and on USDJPY that is its own price. A
+  // trade that is opened again keeps its rate while it closes on the same day.
+  const contractDraft = useMemo(() => (contractSpec ? [{
+    assetClass: 'futures_cme',
+    pair: form.pair,
+    direction: form.direction,
+    entryPrice: avgEntry,
+    exits: liveExits.map((e) => ({ price: parseFloat(e.price), percent: parseFloat(e.contracts) })),
+    entryDate: form.entryDate,
+    exitDate: form.exitDate,
+    contract: { ...contractSpec, contracts: totalContracts },
+    pnlFromExchange: trade?.pnlFromExchange,
+  }] : []), [contractSpec, form.pair, form.direction, form.entryDate, form.exitDate, avgEntry, liveExits, totalContracts, trade]);
+  const rateOn = useUsdRates(contractDraft);
+  const priced = useMemo(() => {
+    if (!contractDraft.length) return null;
+    const kept = trade?.contract?.usdRate > 0 && trade.pair === form.pair ? trade : null;
+    const keptDay = kept && (dayOf(kept.exitDate) || dayOf(kept.entryDate));
+    return withDollarContract(contractDraft[0], (currency, day) => (
+      kept?.contract.quote === currency && day === keptDay ? kept.contract.usdRate : rateOn(currency, day)
+    )).contract;
+  }, [contractDraft, rateOn, trade, form.pair]);
+  const pointValue = isFutures ? (priced?.pointValue || 0) : 1;
+  // Until a price is typed there is no rate for USDJPY, and no amount either.
+  const quoteCurrency = !priced
+    ? (cryptoQuantityPnl(form.pair) ? 'USD' : '')
+    : priceIsRate(form.pair, priced.currency) ? 'USD' : priced.currency;
+  const inDollars = !quoteCurrency || quoteCurrency === 'USD';
+  const pointText = (() => {
+    if (!priced || (inDollars && priced.currency !== 'USD')) return '—';
+    if (!inDollars) return `${pointValue} ${quoteCurrency}`;
+    return `$${priced.quote ? pointValue.toFixed(2) : pointValue}`;
+  })();
+
+  const totalNotional = isFutures
+    ? (priced ? contractNotional({ entryPrice: avgEntry, contract: priced, pair: form.pair }) : 0)
+    : (hasScaleIns ? fillsAgg.notional : effectivePositionSize);
+  const calculatedMargin = useMemo(() => {
+    const lev = isStocks ? 1 : (parseInt(form.leverage) || 1);
+    if (!totalNotional) return null;
+    return totalNotional / lev;
+  }, [totalNotional, form.leverage, isStocks]);
+
   // A closed broker/exchange import often has a settled P&L but NO exit rows
   // (and no exit price), so the editor loads with zero exits. Saving it
   // untouched used to flip it to 'open' and recompute its P&L to 0. While the
@@ -906,11 +959,10 @@ function TradeForm({
   }, [hasPreset, commissionPreset, form.assetClass, form.orderType, liveExits, isFutures,
       totalUnits, entryNum, baseUnits, validScaleIns]);
   const feesFromPreset = feesAuto && presetFees != null;
-  const feesValue = feesFromPreset ? String(presetFees) : form.fees;
 
+  // P&L from the prices, before the costs.
   const calc = useMemo(() => {
     const entry = avgEntry;
-    const fees = parseFloat(feesValue) || 0;
 
     // Futures: dollar P&L = points × pointValue × contracts, summed exactly
     // from per-exit contract counts. Percent is on notional (no leverage).
@@ -918,14 +970,16 @@ function TradeForm({
       const futExits = liveExits
         .filter(e => parseFloat(e.price) > 0 && parseFloat(e.contracts) > 0)
         .map(e => ({ price: parseFloat(e.price), contracts: parseFloat(e.contracts) }));
-      if (!entry || !contractSpec || !totalContracts || !futExits.length) return null;
-      const pnl = calculateFuturesContractsPnL(form.direction, entry, futExits, contractSpec.pointValue);
-      const notional = calculateFuturesNotional(entry, contractSpec.pointValue, totalContracts);
+      if (!entry || !pointValue || !totalContracts || !futExits.length) return null;
+      // What the broker paid is what gets saved, so it is what the preview shows.
+      const pnl = typeof form.pnlFromExchange === 'number'
+        ? form.pnlFromExchange
+        : calculateFuturesContractsPnL(form.direction, entry, futExits, pointValue);
+      const notional = calculateFuturesNotional(entry, pointValue, totalContracts);
       const pnlPercent = notional ? (pnl / notional) * 100 : 0;
       const weightedExit = calculateWeightedExitPrice(futExits.map(e => ({ price: e.price, percent: e.contracts })));
       const rrRatio = calculateRR(entry, weightedExit, riskStopLoss);
-      const netPnl = calculateNetPnL(pnl, fees);
-      return { pnl, pnlPercent, rrRatio, netPnl };
+      return { pnl, pnlPercent, rrRatio };
     }
 
     const allExits = liveExits
@@ -936,7 +990,7 @@ function TradeForm({
     if (!allExits.length) return null;
     // Forex, gold CFDs and indices are not a USDT coin. Without a lot spec
     // there is no honest dollar P&L — don't multiply the price gap by size.
-    if (!cryptoQuantityPnl(form.pair)) return null;
+    if (!quantityMath) return null;
 
     // For exchange-imported trades, trust the exchange-reported P&L (quantity may be in contracts, not base asset)
     const isImported = form.pnlFromExchange != null;
@@ -949,11 +1003,19 @@ function TradeForm({
     const weightedExit = calculateWeightedExitPrice(allExits);
     // R against the original stop (see riskStopLoss), like computeTradeFields.
     const rrRatio = calculateRR(entry, weightedExit, riskStopLoss);
-    const netPnl = calculateNetPnL(pnl, fees);
 
-    return { pnl, pnlPercent, rrRatio, netPnl };
-  }, [form.direction, form.pair, avgEntry, liveExits, riskStopLoss, totalUnits, feesValue,
-      form.leverage, form.pnlFromExchange, form.pnlPercent, isFutures, contractSpec, totalContracts, isStocks]);
+    return { pnl, pnlPercent, rrRatio };
+  }, [form.direction, quantityMath, avgEntry, liveExits, riskStopLoss, totalUnits,
+      form.leverage, form.pnlFromExchange, form.pnlPercent, isFutures, pointValue, totalContracts, isStocks]);
+
+  // An instrument our list does not have (a future from Interactive Brokers) still shows,
+  // and can be chosen again, in the trade that came with it.
+  const ownPair = trade?.pair || trade?.symbol || '';
+  const instrumentOptions = useMemo(() => {
+    const listed = instrumentMenuOptions();
+    if (!formContractSpec(ownPair, trade) || getContractSpec(ownPair)) return listed;
+    return [{ header: 'מהברוקר' }, { value: ownPair, label: ownPair, dir: 'ltr' }, ...listed];
+  }, [ownPair, trade]);
 
   // Trading plans: the active ones, plus the plan this trade is already
   // linked to even if it was deactivated since.
@@ -991,7 +1053,6 @@ function TradeForm({
   // Risk in dollars: the typed risk, else what the size loses at the
   // original stop. Futures have no risk input, so theirs is always the stop
   // risk (points × point value × contracts).
-  const pointValue = isFutures ? (contractSpec?.pointValue || 0) : 1;
   // A stop on the wrong side does not define risk. Sizing and R from
   // |entry − stop| would show a real-looking position and a positive R.
   const stopDefinesRisk = isStopOnRiskSide(form.direction, avgEntry, riskStopLoss);
@@ -1000,7 +1061,10 @@ function TradeForm({
     : 0;
   const typedRisk = parseFloat(form.riskAmount) || 0;
   const riskDollars = !isFutures && typedRisk > 0 ? typedRisk : stopRisk;
-  const riskInfo = useMemo(() => riskBudgetCheck(riskDollars, riskSettings || {}), [riskDollars, riskSettings]);
+  const riskInfo = useMemo(
+    () => riskBudgetCheck(inDollars ? riskDollars : 0, riskSettings || {}),
+    [inDollars, riskDollars, riskSettings],
+  );
   const stopDistance = stopDefinesRisk ? stopDistancePct(avgEntry, riskStopLoss) : null;
   const wrongStopMessage = !stopDefinesRisk && (parseFloat(form.stopLoss) || 0) > 0 && avgEntry > 0
     ? (form.direction === 'short'
@@ -1023,11 +1087,30 @@ function TradeForm({
   }), [form.direction, avgEntry, riskStopLoss, stopDefinesRisk, form.additionalExits, isFutures, totalContracts]);
 
   // Realized result: the live calc, or — for a closed import with no exit
-  // rows — the stored P&L.
-  const shown = calc || (keepsImportedClose
-    ? { netPnl: safePnl(trade), pnlPercent: Number(trade.pnlPercent) || 0, rrRatio: Number(trade.rrRatio) || 0, pnl: null }
+  // rows — the P&L its broker settled.
+  const result = calc || (keepsImportedClose
+    ? {
+      pnl: typeof trade.pnlFromExchange === 'number' ? trade.pnlFromExchange : null,
+      pnlPercent: Number(trade.pnlPercent) || 0,
+      rrRatio: Number(trade.rrRatio) || 0,
+    }
     : null);
-  const feesNum = parseFloat(feesValue) || 0;
+  const grossPnl = result?.pnl ?? null;
+  // The broker's net is in dollars. Next to a P&L in another currency (there is
+  // no exchange rate), or in none (no lot spec), it would turn into a made-up commission.
+  const takesBrokerNet = inDollars && (grossPnl != null || (isFutures ? !!contractSpec : quantityMath));
+  const typedCosts = {
+    commission: form.commission,
+    presetCommission: feesFromPreset ? presetFees : null,
+    swap: form.swap,
+    swapCredit: form.swapCredit,
+    brokerNet: takesBrokerNet ? form.brokerNet : '',
+  };
+  const costs = formCosts({ ...typedCosts, gross: grossPnl });
+  const shown = result && {
+    ...result,
+    netPnl: grossPnl == null ? safePnl(trade) : calculateNetPnL(grossPnl, costs.total),
+  };
   // Net R and net % — the same definition as the journal table (after fees).
   // Gross price R used to sit next to a net P&L and disagree with "R ממוצע".
   const resultLev = (isFutures || isStocks) ? 1 : (parseInt(form.leverage, 10) || 1);
@@ -1036,7 +1119,9 @@ function TradeForm({
     : (shown?.pnlPercent ?? 0);
   // Same number as the journal list: net P&L over the account when a balance
   // is set, otherwise the position return computed above.
-  const shownReturn = shown ? tradeShownPercent({ netPnl: shown.netPnl }, accountBalance, { strictAccount }) : null;
+  const shownReturn = shown
+    ? tradeShownPercent({ netPnl: shown.netPnl, contract: { currency: quoteCurrency } }, accountBalance, { strictAccount })
+    : null;
   const resultPercent = shownReturn?.onAccount ? shownReturn.percent : shownNetPercent;
   const realizedNetR = shown && stopRisk > 0 ? shown.netPnl / stopRisk : null;
 
@@ -1044,15 +1129,17 @@ function TradeForm({
   // is linked. Journal: closed on a new trade, open on edit when anything in
   // it was filled. Scale-ins: open once there are rows.
   const planOpen = planOpenState ?? (isFutures ? !!form.planId : (!!form.planId || planOptions.length > 0));
-  const setupHasContent = !!(form.strategy?.trim() || form.trigger?.trim() || form.setups?.length || form.session || form.orderType === 'limit');
+  const contextAnswers = Object.values(readContext(form)).filter(Boolean);
+  const setupHasContent = !!(form.strategy?.trim() || form.trigger?.trim() || form.setups?.length || form.session || form.orderType === 'limit' || contextAnswers.length);
   const setupOpen = setupOpenState ?? (!!trade && setupHasContent);
   const setupSummary = [
     form.orderType === 'limit' ? 'Limit' : null,
     form.strategy?.trim() || null,
     form.trigger?.trim() || null,
     form.session || null,
+    ...contextAnswers,
   ].filter(Boolean).join(' · ');
-  const riskHasContent = (parseFloat(form.stopLoss) > 0) || feesNum > 0 || form.scaleIns.length > 0;
+  const riskHasContent = (parseFloat(form.stopLoss) > 0) || form.scaleIns.length > 0;
   const riskOpen = riskOpenState ?? (!!trade && riskHasContent);
   const exitsOpen = exitsOpenState ?? (form.additionalExits.length > 0 || closeKind === 'stop');
   const filledChartLinks = asList(form.chartLinks).map((link) => String(link || '').trim()).filter(Boolean).length;
@@ -1116,9 +1203,9 @@ function TradeForm({
   };
 
   const selectInstrument = (sym) => {
-    const next = getContractSpec(sym);
+    const next = formContractSpec(sym, trade);
     setForm((f) => {
-      const prev = getContractSpec(f.pair);
+      const prev = formContractSpec(f.pair, trade);
       let contracts = f.contracts;
       if (prev?.kind === 'cfd' && next?.kind !== 'cfd') {
         contracts = String(Math.max(1, Math.round(parseFloat(contracts) || 1)));
@@ -1139,9 +1226,7 @@ function TradeForm({
     // Futures are sized in contracts; the notional (price × pointValue ×
     // contracts) plays the role of position size. Crypto keeps risk/size.
     // Both cover every fill.
-    const ps = isFutures
-      ? calculateFuturesNotional(entryPrice, contractSpec?.pointValue, totalContracts)
-      : totalNotional;
+    const ps = totalNotional;
 
     // Every problem is collected, highlighted, and announced once. A second
     // submit used to stack the same toast (up to four copies).
@@ -1266,6 +1351,11 @@ function TradeForm({
       problem('exitDate', closeDateError);
       problem('exits', closeDateError);
     }
+    // Without an exit there is no gross P&L to take the net from, and the
+    // typed net would be dropped in silence.
+    if (typedNumber(typedCosts.brokerNet) != null && grossPnl == null) {
+      problem('brokerNet', 'כדי לחשב את העמלה מהנטו צריך מחיר יציאה');
+    }
     const savedLinks = chartLinksToSave(trade, form.chartLinks);
     if (!savedLinks.ok) {
       problem('chartLinks', savedLinks.error);
@@ -1352,12 +1442,13 @@ function TradeForm({
             ? parseFloat(trade.originalStopLoss)
             : (parseFloat(trade.stopLoss) || sl || 0))
           : (sl || 0),
-        takeProfit: 0,
+        // The target the broker had on record. A manual trade keeps its targets
+        // with the exits.
+        takeProfit: trade?.pnlFromExchange != null && parseFloat(trade.takeProfit) > 0 ? trade.takeProfit : 0,
         quantity,
         positionSize: ps,
         riskAmount: parseFloat(form.riskAmount) || 0,
         leverage,
-        fees: Math.max(0, parseFloat(feesValue) || 0),
         ...(entryFills ? { entries: entryFills } : (trade?.entries ? { entries: null } : {})),
         // Trading-plan link + checklist snapshot ([{ item, done }] — the item
         // text is kept so the record survives later plan edits) and the
@@ -1384,6 +1475,7 @@ function TradeForm({
         emotionAfter: form.emotionAfter,
         mistakes: asStringList(form.mistakes),
         session: form.session || '',
+        ...contextToSave(form, trade),
         ...savedLinks.fields,
         // Preserve original source — don't overwrite exchange trades with 'manual'
         source: trade?.source || 'manual',
@@ -1397,17 +1489,22 @@ function TradeForm({
         ...(isFutures && contractSpec ? {
           contract: {
             symbol: contractSpec.symbol,
-            pointValue: contractSpec.pointValue,
+            pointValue: priced.pointValue,
             tickSize: contractSpec.tickSize,
             contracts: totalContracts,
             ...(contractSpec.kind ? { kind: contractSpec.kind } : {}),
-            ...(contractSpec.currency ? { currency: contractSpec.currency } : {}),
+            ...(priced.currency ? { currency: priced.currency } : {}),
+            ...(priced.quote ? { quote: priced.quote, usdRate: priced.usdRate } : {}),
           },
         } : {}),
         // Preserve exchange-specific fields so PnL stays accurate after editing
         ...(trade?.pnlFromExchange != null ? { pnlFromExchange: trade.pnlFromExchange } : {}),
         ...(trade?.externalId ? { externalId: trade.externalId } : {}),
       };
+      // Costs last: a net typed from the broker is measured against the very
+      // P&L that is stored, so the stored net is that number.
+      const storedGross = status === 'open' ? null : computeTradeFields(data).pnl;
+      Object.assign(data, costsToSave(formCosts({ ...typedCosts, gross: storedGross }), trade));
       const saved = await onSave(data);
       // A handler that reports its own failure (or a demo refusal) returns
       // false. Anything else — including undefined — saved.
@@ -1446,25 +1543,107 @@ function TradeForm({
   const plannedOnlyTargets = !closeKind && recordedExitPercent <= 0
     && form.additionalExits.some((e) => parseFloat(e.price) > 0 && !(parseFloat(e[exitField]) > 0));
 
-  // Fees input — shared by the three asset classes. While it follows the
-  // journal preset it shows the estimate; typing switches it to manual, and
-  // the calculator button re-applies the preset.
-  const feesField = (
-    <Field label={isFutures || isStocks ? `עמלות (${quoteCurrency && quoteCurrency !== 'USD' ? quoteCurrency : '$'})` : 'עמלות (USDT)'} htmlFor="tt-fees"
-      aside={feesFromPreset
-        ? <span className="text-[10px] font-semibold text-accent-primary shrink-0">פריסט</span>
-        : (hasPreset && presetFees != null) ? (
-          <button type="button" onClick={() => setFeesAuto(true)}
-            title={`חישוב לפי פריסט העמלות ביומן ($${presetFees})`} aria-label="חישוב לפי פריסט העמלות"
-            className="p-0.5 rounded text-text-muted hover:text-accent-primary transition-colors cursor-pointer shrink-0">
-            <Calculator className="w-3.5 h-3.5" />
-          </button>
-        ) : null}>
-      <input id="tt-fees" type="number" step="any" min="0" value={feesValue}
-        onChange={(e) => { setFeesAuto(false); update('fees', e.target.value); }}
-        className={numInputClass} placeholder="0.00" inputMode="decimal"
-        title={feesFromPreset ? 'מחושב לפי פריסט העמלות של היומן, הקלדה תעבור למצב ידני' : undefined} />
-    </Field>
+  // From the prices to the net, in the order of a broker's statement: gross,
+  // commission, swap, net. The commission is typed, or comes from the journal
+  // preset (the calculator button brings it back), or is what is missing up to
+  // the net the broker shows. None of the inputs has a `min`: a number copied
+  // from the broker may carry its minus.
+  const amountUnit = inDollars ? '$' : quoteCurrency;
+  const netTyped = typedNumber(typedCosts.brokerNet) != null;
+  // An exit price answers the error, wherever it was typed.
+  const netError = costs.fromNet ? undefined : fieldErrors.brokerNet;
+  const costsNote = (() => {
+    if (!inDollars) return { text: `אין כרגע שער ל-${amountUnit}, ולכן הסכומים כאן ב-${amountUnit}. הם יהפכו לדולר לבד כשיהיה שער.` };
+    if (!takesBrokerNet) return { text: 'לנכס הזה אין חישוב רווח, ולכן הברוטו והנטו ריקים.' };
+    if (netTyped && !costs.fromNet && !netError) return { text: 'חסר מחיר יציאה. אחרי שתמלא אותו, העמלה תחושב מהנטו.', warn: true };
+    if (costs.fromNet && costs.commission < 0) {
+      return {
+        text: grossPnl < 0 && costs.brokerNet > 0
+          ? <>העסקה בהפסד. אם גם הנטו בהפסד, כתוב אותו עם מינוס: <bdi dir="ltr">-{form.brokerNet}</bdi></>
+          : 'הנטו גבוה מהברוטו. בדוק את מחיר היציאה והגודל, או הוסף סוואפ וסמן זיכוי.',
+        warn: true,
+      };
+    }
+    if (costs.fromNet) return { text: 'העמלה חושבה לבד: זה ההפרש בין הברוטו לנטו, אחרי הסוואפ.' };
+    return { text: 'אפשר להקליד עמלה, או את הנטו שהברוקר מראה, ואז העמלה מחושבת לבד.' };
+  })();
+  const costsBlock = (
+    <div className="mt-3" data-testid="trade-costs">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <Field label={`ברוטו (${amountUnit})`}>
+          <div className={readoutClass} dir="ltr" data-testid="trade-gross">{grossPnl == null ? '—' : showSigned(grossPnl)}</div>
+        </Field>
+        <Field label="עמלה · Commission" htmlFor="tt-fees"
+          aside={costs.fromNet
+            ? <span className="text-[10px] font-semibold text-accent-primary shrink-0">לפי הנטו</span>
+            : feesFromPreset
+              ? <span className="text-[10px] font-semibold text-accent-primary shrink-0">פריסט</span>
+              : (hasPreset && presetFees != null) ? (
+                <button type="button" onClick={() => setFeesAuto(true)}
+                  title={`חישוב לפי פריסט העמלות ביומן ($${presetFees})`} aria-label="חישוב לפי פריסט העמלות"
+                  className="p-0.5 rounded text-text-muted hover:text-accent-primary transition-colors cursor-pointer shrink-0">
+                  <Calculator className="w-3.5 h-3.5" />
+                </button>
+              ) : null}>
+          <input id="tt-fees" type="number" step="any" dir="ltr"
+            value={costs.fromNet ? String(costs.commission) : feesFromPreset ? String(presetFees) : form.commission}
+            onChange={(e) => { setFeesAuto(false); update('commission', e.target.value); update('brokerNet', ''); }}
+            className={numInputClass} placeholder="0.00" inputMode="decimal"
+            title={feesFromPreset && !costs.fromNet ? 'מחושב לפי פריסט העמלות של היומן, הקלדה תעבור למצב ידני' : undefined} />
+        </Field>
+        <Field label={form.assetClass === 'crypto' && !isFutures ? 'סוואפ / מימון' : 'סוואפ · Swap'} htmlFor="tt-swap">
+          <input id="tt-swap" type="number" step="any" dir="ltr" value={form.swap}
+            onChange={(e) => update('swap', e.target.value)}
+            className={numInputClass} placeholder="0.00" inputMode="decimal" />
+          {typedNumber(form.swap) ? (
+            <div className="mt-1.5">
+              <Segmented size="sm" ariaLabel="כיוון הסוואפ" value={form.swapCredit}
+                onChange={(credit) => update('swapCredit', credit)} options={[
+                  { value: false, label: <span className="font-sans">חיוב</span> },
+                  { value: true, label: <span className="font-sans">זיכוי</span> },
+                ]} />
+            </div>
+          ) : null}
+        </Field>
+        <Field label={`נטו מהברוקר (${amountUnit})`} htmlFor={takesBrokerNet ? 'tt-net' : undefined}
+          anchor="tt-field-brokerNet" error={netError}
+          aside={!takesBrokerNet ? null : netTyped ? (
+            <button type="button" onClick={() => update('brokerNet', '')}
+              className="text-[10px] font-semibold text-accent-primary shrink-0 cursor-pointer">
+              לפי העמלה
+            </button>
+          ) : <span className="text-[10px] font-semibold text-text-muted shrink-0">אוטומטי</span>}>
+          {takesBrokerNet ? (
+            <input id="tt-net" type="number" step="any" dir="ltr" value={form.brokerNet}
+              onChange={(e) => update('brokerNet', e.target.value)}
+              aria-invalid={netError ? true : undefined}
+              className={`${numInputClass} ${netError ? 'border-loss' : ''}`}
+              placeholder={shown ? shown.netPnl.toFixed(2) : '0.00'} />
+          ) : (
+            <div className={readoutClass} dir="ltr">{shown ? showSigned(shown.netPnl) : '—'}</div>
+          )}
+        </Field>
+      </div>
+      {priced?.quote && grossPnl != null && (
+        <p className="mt-2 text-[11px] leading-relaxed text-text-secondary" data-testid="trade-rate">
+          הרווח ב-{priced.quote} הומר לדולר לפי השער בסגירה: <bdi dir="ltr" className="num-mono whitespace-nowrap">{rateText(priced)}</bdi>
+        </p>
+      )}
+      <p aria-live="polite" className={`mt-2 text-[11px] leading-relaxed ${costsNote.warn ? 'text-breakeven' : 'text-text-muted'}`}>
+        {costsNote.text}
+      </p>
+      <div className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-border-primary bg-bg-tertiary px-3 h-11" aria-live="polite">
+        <span className="text-[11px] text-text-muted">P&L נטו</span>
+        <span className="flex items-baseline gap-3">
+          {realizedNetR != null && (
+            <span className={`num-mono text-xs font-semibold ${shown ? pnlColor(shown.netPnl) : 'text-text-muted'}`} dir="ltr">{fmtR(realizedNetR)}</span>
+          )}
+          <span className={`num-mono text-base font-bold ${shown ? pnlColor(shown.netPnl) : 'text-text-muted'}`} dir="ltr" data-testid="trade-net">
+            {shown ? showSigned(shown.netPnl) : '—'}
+          </span>
+        </span>
+      </div>
+    </div>
   );
 
   // Size inputs per asset class (two cells of the entry grid).
@@ -1474,8 +1653,8 @@ function TradeForm({
         hint={isCfd && contractSpec ? contractSpec.note : undefined} hintDir="ltr">
         <NumberStepper value={form.contracts} onChange={(v) => update('contracts', v)} min={isCfd ? 0.01 : 1} step={isCfd ? 0.01 : 1} placeholder={isCfd ? '0.1' : '1'} className="h-10 rounded-xl" />
       </Field>
-      <Field label={isCfd ? '$ לנקודה ללוט' : 'ערך נקודה'}>
-        <div className={readoutClass}>{contractSpec ? `$${contractSpec.pointValue}` : '—'}</div>
+      <Field label={isCfd ? `${inDollars ? '$' : quoteCurrency} לנקודה ללוט` : 'ערך נקודה'}>
+        <div className={readoutClass} dir="ltr">{pointText}</div>
       </Field>
     </>
   ) : isStocks ? (
@@ -1508,7 +1687,7 @@ function TradeForm({
             </button>
           )
           : <span className="text-[10px] font-semibold text-text-muted shrink-0">אוטומטי</span>}
-        hint={manualQty ? 'כמות ידנית: גוברת על החישוב מהסיכון' : 'ריק = מחושב מהסיכון. הקלדה עוברת לכמות ידנית'}>
+        hint={manualQty ? 'כמות ידנית' : 'ריק = לפי הסיכון'}>
         <input id="tt-qty" type="number" step="any" min="0" value={manualQty}
           onChange={(e) => {
             const v = e.target.value;
@@ -1549,7 +1728,7 @@ function TradeForm({
             </span>
           </div>
           <p className="mt-1 text-[11px] text-text-muted truncate">
-            {marketCategory || (isCfd ? 'CFD' : (!cryptoQuantityPnl(form.pair) ? 'CFD' : (ASSET_LABELS[form.assetClass] || 'קריפטו')))} · {form.orderType === 'limit' ? 'Limit' : 'Market'}{form.timeframe ? ` · ${form.timeframe}` : ''}
+            {marketCategory || (isCfd || !(isFutures || quantityMath) ? 'CFD' : (ASSET_LABELS[form.assetClass] || 'קריפטו'))} · {form.orderType === 'limit' ? 'Limit' : 'Market'}{form.timeframe ? ` · ${form.timeframe}` : ''}
           </p>
           <div className="mt-3 flex items-center gap-2">
             <span className={`w-2 h-2 rounded-full shrink-0 ${statusCfg.dot}`} />
@@ -1573,7 +1752,7 @@ function TradeForm({
           {!isFutures && !isStocks && <Row label="מרג׳ין" value={calculatedMargin != null ? showPlain(calculatedMargin) : '—'} />}
           <Row label={isFutures ? sizeUnitLabel : isStocks ? 'מניות' : 'כמות'} value={totalUnits > 0 ? fmtNum(totalUnits, sizeDigits) : '—'} />
           {hasScaleIns && avgEntry > 0 && <Row label="כניסה ממוצעת" value={fmtNum(avgEntry)} />}
-          {isFutures && contractSpec && <Row label="ערך נקודה" value={`$${contractSpec.pointValue}`} />}
+          {isFutures && contractSpec && <Row label="ערך נקודה" value={pointText} />}
           {!isFutures && !isStocks && <Row label="מינוף" value={`${parseInt(form.leverage) || 1}x`} />}
         </RailBlock>
 
@@ -1602,7 +1781,8 @@ function TradeForm({
         </RailBlock>
 
         <RailBlock title="עלויות ומשמעת">
-          <Row label="עמלות" value={feesNum > 0 ? showPlain(feesNum, 4) : '—'} />
+          <Row label="עמלה" value={costs.commission ? formatCost(costs.commission, quoteCurrency) : '—'} />
+          {costs.swap !== 0 && <Row label="סוואפ" value={formatCost(costs.swap, quoteCurrency)} />}
           <Row label="עמידה בתוכנית" value={adherencePct != null ? `${adherencePct}%` : '—'} />
         </RailBlock>
       </div>
@@ -1667,12 +1847,14 @@ function TradeForm({
           <Section n={1} title="מכשיר וכיוון">
             <div className="grid grid-cols-2 md:grid-cols-12 gap-3">
               <Field label={isCfd ? 'מכשיר' : isFutures ? 'חוזה' : isStocks ? 'מניה' : 'זוג'} pick className="col-span-2 md:col-span-6" anchor="tt-field-pair" error={fieldErrors.pair}
-                hint={isFutures && contractSpec ? (isCfd ? `${contractSpec.note} · $${contractSpec.pointValue}/pt` : `$${contractSpec.pointValue}/pt · tick ${contractSpec.tickSize}`) : undefined} hintDir="ltr">
+                hint={!isFutures || !contractSpec ? undefined
+                  : isCfd ? [contractSpec.note, pointText !== '—' && `${pointText}/pt`].filter(Boolean).join(' · ')
+                    : `${pointText}/pt · tick ${contractSpec.tickSize}`} hintDir="ltr">
                 {isFutures ? (
                   <SelectDropdown
                     value={form.pair}
                     onChange={selectInstrument}
-                    options={instrumentMenuOptions()}
+                    options={instrumentOptions}
                     placeholder="בחר מכשיר..."
                   />
                 ) : isStocks ? (
@@ -1773,6 +1955,7 @@ function TradeForm({
                   ))}
                 </div>
               </Field>
+              <MarketContextFields className="col-span-2 md:col-span-12" value={form} onChange={update} />
               </>
               )}
             </div>
@@ -1790,7 +1973,7 @@ function TradeForm({
               </Field>
               {isFutures && (
                 <Field label="מחיר יציאה" htmlFor="tt-exit" anchor="tt-field-exitPrice" error={fieldErrors.exitPrice}
-                  hint={closeKind === 'stop' ? 'נסגר בסטופ' : 'ריק = עסקה פתוחה'}>
+                  hint={closeKind === 'stop' ? 'נסגר בסטופ' : recordedExitPercent >= 99.95 ? 'נסגרה ביציאות חלקיות' : 'ריק = עסקה פתוחה'}>
                   <input id="tt-exit" type="number" step="any" value={closeKind === 'stop' ? '' : closePrice}
                     onChange={(e) => setQuickExit(e.target.value)}
                     aria-invalid={fieldErrors.exitPrice ? true : undefined}
@@ -1828,7 +2011,6 @@ function TradeForm({
                   locale="he" placeholderText="—" className={`${numInputClass} ${fieldErrors.exitDate ? 'border-loss' : ''}`} wrapperClassName="w-full"
                   popperPlacement="bottom-start" portalId="datepicker-portal" />
               </Field>
-              {!isFutures && feesField}
               {!isFutures && (
               <Field label="מרחק לסטופ">
                 <div className={readoutClass}>{stopDistance != null ? `${stopDistance.toFixed(2)}%` : '—'}</div>
@@ -1836,24 +2018,12 @@ function TradeForm({
               )}
             </div>
 
-            {isFutures && (
-              <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-border-primary bg-bg-tertiary px-3 h-11" aria-live="polite">
-                <span className="text-[11px] text-text-muted">P&L נטו</span>
-                <span className="flex items-baseline gap-3">
-                  {realizedNetR != null && (
-                    <span className={`num-mono text-xs font-semibold ${shown ? pnlColor(shown.netPnl) : 'text-text-muted'}`} dir="ltr">{fmtR(realizedNetR)}</span>
-                  )}
-                  <span className={`num-mono text-base font-bold ${shown ? pnlColor(shown.netPnl) : 'text-text-muted'}`} dir="ltr">
-                    {shown ? showSigned(shown.netPnl) : '—'}
-                  </span>
-                </span>
-              </div>
-            )}
+            {isFutures && costsBlock}
 
             {isFutures && (
               <button type="button" aria-expanded={riskOpen} onClick={() => setRiskOpenState(!riskOpen)}
                 className="mt-3 w-full h-10 flex items-center gap-2 px-3 rounded-xl border border-dashed border-border-primary text-xs text-text-secondary hover:text-text-primary transition-colors cursor-pointer text-right">
-                <span className="font-semibold shrink-0">סיכון, עמלות והוספה</span>
+                <span className="font-semibold shrink-0">סיכון והוספה</span>
                 <span className="flex-1" />
                 <ChevronDown className={`w-4 h-4 shrink-0 text-text-muted transition-transform ${riskOpen ? 'rotate-180' : ''}`} />
               </button>
@@ -1873,7 +2043,6 @@ function TradeForm({
                     aria-invalid={fieldErrors.stopLoss || wrongStopMessage ? true : undefined}
                     className={`${numInputClass} ${fieldErrors.stopLoss || wrongStopMessage ? 'border-loss' : ''}`} placeholder="0.00" inputMode="decimal" />
                 </Field>
-                {feesField}
                 <Field label="מרחק לסטופ">
                   <div className={readoutClass}>{stopDistance != null ? `${stopDistance.toFixed(2)}%` : '—'}</div>
                 </Field>
@@ -1941,7 +2110,7 @@ function TradeForm({
 
           {/* 03 — take-profit targets and recorded exits. A row is a planned
               target until it gets a %/contract count, then it is an exit. */}
-          <Section n={3} title={isFutures ? 'יציאות חלקיות' : 'יציאות'}
+          <Section n={3} title={isFutures ? 'יציאות חלקיות' : 'יציאות ועלויות'}
             collapsible={isFutures} open={!isFutures || exitsOpen} onToggle={() => setExitsOpenState(!exitsOpen)}
             aside={additionalExitsPercent > 0 ? (
               <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md shrink-0 ${exitedTone}`}>
@@ -2102,6 +2271,7 @@ function TradeForm({
                 יעד עם מחיר בלבד נשמר כיעד מתוכנן. כשהיעד בוצע, לחץ <b className="text-text-secondary">סמן</b> (או מלא {isFutures ? 'חוזים' : 'אחוז וכמות'}). הפסד בסטופ נרשם עם <b className="text-text-secondary">פגיעת סטופ</b>.
               </p>
             )}
+            {!isFutures && costsBlock}
           </Section>
 
           {/* 04 — link the trade to a trading plan and tick its pre-entry

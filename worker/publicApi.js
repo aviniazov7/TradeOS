@@ -6,6 +6,7 @@
 // because the uid is not known yet. A request never writes KV just to be counted.
 
 import { normalizeCustomFieldDefs } from '../src/utils/customTradeFields.js';
+import { listedContract, withDollarContract } from '../src/utils/tradeCurrency.js';
 import { buildStoredTrade, withDerivedRiskAmount } from '../src/utils/tradeDoc.js';
 import { inspectApiTradePatch, prepareApiTrade, storedTradeInput } from '../src/utils/tradeValidation.js';
 import { computeApiStats, computeBacktestApiStats, parseGroupBy } from '../src/utils/apiStats.js';
@@ -17,6 +18,7 @@ import { tradeImageIds } from '../src/utils/tradeImageSlots.js';
 import {
   buildIdOrderedQuery, buildTradesQuery, decodeFields, docIdFromName, encodeFields, fsBase, sha256Hex, toPublicTrade,
 } from './firestoreValues.js';
+import { putInDollars, rateOnFor } from './usdRates.js';
 
 const LIST_DEFAULT = 50;
 const LIST_MAX = 100;
@@ -289,7 +291,7 @@ export async function createTrade(request, ctx) {
   }
 
   const now = ctx.now ? ctx.now() : new Date();
-  const stored = withDerivedRiskAmount(buildStoredTrade(prepared.trade, {
+  const stored = withDerivedRiskAmount(buildStoredTrade(await priceInDollars(prepared.trade), {
     journalId: prepared.trade.journalId,
     now,
   }));
@@ -510,7 +512,7 @@ export async function listTrades(url, ctx) {
   const nextCursor = exhausted || !last?.name ? null : encodeCursor({
     v: 2, o: order, t: last.entryDate, n: last.name, q: filterKey,
   });
-  return json(cors, 200, { trades: matches, nextCursor });
+  return json(cors, 200, { trades: await putInDollars(matches), nextCursor });
 }
 
 export async function journalStats(url, ctx) {
@@ -600,7 +602,17 @@ async function loadLiveTrades(ctx, journalId) {
     if (trades.length >= STATS_CAP) { truncated = rows.length === PAGE; break; }
     if (rows.length < PAGE) break;
   }
-  return { trades, truncated };
+  return { trades: await putInDollars(trades), truncated };
+}
+
+/**
+ * A trade that is about to be written. Its costs are in dollars, and the listed
+ * value of a point may not be. `known` is the contract as it was stored: its
+ * rate is used when the one of the day cannot be read.
+ */
+async function priceInDollars(trade, known) {
+  const rateOn = await rateOnFor([trade]);
+  return withDollarContract(trade, (currency, day) => rateOn(currency, day) || (known?.quote === currency ? known.usdRate : 0));
 }
 
 function hasText(value) {
@@ -825,6 +837,8 @@ function compareBacktest(a, b, order) {
 
 function publicBacktestTrade(row) {
   const data = { ...(row.data || {}) };
+  // The simulator's small chart of the trade: a few KB that only the app can draw.
+  delete data.chart;
   const journalId = typeof data.backtestJournalId === 'string' ? data.backtestJournalId : '';
   return toPublicTrade({
     ...data,
@@ -1154,14 +1168,17 @@ export async function updateTrade(tradeId, request, ctx) {
     console.error('custom fields read failed', err?.message || err);
     return json(cors, 502, { error: 'failed to read custom fields' });
   }
+  // The patch may move the exit, and with it the exchange rate. So the trade
+  // starts again from the contract as it is listed.
+  const [current] = await putInDollars([existing.data]);
   const prepared = prepareApiTrade(
-    { ...storedTradeInput(existing.data), ...patch },
+    { ...storedTradeInput({ ...current, contract: listedContract(current.contract) }, patch), ...patch },
     { customFields, previousCustom: existing.data.custom, customSent },
   );
   if (!prepared.ok) return json(cors, 400, { error: prepared.error });
 
   const now = nowDate(ctx);
-  let stored = withDerivedRiskAmount(buildStoredTrade(prepared.trade, {
+  let stored = withDerivedRiskAmount(buildStoredTrade(await priceInDollars(prepared.trade, current.contract), {
     journalId: prepared.trade.journalId,
     now,
   }));
@@ -1169,9 +1186,11 @@ export async function updateTrade(tradeId, request, ctx) {
   stored.updatedAt = now;
   if (existing.data.pnlFromExchange != null) stored.pnlFromExchange = null;
 
-  const clearCustom = existing.data.custom != null && stored.custom == null;
+  // Fields that are on the document and have no place on the updated trade.
+  const deleteFields = ['custom', 'commission', 'swap']
+    .filter((name) => existing.data[name] != null && stored[name] == null);
   try {
-    await patchDoc(ctx, tradeUrl, stored, clearCustom ? { deleteFields: ['custom'] } : undefined);
+    await patchDoc(ctx, tradeUrl, stored, { deleteFields });
   } catch (err) {
     console.error('trade update failed', err?.message || err);
     return json(cors, 502, { error: 'failed to write trade' });

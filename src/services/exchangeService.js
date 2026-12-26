@@ -214,7 +214,9 @@ export async function fetchCandles({ symbol, asset = 'crypto', from, to }) {
   const qs = new URLSearchParams({ symbol, asset, from: String(Math.floor(from)), to: String(Math.floor(to)) });
   const res = await authedFetch(`/candles?${qs}`, undefined, 'GET');
   const data = await res.json().catch(() => ({}));
-  if (res.status === 404) throw new Error('אין נתוני מחיר זמינים לנכס ולטווח הזה');
-  if (!res.ok || data.error) throw new Error(data.error || 'טעינת נתוני המחיר נכשלה');
+  // The status lets a caller tell "no candles there" from "try again later".
+  const fail = (message) => Object.assign(new Error(message), { status: res.status });
+  if (res.status === 404) throw fail('אין נתוני מחיר זמינים לנכס ולטווח הזה');
+  if (!res.ok || data.error) throw fail(data.error || 'טעינת נתוני המחיר נכשלה');
   return data;
 }

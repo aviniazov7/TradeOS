@@ -1,6 +1,6 @@
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { formatCurrency } from '../../utils/formatters';
-import { chartTick } from '../../utils/chartTicks';
+import { chartTick, ltrTick, zeroTicks } from '../../utils/chartTicks';
 import { SESSION_COLORS } from '../../utils/constants';
 
 const tooltipStyle = {
@@ -13,6 +13,7 @@ const tooltipStyle = {
 
 export default function SessionAnalysisChart({ data }) {
   if (!data || data.length === 0) return null;
+  const { domain, ticks } = zeroTicks(data.map((d) => d.pnl));
 
   return (
     <div className="bg-bg-secondary border border-border-primary rounded-2xl p-6">
@@ -20,7 +21,7 @@ export default function SessionAnalysisChart({ data }) {
       <ResponsiveContainer width="100%" height={220}>
         <BarChart data={data}>
           <XAxis dataKey="name" tick={chartTick} axisLine={false} tickLine={false} reversed />
-          <YAxis tick={chartTick} axisLine={false} tickLine={false} orientation="right" />
+          <YAxis tick={chartTick} axisLine={false} tickLine={false} orientation="right" domain={domain} ticks={ticks} tickFormatter={ltrTick} />
           <Tooltip
             contentStyle={tooltipStyle}
             labelStyle={{ color: 'var(--color-text-secondary)', fontSize: '12px' }}

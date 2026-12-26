@@ -3,6 +3,7 @@ import {
   subscribeToUserCollection,
   seedUserCollection,
   addToUserCollection,
+  setUserDocument,
   updateUserDocument,
   deleteUserDocument,
   timestamp,
@@ -70,6 +71,18 @@ export function useBacktests(backtestJournalId) {
     });
   };
 
+  // A trade of the chart replay. Its id is set when the trade opens, so a save
+  // that is tried again after a lost connection does not add it twice.
+  const saveReplayTrade = async (record) => {
+    if (!user?.uid) throw new Error('No user');
+    if (!backtestJournalId) throw new Error('No journal');
+    await setUserDocument(user.uid, 'backtests', record.replayId, {
+      ...record,
+      backtestJournalId,
+      createdAt: timestamp(),
+    });
+  };
+
   const updateBacktest = async (id, data) => {
     if (!user?.uid) throw new Error('No user');
     await updateUserDocument(user.uid, 'backtests', id, {
@@ -83,5 +96,5 @@ export function useBacktests(backtestJournalId) {
     await deleteUserDocument(user.uid, 'backtests', id);
   };
 
-  return { backtests, loading, addBacktest, updateBacktest, deleteBacktest };
+  return { backtests, loading, addBacktest, saveReplayTrade, updateBacktest, deleteBacktest };
 }

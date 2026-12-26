@@ -16,7 +16,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useJournalContext } from '../../contexts/JournalContext';
 import { useDemoMode } from '../../hooks/useDemoMode';
 import { pageTransition, pageVariants } from '../../utils/animations';
-import { FREE_LIMITS } from '../../utils/constants';
+import { FREE_LIMITS, upTo } from '../../utils/constants';
 import {
   BUSINESS_CATEGORIES,
   BUSINESS_CATEGORY_LABELS,
@@ -47,12 +47,14 @@ import {
   monthCurrencyNets,
   shiftBusinessMonth,
 } from './businessView';
+import { onRefresh } from '../../utils/pageRefresh';
 
 const MotionDiv = m.div;
 
 const PAGE_TITLE = 'הכנסות והוצאות';
 const EMPTY_EXPLANATION = 'כאן עוקבים אחרי ההכנסות וההוצאות של אתגרי פרופ: דמי אתגר, איפוסים, מנויים, תשלומים ומשיכות. זה פנקס המזומן של העסק, בנפרד מרווח המסחר ביומן.';
 const SAVING_OFF = 'השמירה לחשבון עדיין לא מופעלת.';
+const FREE_ENTRIES = `במסלול החינמי אפשר ${upTo(FREE_LIMITS.businessEntries, 'רשומה אחת', 'רשומות')}.`;
 
 const fieldClass = 'w-full min-h-11 bg-bg-tertiary border border-border-primary rounded-lg px-3 py-2 text-sm text-text-primary outline-none focus:border-accent-primary transition-colors';
 const labelClass = 'block text-xs font-medium text-text-secondary mb-1';
@@ -165,6 +167,9 @@ export default function BusinessLedgerPage({
   const liveDemo = useDemoMode();
   const journalCtx = useJournalContext();
   const premium = premiumProp == null ? !!auth.isPremium : premiumProp;
+  // The plan comes with the profile, a moment after the page. Until then nothing
+  // is said about limits, so Premium does not see the words of the free plan.
+  const free = !premium && (premiumProp != null || !!auth.profile);
   // Page demo is local. The shell demo flag turns itself off as soon as the
   // account has a real trade, which made "צפה בדוגמה" a no-op for Premium.
   const [pageDemo, setPageDemo] = useState(false);
@@ -197,7 +202,7 @@ export default function BusinessLedgerPage({
 
   useEffect(() => {
     let live = true;
-    bag.store.list().then((rows) => {
+    const load = () => bag.store.list().then((rows) => {
       if (!live) return;
       setBag((current) => (
         current.store === bag.store
@@ -205,12 +210,15 @@ export default function BusinessLedgerPage({
           : current
       ));
     });
-    return () => { live = false; };
+    load();
+    const offRefresh = onRefresh(load);
+    return () => { live = false; offRefresh(); };
   }, [bag.store]);
 
   const entries = bag.entries;
   const store = bag.store;
-  const limit = businessEntryLimit(entries.length, premium);
+  // The examples of the demo are not entries of the user.
+  const limit = businessEntryLimit(demo ? 0 : entries.length, !free);
   const months = businessMonthChoices(entries, clock);
   const [month, setMonth] = useState(() => currentBusinessMonth(clock));
   const selected = months.includes(month) ? month : (months[months.length - 1] || month);
@@ -261,7 +269,7 @@ export default function BusinessLedgerPage({
   const save = async (event) => {
     event.preventDefault();
     if (!editing && !limit.canAdd) {
-      setFormError(`במסלול החינמי אפשר עד ${FREE_LIMITS.businessEntries} רשומות. שדרג ל-Premium לרשומות בלי הגבלה.`);
+      setFormError(`${FREE_ENTRIES} שדרג ל-Premium לרשומות בלי הגבלה.`);
       return;
     }
     const result = await store.save({
@@ -316,10 +324,11 @@ export default function BusinessLedgerPage({
         icon={Landmark}
         title={PAGE_TITLE}
         subtitle="הכנסות והוצאות של אתגרי פרופ. כל מטבע בנפרד, בלי קשר לרווח המסחר."
-        meta={!premium ? (
+        meta={free ? (
           <p className="text-xs text-text-muted">
-            <span className="num-mono">{entries.length}</span>
-            {` מתוך ${FREE_LIMITS.businessEntries} רשומות במסלול החינמי. הגרף והדוח ב-Premium.`}
+            {limit.count > limit.cap
+              ? `כל ${limit.count} הרשומות שלך נשמרות. רשומות חדשות, הגרף והדוח ב-Premium.`
+              : `${FREE_ENTRIES} רשומות בלי הגבלה, הגרף והדוח ב-Premium.`}
           </p>
         ) : null}
         actions={(
@@ -501,14 +510,14 @@ export default function BusinessLedgerPage({
                 <pre data-testid="business-report" className="max-h-40 overflow-auto whitespace-pre-wrap font-sans text-[12px] leading-snug text-text-primary">{report}</pre>
               </Card>
             </div>
-          ) : (
+          ) : free && (
             <Card data-testid="business-premium-lock" className="p-3">
               <div className="flex items-start gap-2.5">
                 <Crown className="mt-0.5 h-4 w-4 shrink-0 text-accent-hover" />
                 <div className="min-w-0">
                   <h2 className="text-[13px] font-bold text-text-primary">גרף ודוח חודשי</h2>
                   <p className="mt-1 text-[13px] leading-snug text-text-secondary">
-                    {`במסלול החינמי רואים עד ${FREE_LIMITS.businessEntries} רשומות ואת הנטו החודשי. הגרף לפי קטגוריה, הדוח להעתקה ורשומות בלי הגבלה נפתחים ב-Premium.`}
+                    הגרף לפי קטגוריה והדוח להעתקה נפתחים ב-Premium.
                   </p>
                   <Link to="/premium" className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent-muted px-3 text-[13px] font-bold text-white hover:bg-accent-primary">
                     שדרג ל-Premium

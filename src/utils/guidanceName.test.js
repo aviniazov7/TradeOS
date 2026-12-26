@@ -7,10 +7,7 @@ import {
   GUIDANCE_COACH_IDENTITY,
   GUIDANCE_COUPON_DESCRIPTION,
   GUIDANCE_FEATURE_NAME,
-  GUIDANCE_OG_DESCRIPTION,
-  GUIDANCE_TWITTER_DESCRIPTION,
   GUIDANCE_WYCKOFF_IDENTITY,
-  applyGuidanceMeta,
 } from './guidanceName';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -40,8 +37,6 @@ describe('guidance display name', () => {
   it('is the single professional name', () => {
     expect(GUIDANCE_FEATURE_NAME).toBe('ליווי מקצועי');
     for (const text of [
-      GUIDANCE_OG_DESCRIPTION,
-      GUIDANCE_TWITTER_DESCRIPTION,
       GUIDANCE_COUPON_DESCRIPTION,
       GUIDANCE_CHAT_WELCOME,
       GUIDANCE_WYCKOFF_IDENTITY,
@@ -53,9 +48,9 @@ describe('guidance display name', () => {
     }
   });
 
-  it('is what the chat, the worker and the meta tags render', () => {
+  it('is what the chat and the worker render', () => {
     const worker = readFileSync(join(ROOT, 'worker/index.js'), 'utf8');
-    const chat = readFileSync(join(ROOT, 'src/components/market/AIChat.jsx'), 'utf8');
+    const chat = readFileSync(join(ROOT, 'src/utils/dataChat/facts.js'), 'utf8');
     expect(worker).toContain('GUIDANCE_WYCKOFF_IDENTITY');
     expect(worker).toContain('GUIDANCE_COACH_IDENTITY');
     expect(worker).toContain('GUIDANCE_COUPON_DESCRIPTION');
@@ -68,18 +63,6 @@ describe('guidance display name', () => {
       const source = readFileSync(join(ROOT, rel), 'utf8');
       expect(source).toContain('GUIDANCE_FEATURE_NAME');
     }
-  });
-
-  it('writes the name into the static meta tags', () => {
-    const html = readFileSync(join(ROOT, 'index.html'), 'utf8');
-    expect(html).toContain('__GUIDANCE_OG_DESCRIPTION__');
-    expect(html).toContain('__GUIDANCE_TWITTER_DESCRIPTION__');
-    expect(html).not.toContain(OLD_WORD);
-    const served = applyGuidanceMeta(html);
-    expect(served).toContain(`content="${GUIDANCE_OG_DESCRIPTION}"`);
-    expect(served).toContain(`content="${GUIDANCE_TWITTER_DESCRIPTION}"`);
-    expect(served).not.toContain('__GUIDANCE_');
-    expect(served).not.toContain(OLD_WORD);
   });
 
   it('does not leave the old name in product copy', () => {

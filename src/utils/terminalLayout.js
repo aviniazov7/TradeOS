@@ -102,6 +102,20 @@ export function layoutDividers(layout) {
   return out;
 }
 
+/** The pane beside pane `index` on one side of it, or -1. The first one when there are two. */
+export function paneBeside(layout, index, side) {
+  const rects = areaRects(layout);
+  const me = rects[index];
+  const sameRows = (r) => r.row < me.row + me.rowSpan && me.row < r.row + r.rowSpan;
+  const sameCols = (r) => r.col < me.col + me.colSpan && me.col < r.col + r.colSpan;
+  return rects.findIndex({
+    left: (r) => r.col + r.colSpan === me.col && sameRows(r),
+    right: (r) => r.col === me.col + me.colSpan && sameRows(r),
+    top: (r) => r.row + r.rowSpan === me.row && sameCols(r),
+    bottom: (r) => r.row === me.row + me.rowSpan && sameCols(r),
+  }[side]);
+}
+
 const equal = (n) => Array.from({ length: n }, () => 1 / n);
 
 /** The layout's default { cols, rows } fractions. */
@@ -177,6 +191,84 @@ export function sizesForLayout(layout, saved) {
   return {
     cols: normalizeSizes(s?.cols, def.cols),
     rows: normalizeSizes(s?.rows, def.rows),
+  };
+}
+
+// ── Moving a pane ───────────────────────────────────────────────────────
+
+const OPPOSITE = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' };
+const tradePlaces = (list, a, b) => list.map((x, i) => (i === a ? list[b] : i === b ? list[a] : x));
+
+/** The pane that takes a whole side of the layout, or -1. */
+function paneOnSide(layout, side) {
+  const nRows = layout.areas.length;
+  const nCols = layout.areas[0].length;
+  return areaRects(layout).findIndex({
+    left: (r) => r.col === 0 && r.rowSpan === nRows,
+    right: (r) => r.col + r.colSpan === nCols && r.rowSpan === nRows,
+    top: (r) => r.row === 0 && r.colSpan === nCols,
+    bottom: (r) => r.row + r.rowSpan === nRows && r.colSpan === nCols,
+  }[side]);
+}
+
+/** The layout cut into these areas, whatever their letters, and the pane each of its places gets. */
+function layoutCutLike(areas, layouts) {
+  for (const layout of layouts) {
+    if (layout.areas.length !== areas.length || layout.areas[0].length !== areas[0].length) continue;
+    const order = areaRects(layout).map((r) => letterIndex(areas[r.row][r.col]));
+    if (layout.areas.every((row, r) => row.every((ch, c) => order[letterIndex(ch)] === letterIndex(areas[r][c])))) return { layout, order };
+  }
+  return null;
+}
+
+/** The layout as in a mirror: every pane is on the other side, as big as it was. Null when no layout is cut that way. */
+function turnedOver({ layout, sizes, layouts }, sideways) {
+  const mirrored = layoutCutLike(sideways ? layout.areas.map((row) => [...row].reverse()) : [...layout.areas].reverse(), layouts);
+  return mirrored && { ...mirrored, sizes: sideways ? { ...sizes, cols: [...sizes.cols].reverse() } : { ...sizes, rows: [...sizes.rows].reverse() } };
+}
+
+/**
+ * What moving pane `from` does, or null when nothing changes. The answer is
+ * { layout, sizes, order }, where order[place] is the index the pane that goes there has now.
+ *
+ * On another pane they trade places, and each keeps its size. A big pane does
+ * not fit in the place of a small one, so there the layout turns over: the big
+ * one is on the other side, and the small ones cross to where it was.
+ *
+ * @param to      the index of another pane, or a side ('left', 'right', 'top',
+ *                'bottom') that no pane has to itself yet and this one will
+ * @param layouts the layouts to choose from, all with this number of panes. The first that fits is taken
+ * @param saved   sizes by layout id, for a layout that was not on screen
+ */
+export function movePane({ layout, sizes, from, to, layouts, saved }) {
+  const rects = areaRects(layout);
+  const me = rects[from];
+  if (typeof to === 'string') {
+    if (paneOnSide(layout, to) >= 0) return null;
+    const sideways = to === 'left' || to === 'right';
+    const crossed = paneOnSide(layout, OPPOSITE[to]) === from && turnedOver({ layout, sizes, layouts }, sideways);
+    if (crossed) return crossed;
+    const next = layouts.find((l) => paneOnSide(l, to) >= 0);
+    if (!next) return null;
+    // The others share what is left, in the order they are read along it.
+    const along = (a, b) => (sideways ? a.row - b.row || a.col - b.col : a.col - b.col || a.row - b.row);
+    const place = paneOnSide(next, to);
+    const rest = rects.filter((r) => r !== me).sort(along);
+    const order = [];
+    order[place] = from;
+    areaRects(next).filter((r) => r.index !== place).sort(along).forEach((r, i) => { order[r.index] = rest[i].index; });
+    return { layout: next, sizes: sizesForLayout(next, saved), order };
+  }
+  const other = rects[to];
+  if (!other || other === me) return null;
+  if (me.colSpan * me.rowSpan > other.colSpan * other.rowSpan) {
+    return turnedOver({ layout, sizes, layouts }, me.col + me.colSpan <= other.col || other.col + other.colSpan <= me.col);
+  }
+  const alike = me.colSpan === other.colSpan && me.rowSpan === other.rowSpan;
+  return {
+    layout,
+    order: tradePlaces(rects.map((r) => r.index), from, to),
+    sizes: alike ? { cols: tradePlaces(sizes.cols, me.col, other.col), rows: tradePlaces(sizes.rows, me.row, other.row) } : sizes,
   };
 }
 
