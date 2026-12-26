@@ -40,7 +40,15 @@ const press = (text) => act(async () => { button(text).click(); });
 const main = () => [...dialog().querySelectorAll('button')].find((b) => /שורות|בחר מה|טוען/.test(b.textContent));
 
 describe('choosing what to export', () => {
-  beforeAll(() => { globalThis.IS_REACT_ACT_ENVIRONMENT = true; });
+  beforeAll(() => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    // The window opens with an animation, and one that is cut short is an error here.
+    const finished = Promise.resolve();
+    window.HTMLElement.prototype.animate = () => ({
+      cancel() {}, finish() {}, play() {}, pause() {}, addEventListener() {}, removeEventListener() {},
+      finished, ready: finished, currentTime: 0, playState: 'finished',
+    });
+  });
   beforeEach(() => {
     vi.clearAllMocks();
     service.load = vi.fn(async () => ({ data: DATA, failed: [] }));
