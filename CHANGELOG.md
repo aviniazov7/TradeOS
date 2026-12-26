@@ -4,9 +4,14 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ## Unreleased
 
+## 2.6.1 - 2026-12-27
+
+PATCH. `APP_VERSION` moves to `2.6.1`. Wallets of Ethereum, the networks like it and Solana work again, and the market card of the home page says what to know before a trade.
+
 ### Changed
 
 - #874 The market card of the home page is "היום בשוק" and says what to know before a trade: the next big economic release and when it is, which session is open and until when, fear and greed, and the dominance of BTC. The market cap and the 24h volume are on the market page only. A press on the release opens the economic calendar.
+- #876 `APP_VERSION` moves to `2.6.1`, and the RELEASES row for v2.6.0 links its merge.
 
 ### Fixed
 
