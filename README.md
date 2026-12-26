@@ -302,10 +302,10 @@ Notes from experience:
 
 | What | Where | Who changes it |
 |---|---|---|
-| Marketing version `APP_VERSION` (currently `2.5.0`) | `src/utils/constants.js` | **by hand**, only for a user-visible milestone — see [`docs/VERSIONING.md`](docs/VERSIONING.md) |
+| Marketing version `APP_VERSION` (currently `2.6.0`) | `src/utils/constants.js` | **by hand**, only for a user-visible milestone — see [`docs/VERSIONING.md`](docs/VERSIONING.md) |
 | Cache version `CACHE_NAME` (`tradeos-vN`) | `public/sw.js` | **automatically** on every push to `main` (`scripts/bump-version.mjs`) — never edit it |
 
-The profile page footer shows both, for example `TradeOS v2.5.0 · build 363 · 11/12/2026`: the marketing version, the build number (the `N` of `CACHE_NAME`) and the build date.
+The profile page footer shows both, for example `TradeOS v2.6.0 · build 371 · 26/12/2026`: the marketing version, the build number (the `N` of `CACHE_NAME`) and the build date.
 
 ### Silent updates
 
