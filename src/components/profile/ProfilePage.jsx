@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { Suspense, useState, useEffect, useRef } from 'react';
 import { passwordProblem } from '../../utils/passwordPolicy';
 import { authErrorHe } from '../../utils/authErrors';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -29,10 +29,14 @@ import ApiKeysSection from './ApiKeysSection';
 import { SETTINGS_SECTIONS, scrollSettingsSectionIntoView, settingsSectionFromParam } from './settingsCatalog';
 import { replayUiTour } from '../../utils/uiTour';
 import { planExpiresMs } from '../../utils/premium';
+import { lazyWithChunkReload as lazy } from '../../utils/chunkReload';
 
 /* global __APP_BUILD__, __APP_BUILD_DATE__ */
 // Release stamp next to the hand-set marketing version: the auto-bumped
 // production build number and the build date.
+// With what makes the Excel file, so it is loaded only for an export.
+const ExportDialog = lazy(() => import('./ExportDialog'));
+
 const BUILD_LABEL = (() => {
   const build = typeof __APP_BUILD__ !== 'undefined' ? __APP_BUILD__ : '';
   const date = typeof __APP_BUILD_DATE__ !== 'undefined' ? new Date(__APP_BUILD_DATE__) : null;
@@ -331,23 +335,7 @@ export default function ProfilePage() {
     }
   };
 
-  const [exporting, setExporting] = useState(false);
-
-  const handleExport = async () => {
-    if (!user) return;
-    setExporting(true);
-    try {
-      // Lazy-loaded so the xlsx dependency only ships when someone exports.
-      const { exportToExcel } = await import('../../services/exportService');
-      const { filename, total } = await exportToExcel(user);
-      toast.success(`${filename} · ${total} רשומות יוצאו`);
-    } catch (err) {
-      console.error('Export failed:', err);
-      toast.error('שגיאה בייצוא הנתונים');
-    } finally {
-      setExporting(false);
-    }
-  };
+  const [exportOpen, setExportOpen] = useState(false);
 
   const inputClass = 'w-full bg-bg-tertiary border border-border-primary rounded-lg px-3 py-2.5 text-sm text-text-primary outline-none focus:border-accent-primary transition-colors';
 
@@ -564,11 +552,14 @@ export default function ProfilePage() {
         </button>
 
         {/* Export */}
-        <button onClick={handleExport} disabled={exporting}
-          className="w-full flex items-center gap-3 px-5 py-4 text-sm text-text-primary hover:bg-bg-tertiary transition-colors cursor-pointer disabled:opacity-50">
+        <button onClick={() => setExportOpen(true)}
+          className="w-full flex items-center gap-3 px-5 py-4 text-sm text-text-primary hover:bg-bg-tertiary transition-colors cursor-pointer">
           <Download className="w-5 h-5 text-text-muted" />
-          {exporting ? 'מייצא...' : 'ייצוא נתונים'}
+          ייצוא נתונים
         </button>
+        {exportOpen && user && (
+          <Suspense fallback={null}><ExportDialog user={user} onClose={() => setExportOpen(false)} /></Suspense>
+        )}
       </div>
       </SettingsSection>
 
