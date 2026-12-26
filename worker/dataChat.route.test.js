@@ -167,21 +167,21 @@ describe('POST /ai-data-chat', () => {
     expect((await first.ask()).body).toEqual({ answer: GOOD });
     expect(groq.calls.map(({ model }) => model)).toEqual([PRIMARY, 'openai/gpt-oss-20b']);
 
-    const second = caller('data-chat-down', { spent: 5 });
+    const second = caller('data-chat-down', { spent: 4 });
     fails(503);
     fails(503);
     const { status, body } = await second.ask();
     expect(status).toBe(502);
     expect(body.error).toMatch(/[א-ת]/);
-    expect(second.used()).toBe(5);
+    expect(second.used()).toBe(4);
   });
 
   it('stops at the daily limit', async () => {
-    const free = caller('data-chat-limit', { spent: 20 });
+    const free = caller('data-chat-limit', { spent: 5 });
     const { status, body } = await free.ask();
     expect(status).toBe(429);
     expect(body).toMatchObject({ quotaExceeded: true });
-    expect(free.used()).toBe(20);
+    expect(free.used()).toBe(5);
     expect(groq.calls).toEqual([]);
 
     const premium = caller('data-chat-premium', { premium: true });

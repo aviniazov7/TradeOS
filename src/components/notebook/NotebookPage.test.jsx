@@ -177,7 +177,9 @@ describe('מחברת', () => {
     expect(lesson.querySelector('strong').textContent).toBe('לא רדפתי');
     expect(document.querySelector('[data-testid="notebook-tag-lock"]')).toBeTruthy();
     expect(document.querySelector('[data-testid="notebook-tag-filter"]')).toBeNull();
-    expect(text()).toContain('מתוך 20');
+    expect(text()).toContain('במסלול החינמי אפשר רשומה אחת.');
+    // The examples are not the user's, so they do not use up the one entry.
+    expect(document.querySelector('[data-testid="notebook-add"]').disabled).toBe(false);
 
     const search = document.getElementById('notebook-search');
     await act(async () => { setValue(search, 'btc'); });
@@ -262,8 +264,8 @@ describe('מחברת', () => {
     await view.cleanup();
   });
 
-  it('stops a free notebook at 20 entries', async () => {
-    const rows = Array.from({ length: 20 }, (_, index) => ({
+  it.each([[1, 'במסלול החינמי אפשר רשומה אחת.'], [3, 'כל 3 הרשומות שלך נשמרות.']])('takes no more on the free plan with %i entries, and hides none of them', async (count, note) => {
+    const rows = Array.from({ length: count }, (_, index) => ({
       id: `row-${index}`,
       title: `הערה ${index}`,
       body: '',
@@ -281,7 +283,10 @@ describe('מחברת', () => {
     );
     expect(document.querySelector('[data-testid="notebook-add"]').disabled).toBe(true);
     expect(text()).toContain('שדרג ל-Premium');
-    expect(document.querySelectorAll('[data-testid^="notebook-entry-"]').length).toBe(20);
+    expect(text()).toContain(note);
+    expect(document.querySelectorAll('[data-testid^="notebook-entry-"]').length).toBe(count);
+    // What is there can still be changed and deleted.
+    expect([...document.querySelectorAll('button')].filter((b) => b.textContent.trim() === 'עריכה' && !b.disabled)).toHaveLength(count);
     await view.cleanup();
   });
 

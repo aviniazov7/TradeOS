@@ -124,6 +124,23 @@ describe('planAiCharge — plan builder', () => {
   });
 });
 
+describe('planAiCharge — what a page asks for by itself', () => {
+  const auto = { premium: false, chargeDaily: true, auto: true, limits: { ...LIMITS, freeAutoDaily: 15 } };
+  it('has a cap of its own, and leaves the questions alone', () => {
+    const doc = chargeN(15, auto, { date: DATE, u: 20 });
+    expect(doc).toMatchObject({ a: 15, u: 20 });
+    expect(planAiCharge(doc, { ...base, ...auto })).toEqual({ deny: 'daily' });
+    // A question is not stopped by it, and does not wipe it.
+    const asked = planAiCharge({ ...doc, u: 3 }, { ...base, premium: false, chargeDaily: true });
+    expect(asked.next).toMatchObject({ a: 15, u: 4 });
+  });
+  it('starts again on a new day, and is given back when it failed', () => {
+    expect(planAiCharge({ date: '2026-10-06', a: 15 }, { ...base, ...auto }).next.a).toBe(1);
+    expect(planAiRefund({ date: DATE, a: 2, u: 3 }, { date: DATE, daily: true, auto: true })).toMatchObject({ a: 1, u: 3 });
+    expect(planAiRefund({ date: DATE, a: 0, u: 3 }, { date: DATE, daily: true, auto: true })).toBeNull();
+  });
+});
+
 describe('planAiRefund', () => {
   it('refunds daily and image counters, not the rate windows', () => {
     const doc = { date: DATE, u: 3, i: 1, m: { s: NOW, c: 3 }, h: null, d: null };

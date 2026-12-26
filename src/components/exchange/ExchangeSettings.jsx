@@ -13,7 +13,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useJournalContext } from '../../contexts/JournalContext';
 import { useExchangeImport } from '../../hooks/useExchangeImport';
 import { pageVariants, pageTransition } from '../../utils/animations';
-import { FREE_LIMITS } from '../../utils/constants';
+import { FREE_LIMITS, upTo } from '../../utils/constants';
 import LoadingSpinner from '../shared/LoadingSpinner';
 import SelectDropdown from '../shared/SelectDropdown';
 import Card from '../shared/Card';
@@ -744,7 +744,7 @@ export default function ExchangeSettings({ journalId: propJournalId, embedded = 
             subtitle="חבר את הבורסה שלך וייבא עסקאות ישירות ליומן, בלי להקליד אותן ידנית.">
             <div className="grid grid-cols-2 gap-2 md:gap-2.5 lg:w-[320px]">
               <StatTile inset icon={Link2} label="מחוברות" value={`${connectedCount}/${EXCHANGES.length}`}
-                sub={problemCount ? `${problemCount} ${problemCount === 1 ? 'דורשת' : 'דורשות'} טיפול` : (!isPremium ? `חינמי: עד ${FREE_LIMITS.exchanges}` : 'ללא הגבלה')}
+                sub={problemCount ? `${problemCount} ${problemCount === 1 ? 'דורשת' : 'דורשות'} טיפול` : (!isPremium ? `חינמי: ${upTo(FREE_LIMITS.exchanges, 'בורסה אחת', 'בורסות')}` : 'ללא הגבלה')}
                 tone={problemCount ? 'text-loss' : 'text-text-primary'} />
               <StatTile inset icon={Shield} label="אבטחה"
                 value={badge.value}

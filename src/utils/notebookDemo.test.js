@@ -78,10 +78,10 @@ describe('notebook demo entries', () => {
     expect(later['demo-nb-lesson'].date < '2026-11-20').toBe(true);
   });
 
-  it('caps the free list at 20 and leaves premium unlimited', () => {
-    expect(FREE_LIMITS.notebookEntries).toBe(20);
-    expect(notebookEntryLimit(19, false).canAdd).toBe(true);
-    expect(notebookEntryLimit(20, false)).toMatchObject({ cap: 20, canAdd: false });
+  it('caps the free list at one entry and leaves premium unlimited', () => {
+    expect(FREE_LIMITS.notebookEntries).toBe(1);
+    expect(notebookEntryLimit(0, false).canAdd).toBe(true);
+    expect(notebookEntryLimit(1, false)).toMatchObject({ cap: 1, canAdd: false });
     expect(notebookEntryLimit(40, true)).toMatchObject({ cap: null, canAdd: true });
   });
 });

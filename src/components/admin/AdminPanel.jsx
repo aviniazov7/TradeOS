@@ -18,7 +18,7 @@ import {
   daysSinceActive, relativeActive, activeWithin, daysUntilExpiry, isAtRisk, systemChecks, userStatus,
 } from './adminUtils';
 import { getAllUsers, getUserSubcollectionCount, adminGrantPremium, adminRevokePremium, addPayment, getAllPayments, getAdminMeta, setAdminMeta } from '../../services/firestoreService';
-import { APP_VERSION } from '../../utils/constants';
+import { APP_VERSION, FREE_LIMITS } from '../../utils/constants';
 import { fetchUserAiUsage, fetchGlobalAiUsage, fetchAiStats, fetchSystemHealth, testAiProviders } from '../../hooks/useAiUsage';
 import { adminSendNotification, adminScheduleExpiryReminders, adminCancelExpiryReminders, adminRefreshPlanCache, adminListAuditEvents, adminSendPaymentEmail, adminDeleteUser, adminGetPushStatus, adminGetExchangesStatus, adminGetFirebaseUsage } from '../../services/pushService';
 import { adminListCoupons, adminCreateCoupon, adminDeleteCoupon, couponShareUrl } from '../../services/couponService';
@@ -32,9 +32,9 @@ import TabStrip from '../shared/TabStrip';
 import { receivesMarketingEmail } from '../../utils/marketingConsent';
 import { onRefresh } from '../../utils/pageRefresh';
 
-// Mirrors the worker's AI caps (FREE_LIMITS.aiPerDay / AI_PREMIUM_LIMITS.day /
+// Mirrors the worker's AI caps (AI_DAILY_LIMIT / AI_PREMIUM_LIMITS.day /
 // AI_IMAGE_DAILY_LIMIT) — used only for the "close to the AI quota" to-do.
-const AI_TEXT_LIMIT = { free: 20, premium: 200 };
+const AI_TEXT_LIMIT = { free: FREE_LIMITS.aiPerDay, premium: 200 };
 const AI_IMAGE_LIMIT = 10; // premium only
 
 const TAB_IDS = ['overview', 'users', 'growth', 'system', 'inbox', 'notifications'];

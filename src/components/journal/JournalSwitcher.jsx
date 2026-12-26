@@ -6,12 +6,14 @@ import toast from 'react-hot-toast';
 import { useJournalContext } from '../../contexts/JournalContext';
 import { useExchangeConnected } from '../../hooks/useExchangeConnected';
 import { useAuth } from '../../contexts/AuthContext';
-import { exchangeLabel, FREE_LIMITS, getExchangeLogo, isUnsetExchange } from '../../utils/constants';
+import { exchangeLabel, FREE_LIMITS, getExchangeLogo, isUnsetExchange, upTo } from '../../utils/constants';
 import { anchoredMenuBox } from '../../utils/menuPosition';
 import ExchangeLogo from '../shared/ExchangeLogo';
 import JournalFormModal from './JournalFormModal';
 import Modal from '../shared/Modal';
 import ConfirmDialog from '../shared/ConfirmDialog';
+
+const FREE_LIMIT_MESSAGE = `במסלול החינמי אפשר ${upTo(FREE_LIMITS.journals, 'יומן אחד', 'יומנים')}. שדרג ל-Premium ליומנים ללא הגבלה.`;
 
 function journalLetter(name) {
   return Array.from(String(name || '').trim())[0] || '?';
@@ -87,8 +89,8 @@ export default function JournalSwitcher({ compact }) {
   // Free tier caps the number of journals; premium is unlimited.
   const openNewJournal = () => {
     setOpen(false);
-    if (!isPremium && journals.length >= FREE_LIMITS.journals) {
-      toast.error(`במסלול החינמי אפשר עד ${FREE_LIMITS.journals} יומנים. שדרג ל-Premium ליומנים ללא הגבלה.`);
+    if (!isPremium && profile && journals.length >= FREE_LIMITS.journals) {
+      toast.error(FREE_LIMIT_MESSAGE);
       navigate('/premium');
       return;
     }
@@ -125,7 +127,7 @@ export default function JournalSwitcher({ compact }) {
       toast.success('היומן נוצר');
     } catch (err) {
       if (err.code === 'free-limit') {
-        toast.error(`במסלול החינמי אפשר עד ${FREE_LIMITS.journals} יומנים. שדרג ל-Premium ליומנים ללא הגבלה.`);
+        toast.error(FREE_LIMIT_MESSAGE);
         navigate('/premium');
         return;
       }

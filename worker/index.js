@@ -210,7 +210,11 @@ async function okxContractValues() {
 }
 
 // ── AI usage quota (daily, resets at Israel midnight) ────────────────────────
-const AI_DAILY_LIMIT = 20;
+// Questions of the free plan. The site shows the same number (FREE_LIMITS.aiPerDay).
+const AI_DAILY_LIMIT = 5;
+// News headlines are translated by themselves when a page opens. On the free
+// plan they have an allowance of their own, so they do not use up the questions.
+const AI_AUTO_DAILY_LIMIT = 15;
 const AI_IMAGE_DAILY_LIMIT = 10;
 const FIREBASE_PROJECT_ID = 'tradeos-91a58';
 const FS_BASE = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)`;
@@ -1114,12 +1118,12 @@ async function getAiImageUsage(env, uid) {
 // Refund a prepaid quota charge (#202). The charge is committed in the
 // Durable Object before the provider call, so a provider failure refunds
 // there (not via a second KV read-modify-write). The KV mirror follows.
-async function refundAiCharge(env, uid, { daily = true, image = false, planBuilder = false } = {}) {
+async function refundAiCharge(env, uid, { daily = true, image = false, planBuilder = false, auto = false } = {}) {
   const stub = aiQuotaStub(env, uid);
   if (!stub) return;
   const date = getIsraelDateStr();
   try {
-    const result = await stub.refund({ date, daily, image, planBuilder, uid });
+    const result = await stub.refund({ date, daily, image, planBuilder, auto, uid });
     if (result?.next) await mirrorAiQuota(env, uid, result.next);
   } catch (e) {
     console.error('ai quota refund', e?.message || e);
@@ -1634,7 +1638,7 @@ const AI_DENY = {
 // null when allowed, or a { status, body } to short-circuit with. `overrides`
 // replaces a deny body by reason (routes word the daily-quota message
 // differently). Hebrew 429 copy lives in AI_DENY and is unchanged.
-async function aiCharge(env, uid, premium, { chargeDaily = false, image = false, planBuilder = false, overrides = {} } = {}) {
+async function aiCharge(env, uid, premium, { chargeDaily = false, image = false, planBuilder = false, auto = false, overrides = {} } = {}) {
   const deny = (reason) => {
     const base = AI_DENY[reason];
     if (!base) return AI_DENY.unavailable;
@@ -1650,11 +1654,12 @@ async function aiCharge(env, uid, premium, { chargeDaily = false, image = false,
   try {
     plan = await stub.charge({
       now: Date.now(), date, premium, chargeDaily: !!chargeDaily, image: !!image,
-      planBuilder: !!planBuilder, uid,
+      planBuilder: !!planBuilder, auto: !!auto, uid,
       limits: {
         premium: AI_PREMIUM_LIMITS,
         freeBurstPerMin: AI_FREE_BURST_PER_MIN,
         freeDaily: AI_DAILY_LIMIT,
+        freeAutoDaily: AI_AUTO_DAILY_LIMIT,
         imageDaily: AI_IMAGE_DAILY_LIMIT,
         planBuilderDaily: PLAN_BUILDER_DAILY_LIMIT,
       },
@@ -3843,19 +3848,19 @@ async function handleNewsTranslate(request, env, cors) {
     items.forEach((it, i) => { if (it.title && !out[i]) missing.push({ id: i, title: it.title, desc: it.desc }); });
 
     if (missing.length && env.GROQ_API_KEY) {
-      // Same TradeAI quota as chat, coach and project descriptions, for every
-      // plan. Checked and charged before the provider is called. Cached rows
-      // already in `out` are still returned — they did not need a model.
-      // aiCharge also enforces the global daily ceiling.
+      // Premium: the same TradeAI quota as chat and coach. Free: an allowance
+      // of its own (AI_AUTO_DAILY_LIMIT). Checked and charged before the
+      // provider is called. Cached rows already in `out` are still returned —
+      // they did not need a model. aiCharge also enforces the global ceiling.
       const premium = await isUserPremium(env, token, uid);
-      const gate = await aiCharge(env, uid, premium, { chargeDaily: true });
+      const gate = await aiCharge(env, uid, premium, { chargeDaily: true, auto: !premium });
       if (gate) {
         return new Response(JSON.stringify({ ...gate.body, items: out }), {
           status: gate.status,
           headers: jsonHeaders,
         });
       }
-      refundCharge = () => refundAiCharge(env, uid, { daily: true });
+      refundCharge = () => refundAiCharge(env, uid, { daily: true, auto: !premium });
 
       let providerOk = false;
       const translateBatch = async (batch, prompt) => {
