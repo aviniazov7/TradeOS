@@ -31,20 +31,13 @@ import { replayUiTour } from '../../utils/uiTour';
 import { planExpiresMs } from '../../utils/premium';
 import { lazyWithChunkReload as lazy } from '../../utils/chunkReload';
 
-/* global __APP_BUILD__, __APP_BUILD_DATE__ */
-// Release stamp next to the hand-set marketing version: the auto-bumped
-// production build number and the build date.
 // With what makes the Excel file, so it is loaded only for an export.
 const ExportDialog = lazy(() => import('./ExportDialog'));
 
-const BUILD_LABEL = (() => {
-  const build = typeof __APP_BUILD__ !== 'undefined' ? __APP_BUILD__ : '';
-  const date = typeof __APP_BUILD_DATE__ !== 'undefined' ? new Date(__APP_BUILD_DATE__) : null;
-  const parts = [];
-  if (build) parts.push(`build ${build}`);
-  if (date && !Number.isNaN(date.getTime())) parts.push(formatDate(date));
-  return parts.length ? ` · ${parts.join(' · ')}` : '';
-})();
+/* global __APP_BUILD__ */
+// The build number, which goes up by itself with every release. The date of
+// the build is not shown: when the site was updated is the owner's business.
+const BUILD_LABEL = typeof __APP_BUILD__ !== 'undefined' && __APP_BUILD__ ? ` · build ${__APP_BUILD__}` : '';
 
 const APP_URL = 'https://tradeoslive.web.app';
 // The leaderboard opt-in row is hidden for now. Flip to true to show it again.
