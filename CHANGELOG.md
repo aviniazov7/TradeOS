@@ -4,6 +4,10 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ## Unreleased
 
+### Changed
+
+- #873 The RELEASES row for v2.6.0 links its merge.
+
 ## 2.6.0 - 2026-12-26
 
 MINOR. `APP_VERSION` moves to `2.6.0`. A trading simulator on charts of the past, a chart for every trade in the journal, a weekly summary, a risk analysis, the market context of a trade, one TradeAI chat that answers from the trader's own trades, and an Excel export with a choice. The free plan has tighter limits. Includes #834 to #871. No Firestore rules, secret or deploy changes.
