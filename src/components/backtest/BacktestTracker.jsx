@@ -15,7 +15,6 @@ import BacktestAICoachPanel from './BacktestAICoachPanel';
 import TimePeriodFilter from '../dashboard/TimePeriodFilter';
 import BacktestSettingsModal from './BacktestSettingsModal';
 import StrategyView from './StrategyView';
-import { SetupSelect } from '../shared/MarketContextFields';
 import SelectDropdown from '../shared/SelectDropdown';
 import { DIRECTION_BIASES, EMPTY_CONTEXT, MARKET_REGIMES, contextToSave, readContext } from '../../utils/tradeContext';
 import EmptyState from '../shared/EmptyState';
@@ -321,8 +320,6 @@ export default function BacktestTracker() {
 
   const inputClass = 'w-full bg-bg-tertiary border border-border-primary rounded-lg px-3 py-2.5 text-sm text-text-primary outline-none focus:border-accent-primary transition-colors text-right';
   const labelClass = 'block text-xs text-text-muted mb-1';
-  // Half the width of the others, so with less of it given to the edges.
-  const dateClass = inputClass.replace('px-3', 'px-2').replace('text-sm', 'text-[13px] sm:text-sm');
   // The simulator measured its own trades, also those with more than one exit.
   const measured = fromSimulator(form) ? {} : measuredByPrices(form);
   const cardClass = 'bg-bg-secondary border border-border-primary rounded-xl p-4';
@@ -649,64 +646,6 @@ export default function BacktestTracker() {
                     ))}
                   </div>
                 </div>
-                <div>
-                  <TimeframeSelector
-                    label="טווח זמן"
-                    value={form.timeframe}
-                    onChange={(tf) => update('timeframe', tf)}
-                    timeframes={allTimeframes}
-                    onAdd={addTimeframe}
-                    onRemove={removeTimeframe}
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div className="grid grid-cols-[1.5fr_1fr] gap-1.5">
-                  <div>
-                    <label className={labelClass}>תאריך</label>
-                    <DatePicker
-                      selected={form.date ? new Date(form.date) : new Date()}
-                      onChange={(date) => {
-                        if (!date) return; // clearing the text field emits null
-                        const prev = form.date ? new Date(form.date) : new Date();
-                        date.setHours(prev.getHours(), prev.getMinutes());
-                        update('date', date.toISOString());
-                        const autoSession = sessionForDate(date);
-                        if (autoSession) update('session', autoSession);
-                      }}
-                      dateFormat="dd/MM/yyyy"
-                      className={dateClass}
-                      popperPlacement="bottom-start"
-                      portalId="datepicker-portal"
-                    />
-                  </div>
-                  <div>
-                    <label className={labelClass}>שעה</label>
-                    <DatePicker
-                      selected={form.date ? new Date(form.date) : new Date()}
-                      onChange={(date) => {
-                        if (!date) return; // clearing the text field emits null
-                        const prev = form.date ? new Date(form.date) : new Date();
-                        prev.setHours(date.getHours(), date.getMinutes());
-                        update('date', prev.toISOString());
-                        const autoSession = sessionForDate(prev);
-                        if (autoSession) update('session', autoSession);
-                      }}
-                      showTimeSelect
-                      showTimeSelectOnly
-                      timeIntervals={15}
-                      timeFormat="HH:mm"
-                      dateFormat="HH:mm"
-                      className={dateClass}
-                      popperPlacement="bottom-start"
-                      portalId="datepicker-portal"
-                    />
-                  </div>
-                </div>
-                <SelectDropdown label="סשן" value={form.session} onChange={(v) => update('session', v)} options={choices(SESSIONS, form.session)} allowClear
-                  triggerClassName="max-sm:h-[42px] max-sm:!px-2 max-sm:!text-xs" />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
                 <StrategySelector
                   label="טריגר כניסה"
                   required
@@ -720,7 +659,60 @@ export default function BacktestTracker() {
                   emptyText="אין טריגרים"
                   placeholder="בחר טריגר..."
                 />
-                <SetupSelect label="סוג סטאפ" value={form} onChange={update} />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className={labelClass}>תאריך</label>
+                  <DatePicker
+                    selected={form.date ? new Date(form.date) : new Date()}
+                    onChange={(date) => {
+                      if (!date) return; // clearing the text field emits null
+                      const prev = form.date ? new Date(form.date) : new Date();
+                      date.setHours(prev.getHours(), prev.getMinutes());
+                      update('date', date.toISOString());
+                      const autoSession = sessionForDate(date);
+                      if (autoSession) update('session', autoSession);
+                    }}
+                    dateFormat="dd/MM/yyyy"
+                    className={inputClass}
+                    popperPlacement="bottom-start"
+                    portalId="datepicker-portal"
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>שעה</label>
+                  <DatePicker
+                    selected={form.date ? new Date(form.date) : new Date()}
+                    onChange={(date) => {
+                      if (!date) return; // clearing the text field emits null
+                      const prev = form.date ? new Date(form.date) : new Date();
+                      prev.setHours(date.getHours(), date.getMinutes());
+                      update('date', prev.toISOString());
+                      const autoSession = sessionForDate(prev);
+                      if (autoSession) update('session', autoSession);
+                    }}
+                    showTimeSelect
+                    showTimeSelectOnly
+                    timeIntervals={15}
+                    timeFormat="HH:mm"
+                    dateFormat="HH:mm"
+                    className={inputClass}
+                    popperPlacement="bottom-start"
+                    portalId="datepicker-portal"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <TimeframeSelector
+                  label="טווח זמן"
+                  value={form.timeframe}
+                  onChange={(tf) => update('timeframe', tf)}
+                  timeframes={allTimeframes}
+                  onAdd={addTimeframe}
+                  onRemove={removeTimeframe}
+                />
+                <SelectDropdown label="סשן" value={form.session} onChange={(v) => update('session', v)} options={choices(SESSIONS, form.session)} allowClear
+                  triggerClassName="max-sm:h-[42px] max-sm:!px-2 max-sm:!text-xs" />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <SelectDropdown label="מצב השוק" value={form.marketRegime} onChange={(v) => update('marketRegime', v)} options={choices(MARKET_REGIMES, form.marketRegime)} allowClear />

@@ -110,11 +110,11 @@ describe('the insight', () => {
 });
 
 describe('choosing a split', () => {
-  it('has the four context fields and the four trade details', () => {
+  it('has the context fields and the trade details of a backtest', () => {
     show(MIXED);
     const [context, details] = [...view.el.querySelectorAll('[role="group"]')].map((g) => [...g.querySelectorAll('button')].map((b) => b.textContent));
-    expect(context).toEqual(['Market Regime', 'סשן', 'Setup Type', 'Direction Bias']);
-    expect(details).toEqual(['נכס', 'אסטרטגיה', 'כיוון', 'טווח זמן']);
+    expect(context).toEqual(['Market Regime', 'סשן', 'Direction Bias']);
+    expect(details).toEqual(['נכס', 'אסטרטגיה', 'טריגר', 'כיוון', 'טווח זמן']);
   });
 
   it('changes the groups', () => {
@@ -133,8 +133,8 @@ describe('choosing a split', () => {
 
   it('explains an empty split instead of showing one unnamed row', () => {
     show(MIXED);
-    press('Setup Type');
-    expect(plain(at('breakdown-empty').textContent)).toBe('לאף עסקה בתקופה הזו אין Setup Type. בוחרים אותו בטופס העסקה, וזה לא חובה.');
+    press('Direction Bias');
+    expect(plain(at('breakdown-empty').textContent)).toBe('לאף עסקה בתקופה הזו אין Direction Bias. בוחרים אותו בטופס העסקה, וזה לא חובה.');
     expect(rows()).toHaveLength(0);
   });
 

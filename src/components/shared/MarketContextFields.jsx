@@ -39,32 +39,14 @@ function Chips({ name, options, value, onChange, tones = {} }) {
   );
 }
 
-/** The setup type: a list the trader can add to. `label` and `placeholder` are for a form that names its fields by itself. */
-export function SetupSelect({ value, onChange, label, placeholder }) {
-  const { allSetupTypes, addSetupType, removeSetupType } = useUserSetupTypes();
-  return (
-    <StrategySelector
-      label={label}
-      placeholder={placeholder}
-      value={value.setupType}
-      onChange={(name) => onChange('setupType', cleanContext(name))}
-      strategies={allSetupTypes}
-      onAdd={(name) => addSetupType(cleanContext(name))}
-      onRemove={removeSetupType}
-      addLabel="סוג משלך"
-      inputPlaceholder="שם הסוג..."
-      emptyText="אין סוגים"
-    />
-  );
-}
-
 /**
- * The market a trade was taken in, for the trade form. The backtest form asks the
- * same in places of its own. None of
+ * The market a trade was taken in, for the trade form of the journal. The form of a
+ * backtest asks for the regime and the bias in lists of its own. None of
  * it is required, and every answer can be cleared again. `value` is the form, and
  * `onChange` gets the field and its new answer.
  */
 export default function MarketContextFields({ value, onChange, className = '' }) {
+  const { allSetupTypes, addSetupType, removeSetupType } = useUserSetupTypes();
   const titleId = useId();
   return (
     <div className={className} role="group" aria-labelledby={titleId} data-testid="market-context">
@@ -87,7 +69,16 @@ export default function MarketContextFields({ value, onChange, className = '' })
               </button>
             )}
           </Label>
-          <SetupSelect value={value} onChange={onChange} />
+          <StrategySelector
+            value={value.setupType}
+            onChange={(name) => onChange('setupType', cleanContext(name))}
+            strategies={allSetupTypes}
+            onAdd={(name) => addSetupType(cleanContext(name))}
+            onRemove={removeSetupType}
+            addLabel="סוג משלך"
+            inputPlaceholder="שם הסוג..."
+            emptyText="אין סוגים"
+          />
         </div>
         <div>
           <Label name={CONTEXT_LABELS.directionBias} hebrew="הכיוון שציפית לו" />

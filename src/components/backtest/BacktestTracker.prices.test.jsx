@@ -116,12 +116,14 @@ describe('the prices of a backtest trade', () => {
     await edit();
     const [entry, outcome] = document.querySelector('form').firstElementChild.children;
     const has = (half, selector) => half.querySelector(selector) !== null;
-    for (const name of ['סשן', 'סוג סטאפ', 'מצב השוק', 'הכיוון שציפית לו']) {
+    for (const name of ['טריגר כניסה', 'סשן', 'מצב השוק', 'הכיוון שציפית לו']) {
       expect(entry.textContent).toContain(name);
       expect(outcome.textContent).not.toContain(name);
     }
     expect(has(outcome, '#bt-entryPrice') && has(outcome, '#bt-notes')).toBe(true);
     expect(has(entry, '#bt-notes')).toBe(false);
+    // The trigger says it already.
+    expect(entry.textContent).not.toContain('סטאפ');
   });
 
   it('of the simulator are not in the form, and stay as they were', async () => {
