@@ -74,7 +74,7 @@ import { handlePublicApi } from './publicApi.js';
 import { exchangeRelayStub, linkedExchangeBalance, readExchangeBalanceWithRelay, UnsupportedExchangeError } from './exchangeBalance.js';
 import { handleJournalShare, bindPendingOncePerDay, purgeUserJournalShares } from './journalShare.js';
 import { handleMcp } from './mcp.js';
-import { couponLimitedResponse, couponLookupAllowed, couponRedeemAllowed } from './couponThrottle.js';
+import { claimCoupon, couponLimitedResponse, couponLookupAllowed, couponRedeemAllowed } from './couponThrottle.js';
 import { handleInsiderLatest } from './insiderTrades.js';
 import { parseStockSymbols, stockQuoteFromChart } from './stockQuotes.js';
 import { cronMinute, cronRound, exchangeKeysForTick, isMainTick } from './cronShards.js';
@@ -214,6 +214,8 @@ async function okxContractValues() {
 // ── AI usage quota (daily, resets at Israel midnight) ────────────────────────
 // Questions of the free plan. The site shows the same number (FREE_LIMITS.aiPerDay).
 const AI_DAILY_LIMIT = 5;
+// Exchanges of the free plan (FREE_LIMITS.exchanges).
+const FREE_EXCHANGES = 1;
 // News headlines are translated by themselves when a page opens. They have an
 // allowance of their own, so they do not use up the questions. This is the free
 // plan's; Premium's is AI_PREMIUM_LIMITS.auto.
@@ -712,8 +714,8 @@ function buildPremiumEmail({ kind = 'payment', name, amount, methodLabel, days, 
     <ul style="margin:0 0 4px;padding-right:18px;text-align:right">
       ${featureLi(`TradeAI: עד ${AI_PREMIUM_LIMITS.day} שאלות ביום, ניתוחי גרפים ותובנות`)}
       ${featureLi('ניתוח AI מלא של יומן המסחר')}
-      ${featureLi('יומני מסחר, ארנקים והתראות ללא הגבלה')}
-      ${featureLi('חיבורי בורסה ואנליטיקה מתקדמת')}
+      ${featureLi('יומני מסחר, ארנקים וחיבורי בורסה ללא הגבלה')}
+      ${featureLi('סימולטור מסחר על גרפים מהעבר')}
     </ul>
     ${kind === 'payment' ? emailPara('אישור זה נשלח לנוחותך ואינו מהווה חשבונית מס/קבלה.', { size: 12, color: EMAIL_C.muted, margin: '14px 0 0' }) : ''}`;
 
@@ -4902,6 +4904,11 @@ async function handleRequest(request, env) {
     const ipHits = await durableBump(env, ipName, 'store', 3600);
     if (uidHits == null || ipHits == null) return connectError('service_unavailable');
     if (uidHits > 5 || ipHits > 10) return connectError('rate_limited');
+    // The free plan's limit, which the page checks too. A new key for an
+    // exchange that is connected is always accepted, and nothing is disconnected.
+    const mine = (await getPushexchKeys(env)).filter((n) => n.startsWith(`pushexch:${uid}:`));
+    if (mine.length >= FREE_EXCHANGES && !mine.includes(`pushexch:${uid}:${exchange}`)
+      && !(await isUserPremium(env, token, uid))) return connectError('free_limit');
     let check;
     try {
       check = await verifyExchangeKeyReadOnly(exchange, { apiKey, apiSecret, passphrase });
@@ -5680,9 +5687,15 @@ async function handleRequest(request, env) {
     const startFrom = Math.max(currentExpiryMs, now);
     const newExpiry = new Date(startFrom + coupon.days * 86400000).toISOString();
 
-    // Mark the code as redeemed BEFORE writing the plan to prevent a double-
-    // grant race; if the plan write below fails, the user can try again — the
-    // marker is per-uid so they won't double-redeem either way.
+    // The marker below is in KV, and another place can miss it for a minute or
+    // so. The claim is in a Durable Object, which has one copy.
+    const claim = await claimCoupon({ code, uid, maxUses: coupon.maxUses, used: coupon.used }, (...args) => durableBump(env, ...args));
+    if (!claim.ok) {
+      return new Response(JSON.stringify({ error: claim.error }), { status: claim.status, headers: { ...cors, 'Content-Type': 'application/json' } });
+    }
+
+    // Mark the code as redeemed BEFORE writing the plan. If the plan write
+    // below fails, the marker is removed and the user can try again.
     await env.ALERTS_KV.put(redeemKey, '1');
 
     // Enforce maxUses by COUNTING the per-uid markers after claiming (#202) —
@@ -5715,7 +5728,7 @@ async function handleRequest(request, env) {
       // bump (it's just a global counter; +1 of slack is fine and avoids a
       // race window where the counter is now-correct but the marker is gone).
       await env.ALERTS_KV.delete(redeemKey);
-      return new Response(JSON.stringify({ error: 'מימוש הקופון נכשל. נסה שוב.', detail: wrote.error }), { status: 502, headers: { ...cors, 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify({ error: 'מימוש הקופון נכשל. נסה שוב בעוד כמה דקות.', detail: wrote.error }), { status: 502, headers: { ...cors, 'Content-Type': 'application/json' } });
     }
 
     // Bust the 10-minute plan cache so Premium kicks in IMMEDIATELY (#203) —

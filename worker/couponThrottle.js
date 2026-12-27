@@ -44,3 +44,26 @@ export function couponLimitedResponse(cors) {
     headers: { ...cors, 'Content-Type': 'application/json', 'Retry-After': String(COUPON_WINDOW_SEC) },
   });
 }
+
+// Longer than KV takes to show the marker of a redeemed code everywhere.
+export const COUPON_CLAIM_SEC = 300;
+
+/**
+ * One redeem of a code for each user, and no more than maxUses together.
+ * `bump(object, key, windowSec)` counts in a Durable Object, and is null when
+ * that is not available: then nothing is given.
+ */
+export async function claimCoupon({ code, uid, maxUses, used }, bump) {
+  const refused = (status, error) => ({ ok: false, status, error });
+  const down = () => refused(503, 'לא הצלחנו לממש את הקוד כרגע. נסה שוב בעוד רגע.');
+  const mine = await bump(uid, `coupon:${code}`, COUPON_CLAIM_SEC);
+  if (mine == null) return down();
+  if (mine > 1) return refused(409, 'הקוד הזה כבר בטיפול. אם הוא לא נכנס, נסה שוב בעוד כמה דקות.');
+  if (maxUses != null) {
+    // `used` can be a minute old, and the claims of the last minutes fill the gap.
+    const claims = await bump(`coupon:${code}`, 'claims', COUPON_CLAIM_SEC);
+    if (claims == null) return down();
+    if ((used || 0) + claims > maxUses) return refused(409, 'הקוד הזה כמעט נוצל, וכמה משתמשים מממשים אותו עכשיו. נסה שוב בעוד כמה דקות.');
+  }
+  return { ok: true };
+}
