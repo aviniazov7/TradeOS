@@ -205,7 +205,7 @@ describe('shared TradeAI quota', () => {
     expect(await usage.json()).toMatchObject({ used: FREE_LIMITS.aiPerDay, limit: FREE_LIMITS.aiPerDay });
   });
 
-  it('charges a premium news translation against the higher daily cap', async () => {
+  it('a premium news translation does not use up a question, and the page shows the limit it promises', async () => {
     installFetch();
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const uid = 'news-premium-ok';
@@ -213,12 +213,12 @@ describe('shared TradeAI quota', () => {
     const env = envFor(kv);
     const res = await post(env, uid, '/news/translate', { items: [{ title: 'Solana outage resolved', desc: '' }] });
     expect(res.status).toBe(200);
-    expect(used(kv, uid)).toBe(1);
+    expect([used(kv, uid), used(kv, uid, 'a')]).toEqual([0, 1]);
     const token = await firebaseToken(uid);
     const usage = await worker.fetch(new Request('https://tradeos.test/ai-usage', {
       headers: { Authorization: `Bearer ${token}` },
     }), env);
-    expect(await usage.json()).toMatchObject({ used: 1, limit: 200, premium: true });
+    expect(await usage.json()).toMatchObject({ used: 0, limit: FREE_LIMITS.aiPerDayPremium, premium: true });
   });
 
   it('refunds a news translation when the provider fails', async () => {

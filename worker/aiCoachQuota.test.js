@@ -152,7 +152,7 @@ describe('POST /ai-coach daily quota', () => {
       headers: { Authorization: `Bearer ${token}` },
     }), env);
     expect(usage.status).toBe(200);
-    expect(await usage.json()).toMatchObject({ used: 2, limit: 200, premium: true });
+    expect(await usage.json()).toMatchObject({ used: 2, limit: 50, premium: true });
   });
 
   it('rejects an exhausted premium day cap without calling the provider', async () => {
@@ -244,6 +244,6 @@ describe('POST /ai-coach daily quota', () => {
     const usage = await worker.fetch(new Request('https://tradeos.test/ai-usage', {
       headers: { Authorization: `Bearer ${token}` },
     }), env);
-    expect(await usage.json()).toMatchObject({ used: 5, limit: 200, premium: true });
+    expect(await usage.json()).toMatchObject({ used: 5, limit: 50, premium: true });
   });
 });

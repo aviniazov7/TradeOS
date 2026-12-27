@@ -4,7 +4,7 @@ import {
   createWindowCounters, createStatBuffer, mergeStat, AI_WINDOW_MS,
 } from './aiQuota';
 
-const LIMITS = { premium: { minute: 5, hour: 50, day: 200 }, freeBurstPerMin: 20, freeDaily: 20, imageDaily: 10 };
+const LIMITS = { premium: { minute: 5, hour: 50, day: 50, auto: 100 }, freeBurstPerMin: 20, freeDaily: 20, imageDaily: 10 };
 const DATE = '2026-10-07';
 const NOW = 1_800_000_000_000;
 const base = { now: NOW, date: DATE, limits: LIMITS };
@@ -32,10 +32,10 @@ describe('rollWindow', () => {
 
 describe('normalizeQuotaDoc', () => {
   it('resets daily counters on a new day but keeps the rolling windows', () => {
-    const d = normalizeQuotaDoc({ date: '2026-10-06', u: 7, i: 2, d: { s: NOW - 1000, c: 7 } }, DATE);
+    const d = normalizeQuotaDoc({ date: '2026-10-06', u: 7, i: 2, h: { s: NOW - 1000, c: 7 } }, DATE);
     expect(d.u).toBe(0);
     expect(d.i).toBe(0);
-    expect(d.d).toEqual({ s: NOW - 1000, c: 7 });
+    expect(d.h).toEqual({ s: NOW - 1000, c: 7 });
   });
   it('tolerates junk', () => {
     expect(normalizeQuotaDoc('x', DATE)).toMatchObject({ date: DATE, u: 0, i: 0 });
@@ -75,19 +75,30 @@ describe('planAiCharge — premium', () => {
   it('soft caps: 50/hour', () => {
     let doc = null;
     for (let k = 0; k < 50; k++) {
-      const r = planAiCharge(doc, { ...base, now: NOW + k * 61_000, premium: true, chargeDaily: true });
+      const r = planAiCharge(doc, { ...base, now: NOW + k * 61_000, premium: true });
       doc = r.next;
     }
     expect(planAiCharge(doc, { ...base, now: NOW + 50 * 61_000, premium: true })).toEqual({ deny: 'hour' });
   });
-  it('soft caps: 200/day (rolling)', () => {
-    const doc = { date: DATE, u: 200, i: 0, m: null, h: null, d: { s: NOW - 1000, c: 200 } };
-    expect(planAiCharge(doc, { ...base, premium: true, chargeDaily: true })).toEqual({ deny: 'day' });
+  it('50 questions a day, and the day is the one the page counts', () => {
+    const asked = (u, extra) => planAiCharge({ date: DATE, u, ...extra }, { ...base, premium: true, chargeDaily: true });
+    expect(asked(49).next.u).toBe(50);
+    expect(asked(50)).toEqual({ deny: 'day' });
+    // Used up within an hour: the answer is tomorrow, and not in an hour.
+    expect(asked(50, { h: { s: NOW - 1000, c: 50 } })).toEqual({ deny: 'day' });
+    // Yesterday's questions do not count, also when they were less than 24 hours ago.
+    const yesterday = { date: '2026-10-06', u: 50, d: { s: NOW - 3_600_000, c: 200 } };
+    expect(planAiCharge(yesterday, { ...base, premium: true, chargeDaily: true }).next.u).toBe(1);
+  });
+  it('headlines that a page translates by itself do not use up the questions', () => {
+    const auto = { ...base, premium: true, chargeDaily: true, auto: true };
+    expect(planAiCharge({ date: DATE, u: 50, a: 3 }, auto).next).toMatchObject({ u: 50, a: 4 });
+    expect(planAiCharge({ date: DATE, u: 0, a: 100 }, auto)).toEqual({ deny: 'day' });
   });
   it('premium is never blocked by the free daily limit', () => {
-    const doc = { date: DATE, u: 150, i: 0, m: null, h: null, d: null };
+    const doc = { date: DATE, u: 30, i: 0, m: null, h: null };
     const r = planAiCharge(doc, { ...base, premium: true, chargeDaily: true });
-    expect(r.next.u).toBe(151);
+    expect(r.next.u).toBe(31);
   });
   it('image quota: 10/day, charged together with the text counter', () => {
     const doc = { date: DATE, u: 4, i: 9, m: null, h: null, d: null };

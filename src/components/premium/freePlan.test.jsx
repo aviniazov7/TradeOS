@@ -64,14 +64,14 @@ describe('the free plan', () => {
   beforeEach(() => { vi.clearAllMocks(); Object.assign(account, { premium: false, known: true, journals: [], wallets: [], saved: [] }); });
   afterEach(async () => { await act(async () => { root?.unmount(); }); root = null; document.body.innerHTML = ''; });
 
-  it('has one of each, and five questions a day', () => {
-    expect(FREE_LIMITS).toMatchObject({ journals: 1, wallets: 1, exchanges: 1, businessEntries: 1, notebookEntries: 1, aiPerDay: 5 });
+  it('has one of each, and five questions a day (Premium has 50)', () => {
+    expect(FREE_LIMITS).toMatchObject({ journals: 1, wallets: 1, exchanges: 1, businessEntries: 1, notebookEntries: 1, aiPerDay: 5, aiPerDayPremium: 50 });
     expect(row('יומני מסחר')).toEqual(['יומן אחד', 'ללא הגבלה']);
     expect(row("ארנקים על הבלוקצ'יין")).toEqual(['ארנק אחד', 'ללא הגבלה']);
     expect(row('חיבורי בורסה')).toEqual(['חיבור אחד', 'ללא הגבלה']);
     expect(row('הכנסות והוצאות')).toEqual(['רשומה אחת', 'ללא הגבלה']);
     expect(row('מחברת')).toEqual(['רשומה אחת', 'ללא הגבלה']);
-    expect(row('TradeAI')).toEqual(['5 ליום', '200 ליום']);
+    expect(row('TradeAI')).toEqual(['5 ליום', '50 ליום']);
   });
 
   it('says a limit in good Hebrew, for one and for more', () => {

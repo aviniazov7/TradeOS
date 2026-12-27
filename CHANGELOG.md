@@ -11,6 +11,7 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ### Changed
 
+- #890 Premium has 50 AI questions a day. It was 200. The day is the day in Israel, the same count the page shows, and starts again at midnight. News headlines that a page translates by itself do not use up the questions of Premium any more. The welcome email says the real number, where it promised no limit.
 - #881 The economic calendar gets this week's list from a GitHub Action every three hours. The source limits each address and refused most requests of the Worker, so for days the page had only the big releases. The Worker asks the source itself only when the saved list is five hours old. In the admin panel the line of the background job says that its sign of life is written once an hour.
 - #880 The RELEASES rows for v2.6.1 link its two merges.
 - #884 The list of ideas and the fact sheet about user data are in English and up to date. Four documents about plans that are over were deleted: the first specification, the redesign plan with its map of screens, and the checklist of 2.3.0. They stay in the git history.

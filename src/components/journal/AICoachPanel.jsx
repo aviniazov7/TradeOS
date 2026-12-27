@@ -27,6 +27,7 @@ import { pickActivePlan } from '../../utils/pickActivePlan';
 import AnalystInsights from './AnalystInsights';
 import { formatCurrency, formatCurrencyShort } from '../../utils/formatters';
 import { GUIDANCE_FEATURE_NAME } from '../../utils/guidanceName';
+import { FREE_LIMITS } from '../../utils/constants';
 
 // Quick prompts the user can click to seed the report.
 const FREE_PROMPTS = [
@@ -792,7 +793,7 @@ export default function AICoachPanel({ trades }) {
         <div className="text-center text-xs text-text-muted pt-1">
           {`כל ניתוח נספר במכסת TradeAI היומית.`}
           <button onClick={() => navigate('/premium')} className="text-accent-primary mr-1 cursor-pointer">
-            שדרג ל-Premium ל-200 בקשות ביום
+            {`שדרג ל-Premium ל-${FREE_LIMITS.aiPerDayPremium} שאלות ביום`}
           </button>
         </div>
       )}

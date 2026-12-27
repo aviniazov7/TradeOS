@@ -4,6 +4,8 @@
 // the worker's deny bodies so the message is the same with or without the
 // pre-check.
 
+import { FREE_LIMITS } from './constants.js';
+
 export function isDailyAiQuotaExhausted(usage) {
   if (!usage || usage.loading || usage.unlimited) return false;
   const limit = Number(usage.limit);
@@ -12,9 +14,9 @@ export function isDailyAiQuotaExhausted(usage) {
 }
 
 export function dailyAiQuotaMessage(usage = {}) {
-  const limit = Number(usage.limit) || (usage.premium ? 200 : 20);
+  const limit = Number(usage.limit) || (usage.premium ? FREE_LIMITS.aiPerDayPremium : FREE_LIMITS.aiPerDay);
   if (usage.premium) return `הגעת לתקרה היומית של Premium (${limit}). נסה מחר.`;
-  return `הגעת למכסה היומית (${limit} בקשות). שדרג ל-Premium ל-200 בקשות ביום.`;
+  return `הגעת למכסה היומית (${limit} בקשות). שדרג ל-Premium ל-${FREE_LIMITS.aiPerDayPremium} בקשות ביום.`;
 }
 
 // Chart-image analyses have their own smaller daily budget, on top of the
