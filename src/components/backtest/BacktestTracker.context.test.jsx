@@ -55,8 +55,10 @@ const button = (text, within = document) => [...within.querySelectorAll('button'
 const press = (node) => act(() => { node.click(); });
 const openNew = () => press([...document.querySelectorAll('button')].find((b) => /עסקה חדשה|הוסף עסקה ראשונה/.test(b.textContent)));
 const openEdit = () => press(document.querySelector('.lucide-pencil').closest('button'));
-const block = () => document.querySelector('[data-testid="market-context"]');
-const chosen = () => [...block().querySelectorAll('[aria-pressed="true"]')].map((b) => b.textContent);
+/** The list of a question, by its name. */
+const list = (name) => document.getElementById([...dialog().querySelectorAll('label')].find((l) => l.textContent === name).htmlFor);
+const choose = (name, answer) => { press(list(name)); press([...document.querySelectorAll('[role="listbox"] button')].find((b) => b.textContent === answer)); };
+const chosen = () => ['מצב השוק', 'הכיוון שציפית לו'].map((name) => list(name).textContent).filter((text) => text !== 'בחר...');
 const save = () => act(async () => { dialog().querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
 const contextOf = (saved) => Object.fromEntries(KEYS.filter((key) => key in saved).map((key) => [key, saved[key]]));
 
@@ -74,8 +76,8 @@ describe('market context in the backtest form', () => {
     render();
     openNew();
     chooseStrategy();
-    press(button('Range'));
-    press(button('Bullish'));
+    choose('מצב השוק', 'Range');
+    choose('הכיוון שציפית לו', 'Bullish');
     await save();
     expect(state.add).toHaveBeenCalledTimes(1);
     expect(contextOf(state.add.mock.calls[0][0])).toEqual({ marketRegime: 'Range', directionBias: 'Bullish' });
@@ -123,15 +125,24 @@ describe('market context in the backtest form', () => {
     render();
     openEdit();
     expect(chosen()).toEqual(['Trending']);
-    press(button('Trending'));
+    choose('מצב השוק', 'בחר...');
     await save();
     expect(contextOf(state.update.mock.calls[0][1])).toEqual({ marketRegime: '', setupType: 'Reversal' });
+  });
+
+  it('keeps an answer that is not in the list', async () => {
+    state.backtests = [{ ...OLD_TRADE, marketRegime: 'Choppy', session: 'Sydney' }];
+    render();
+    openEdit();
+    expect(chosen()).toEqual(['Choppy']);
+    await save();
+    expect(state.update.mock.calls[0][1]).toMatchObject({ marketRegime: 'Choppy', session: 'Sydney' });
   });
 
   it('asks before closing when only the context was changed', () => {
     render();
     openNew();
-    press(button('Low Volatility'));
+    choose('מצב השוק', 'Low Volatility');
     press(document.querySelector('button[aria-label="סגור"]'));
     expect(document.body.textContent).toContain('לסגור בלי לשמור?');
   });
