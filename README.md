@@ -327,8 +327,8 @@ Gated on the Firestore field `role: "admin"` on the user's own document (set the
 |---|---|
 | [`CLAUDE.md`](CLAUDE.md) | rules for any AI agent or developer: git flow, build/lint policy, environments |
 | [`CHANGELOG.md`](CHANGELOG.md) | release notes, in English, grouped by `APP_VERSION` |
-| [`docs/NEXT.md`](docs/NEXT.md) | hand-over note: current status and what is still open (Hebrew) |
-| [`docs/VERSIONING.md`](docs/VERSIONING.md) | when and how to bump the marketing version (Hebrew) |
+| [`docs/NEXT.md`](docs/NEXT.md) | hand-over note: current status and what is still open |
+| [`docs/VERSIONING.md`](docs/VERSIONING.md) | when and how to bump the marketing version |
 | [`docs/legal/DATA_INVENTORY.md`](docs/legal/DATA_INVENTORY.md) | data inventory for the privacy policy / terms (Hebrew, for a lawyer) |
 | [`docs/qa/TRADEOS_QA_REPORT.md`](docs/qa/TRADEOS_QA_REPORT.md) | QA / security audit and how each finding was fixed |
 | [`docs/specs/`](docs/specs) | design specs (futures contracts, TradingView Charting Library) |

@@ -18,7 +18,6 @@ const OLD_FEATURE = ['מצב', 'מנטור'].join(' ');
 const OLD_WORD = ['מנ', 'טור'].join('');
 
 const ALLOW_OLD_WORD = new Set([
-  'docs/redesign/00-master-plan.md',
   'CHANGELOG.md',
 ]);
 

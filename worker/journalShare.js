@@ -415,6 +415,21 @@ export async function bindPendingJournalShares(kv, { uid, email, emailVerified, 
   }
 }
 
+// A share for somebody with an account is bound when it is made, so this only
+// matters to people who signed up after it. Looking on every request took one
+// KV list each time, out of 1,000 a day for the whole site: a page that stays
+// open asks once a minute. The cache remembers who was looked up.
+const BIND_AGAIN_SEC = 24 * 60 * 60;
+
+/** Binds pending shares, at most once a day for each user and address. */
+export async function bindPendingOncePerDay(kv, cache, who) {
+  const key = new Request(`https://internal.tradeos/journal-shares-bound/${who.uid}/${await sha256Hex(emailOf(who.email) || '')}`);
+  if (await cache.match(key).catch(() => null)) return;
+  await bindPendingJournalShares(kv, who);
+  // Only after it worked, so a KV error is tried again on the next request.
+  await cache.put(key, new Response('1', { headers: { 'Cache-Control': `max-age=${BIND_AGAIN_SEC}` } })).catch(() => {});
+}
+
 async function bindFromSignIn(request, deps, cors, kv, uid, nowMs) {
   const gate = await limited(deps, uid, 'jshare:bind', LIST_LIMIT);
   if (gate.error) return limitResponse(cors, gate);

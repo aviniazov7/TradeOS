@@ -4,10 +4,17 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ## Unreleased
 
+### Fixed
+
+- #886 The site does not use up its daily lists of Cloudflare KV. Pending journal shares are looked up once a day for each user, and not on every request. When the lists do run out, the economic calendar, the news brief and the other background jobs that do not need them go on.
+- #885 The AI brief of the news does not get stuck when the daily quota of Groq runs out: it goes on to another model, as the chat does. It is built about once an hour and only when at least three headlines are new, or after three hours. It was built every half hour and used most of the quota that users share.
+
 ### Changed
 
 - #881 The economic calendar gets this week's list from a GitHub Action every three hours. The source limits each address and refused most requests of the Worker, so for days the page had only the big releases. The Worker asks the source itself only when the saved list is five hours old. In the admin panel the line of the background job says that its sign of life is written once an hour.
 - #880 The RELEASES rows for v2.6.1 link its two merges.
+- #884 The list of ideas and the fact sheet about user data are in English and up to date. Four documents about plans that are over were deleted: the first specification, the redesign plan with its map of screens, and the checklist of 2.3.0. They stay in the git history.
+- #883 The documents used every day are in English: releases, versions, the hand-over note and the form of a pull request. Release notes are short and in English, and the RELEASES row for the calendar release links its merge.
 
 ## 2.6.1 - 2026-12-27
 
@@ -321,7 +328,7 @@ PATCH. `APP_VERSION` moves to `2.3.1`.
 
 ## 2.3.0 - 2026-11-10
 
-MINOR after #655 (`be50d54`), through #696 (`8368220`). `APP_VERSION` moves to `2.3.0`. Checklist: `docs/RELEASE-CHECKLIST-next.md`.
+MINOR after #655 (`be50d54`), through #696 (`8368220`). `APP_VERSION` moves to `2.3.0`.
 
 ### Added
 
