@@ -34,7 +34,7 @@ import { onRefresh } from '../../utils/pageRefresh';
 
 // Mirrors the worker's AI caps (AI_DAILY_LIMIT / AI_PREMIUM_LIMITS.day /
 // AI_IMAGE_DAILY_LIMIT) — used only for the "close to the AI quota" to-do.
-const AI_TEXT_LIMIT = { free: FREE_LIMITS.aiPerDay, premium: 200 };
+const AI_TEXT_LIMIT = { free: FREE_LIMITS.aiPerDay, premium: FREE_LIMITS.aiPerDayPremium };
 const AI_IMAGE_LIMIT = 10; // premium only
 
 const TAB_IDS = ['overview', 'users', 'growth', 'system', 'inbox', 'notifications'];

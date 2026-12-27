@@ -6,7 +6,7 @@ const NOW = 1_800_000_000_000;
 // Minute/hour windows are wide on purpose: this test is about the daily cap
 // specifically, which is what a KV read-then-write lets a burst walk past.
 const LIMITS = {
-  premium: { minute: 1000, hour: 1000, day: 200 },
+  premium: { minute: 1000, hour: 1000, day: 50, auto: 100 },
   freeBurstPerMin: 1000,
   freeDaily: 20,
   imageDaily: 10,
@@ -19,8 +19,8 @@ function chargeInput(extra = {}) {
 }
 
 describe('quota gate concurrency', () => {
-  it('stops 50 parallel premium charges at the daily 200 cap', async () => {
-    let doc = { date: DATE, u: 180, i: 0, m: null, h: null, d: { s: NOW - 1000, c: 180 } };
+  it('stops 50 parallel premium charges at the daily cap of 50', async () => {
+    let doc = { date: DATE, u: 30, i: 0, m: null, h: null };
     const gate = createQuotaGate({
       read: async () => {
         await new Promise((r) => setTimeout(r, 1));
@@ -38,8 +38,7 @@ describe('quota gate concurrency', () => {
     const denied = results.filter((r) => r.deny === 'day');
     expect(allowed).toHaveLength(20);
     expect(denied).toHaveLength(30);
-    expect(doc.u).toBe(200);
-    expect(doc.d.c).toBe(200);
+    expect(doc.u).toBe(50);
     expect(denied[0]).not.toHaveProperty('next');
   });
 

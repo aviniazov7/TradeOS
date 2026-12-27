@@ -74,7 +74,7 @@ import { handlePublicApi } from './publicApi.js';
 import { exchangeRelayStub, linkedExchangeBalance, readExchangeBalanceWithRelay, UnsupportedExchangeError } from './exchangeBalance.js';
 import { handleJournalShare, bindPendingOncePerDay, purgeUserJournalShares } from './journalShare.js';
 import { handleMcp } from './mcp.js';
-import { couponLimitedResponse, couponLookupAllowed, couponRedeemAllowed } from './couponThrottle.js';
+import { claimCoupon, couponLimitedResponse, couponLookupAllowed, couponRedeemAllowed } from './couponThrottle.js';
 import { handleInsiderLatest } from './insiderTrades.js';
 import { parseStockSymbols, stockQuoteFromChart } from './stockQuotes.js';
 import { cronMinute, cronRound, exchangeKeysForTick, isMainTick } from './cronShards.js';
@@ -214,8 +214,11 @@ async function okxContractValues() {
 // ── AI usage quota (daily, resets at Israel midnight) ────────────────────────
 // Questions of the free plan. The site shows the same number (FREE_LIMITS.aiPerDay).
 const AI_DAILY_LIMIT = 5;
-// News headlines are translated by themselves when a page opens. On the free
-// plan they have an allowance of their own, so they do not use up the questions.
+// Exchanges of the free plan (FREE_LIMITS.exchanges).
+const FREE_EXCHANGES = 1;
+// News headlines are translated by themselves when a page opens. They have an
+// allowance of their own, so they do not use up the questions. This is the free
+// plan's; Premium's is AI_PREMIUM_LIMITS.auto.
 const AI_AUTO_DAILY_LIMIT = 15;
 const AI_IMAGE_DAILY_LIMIT = 10;
 const FIREBASE_PROJECT_ID = 'tradeos-91a58';
@@ -709,10 +712,10 @@ function buildPremiumEmail({ kind = 'payment', name, amount, methodLabel, days, 
     </div>
     ${emailPara('מה נפתח לך עכשיו:', { size: 14, color: EMAIL_C.text, bold: true, margin: '0 0 8px' })}
     <ul style="margin:0 0 4px;padding-right:18px;text-align:right">
-      ${featureLi('TradeAI ללא הגבלה: שאלות, ניתוחי גרפים ותובנות')}
+      ${featureLi(`TradeAI: עד ${AI_PREMIUM_LIMITS.day} שאלות ביום, ניתוחי גרפים ותובנות`)}
       ${featureLi('ניתוח AI מלא של יומן המסחר')}
-      ${featureLi('יומני מסחר, ארנקים והתראות ללא הגבלה')}
-      ${featureLi('חיבורי בורסה ואנליטיקה מתקדמת')}
+      ${featureLi('יומני מסחר, ארנקים וחיבורי בורסה ללא הגבלה')}
+      ${featureLi('סימולטור מסחר על גרפים מהעבר')}
     </ul>
     ${kind === 'payment' ? emailPara('אישור זה נשלח לנוחותך ואינו מהווה חשבונית מס/קבלה.', { size: 12, color: EMAIL_C.muted, margin: '14px 0 0' }) : ''}`;
 
@@ -1499,10 +1502,12 @@ async function isUserPremium(env, token, uid) {
 }
 
 // ---- AI rate limiting (per-user multi-window + global circuit breaker) -----
-// Soft caps the "unlimited" premium tier so a runaway client or a leaked
-// account can't burn the AI bill. Free users still get a single per-minute
+// Caps the Premium tier so a runaway client or a leaked account can't burn
+// the AI bill. Free users still get a single per-minute
 // burst cap; their hard limit is the daily quota in getAiUsage.
-const AI_PREMIUM_LIMITS = { minute: 5, hour: 50, day: 200 };
+// `day` is what the site promises (FREE_LIMITS.aiPerDayPremium). `auto` is for
+// news headlines that a page translates by itself.
+const AI_PREMIUM_LIMITS = { minute: 5, hour: 50, day: 50, auto: 100 };
 const AI_FREE_BURST_PER_MIN = 20; // same as before, just named
 const AI_GLOBAL_DAILY_CEILING = 50_000; // circuit breaker across ALL users
 const AI_WINDOWS_SEC = { minute: 60, hour: 3600, day: 86400 };
@@ -1608,8 +1613,8 @@ async function aiGlobalCeilingHit() {
 
 const AI_DENY = {
   minute: { status: 429, body: { error: 'יותר מדי בקשות בדקה. המתן רגע ונסה שוב.' } },
-  hour: { status: 429, body: { error: 'הגעת לתקרה השעתית של Premium (50). נסה בעוד שעה.' } },
-  day: { status: 429, body: { error: 'הגעת לתקרה היומית של Premium (200). נסה מחר.', quotaExceeded: true } },
+  hour: { status: 429, body: { error: `הגעת לתקרה השעתית של Premium (${AI_PREMIUM_LIMITS.hour}). נסה בעוד שעה.` } },
+  day: { status: 429, body: { error: `הגעת לתקרה היומית של Premium (${AI_PREMIUM_LIMITS.day}). נסה מחר.`, quotaExceeded: true } },
   burst: { status: 429, body: { error: 'המערכת עמוסה. המתן כמה שניות ונסה שוב.' } },
   imagePremium: { status: 403, body: { error: 'ניתוח תמונות גרף זמין למנויי Premium בלבד. שדרג כדי לצרף גרפים לניתוח.', premiumRequired: true } },
   imageQuota: { status: 429, body: {
@@ -2637,8 +2642,7 @@ async function handleAIChat(request, env, cors) {
     const premium = await isUserPremium(env, token, uid);
 
     // One gate + one charge (aiCharge): global circuit breaker, multi-window
-    // rate limits (premium soft caps 5/min, 50/hr, 200/day so 'unlimited'
-    // can't be weaponized; free burst cap), the premium-only chart-image gate
+    // rate limits (AI_PREMIUM_LIMITS for Premium, a burst cap for free), the premium-only chart-image gate
     // with its own small daily budget (vision burns far more tokens), and the
     // daily usage counter — kept for BOTH tiers so each user sees their own
     // progress bar. Charged upfront (#202: check-then-serve raced under
@@ -3330,8 +3334,8 @@ async function handleAICoach(request, env, cors, { simulator = false } = {}) {
     // the personal brief and the simulator. There is no separate monthly coach
     // allowance.
     // Charged up front so parallel clicks can't slip past the cap; refunded
-    // below if every provider fails. Premium's hard cap is the rolling 200
-    // inside aiCharge; free users are capped at AI_DAILY_LIMIT.
+    // below if every provider fails. Premium is capped at
+    // AI_PREMIUM_LIMITS.day and free users at AI_DAILY_LIMIT, inside aiCharge.
     const gate = await aiCharge(env, uid, premium, { chargeDaily: true });
     if (gate) return new Response(JSON.stringify(gate.body), { status: gate.status, headers: { ...cors, 'Content-Type': 'application/json' } });
     refundDaily = () => refundAiCharge(env, uid, { daily: true });
@@ -3431,7 +3435,7 @@ async function handleAIProjectDescription(request, env, cors) {
     const premium = await isUserPremium(env, token, uid);
 
     // Same TradeAI quota as /ai-chat, for free and Premium. Premium's higher
-    // cap is the rolling 200/day inside aiCharge. Charged before the provider
+    // cap is AI_PREMIUM_LIMITS.day, inside aiCharge. Charged before the provider
     // call so a spent quota never reaches the model; refunded if that call fails.
     const gate = await aiCharge(env, uid, premium, { chargeDaily: true });
     if (gate) return new Response(JSON.stringify(gate.body), { status: gate.status, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -3708,19 +3712,19 @@ async function handleNewsTranslate(request, env, cors) {
     items.forEach((it, i) => { if (it.title && !out[i]) missing.push({ id: i, title: it.title, desc: it.desc }); });
 
     if (missing.length && env.GROQ_API_KEY) {
-      // Premium: the same TradeAI quota as chat and coach. Free: an allowance
-      // of its own (AI_AUTO_DAILY_LIMIT). Checked and charged before the
-      // provider is called. Cached rows already in `out` are still returned —
+      // An allowance of its own on both plans (AI_AUTO_DAILY_LIMIT and
+      // AI_PREMIUM_LIMITS.auto), so headlines do not use up the questions.
+      // Checked and charged before the provider is called. Cached rows already in `out` are still returned —
       // they did not need a model. aiCharge also enforces the global ceiling.
       const premium = await isUserPremium(env, token, uid);
-      const gate = await aiCharge(env, uid, premium, { chargeDaily: true, auto: !premium });
+      const gate = await aiCharge(env, uid, premium, { chargeDaily: true, auto: true });
       if (gate) {
         return new Response(JSON.stringify({ ...gate.body, items: out }), {
           status: gate.status,
           headers: jsonHeaders,
         });
       }
-      refundCharge = () => refundAiCharge(env, uid, { daily: true, auto: !premium });
+      refundCharge = () => refundAiCharge(env, uid, { daily: true, auto: true });
 
       let providerOk = false;
       const translateBatch = async (batch, prompt) => {
@@ -4779,7 +4783,7 @@ async function handleRequest(request, env) {
   }
 
   // AI Coach — journal, backtest, or a Polymarket wallet / personal brief.
-  // Same TradeAI quota as /ai-chat (free 20/day, Premium 200/day).
+  // Same TradeAI quota as /ai-chat.
   if (request.method === 'POST' && path === '/ai-coach') {
     return handleAICoach(request, env, cors);
   }
@@ -4900,6 +4904,11 @@ async function handleRequest(request, env) {
     const ipHits = await durableBump(env, ipName, 'store', 3600);
     if (uidHits == null || ipHits == null) return connectError('service_unavailable');
     if (uidHits > 5 || ipHits > 10) return connectError('rate_limited');
+    // The free plan's limit, which the page checks too. A new key for an
+    // exchange that is connected is always accepted, and nothing is disconnected.
+    const mine = (await getPushexchKeys(env)).filter((n) => n.startsWith(`pushexch:${uid}:`));
+    if (mine.length >= FREE_EXCHANGES && !mine.includes(`pushexch:${uid}:${exchange}`)
+      && !(await isUserPremium(env, token, uid))) return connectError('free_limit');
     let check;
     try {
       check = await verifyExchangeKeyReadOnly(exchange, { apiKey, apiSecret, passphrase });
@@ -5678,9 +5687,15 @@ async function handleRequest(request, env) {
     const startFrom = Math.max(currentExpiryMs, now);
     const newExpiry = new Date(startFrom + coupon.days * 86400000).toISOString();
 
-    // Mark the code as redeemed BEFORE writing the plan to prevent a double-
-    // grant race; if the plan write below fails, the user can try again — the
-    // marker is per-uid so they won't double-redeem either way.
+    // The marker below is in KV, and another place can miss it for a minute or
+    // so. The claim is in a Durable Object, which has one copy.
+    const claim = await claimCoupon({ code, uid, maxUses: coupon.maxUses, used: coupon.used }, (...args) => durableBump(env, ...args));
+    if (!claim.ok) {
+      return new Response(JSON.stringify({ error: claim.error }), { status: claim.status, headers: { ...cors, 'Content-Type': 'application/json' } });
+    }
+
+    // Mark the code as redeemed BEFORE writing the plan. If the plan write
+    // below fails, the marker is removed and the user can try again.
     await env.ALERTS_KV.put(redeemKey, '1');
 
     // Enforce maxUses by COUNTING the per-uid markers after claiming (#202) —
@@ -5713,7 +5728,7 @@ async function handleRequest(request, env) {
       // bump (it's just a global counter; +1 of slack is fine and avoids a
       // race window where the counter is now-correct but the marker is gone).
       await env.ALERTS_KV.delete(redeemKey);
-      return new Response(JSON.stringify({ error: 'מימוש הקופון נכשל. נסה שוב.', detail: wrote.error }), { status: 502, headers: { ...cors, 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify({ error: 'מימוש הקופון נכשל. נסה שוב בעוד כמה דקות.', detail: wrote.error }), { status: 502, headers: { ...cors, 'Content-Type': 'application/json' } });
     }
 
     // Bust the 10-minute plan cache so Premium kicks in IMMEDIATELY (#203) —

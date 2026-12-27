@@ -11,10 +11,9 @@
 //     u: 3,                // daily AI requests (text quota / progress bar)
 //     i: 1,                // daily chart-image analyses
 //     b: 1,                // daily plan-builder submissions (separate cap)
-//     a: 2,                // daily requests a page makes by itself, free plan (separate cap)
+//     a: 2,                // daily requests a page makes by itself (separate cap)
 //     m: { s, c },         // rolling 1-minute window  (s = start ms, c = count)
 //     h: { s, c },         // rolling 1-hour window
-//     d: { s, c },         // rolling 24-hour window (premium soft cap)
 //   }
 //
 // planAiCharge() decides — from the document alone — whether a request may
@@ -48,7 +47,6 @@ export function normalizeQuotaDoc(raw, date) {
     a: sameDay ? n(doc.a) : 0,
     m: doc.m || null,
     h: doc.h || null,
-    d: doc.d || null,
   };
 }
 
@@ -61,10 +59,13 @@ export function normalizeQuotaDoc(raw, date) {
  *   chargeDaily      — count this request against the daily `u` counter
  *   image            — the request carries a chart image (premium-only)
  *   planBuilder      — count this request against the daily `b` counter
- *   auto             — nobody asked for it (news translation on the free plan):
- *                      the daily charge goes to `a` and its cap, not to `u`
- *   limits           — { premium: {minute,hour,day}, freeBurstPerMin,
+ *   auto             — nobody asked for it (news translation): the daily
+ *                      charge goes to `a` and its cap, not to `u`
+ *   limits           — { premium: {minute,hour,day,auto}, freeBurstPerMin,
  *                        freeDaily, freeAutoDaily, imageDaily, planBuilderDaily }
+ *
+ * The day of both plans is the day in Israel: the same count the page shows,
+ * and it starts again at midnight.
  *
  * Returns { deny: reason } (reason ∈ minute|hour|day|burst|imagePremium|
  * imageQuota|daily|planPremium|planBuilder) or { next } — the document to
@@ -76,12 +77,12 @@ export function planAiCharge(raw, { now, date, premium, chargeDaily, image, plan
   const doc = normalizeQuotaDoc(raw, date);
   const m = rollWindow(doc.m, now, AI_WINDOW_MS.minute);
   const h = rollWindow(doc.h, now, AI_WINDOW_MS.hour);
-  const d = rollWindow(doc.d, now, AI_WINDOW_MS.day);
 
   if (premium) {
     if (m.c > limits.premium.minute) return { deny: 'minute' };
+    // The day before the hour: with the day used up, waiting an hour does not help.
+    if (chargeDaily && !auto && doc.u >= limits.premium.day) return { deny: 'day' };
     if (h.c > limits.premium.hour) return { deny: 'hour' };
-    if (d.c > limits.premium.day) return { deny: 'day' };
   } else if (m.c > limits.freeBurstPerMin) {
     return { deny: 'burst' };
   }
@@ -97,7 +98,7 @@ export function planAiCharge(raw, { now, date, premium, chargeDaily, image, plan
   let a = doc.a;
   if (chargeDaily && auto) {
     a += 1;
-    if (a > limits.freeAutoDaily) return { deny: 'daily' };
+    if (a > (premium ? limits.premium.auto : limits.freeAutoDaily)) return { deny: premium ? 'day' : 'daily' };
   } else if (chargeDaily) {
     u += 1;
     if (!premium && u > limits.freeDaily) return { deny: 'daily' };
@@ -111,7 +112,7 @@ export function planAiCharge(raw, { now, date, premium, chargeDaily, image, plan
     if (!Number.isFinite(cap) || cap < 1 || b > cap) return { deny: 'planBuilder' };
   }
 
-  return { next: { date, u, i, b, a, m, h, d } };
+  return { next: { date, u, i, b, a, m, h } };
 }
 
 // Undo the daily/image/plan-builder part of a charge after a provider failure

@@ -2,27 +2,27 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { m } from 'framer-motion';
 import {
-  Crown, Check, Bot, BookOpen, NotebookPen, Wallet, Link2, Bell, BarChart3, Sparkles, Ticket, Loader2, Image, Layers, Trophy, Briefcase,
+  Crown, Check, Bot, BookOpen, NotebookPen, Wallet, Link2, Sparkles, Ticket, Loader2, Image, Layers, Trophy, Briefcase,
   ChartCandlestick, ShieldCheck, CalendarClock, Minus,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
-import { PREMIUM_FEATURES, PREMIUM_PRICING } from '../../utils/constants';
+import { FREE_LIMITS, PREMIUM_FEATURES, PREMIUM_PRICING } from '../../utils/constants';
 import { pageVariants, pageTransition } from '../../utils/animations';
 import { redeemCoupon } from '../../services/couponService';
 import { planExpiresMs } from '../../utils/premium';
 import { formatDate } from '../../utils/formatters';
 import PageHeader from '../shared/PageHeader';
 
-const ICONS = { Bot, BookOpen, NotebookPen, Wallet, Link2, Bell, BarChart3, Sparkles, Image, Layers, Trophy, Briefcase, ChartCandlestick };
+const ICONS = { Bot, BookOpen, NotebookPen, Wallet, Link2, Sparkles, Image, Layers, Trophy, Briefcase, ChartCandlestick };
 
 // What makes the upgrade worth it, shown next to the price.
 const HIGHLIGHTS = [
   'סימולטור מסחר: סוחרים על גרף מהעבר נר אחרי נר, עם AI',
-  'סוכן AI עד 200 שאלות ביום',
+  `סוכן AI עד ${FREE_LIMITS.aiPerDayPremium} שאלות ביום`,
   'ניתוח גרפים מקצועי מצילום מסך',
   'יומנים, ארנקים וחיבורי בורסה ללא הגבלה',
-  'אנליטיקה מתקדמת ו-Polymarket',
+  'מכ"ם כסף חכם של Polymarket',
 ];
 
 const yearlySavePct = Math.round((1 - PREMIUM_PRICING.yearly.price / (PREMIUM_PRICING.monthly.price * 12)) * 100);
@@ -93,7 +93,7 @@ export default function PremiumPage() {
       <PageHeader
         icon={Crown}
         title="TradeOS Premium"
-        subtitle={isPremium ? 'כל הכלים פתוחים' : 'כל הכלים, בלי מגבלות'}
+        subtitle={isPremium ? 'כל הכלים פתוחים' : 'כל הכלים של TradeOS במקום אחד'}
       />
 
       <div className="space-y-4">
@@ -135,7 +135,7 @@ export default function PremiumPage() {
                 <h2 className="text-xl md:text-2xl font-extrabold text-text-primary leading-snug">
                   המסחר שלך, <span className="text-gradient">ברמה אחרת</span>
                 </h2>
-                <p className="text-sm text-text-secondary mt-2">כל מה שבחינם, ועוד הכלים שעוזרים לך להפסיק להפסיד על אותן טעויות.</p>
+                <p className="text-sm text-text-secondary mt-2">ניתוח של כל העסקאות שלך: איזו אסטרטגיה עובדת, באיזה סשן אתה מרוויח, ואילו טעויות עולות לך הכי הרבה כסף.</p>
                 <ul className="mt-5 space-y-3">
                   {HIGHLIGHTS.map((h) => (
                     <li key={h} className="flex items-center gap-3 text-sm text-text-primary">
