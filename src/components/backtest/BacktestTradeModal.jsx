@@ -11,6 +11,7 @@ import { shortR } from '../../utils/replayDraft';
 import { safeHttpUrl } from '../../utils/urls';
 import { formatRText } from '../../utils/signedNumbers';
 import { readTradeNews } from '../../utils/econNews';
+import { PRICE_FIELDS, readPrices } from '../../utils/backtestPrices';
 
 // A TradingView snapshot short-link (tradingview.com/x/SLUG) exposes its image
 // at s3.tradingview.com/snapshots/<first-char-lowercase>/SLUG.png — derive it so
@@ -57,8 +58,8 @@ function Cell({ label, value }) {
   return (
     <div className="bg-bg-tertiary/50 rounded-lg p-2.5 min-w-0">
       <div className="text-[10px] text-text-muted">{label}</div>
-      {/* A name in English that is too long is cut at its own end. */}
-      <div dir="auto" className="text-sm font-bold text-text-primary text-right mt-0.5 truncate">{value || '–'}</div>
+      {/* A long name goes on to a second line. It is never cut. */}
+      <div dir="auto" className="text-sm font-bold leading-snug text-text-primary text-right mt-0.5 break-words">{value || '–'}</div>
     </div>
   );
 }
@@ -101,6 +102,21 @@ function ReplayCells({ trade }) {
   );
 }
 
+// The numbers of a trade that was typed in by hand. Only what was filled in.
+function HandCells({ trade }) {
+  const prices = readPrices(trade);
+  const cells = [
+    ...PRICE_FIELDS.filter(({ key }) => prices[key]).map(({ key, label }) => ({ label, value: <Price value={prices[key]} /> })),
+    { label: 'Stop %', value: trade.stopDistancePct ? `${trade.stopDistancePct.toFixed(2)}%` : null },
+    { label: 'Max R', value: trade.maxR ? trade.maxR.toFixed(1) : null },
+  ];
+  return (
+    <div className={`grid gap-2 ${cells.length > 2 && cells.length !== 4 ? 'grid-cols-3' : 'grid-cols-2'}`} data-testid="backtest-hand-cells">
+      {cells.map((c) => <Cell key={c.label} {...c} />)}
+    </div>
+  );
+}
+
 // Detail modal for a single backtest record — mirrors the journal's trade modal:
 // header + a metrics grid + notes + chart previews, with edit / delete actions.
 export default function BacktestTradeModal({ trade, isOpen, onClose, onEdit, onDelete }) {
@@ -116,15 +132,21 @@ export default function BacktestTradeModal({ trade, isOpen, onClose, onEdit, onD
     { url: bt.managementChartUrl, label: 'צ׳ארט ניהול', accent: 'text-purple-400' },
   ].filter((c) => safeHttpUrl(c.url));
   const fromReplay = bt.source === 'replay';
+  const hasDate = Number.isFinite(Date.parse(bt.date));
   const hasCharts = charts.length > 0 || Boolean(bt.chart);
   // On desktop the charts share the window height so nothing scrolls:
   // the space left after the modal header, padding and each chart's label.
   // With news under it, the chart leaves them room.
+  // The news go under a chart of the simulator, which marks them. Next to
+  // pictures they are with the details, where there is room.
+  const newsUnderChart = Boolean(bt.chart);
   const chartHeight = charts.length ? 'h-64 lg:h-[22rem]' : readTradeNews(bt).length ? 'h-72 lg:h-[clamp(18rem,calc(100dvh-27rem),34rem)]' : 'h-72 lg:h-[min(34rem,calc(100dvh-12rem))]';
   const maxImgHeight = charts.length > 1 ? 'calc((100dvh - 15rem) / 2)' : 'calc(100dvh - 12rem)';
 
   const details = (
-    <div className="space-y-4 min-w-0">
+    // On desktop only the notes give way when there is a lot to show, so the
+    // window does not scroll.
+    <div className={`min-w-0 flex flex-col gap-3 ${hasCharts ? 'lg:max-h-[calc(100dvh-11rem)]' : ''}`}>
       {/* Header */}
       <div className="flex items-center gap-2 flex-wrap">
         <CoinIcon pair={bt.pair} className="w-7 h-7 shrink-0" />
@@ -137,30 +159,29 @@ export default function BacktestTradeModal({ trade, isOpen, onClose, onEdit, onD
           {rr != null ? formatRText(rr) : '–'}
         </span>
       </div>
-      {fromReplay && <p className="!mt-1.5 text-xs text-text-muted">מהסימולטור · נכנסת ב-<span dir="ltr">{formatDateTime(bt.date)}</span>{bt.feed ? ` · מחירים מ-${bt.feed}` : ''}</p>}
+      {hasDate && <p className="-mt-1 text-xs text-text-muted">{fromReplay && 'מהסימולטור · '}נכנסת ב-<span dir="ltr">{formatDateTime(bt.date)}</span>{fromReplay && bt.feed ? ` · מחירים מ-${bt.feed}` : ''}</p>}
 
       {/* Metrics */}
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-2 gap-2">
         <Cell label="אסטרטגיה" value={bt.strategy} />
         <Cell label="טריגר" value={bt.trigger} />
         <Cell label="סשן" value={bt.session} />
         <Cell label="TF" value={bt.timeframe} />
-        {!fromReplay && <Cell label="Max R" value={bt.maxR != null ? bt.maxR.toFixed(1) : null} />}
-        <Cell label="Stop %" value={bt.stopDistancePct != null ? `${bt.stopDistancePct.toFixed(2)}%` : null} />
+        {fromReplay && <Cell label="Stop %" value={bt.stopDistancePct != null ? `${bt.stopDistancePct.toFixed(2)}%` : null} />}
         {fromReplay && <Cell label="סוג כניסה" value={ENTRY_KIND[bt.orderType]} />}
       </div>
-      {fromReplay && <ReplayCells trade={bt} />}
-      {!hasCharts && <TradeNewsList trade={bt} />}
+      {fromReplay ? <ReplayCells trade={bt} /> : <HandCells trade={bt} />}
 
       <MarketContextLine trade={bt} />
 
       {/* Notes. Long notes scroll inside their box on desktop, not the window. */}
       {bt.notes && (
         <div data-testid="backtest-notes"
-          className={`bg-bg-tertiary/40 rounded-lg p-3 text-sm text-text-secondary leading-relaxed whitespace-pre-wrap ${hasCharts ? 'lg:max-h-[calc(100dvh-24rem)] lg:overflow-y-auto' : ''}`}>
+          className={`bg-bg-tertiary/40 rounded-lg p-3 text-sm text-text-secondary leading-relaxed whitespace-pre-wrap ${hasCharts ? `${bt.notes.length > 80 ? 'lg:min-h-20' : 'lg:min-h-12'} lg:overflow-y-auto` : ''}`}>
           {bt.notes}
         </div>
       )}
+      {!newsUnderChart && <TradeNewsList trade={bt} />}
 
       {/* Actions */}
       <div className="flex items-center gap-2 pt-1 border-t border-border-primary">
@@ -186,7 +207,7 @@ export default function BacktestTradeModal({ trade, isOpen, onClose, onEdit, onD
             {charts.map((c) => (
               <ChartPreview key={c.label} url={c.url} label={c.label} accent={c.accent} maxImgHeight={maxImgHeight} />
             ))}
-            <TradeNewsList trade={bt} wide />
+            {newsUnderChart && <TradeNewsList trade={bt} wide />}
           </div>
         </div>
       ) : details}

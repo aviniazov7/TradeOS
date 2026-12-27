@@ -24,6 +24,7 @@ import LoadingSpinner from '../shared/LoadingSpinner';
 import CoinIcon from '../shared/CoinIcon';
 import Modal from '../shared/Modal';
 import BacktestTradeModal from './BacktestTradeModal';
+import TradePriceFields, { MeasuredHint } from './TradePriceFields';
 import { NewsChips, NewsPicker } from './TradeNews';
 import SimulatorLocked from './SimulatorLocked';
 import PairSearch from '../journal/PairSearch';
@@ -32,6 +33,7 @@ import StrategySelector from '../shared/StrategySelector';
 import { SESSIONS, getSessionClasses } from '../../utils/constants';
 import { resolveTypedSymbol } from '../../utils/pairCatalog';
 import { defaultBacktestPair, defaultBacktestTimeframe, backtestTradeSnapshot, sessionForDate } from '../../utils/backtestForm';
+import { EMPTY_PRICES, PRICE_FIELDS, followPrices, fromSimulator, measuredByPrices, pricesToForm, pricesToSave, readPrices, resultOfR } from '../../utils/backtestPrices';
 import { NEWS, fittingNews, readTradeNews, savedNews } from '../../utils/econNews';
 import { formatDate, formatDateShort, formatTime } from '../../utils/formatters';
 import { formatRText } from '../../utils/signedNumbers';
@@ -53,7 +55,7 @@ const ReplayTab = lazy(() => import('./replay/ReplayTab'));
 const makeDefaultForm = (pair = 'BTCUSDT', timeframe = '4H') => ({
   pair, direction: 'long', strategy: '', trigger: '',
   timeframe, session: '', date: new Date().toISOString(),
-  ...EMPTY_CONTEXT,
+  ...EMPTY_CONTEXT, ...EMPTY_PRICES,
   maxR: '', stopDistancePct: '', rResult: '', result: 'win',
   entryChartUrl: '', managementChartUrl: '', notes: '', news: [], exitDate: '',
 });
@@ -151,9 +153,9 @@ export default function BacktestTracker() {
     const next = { ...f, [field]: value };
     if (field === 'rResult') {
       const r = parseFloat(value);
-      if (!isNaN(r)) next.result = r > 0 ? 'win' : r < 0 ? 'loss' : 'breakeven';
+      if (!isNaN(r)) next.result = resultOfR(r);
     }
-    return next;
+    return field === 'direction' || field in EMPTY_PRICES ? followPrices(f, next) : next;
   });
 
   const openEdit = (bt) => {
@@ -166,10 +168,13 @@ export default function BacktestTracker() {
       timeframe: bt.timeframe || '4H',
       session: bt.session || '',
       ...readContext(bt),
+      ...pricesToForm(bt),
+      source: bt.source || '',
       date: bt.date || new Date().toISOString().slice(0, 10),
       maxR: bt.maxR || '',
       stopDistancePct: bt.stopDistancePct || '',
-      rResult: bt.rResult || '',
+      // A result of 0 is a result, and prices that are added later must not replace it.
+      rResult: bt.rResult ?? '',
       result: bt.result || 'win',
       entryChartUrl: bt.entryChartUrl || '',
       managementChartUrl: bt.managementChartUrl || '',
@@ -199,6 +204,7 @@ export default function BacktestTracker() {
     if (!form.strategy && !form.trigger) { toast.error('נא להזין טריגר או אסטרטגיה'); return; }
 
     setSaving(true);
+    const before = backtests.find((b) => b.id === editingId);
     const data = {
       pair,
       direction: form.direction,
@@ -206,7 +212,8 @@ export default function BacktestTracker() {
       trigger: form.trigger,
       timeframe: form.timeframe,
       session: form.session,
-      ...contextToSave(form, backtests.find((b) => b.id === editingId)),
+      ...contextToSave(form, before),
+      ...pricesToSave(form, before),
       date: form.date,
       maxR: parseFloat(form.maxR) || 0,
       stopDistancePct: parseFloat(form.stopDistancePct) || 0,
@@ -280,10 +287,11 @@ export default function BacktestTracker() {
 
   const exportCSV = () => {
     if (!filtered.length) return;
-    const headers = ['תאריך', 'זוג', 'כיוון', 'טריגר', 'אסטרטגיה', 'TF', 'סשן', 'Max R', 'Stop %', 'R Result', 'תוצאה', 'הערות', 'חדשות'];
+    const headers = ['תאריך', 'זוג', 'כיוון', 'טריגר', 'אסטרטגיה', 'TF', 'סשן', 'Max R', 'Stop %', 'R Result', 'תוצאה', 'הערות', 'חדשות', ...PRICE_FIELDS.map((f) => f.label)];
     downloadCsv(stampedName('backtest'), headers, sortedFiltered.map((bt) => [
       bt.date, bt.pair, bt.direction, bt.trigger, bt.strategy, bt.timeframe, bt.session,
       bt.maxR, bt.stopDistancePct, bt.rResult, bt.result, bt.notes, readTradeNews(bt).map((e) => NEWS[e.kind].code).join(', '),
+      ...Object.values(readPrices(bt)).map((price) => price ?? ''),
     ]));
     toast.success('הקובץ הורד');
   };
@@ -292,6 +300,8 @@ export default function BacktestTracker() {
 
   const inputClass = 'w-full bg-bg-tertiary border border-border-primary rounded-lg px-3 py-2.5 text-sm text-text-primary outline-none focus:border-accent-primary transition-colors text-right';
   const labelClass = 'block text-xs text-text-muted mb-1';
+  // The simulator measured its own trades, also those with more than one exit.
+  const measured = fromSimulator(form) ? {} : measuredByPrices(form);
   const cardClass = 'bg-bg-secondary border border-border-primary rounded-xl p-4';
 
   return (
@@ -702,6 +712,7 @@ export default function BacktestTracker() {
 
             {/* Left Column */}
             <div className={`space-y-2 ${mobileStep !== 1 ? 'hidden' : ''} md:!block`}>
+              {!fromSimulator(form) && <TradePriceFields form={form} onChange={update} inputClass={inputClass} labelClass={labelClass} />}
               <div>
                 <label className={labelClass}>תוצאה <span className="text-text-muted/60">(מתמלא אוטומטית)</span></label>
                 <div className="flex gap-1">
@@ -723,6 +734,7 @@ export default function BacktestTracker() {
                 <div>
                   <label className={labelClass}>R Result</label>
                   <input type="number" step="any" value={form.rResult} onChange={(e) => update('rResult', e.target.value)} className={inputClass} placeholder="1.2" />
+                  <MeasuredHint value={measured.rResult} current={form.rResult} unit="R" onUse={(v) => update('rResult', v)} />
                 </div>
                 <div>
                   <label className={labelClass}>Max R</label>
@@ -731,6 +743,7 @@ export default function BacktestTracker() {
                 <div>
                   <label className={labelClass}>Stop Distance %</label>
                   <input type="number" step="any" value={form.stopDistancePct} onChange={(e) => update('stopDistancePct', e.target.value)} className={inputClass} placeholder="0.90" />
+                  <MeasuredHint value={measured.stopDistancePct} current={form.stopDistancePct} unit="%" onUse={(v) => update('stopDistancePct', v)} />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-2">
