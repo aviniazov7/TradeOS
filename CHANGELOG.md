@@ -16,6 +16,10 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 - #884 The list of ideas and the fact sheet about user data are in English and up to date. Four documents about plans that are over were deleted: the first specification, the redesign plan with its map of screens, and the checklist of 2.3.0. They stay in the git history.
 - #883 The documents used every day are in English: releases, versions, the hand-over note and the form of a pull request. Release notes are short and in English, and the RELEASES row for the calendar release links its merge.
 
+### Security
+
+- #889 The packages of `functions/` are up to date. `npm audit` there had 23 notices, 3 of them critical, and none that is critical or high is left. The site does not use this folder.
+
 ## 2.6.1 - 2026-12-27
 
 PATCH. `APP_VERSION` moves to `2.6.1`. Wallets of Ethereum, the networks like it and Solana work again, and the market card of the home page says what to know before a trade.
