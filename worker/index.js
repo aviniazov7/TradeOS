@@ -214,8 +214,9 @@ async function okxContractValues() {
 // ── AI usage quota (daily, resets at Israel midnight) ────────────────────────
 // Questions of the free plan. The site shows the same number (FREE_LIMITS.aiPerDay).
 const AI_DAILY_LIMIT = 5;
-// News headlines are translated by themselves when a page opens. On the free
-// plan they have an allowance of their own, so they do not use up the questions.
+// News headlines are translated by themselves when a page opens. They have an
+// allowance of their own, so they do not use up the questions. This is the free
+// plan's; Premium's is AI_PREMIUM_LIMITS.auto.
 const AI_AUTO_DAILY_LIMIT = 15;
 const AI_IMAGE_DAILY_LIMIT = 10;
 const FIREBASE_PROJECT_ID = 'tradeos-91a58';
@@ -709,7 +710,7 @@ function buildPremiumEmail({ kind = 'payment', name, amount, methodLabel, days, 
     </div>
     ${emailPara('מה נפתח לך עכשיו:', { size: 14, color: EMAIL_C.text, bold: true, margin: '0 0 8px' })}
     <ul style="margin:0 0 4px;padding-right:18px;text-align:right">
-      ${featureLi('TradeAI ללא הגבלה: שאלות, ניתוחי גרפים ותובנות')}
+      ${featureLi(`TradeAI: עד ${AI_PREMIUM_LIMITS.day} שאלות ביום, ניתוחי גרפים ותובנות`)}
       ${featureLi('ניתוח AI מלא של יומן המסחר')}
       ${featureLi('יומני מסחר, ארנקים והתראות ללא הגבלה')}
       ${featureLi('חיבורי בורסה ואנליטיקה מתקדמת')}
@@ -1499,10 +1500,12 @@ async function isUserPremium(env, token, uid) {
 }
 
 // ---- AI rate limiting (per-user multi-window + global circuit breaker) -----
-// Soft caps the "unlimited" premium tier so a runaway client or a leaked
-// account can't burn the AI bill. Free users still get a single per-minute
+// Caps the Premium tier so a runaway client or a leaked account can't burn
+// the AI bill. Free users still get a single per-minute
 // burst cap; their hard limit is the daily quota in getAiUsage.
-const AI_PREMIUM_LIMITS = { minute: 5, hour: 50, day: 200 };
+// `day` is what the site promises (FREE_LIMITS.aiPerDayPremium). `auto` is for
+// news headlines that a page translates by itself.
+const AI_PREMIUM_LIMITS = { minute: 5, hour: 50, day: 50, auto: 100 };
 const AI_FREE_BURST_PER_MIN = 20; // same as before, just named
 const AI_GLOBAL_DAILY_CEILING = 50_000; // circuit breaker across ALL users
 const AI_WINDOWS_SEC = { minute: 60, hour: 3600, day: 86400 };
@@ -1608,8 +1611,8 @@ async function aiGlobalCeilingHit() {
 
 const AI_DENY = {
   minute: { status: 429, body: { error: 'יותר מדי בקשות בדקה. המתן רגע ונסה שוב.' } },
-  hour: { status: 429, body: { error: 'הגעת לתקרה השעתית של Premium (50). נסה בעוד שעה.' } },
-  day: { status: 429, body: { error: 'הגעת לתקרה היומית של Premium (200). נסה מחר.', quotaExceeded: true } },
+  hour: { status: 429, body: { error: `הגעת לתקרה השעתית של Premium (${AI_PREMIUM_LIMITS.hour}). נסה בעוד שעה.` } },
+  day: { status: 429, body: { error: `הגעת לתקרה היומית של Premium (${AI_PREMIUM_LIMITS.day}). נסה מחר.`, quotaExceeded: true } },
   burst: { status: 429, body: { error: 'המערכת עמוסה. המתן כמה שניות ונסה שוב.' } },
   imagePremium: { status: 403, body: { error: 'ניתוח תמונות גרף זמין למנויי Premium בלבד. שדרג כדי לצרף גרפים לניתוח.', premiumRequired: true } },
   imageQuota: { status: 429, body: {
@@ -2637,8 +2640,7 @@ async function handleAIChat(request, env, cors) {
     const premium = await isUserPremium(env, token, uid);
 
     // One gate + one charge (aiCharge): global circuit breaker, multi-window
-    // rate limits (premium soft caps 5/min, 50/hr, 200/day so 'unlimited'
-    // can't be weaponized; free burst cap), the premium-only chart-image gate
+    // rate limits (AI_PREMIUM_LIMITS for Premium, a burst cap for free), the premium-only chart-image gate
     // with its own small daily budget (vision burns far more tokens), and the
     // daily usage counter — kept for BOTH tiers so each user sees their own
     // progress bar. Charged upfront (#202: check-then-serve raced under
@@ -3330,8 +3332,8 @@ async function handleAICoach(request, env, cors, { simulator = false } = {}) {
     // the personal brief and the simulator. There is no separate monthly coach
     // allowance.
     // Charged up front so parallel clicks can't slip past the cap; refunded
-    // below if every provider fails. Premium's hard cap is the rolling 200
-    // inside aiCharge; free users are capped at AI_DAILY_LIMIT.
+    // below if every provider fails. Premium is capped at
+    // AI_PREMIUM_LIMITS.day and free users at AI_DAILY_LIMIT, inside aiCharge.
     const gate = await aiCharge(env, uid, premium, { chargeDaily: true });
     if (gate) return new Response(JSON.stringify(gate.body), { status: gate.status, headers: { ...cors, 'Content-Type': 'application/json' } });
     refundDaily = () => refundAiCharge(env, uid, { daily: true });
@@ -3431,7 +3433,7 @@ async function handleAIProjectDescription(request, env, cors) {
     const premium = await isUserPremium(env, token, uid);
 
     // Same TradeAI quota as /ai-chat, for free and Premium. Premium's higher
-    // cap is the rolling 200/day inside aiCharge. Charged before the provider
+    // cap is AI_PREMIUM_LIMITS.day, inside aiCharge. Charged before the provider
     // call so a spent quota never reaches the model; refunded if that call fails.
     const gate = await aiCharge(env, uid, premium, { chargeDaily: true });
     if (gate) return new Response(JSON.stringify(gate.body), { status: gate.status, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -3708,19 +3710,19 @@ async function handleNewsTranslate(request, env, cors) {
     items.forEach((it, i) => { if (it.title && !out[i]) missing.push({ id: i, title: it.title, desc: it.desc }); });
 
     if (missing.length && env.GROQ_API_KEY) {
-      // Premium: the same TradeAI quota as chat and coach. Free: an allowance
-      // of its own (AI_AUTO_DAILY_LIMIT). Checked and charged before the
-      // provider is called. Cached rows already in `out` are still returned —
+      // An allowance of its own on both plans (AI_AUTO_DAILY_LIMIT and
+      // AI_PREMIUM_LIMITS.auto), so headlines do not use up the questions.
+      // Checked and charged before the provider is called. Cached rows already in `out` are still returned —
       // they did not need a model. aiCharge also enforces the global ceiling.
       const premium = await isUserPremium(env, token, uid);
-      const gate = await aiCharge(env, uid, premium, { chargeDaily: true, auto: !premium });
+      const gate = await aiCharge(env, uid, premium, { chargeDaily: true, auto: true });
       if (gate) {
         return new Response(JSON.stringify({ ...gate.body, items: out }), {
           status: gate.status,
           headers: jsonHeaders,
         });
       }
-      refundCharge = () => refundAiCharge(env, uid, { daily: true, auto: !premium });
+      refundCharge = () => refundAiCharge(env, uid, { daily: true, auto: true });
 
       let providerOk = false;
       const translateBatch = async (batch, prompt) => {
@@ -4779,7 +4781,7 @@ async function handleRequest(request, env) {
   }
 
   // AI Coach — journal, backtest, or a Polymarket wallet / personal brief.
-  // Same TradeAI quota as /ai-chat (free 20/day, Premium 200/day).
+  // Same TradeAI quota as /ai-chat.
   if (request.method === 'POST' && path === '/ai-coach') {
     return handleAICoach(request, env, cors);
   }

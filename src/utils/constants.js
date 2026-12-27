@@ -335,6 +335,8 @@ export const FREE_LIMITS = {
   // Premium-only: daily chart-image analyses (mirrors the worker's
   // AI_IMAGE_DAILY_LIMIT). Free users get none.
   aiImagesPremium: 10,
+  // Questions a day on Premium. The worker enforces it (AI_PREMIUM_LIMITS.day).
+  aiPerDayPremium: 50,
   // Prop-firm cash book. Free keeps the list and the monthly net.
   // The chart, the copyable report, and a longer list are Premium.
   businessEntries: 1,
@@ -357,9 +359,8 @@ export const PREMIUM_PRICING = {
 export const PREMIUM_FEATURES = [
   // What the AI reads in the journal: see coachScopeTrades.
   { icon: 'Sparkles', title: `${GUIDANCE_FEATURE_NAME} עם AI`, free: 'חודש אחרון', premium: 'כל העסקאות' },
-  // Premium AI chat is soft-capped at 200/day (mirrors the worker's
-  // AI_PREMIUM_LIMITS.day) — NOT truly unlimited, so say the real number.
-  { icon: 'Bot', title: 'TradeAI', free: `${FREE_LIMITS.aiPerDay} ליום`, premium: '200 ליום' },
+  // Premium has a daily limit too, so say the real number.
+  { icon: 'Bot', title: 'TradeAI', free: `${FREE_LIMITS.aiPerDay} ליום`, premium: `${FREE_LIMITS.aiPerDayPremium} ליום` },
   { icon: 'Image', title: 'ניתוח גרפים מתמונה', free: '—', premium: `${FREE_LIMITS.aiImagesPremium} ליום` },
   { icon: 'ChartCandlestick', title: 'סימולטור מסחר על גרפים מהעבר, עם AI', free: '—', premium: 'כלול' },
   { icon: 'Layers', title: 'מסחר בכמה שווקים', free: 'סוג אחד', premium: 'הכל' },

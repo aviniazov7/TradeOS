@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
-import { PREMIUM_FEATURES, PREMIUM_PRICING } from '../../utils/constants';
+import { FREE_LIMITS, PREMIUM_FEATURES, PREMIUM_PRICING } from '../../utils/constants';
 import { pageVariants, pageTransition } from '../../utils/animations';
 import { redeemCoupon } from '../../services/couponService';
 import { planExpiresMs } from '../../utils/premium';
@@ -19,7 +19,7 @@ const ICONS = { Bot, BookOpen, NotebookPen, Wallet, Link2, Bell, BarChart3, Spar
 // What makes the upgrade worth it, shown next to the price.
 const HIGHLIGHTS = [
   'סימולטור מסחר: סוחרים על גרף מהעבר נר אחרי נר, עם AI',
-  'סוכן AI עד 200 שאלות ביום',
+  `סוכן AI עד ${FREE_LIMITS.aiPerDayPremium} שאלות ביום`,
   'ניתוח גרפים מקצועי מצילום מסך',
   'יומנים, ארנקים וחיבורי בורסה ללא הגבלה',
   'אנליטיקה מתקדמת ו-Polymarket',
