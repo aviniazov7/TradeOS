@@ -18,25 +18,28 @@ export default function SessionAnalysisChart({ data }) {
   return (
     <div className="bg-bg-secondary border border-border-primary rounded-2xl p-6">
       <h3 className="text-sm font-semibold text-text-primary mb-4">ביצועים לפי סשן</h3>
-      <ResponsiveContainer width="100%" height={220}>
-        <BarChart data={data}>
-          <XAxis dataKey="name" tick={chartTick} axisLine={false} tickLine={false} reversed />
-          <YAxis tick={chartTick} axisLine={false} tickLine={false} orientation="right" domain={domain} ticks={ticks} tickFormatter={ltrTick} />
-          <Tooltip
-            contentStyle={tooltipStyle}
-            labelStyle={{ color: 'var(--color-text-secondary)', fontSize: '12px' }}
-            itemStyle={{ color: 'var(--color-text-primary)' }}
-            cursor={{ fill: 'var(--color-bg-tertiary)' }}
-            formatter={(val) => [formatCurrency(val), 'רווח/הפסד']}
-            labelFormatter={(label) => label}
-          />
-          <Bar dataKey="pnl" radius={[4, 4, 0, 0]} animationDuration={800}>
-            {data.map((entry, i) => (
-              <Cell key={i} fill={SESSION_COLORS[entry.name]?.hex || (entry.pnl >= 0 ? 'var(--status-profit)' : 'var(--status-loss)')} />
-            ))}
-          </Bar>
-        </BarChart>
-      </ResponsiveContainer>
+      {/* In RTL the numbers of the axis are drawn to its left, over the bars. */}
+      <div dir="ltr">
+        <ResponsiveContainer width="100%" height={220}>
+          <BarChart data={data}>
+            <XAxis dataKey="name" tick={chartTick} axisLine={false} tickLine={false} reversed />
+            <YAxis tick={chartTick} axisLine={false} tickLine={false} orientation="right" domain={domain} ticks={ticks} tickFormatter={ltrTick} />
+            <Tooltip
+              contentStyle={tooltipStyle}
+              labelStyle={{ color: 'var(--color-text-secondary)', fontSize: '12px' }}
+              itemStyle={{ color: 'var(--color-text-primary)' }}
+              cursor={{ fill: 'var(--color-bg-tertiary)' }}
+              formatter={(val) => [formatCurrency(val), 'רווח/הפסד']}
+              labelFormatter={(label) => label}
+            />
+            <Bar dataKey="pnl" radius={[4, 4, 0, 0]} animationDuration={800}>
+              {data.map((entry, i) => (
+                <Cell key={i} fill={SESSION_COLORS[entry.name]?.hex || (entry.pnl >= 0 ? 'var(--status-profit)' : 'var(--status-loss)')} />
+              ))}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-3">
         {data.map((s) => (
           <div key={s.name} className="text-center text-xs text-text-secondary">
