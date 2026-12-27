@@ -162,12 +162,17 @@ function notesOf({ unit, rows }, dimension) {
 }
 
 function DimensionPicker({ dimensions, value, onChange }) {
+  // With the session alone there is no market context to speak of.
+  const split = dimensions.filter((dimension) => dimension.context).length > 1;
+  const parts = split
+    ? [{ title: 'הקשר שוק', list: dimensions.filter((d) => d.context) }, { title: 'פרטי העסקה', list: dimensions.filter((d) => !d.context) }]
+    : [{ title: 'פרטי העסקה', list: dimensions }];
   return (
     <div className="mb-4 flex flex-wrap gap-x-5 gap-y-3">
-      {[{ title: 'הקשר שוק', context: true }, { title: 'פרטי העסקה', context: false }].map(({ title, context }) => (
+      {parts.map(({ title, list }) => (
         <div key={title} role="group" aria-label={title} className="flex flex-wrap items-center gap-1.5">
           <span className="w-full text-[11px] text-text-muted sm:w-auto sm:me-1">{title}</span>
-          {dimensions.filter((dimension) => !!dimension.context === context).map(({ id, label }) => (
+          {list.map(({ id, label }) => (
             <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)}
               className={`h-8 cursor-pointer whitespace-nowrap rounded-lg border px-3 text-xs font-medium transition-colors ${
                 value === id

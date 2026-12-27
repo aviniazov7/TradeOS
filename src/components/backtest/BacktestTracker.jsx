@@ -15,8 +15,6 @@ import BacktestAICoachPanel from './BacktestAICoachPanel';
 import TimePeriodFilter from '../dashboard/TimePeriodFilter';
 import BacktestSettingsModal from './BacktestSettingsModal';
 import StrategyView from './StrategyView';
-import SelectDropdown from '../shared/SelectDropdown';
-import { DIRECTION_BIASES, EMPTY_CONTEXT, MARKET_REGIMES, contextToSave, readContext } from '../../utils/tradeContext';
 import EmptyState from '../shared/EmptyState';
 import BacktestSkeleton from './BacktestSkeleton';
 import ConfirmDialog from '../shared/ConfirmDialog';
@@ -55,7 +53,7 @@ const ReplayTab = lazy(() => import('./replay/ReplayTab'));
 const makeDefaultForm = (pair = 'BTCUSDT', timeframe = '4H') => ({
   pair, direction: 'long', strategy: '', trigger: '',
   timeframe, session: '', date: new Date().toISOString(),
-  ...EMPTY_CONTEXT, ...EMPTY_PRICES,
+  ...EMPTY_PRICES,
   maxR: '', stopDistancePct: '', rResult: '', result: 'win',
   entryChartUrl: '', managementChartUrl: '', notes: '', news: [], exitDate: '',
 });
@@ -74,7 +72,7 @@ function FormPart({ icon: Icon, title, children }) {
 }
 
 // A saved answer that is not in the list stays, so that editing a trade does not lose it.
-const choices = (list, value) => (value && !list.includes(value) ? [...list, value] : list).map((name) => ({ value: name, label: name, dir: 'ltr' }));
+const choices = (list, value) => (value && !list.includes(value) ? [...list, value] : list);
 
 const RESULTS = [
   { value: 'win', label: 'Win', on: 'bg-profit/15 text-profit' },
@@ -187,7 +185,6 @@ export default function BacktestTracker() {
       trigger: bt.trigger || '',
       timeframe: bt.timeframe || '4H',
       session: bt.session || '',
-      ...readContext(bt),
       ...pricesToForm(bt),
       source: bt.source || '',
       date: bt.date || new Date().toISOString().slice(0, 10),
@@ -232,7 +229,6 @@ export default function BacktestTracker() {
       trigger: form.trigger,
       timeframe: form.timeframe,
       session: form.session,
-      ...contextToSave(form, before),
       ...pricesToSave(form, before),
       date: form.date,
       maxR: parseFloat(form.maxR) || 0,
@@ -320,6 +316,8 @@ export default function BacktestTracker() {
 
   const inputClass = 'w-full bg-bg-tertiary border border-border-primary rounded-lg px-3 py-2.5 text-sm text-text-primary outline-none focus:border-accent-primary transition-colors text-right';
   const labelClass = 'block text-xs text-text-muted mb-1';
+  // The date and the time are two inputs in one box.
+  const whenClass = 'w-full bg-transparent px-2 sm:px-3 py-2.5 text-[13px] sm:text-sm text-text-primary outline-none text-right';
   // The simulator measured its own trades, also those with more than one exit.
   const measured = fromSimulator(form) ? {} : measuredByPrices(form);
   const cardClass = 'bg-bg-secondary border border-border-primary rounded-xl p-4';
@@ -662,47 +660,52 @@ export default function BacktestTracker() {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className={labelClass}>תאריך</label>
-                  <DatePicker
-                    selected={form.date ? new Date(form.date) : new Date()}
-                    onChange={(date) => {
-                      if (!date) return; // clearing the text field emits null
-                      const prev = form.date ? new Date(form.date) : new Date();
-                      date.setHours(prev.getHours(), prev.getMinutes());
-                      update('date', date.toISOString());
-                      const autoSession = sessionForDate(date);
-                      if (autoSession) update('session', autoSession);
-                    }}
-                    dateFormat="dd/MM/yyyy"
-                    className={inputClass}
-                    popperPlacement="bottom-start"
-                    portalId="datepicker-portal"
-                  />
+                  <div className={labelClass}>תאריך ושעה</div>
+                  <div className="grid grid-cols-[1.7fr_1fr] divide-x divide-border-primary rounded-lg border border-border-primary bg-bg-tertiary focus-within:border-accent-primary transition-colors">
+                    <div>
+                      <label htmlFor="bt-date" className="sr-only">תאריך</label>
+                      <DatePicker
+                        id="bt-date"
+                        selected={form.date ? new Date(form.date) : new Date()}
+                        onChange={(date) => {
+                          if (!date) return; // clearing the text field emits null
+                          const prev = form.date ? new Date(form.date) : new Date();
+                          date.setHours(prev.getHours(), prev.getMinutes());
+                          update('date', date.toISOString());
+                          const autoSession = sessionForDate(date);
+                          if (autoSession) update('session', autoSession);
+                        }}
+                        dateFormat="dd/MM/yyyy"
+                        className={whenClass}
+                        popperPlacement="bottom-start"
+                        portalId="datepicker-portal"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="bt-time" className="sr-only">שעה</label>
+                      <DatePicker
+                        id="bt-time"
+                        selected={form.date ? new Date(form.date) : new Date()}
+                        onChange={(date) => {
+                          if (!date) return; // clearing the text field emits null
+                          const prev = form.date ? new Date(form.date) : new Date();
+                          prev.setHours(date.getHours(), date.getMinutes());
+                          update('date', prev.toISOString());
+                          const autoSession = sessionForDate(prev);
+                          if (autoSession) update('session', autoSession);
+                        }}
+                        showTimeSelect
+                        showTimeSelectOnly
+                        timeIntervals={15}
+                        timeFormat="HH:mm"
+                        dateFormat="HH:mm"
+                        className={whenClass}
+                        popperPlacement="bottom-start"
+                        portalId="datepicker-portal"
+                      />
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <label className={labelClass}>שעה</label>
-                  <DatePicker
-                    selected={form.date ? new Date(form.date) : new Date()}
-                    onChange={(date) => {
-                      if (!date) return; // clearing the text field emits null
-                      const prev = form.date ? new Date(form.date) : new Date();
-                      prev.setHours(date.getHours(), date.getMinutes());
-                      update('date', prev.toISOString());
-                      const autoSession = sessionForDate(prev);
-                      if (autoSession) update('session', autoSession);
-                    }}
-                    showTimeSelect
-                    showTimeSelectOnly
-                    timeIntervals={15}
-                    timeFormat="HH:mm"
-                    dateFormat="HH:mm"
-                    className={inputClass}
-                    popperPlacement="bottom-start"
-                    portalId="datepicker-portal"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
                 <TimeframeSelector
                   label="טווח זמן"
                   value={form.timeframe}
@@ -711,13 +714,21 @@ export default function BacktestTracker() {
                   onAdd={addTimeframe}
                   onRemove={removeTimeframe}
                 />
-                <SelectDropdown label="סשן" value={form.session} onChange={(v) => update('session', v)} options={choices(SESSIONS, form.session)} allowClear
-                  triggerClassName="max-sm:h-[42px] max-sm:!px-2 max-sm:!text-xs" />
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <SelectDropdown label="מצב השוק" value={form.marketRegime} onChange={(v) => update('marketRegime', v)} options={choices(MARKET_REGIMES, form.marketRegime)} allowClear />
-                <SelectDropdown label="הכיוון שציפית לו" value={form.directionBias} onChange={(v) => update('directionBias', v)} options={choices(DIRECTION_BIASES, form.directionBias)} allowClear />
+              <div>
+                <label className={labelClass}>סשן <span className="text-text-muted/60">(מתמלא אוטומטית)</span></label>
+                <div className="flex gap-1.5">
+                  {choices(SESSIONS, form.session).map((s) => (
+                    <button key={s} type="button" aria-pressed={form.session === s} onClick={() => update('session', form.session === s ? '' : s)}
+                      className={`h-8 flex-auto px-1.5 whitespace-nowrap rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
+                        form.session === s ? getSessionClasses(s) : 'border-border-primary text-text-muted hover:text-text-primary hover:bg-bg-tertiary'
+                      }`}>
+                      {s}
+                    </button>
+                  ))}
+                </div>
               </div>
+              <NewsPicker trade={form} onChange={(news) => update('news', news)} />
             </div>
 
             {/* Left column: how it went, and what there is to remember from it. */}
@@ -764,7 +775,6 @@ export default function BacktestTracker() {
                 <label htmlFor="bt-notes" className={labelClass}>הערות</label>
                 <textarea id="bt-notes" value={form.notes} onChange={(e) => update('notes', e.target.value)} className={`${inputClass} h-20 md:h-auto md:min-h-16 md:flex-1 resize-none`} placeholder="מה עבד? מה תעשה אחרת בפעם הבאה?" />
               </div>
-              <NewsPicker trade={form} onChange={(news) => update('news', news)} />
             </div>
           </div>
 
