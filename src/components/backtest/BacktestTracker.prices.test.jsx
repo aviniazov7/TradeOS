@@ -38,7 +38,7 @@ const type = (input, value) => act(async () => {
   input.dispatchEvent(new Event('input', { bubbles: true }));
 });
 const submit = () => press([...document.querySelectorAll('button[type="submit"]')].at(-1));
-const numbers = () => ({ r: numbered('R Result').value, stop: numbered('Stop Distance %').value });
+const numbers = () => ({ r: numbered('R Result').value, stop: numbered('Stop %').value });
 
 async function edit(patch) {
   state.trades = [trade(patch)];
@@ -116,10 +116,14 @@ describe('the prices of a backtest trade', () => {
     await edit();
     const [entry, outcome] = document.querySelector('form').firstElementChild.children;
     const has = (half, selector) => half.querySelector(selector) !== null;
-    expect(has(entry, '[aria-label="Market Regime"]') && has(entry, '[aria-label="Direction Bias"]')).toBe(true);
-    expect(entry.textContent).toContain('סוג סטאפ');
+    for (const name of ['טריגר כניסה', 'סשן', 'מצב השוק', 'הכיוון שציפית לו']) {
+      expect(entry.textContent).toContain(name);
+      expect(outcome.textContent).not.toContain(name);
+    }
     expect(has(outcome, '#bt-entryPrice') && has(outcome, '#bt-notes')).toBe(true);
-    expect(has(outcome, '[aria-label="Direction Bias"]') || has(entry, '#bt-notes')).toBe(false);
+    expect(has(entry, '#bt-notes')).toBe(false);
+    // The trigger says it already.
+    expect(entry.textContent).not.toContain('סטאפ');
   });
 
   it('of the simulator are not in the form, and stay as they were', async () => {

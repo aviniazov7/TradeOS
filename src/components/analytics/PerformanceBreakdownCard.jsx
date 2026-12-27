@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from 'react';
 import { Lightbulb, TrendingDown, TrendingUp } from 'lucide-react';
-import { DIMENSIONS, MIN_SAMPLE, breakdownBy, firstDimension } from '../../utils/performanceBreakdown';
+import { DIMENSIONS, MIN_SAMPLE, breakdownBy, dimensionsOf, firstDimension } from '../../utils/performanceBreakdown';
 import { formatCurrency, formatCurrencyShort } from '../../utils/formatters';
 import { profitFactorText, winRateText } from '../../utils/homeStats';
 import { formatRText } from '../../utils/signedNumbers';
@@ -161,13 +161,13 @@ function notesOf({ unit, rows }, dimension) {
   return notes;
 }
 
-function DimensionPicker({ value, onChange }) {
+function DimensionPicker({ dimensions, value, onChange }) {
   return (
     <div className="mb-4 flex flex-wrap gap-x-5 gap-y-3">
       {[{ title: 'הקשר שוק', context: true }, { title: 'פרטי העסקה', context: false }].map(({ title, context }) => (
         <div key={title} role="group" aria-label={title} className="flex flex-wrap items-center gap-1.5">
           <span className="w-full text-[11px] text-text-muted sm:w-auto sm:me-1">{title}</span>
-          {DIMENSIONS.filter((dimension) => !!dimension.context === context).map(({ id, label }) => (
+          {dimensions.filter((dimension) => !!dimension.context === context).map(({ id, label }) => (
             <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)}
               className={`h-8 cursor-pointer whitespace-nowrap rounded-lg border px-3 text-xs font-medium transition-colors ${
                 value === id
@@ -207,7 +207,7 @@ export default function PerformanceBreakdownCard({ data, className = 'rounded-2x
       <h3 id="breakdown-title" className="text-sm font-semibold text-text-primary">ניתוח ביצועים</h3>
       <p className="mb-4 mt-0.5 text-[11px] text-text-muted">איפה אתה מרוויח ואיפה אתה מפסיד</p>
 
-      <DimensionPicker value={dimension} onChange={(id) => { setChosen(id); setShowAll(false); }} />
+      <DimensionPicker dimensions={dimensionsOf(data)} value={dimension} onChange={(id) => { setChosen(id); setShowAll(false); }} />
 
       {!named ? (
         <p className="text-sm leading-relaxed text-text-muted" data-testid="breakdown-empty">

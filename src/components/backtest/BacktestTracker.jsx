@@ -15,8 +15,8 @@ import BacktestAICoachPanel from './BacktestAICoachPanel';
 import TimePeriodFilter from '../dashboard/TimePeriodFilter';
 import BacktestSettingsModal from './BacktestSettingsModal';
 import StrategyView from './StrategyView';
-import { BiasChips, RegimeChips, SetupClear, SetupSelect } from '../shared/MarketContextFields';
-import { EMPTY_CONTEXT, contextToSave, readContext } from '../../utils/tradeContext';
+import SelectDropdown from '../shared/SelectDropdown';
+import { DIRECTION_BIASES, EMPTY_CONTEXT, MARKET_REGIMES, contextToSave, readContext } from '../../utils/tradeContext';
 import EmptyState from '../shared/EmptyState';
 import BacktestSkeleton from './BacktestSkeleton';
 import ConfirmDialog from '../shared/ConfirmDialog';
@@ -62,16 +62,25 @@ const makeDefaultForm = (pair = 'BTCUSDT', timeframe = '4H') => ({
 
 const defaultFilters = { search: '', direction: '', result: '', strategy: '', session: '' };
 
-// The name of one half of the trade form.
-function FormPart({ icon: Icon, title, note }) {
+// The name of one half of the trade form, with something at its other end.
+function FormPart({ icon: Icon, title, children }) {
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex h-8 items-center gap-1.5">
       <Icon aria-hidden className="w-4 h-4 text-accent-primary" />
       <h3 className="text-sm font-bold text-text-primary">{title}</h3>
-      {note && <span className="ms-auto text-[11px] text-text-muted">{note}</span>}
+      <div className="ms-auto text-[11px] text-text-muted">{children}</div>
     </div>
   );
 }
+
+// A saved answer that is not in the list stays, so that editing a trade does not lose it.
+const choices = (list, value) => (value && !list.includes(value) ? [...list, value] : list).map((name) => ({ value: name, label: name, dir: 'ltr' }));
+
+const RESULTS = [
+  { value: 'win', label: 'Win', on: 'bg-profit/15 text-profit' },
+  { value: 'breakeven', label: 'BE', on: 'bg-yellow-500/15 text-yellow-400' },
+  { value: 'loss', label: 'Loss', on: 'bg-loss/15 text-loss' },
+];
 
 // Sortable table header — click to sort by `col`, toggling asc/desc. Neutral
 // arrows when inactive so the affordance is discoverable.
@@ -601,7 +610,7 @@ export default function BacktestTracker() {
             {/* Right column: what was known when the trade was entered. The two
                 columns are as tall as each other, so neither ends in an empty place. */}
             <div className={`space-y-2.5 ${mobileStep !== 0 ? 'hidden' : ''} md:!flex md:flex-col md:justify-between`}>
-              <FormPart icon={Crosshair} title="העסקה" note="חובה טריגר או אסטרטגיה" />
+              <FormPart icon={Crosshair} title="העסקה">חובה טריגר או אסטרטגיה</FormPart>
               <div className="grid grid-cols-2 gap-2">
                 <PairSearch
                   value={form.pair}
@@ -637,16 +646,19 @@ export default function BacktestTracker() {
                     ))}
                   </div>
                 </div>
-                <div>
-                  <TimeframeSelector
-                    label="טווח זמן"
-                    value={form.timeframe}
-                    onChange={(tf) => update('timeframe', tf)}
-                    timeframes={allTimeframes}
-                    onAdd={addTimeframe}
-                    onRemove={removeTimeframe}
-                  />
-                </div>
+                <StrategySelector
+                  label="טריגר כניסה"
+                  required
+                  value={form.trigger}
+                  onChange={(t) => update('trigger', t)}
+                  strategies={allTriggers}
+                  onAdd={addTrigger}
+                  onRemove={removeTrigger}
+                  addLabel="טריגר מותאם"
+                  inputPlaceholder="שם טריגר..."
+                  emptyText="אין טריגרים"
+                  placeholder="בחר טריגר..."
+                />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
@@ -691,70 +703,36 @@ export default function BacktestTracker() {
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-2">
-                <StrategySelector
-                  label="טריגר כניסה"
-                  required
-                  value={form.trigger}
-                  onChange={(t) => update('trigger', t)}
-                  strategies={allTriggers}
-                  onAdd={addTrigger}
-                  onRemove={removeTrigger}
-                  addLabel="טריגר מותאם"
-                  inputPlaceholder="שם טריגר..."
-                  emptyText="אין טריגרים"
-                  placeholder="בחר טריגר..."
+                <TimeframeSelector
+                  label="טווח זמן"
+                  value={form.timeframe}
+                  onChange={(tf) => update('timeframe', tf)}
+                  timeframes={allTimeframes}
+                  onAdd={addTimeframe}
+                  onRemove={removeTimeframe}
                 />
-                <div>
-                  <div className={`${labelClass} flex gap-1.5`}>סוג סטאפ <span className="text-text-muted/60">Setup Type</span><SetupClear value={form} onChange={update} /></div>
-                  <SetupSelect value={form} onChange={update} />
-                </div>
+                <SelectDropdown label="סשן" value={form.session} onChange={(v) => update('session', v)} options={choices(SESSIONS, form.session)} allowClear
+                  triggerClassName="max-sm:h-[42px] max-sm:!px-2 max-sm:!text-xs" />
               </div>
-              <div>
-                <label className={labelClass}>סשן <span className="text-text-muted/60">(מתמלא אוטומטית)</span></label>
-                <div className="flex gap-1.5">
-                  {SESSIONS.map((s) => (
-                    <button key={s} type="button" onClick={() => update('session', form.session === s ? '' : s)}
-                      className={`h-8 flex-auto px-1.5 whitespace-nowrap rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
-                        form.session === s ? getSessionClasses(s) : 'border-border-primary bg-bg-tertiary text-text-muted hover:text-text-primary'
-                      }`}>
-                      {s}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="space-y-2.5" data-testid="market-context">
-                <div>
-                  <div className={labelClass}>מצב השוק <span className="text-text-muted/60">Market Regime</span></div>
-                  <RegimeChips value={form} onChange={update} row="grid grid-cols-2 sm:grid-cols-4" size="h-8 px-1" />
-                </div>
-                <div>
-                  <div className={labelClass}>הכיוון שציפית לו <span className="text-text-muted/60">Direction Bias</span></div>
-                  <BiasChips value={form} onChange={update} row="grid grid-cols-3" size="h-8 px-1" />
-                </div>
+              <div className="grid grid-cols-2 gap-2">
+                <SelectDropdown label="מצב השוק" value={form.marketRegime} onChange={(v) => update('marketRegime', v)} options={choices(MARKET_REGIMES, form.marketRegime)} allowClear />
+                <SelectDropdown label="הכיוון שציפית לו" value={form.directionBias} onChange={(v) => update('directionBias', v)} options={choices(DIRECTION_BIASES, form.directionBias)} allowClear />
               </div>
             </div>
 
             {/* Left column: how it went, and what there is to remember from it. */}
             <div className={`space-y-2.5 ${mobileStep !== 1 ? 'hidden' : ''} md:!flex md:flex-col`}>
-              <FormPart icon={Trophy} title="התוצאה" />
-              {!fromSimulator(form) && <TradePriceFields form={form} onChange={update} inputClass={inputClass} labelClass={labelClass} />}
-              <div>
-                <label className={labelClass}>תוצאה <span className="text-text-muted/60">(מתמלא אוטומטית)</span></label>
-                <div className="flex gap-1">
-                  <button type="button" onClick={() => update('result', 'win')}
-                    className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${form.result === 'win' ? 'bg-profit/15 text-profit border border-profit/30' : 'bg-bg-tertiary text-text-muted border border-transparent'}`}>
-                    Win
-                  </button>
-                  <button type="button" onClick={() => update('result', 'breakeven')}
-                    className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${form.result === 'breakeven' ? 'bg-yellow-500/15 text-yellow-400 border border-yellow-500/30' : 'bg-bg-tertiary text-text-muted border border-transparent'}`}>
-                    BE
-                  </button>
-                  <button type="button" onClick={() => update('result', 'loss')}
-                    className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${form.result === 'loss' ? 'bg-loss/15 text-loss border border-loss/30' : 'bg-bg-tertiary text-text-muted border border-transparent'}`}>
-                    Loss
-                  </button>
+              <FormPart icon={Trophy} title="התוצאה">
+                <div role="group" aria-label="תוצאה" className="flex rounded-lg bg-bg-tertiary p-0.5">
+                  {RESULTS.map(({ value, label, on }) => (
+                    <button key={value} type="button" aria-pressed={form.result === value} onClick={() => update('result', value)}
+                      className={`h-7 w-14 rounded-md text-xs font-semibold transition-colors cursor-pointer ${form.result === value ? on : 'text-text-muted hover:text-text-primary'}`}>
+                      {label}
+                    </button>
+                  ))}
                 </div>
-              </div>
+              </FormPart>
+              {!fromSimulator(form) && <TradePriceFields form={form} onChange={update} inputClass={inputClass} labelClass={labelClass} />}
               <div className="grid grid-cols-3 gap-2">
                 <div>
                   <label className={labelClass}>R Result</label>
@@ -766,7 +744,7 @@ export default function BacktestTracker() {
                   <input type="number" step="any" value={form.maxR} onChange={(e) => update('maxR', e.target.value)} className={inputClass} placeholder="5.7" />
                 </div>
                 <div>
-                  <label className={labelClass}>Stop Distance %</label>
+                  <label className={labelClass}>Stop %</label>
                   <input type="number" step="any" value={form.stopDistancePct} onChange={(e) => update('stopDistancePct', e.target.value)} className={inputClass} placeholder="0.90" />
                   <MeasuredHint value={measured.stopDistancePct} current={form.stopDistancePct} unit="%" onUse={(v) => update('stopDistancePct', v)} />
                 </div>
@@ -774,11 +752,11 @@ export default function BacktestTracker() {
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className={labelClass}>לינק צ'ארט כניסה</label>
-                  <input type="url" value={form.entryChartUrl} onChange={(e) => update('entryChartUrl', e.target.value)} className={inputClass} placeholder="https://tradingview.com/..." />
+                  <input type="url" value={form.entryChartUrl} onChange={(e) => update('entryChartUrl', e.target.value)} className={inputClass} placeholder="tradingview.com/x" />
                 </div>
                 <div>
                   <label className={labelClass}>לינק צ'ארט ניהול</label>
-                  <input type="url" value={form.managementChartUrl} onChange={(e) => update('managementChartUrl', e.target.value)} className={inputClass} placeholder="https://tradingview.com/..." />
+                  <input type="url" value={form.managementChartUrl} onChange={(e) => update('managementChartUrl', e.target.value)} className={inputClass} placeholder="tradingview.com/x" />
                 </div>
               </div>
               {/* The notes take what is left of the column. */}
@@ -786,7 +764,7 @@ export default function BacktestTracker() {
                 <label htmlFor="bt-notes" className={labelClass}>הערות</label>
                 <textarea id="bt-notes" value={form.notes} onChange={(e) => update('notes', e.target.value)} className={`${inputClass} h-20 md:h-auto md:min-h-16 md:flex-1 resize-none`} placeholder="מה עבד? מה תעשה אחרת בפעם הבאה?" />
               </div>
-              <NewsPicker trade={form} onChange={(news) => update('news', news)} labelClass={labelClass} listClass="max-h-56 md:max-h-36" />
+              <NewsPicker trade={form} onChange={(news) => update('news', news)} />
             </div>
           </div>
 

@@ -26,11 +26,11 @@ export default function TradePriceFields({ form, onChange, inputClass, labelClas
   const problem = pricesProblem(form);
   return (
     <fieldset data-testid="trade-prices" className="min-w-0">
-      <legend className={labelClass}>מחירים <span className="text-text-muted/60">(ה-R והסטופ מחושבים מהם)</span></legend>
+      <legend className="sr-only">מחירים, לא חובה. ה-R והסטופ מחושבים מהם.</legend>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {PRICE_FIELDS.map(({ key, label }) => (
           <div key={key} className="min-w-0">
-            <label htmlFor={`bt-${key}`} className="block text-[11px] text-text-secondary mb-1">{label}</label>
+            <label htmlFor={`bt-${key}`} className={labelClass}>{label}</label>
             <input id={`bt-${key}`} type="number" step="any" min="0" inputMode="decimal" dir="ltr" value={form[key]} onChange={(e) => onChange(key, e.target.value)}
               aria-describedby={problem ? 'bt-prices-problem' : undefined} className={inputClass} />
           </div>
