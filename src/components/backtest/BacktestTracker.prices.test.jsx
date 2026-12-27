@@ -100,6 +100,28 @@ describe('the prices of a backtest trade', () => {
     for (const key of ['entryPrice', 'stopLoss', 'takeProfit', 'exitPrice']) expect(state.update.mock.calls[0][1]).not.toHaveProperty(key);
   });
 
+  it('are drawn as a line, once there is a stop and somewhere to go', async () => {
+    const line = () => document.querySelector('[data-testid="trade-line"]');
+    await edit();
+    await type(field('entryPrice'), '4400');
+    await type(field('stopLoss'), '4405');
+    expect(line()).toBeNull();
+    await type(field('takeProfit'), '4375');
+    expect(line().getAttribute('aria-label')).toBe('סיכון 1R, יעד 5R');
+    await type(field('exitPrice'), '4405');
+    expect(line().getAttribute('aria-label')).toBe('סיכון 1R, יעד 5R, יציאה -1R');
+  });
+
+  it('leave the form in two halves: the trade and its market, then how it went', async () => {
+    await edit();
+    const [entry, outcome] = document.querySelector('form').firstElementChild.children;
+    const has = (half, selector) => half.querySelector(selector) !== null;
+    expect(has(entry, '[aria-label="Market Regime"]') && has(entry, '[aria-label="Direction Bias"]')).toBe(true);
+    expect(entry.textContent).toContain('סוג סטאפ');
+    expect(has(outcome, '#bt-entryPrice') && has(outcome, '#bt-notes')).toBe(true);
+    expect(has(outcome, '[aria-label="Direction Bias"]') || has(entry, '#bt-notes')).toBe(false);
+  });
+
   it('of the simulator are not in the form, and stay as they were', async () => {
     await edit({ source: 'replay', entryPrice: 4400, stopLoss: 4405, exitPrice: 4390 });
     expect(field('entryPrice')).toBeNull();

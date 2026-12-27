@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_PRICES, followPrices, measuredByPrices, pricesProblem, pricesToForm, pricesToSave } from './backtestPrices';
+import { EMPTY_PRICES, followPrices, measuredByPrices, priceScale, pricesProblem, pricesToForm, pricesToSave } from './backtestPrices';
 
 const long = { direction: 'long', entryPrice: 200, stopLoss: 199, takeProfit: 204, exitPrice: 203 };
 const short = { direction: 'short', entryPrice: 4400, stopLoss: 4405, takeProfit: 4375, exitPrice: 4380 };
@@ -49,6 +49,23 @@ describe('the prices of a backtest trade typed in by hand', () => {
 
   it('never touches the prices of the simulator', () => {
     expect(pricesToSave(form(), { ...long, source: 'replay' })).toEqual({});
+  });
+
+  it('puts the trade on a line from the stop to the target', () => {
+    // 1R of risk and 4R to the target: the entry is a fifth of the way.
+    expect(priceScale(long)).toEqual({ entry: 20, exit: 80, targetR: 4, exitR: 3 });
+    expect(priceScale(short)).toEqual({ entry: 16.7, exit: 83.3, targetR: 5, exitR: 4 });
+    // Closed further than the target, and worse than the stop: the line grows to hold them.
+    expect(priceScale({ ...long, exitPrice: 208 })).toEqual({ entry: 11.1, exit: 100, targetR: 4, exitR: 8 });
+    expect(priceScale({ ...long, exitPrice: 198 })).toMatchObject({ exit: 0, exitR: -2 });
+    expect(priceScale({ ...long, exitPrice: '' })).toEqual({ entry: 20, exit: null, targetR: 4, exitR: null });
+  });
+
+  it('has no line without a stop, or with nothing to measure to', () => {
+    expect(priceScale({ ...long, stopLoss: '' })).toBeNull();
+    expect(priceScale({ ...long, stopLoss: 201 })).toBeNull();
+    expect(priceScale({ ...long, takeProfit: '', exitPrice: '' })).toBeNull();
+    expect(priceScale({ ...long, takeProfit: 150, exitPrice: '' })).toBeNull();
   });
 
   it('explains prices that do not fit the direction', () => {

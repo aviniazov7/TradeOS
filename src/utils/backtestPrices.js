@@ -78,3 +78,20 @@ export function pricesProblem(trade) {
   if (target && (target - entry) * s <= 0) return `ב-${name} היעד צריך להיות ${s > 0 ? 'מעל' : 'מתחת'} לכניסה.`;
   return '';
 }
+
+/**
+ * The trade as a line from the stop to the target, or to the exit when that is
+ * further. `entry` and `exit` are places on it, 0 to 100. Null until there is a
+ * stop on the losing side, and a target or an exit.
+ */
+export function priceScale(trade) {
+  const { entryPrice: entry, stopLoss: stop, takeProfit: target } = readPrices(trade);
+  const { stopDistancePct, rResult } = measuredByPrices(trade);
+  const s = signOf(trade);
+  const targetR = stopDistancePct !== null && target ? Number((((target - entry) * s) / ((entry - stop) * s)).toFixed(1)) : 0;
+  if (stopDistancePct === null || (!(targetR > 0) && rResult === null)) return null;
+  const from = Math.min(-1, rResult ?? 0);
+  const to = Math.max(targetR, rResult ?? 0, 1);
+  const place = (r) => Math.round(((r - from) / (to - from)) * 1000) / 10;
+  return { entry: place(0), exit: rResult === null ? null : place(rResult), targetR: targetR > 0 ? targetR : null, exitR: rResult };
+}

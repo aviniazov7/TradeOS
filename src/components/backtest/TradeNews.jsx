@@ -183,7 +183,7 @@ export function TradeNewsList({ trade, wide }) {
  * @param trade    { pair, date, exitDate, news }
  * @param onChange (news) the list to save with the trade
  */
-export function NewsPicker({ trade, onChange, labelClass }) {
+export function NewsPicker({ trade, onChange, labelClass, listClass = 'max-h-56' }) {
   const table = useEconNews();
   if (!table || !Number.isFinite(Date.parse(trade.date))) return null;
   const added = fittingNews(trade);
@@ -194,7 +194,7 @@ export function NewsPicker({ trade, onChange, labelClass }) {
     <div data-testid="news-picker">
       <span className={labelClass}>חדשות כלכליות באותו יום</span>
       {list.length > 0
-        ? <div className="max-h-56 overflow-y-auto"><NewsRows list={list} trade={target} /></div>
+        ? <div className={`${listClass} overflow-y-auto`}><NewsRows list={list} trade={target} /></div>
         : <p className="text-xs text-text-muted">{newsCovered(table, trade.pair, Date.parse(trade.date)) ? 'אין ביום הזה חדשות חשובות.' : 'אין לנו נתוני חדשות לתאריך הזה.'}</p>}
     </div>
   );
