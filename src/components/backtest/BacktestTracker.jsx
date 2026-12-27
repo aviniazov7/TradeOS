@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState, useMemo, useRef, useEffect } from 'react';
 import { m } from 'framer-motion';
-import { Plus, FlaskConical, Trash2, Pencil, ExternalLink, TrendingUp, TrendingDown, Settings, Download, ChevronRight, ChevronLeft, Eye, ArrowUp, ArrowDown, ArrowUpDown, X, BrainCircuit, Crown, Sparkles, Play } from 'lucide-react';
+import { Plus, FlaskConical, Trash2, Pencil, ExternalLink, TrendingUp, TrendingDown, Settings, Download, ChevronRight, ChevronLeft, Eye, ArrowUp, ArrowDown, ArrowUpDown, X, BrainCircuit, Crown, Sparkles, Play, Crosshair, Trophy } from 'lucide-react';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import toast from 'react-hot-toast';
@@ -15,8 +15,6 @@ import BacktestAICoachPanel from './BacktestAICoachPanel';
 import TimePeriodFilter from '../dashboard/TimePeriodFilter';
 import BacktestSettingsModal from './BacktestSettingsModal';
 import StrategyView from './StrategyView';
-import MarketContextFields from '../shared/MarketContextFields';
-import { EMPTY_CONTEXT, contextToSave, readContext } from '../../utils/tradeContext';
 import EmptyState from '../shared/EmptyState';
 import BacktestSkeleton from './BacktestSkeleton';
 import ConfirmDialog from '../shared/ConfirmDialog';
@@ -24,6 +22,7 @@ import LoadingSpinner from '../shared/LoadingSpinner';
 import CoinIcon from '../shared/CoinIcon';
 import Modal from '../shared/Modal';
 import BacktestTradeModal from './BacktestTradeModal';
+import TradePriceFields, { MeasuredHint } from './TradePriceFields';
 import { NewsChips, NewsPicker } from './TradeNews';
 import SimulatorLocked from './SimulatorLocked';
 import PairSearch from '../journal/PairSearch';
@@ -32,6 +31,7 @@ import StrategySelector from '../shared/StrategySelector';
 import { SESSIONS, getSessionClasses } from '../../utils/constants';
 import { resolveTypedSymbol } from '../../utils/pairCatalog';
 import { defaultBacktestPair, defaultBacktestTimeframe, backtestTradeSnapshot, sessionForDate } from '../../utils/backtestForm';
+import { EMPTY_PRICES, PRICE_FIELDS, followPrices, fromSimulator, measuredByPrices, pricesToForm, pricesToSave, readPrices, resultOfR } from '../../utils/backtestPrices';
 import { NEWS, fittingNews, readTradeNews, savedNews } from '../../utils/econNews';
 import { formatDate, formatDateShort, formatTime } from '../../utils/formatters';
 import { formatRText } from '../../utils/signedNumbers';
@@ -53,12 +53,32 @@ const ReplayTab = lazy(() => import('./replay/ReplayTab'));
 const makeDefaultForm = (pair = 'BTCUSDT', timeframe = '4H') => ({
   pair, direction: 'long', strategy: '', trigger: '',
   timeframe, session: '', date: new Date().toISOString(),
-  ...EMPTY_CONTEXT,
+  ...EMPTY_PRICES,
   maxR: '', stopDistancePct: '', rResult: '', result: 'win',
   entryChartUrl: '', managementChartUrl: '', notes: '', news: [], exitDate: '',
 });
 
 const defaultFilters = { search: '', direction: '', result: '', strategy: '', session: '' };
+
+// The name of one half of the trade form, with something at its other end.
+function FormPart({ icon: Icon, title, children }) {
+  return (
+    <div className="flex h-8 items-center gap-1.5">
+      <Icon aria-hidden className="w-4 h-4 text-accent-primary" />
+      <h3 className="text-sm font-bold text-text-primary">{title}</h3>
+      <div className="ms-auto text-[11px] text-text-muted">{children}</div>
+    </div>
+  );
+}
+
+// A saved answer that is not in the list stays, so that editing a trade does not lose it.
+const choices = (list, value) => (value && !list.includes(value) ? [...list, value] : list);
+
+const RESULTS = [
+  { value: 'win', label: 'Win', on: 'bg-profit/15 text-profit' },
+  { value: 'breakeven', label: 'BE', on: 'bg-yellow-500/15 text-yellow-400' },
+  { value: 'loss', label: 'Loss', on: 'bg-loss/15 text-loss' },
+];
 
 // Sortable table header — click to sort by `col`, toggling asc/desc. Neutral
 // arrows when inactive so the affordance is discoverable.
@@ -151,9 +171,9 @@ export default function BacktestTracker() {
     const next = { ...f, [field]: value };
     if (field === 'rResult') {
       const r = parseFloat(value);
-      if (!isNaN(r)) next.result = r > 0 ? 'win' : r < 0 ? 'loss' : 'breakeven';
+      if (!isNaN(r)) next.result = resultOfR(r);
     }
-    return next;
+    return field === 'direction' || field in EMPTY_PRICES ? followPrices(f, next) : next;
   });
 
   const openEdit = (bt) => {
@@ -165,11 +185,13 @@ export default function BacktestTracker() {
       trigger: bt.trigger || '',
       timeframe: bt.timeframe || '4H',
       session: bt.session || '',
-      ...readContext(bt),
+      ...pricesToForm(bt),
+      source: bt.source || '',
       date: bt.date || new Date().toISOString().slice(0, 10),
       maxR: bt.maxR || '',
       stopDistancePct: bt.stopDistancePct || '',
-      rResult: bt.rResult || '',
+      // A result of 0 is a result, and prices that are added later must not replace it.
+      rResult: bt.rResult ?? '',
       result: bt.result || 'win',
       entryChartUrl: bt.entryChartUrl || '',
       managementChartUrl: bt.managementChartUrl || '',
@@ -199,6 +221,7 @@ export default function BacktestTracker() {
     if (!form.strategy && !form.trigger) { toast.error('נא להזין טריגר או אסטרטגיה'); return; }
 
     setSaving(true);
+    const before = backtests.find((b) => b.id === editingId);
     const data = {
       pair,
       direction: form.direction,
@@ -206,7 +229,7 @@ export default function BacktestTracker() {
       trigger: form.trigger,
       timeframe: form.timeframe,
       session: form.session,
-      ...contextToSave(form, backtests.find((b) => b.id === editingId)),
+      ...pricesToSave(form, before),
       date: form.date,
       maxR: parseFloat(form.maxR) || 0,
       stopDistancePct: parseFloat(form.stopDistancePct) || 0,
@@ -280,10 +303,11 @@ export default function BacktestTracker() {
 
   const exportCSV = () => {
     if (!filtered.length) return;
-    const headers = ['תאריך', 'זוג', 'כיוון', 'טריגר', 'אסטרטגיה', 'TF', 'סשן', 'Max R', 'Stop %', 'R Result', 'תוצאה', 'הערות', 'חדשות'];
+    const headers = ['תאריך', 'זוג', 'כיוון', 'טריגר', 'אסטרטגיה', 'TF', 'סשן', 'Max R', 'Stop %', 'R Result', 'תוצאה', 'הערות', 'חדשות', ...PRICE_FIELDS.map((f) => f.label)];
     downloadCsv(stampedName('backtest'), headers, sortedFiltered.map((bt) => [
       bt.date, bt.pair, bt.direction, bt.trigger, bt.strategy, bt.timeframe, bt.session,
       bt.maxR, bt.stopDistancePct, bt.rResult, bt.result, bt.notes, readTradeNews(bt).map((e) => NEWS[e.kind].code).join(', '),
+      ...Object.values(readPrices(bt)).map((price) => price ?? ''),
     ]));
     toast.success('הקובץ הורד');
   };
@@ -292,6 +316,10 @@ export default function BacktestTracker() {
 
   const inputClass = 'w-full bg-bg-tertiary border border-border-primary rounded-lg px-3 py-2.5 text-sm text-text-primary outline-none focus:border-accent-primary transition-colors text-right';
   const labelClass = 'block text-xs text-text-muted mb-1';
+  // The date and the time are two inputs in one box.
+  const whenClass = 'w-full bg-transparent px-2 sm:px-3 py-2.5 text-[13px] sm:text-sm text-text-primary outline-none text-right';
+  // The simulator measured its own trades, also those with more than one exit.
+  const measured = fromSimulator(form) ? {} : measuredByPrices(form);
   const cardClass = 'bg-bg-secondary border border-border-primary rounded-xl p-4';
 
   return (
@@ -577,8 +605,10 @@ export default function BacktestTracker() {
       <Modal isOpen={formOpen} onClose={requestClose} title={editingId ? 'עריכת עסקה' : 'עסקת בקטסט חדשה'} maxWidth="max-w-5xl">
         <form onSubmit={handleSubmit}>
           <div className="md:grid md:grid-cols-2 md:gap-5 space-y-3 md:space-y-0">
-            {/* Right Column */}
-            <div className={`space-y-2 ${mobileStep !== 0 ? 'hidden' : ''} md:!block`}>
+            {/* Right column: what was known when the trade was entered. The two
+                columns are as tall as each other, so neither ends in an empty place. */}
+            <div className={`space-y-2.5 ${mobileStep !== 0 ? 'hidden' : ''} md:!flex md:flex-col md:justify-between`}>
+              <FormPart icon={Crosshair} title="העסקה">חובה טריגר או אסטרטגיה</FormPart>
               <div className="grid grid-cols-2 gap-2">
                 <PairSearch
                   value={form.pair}
@@ -614,64 +644,9 @@ export default function BacktestTracker() {
                     ))}
                   </div>
                 </div>
-                <div>
-                  <TimeframeSelector
-                    label="טווח זמן"
-                    value={form.timeframe}
-                    onChange={(tf) => update('timeframe', tf)}
-                    timeframes={allTimeframes}
-                    onAdd={addTimeframe}
-                    onRemove={removeTimeframe}
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className={labelClass}>תאריך</label>
-                  <DatePicker
-                    selected={form.date ? new Date(form.date) : new Date()}
-                    onChange={(date) => {
-                      if (!date) return; // clearing the text field emits null
-                      const prev = form.date ? new Date(form.date) : new Date();
-                      date.setHours(prev.getHours(), prev.getMinutes());
-                      update('date', date.toISOString());
-                      const autoSession = sessionForDate(date);
-                      if (autoSession) update('session', autoSession);
-                    }}
-                    dateFormat="dd/MM/yyyy"
-                    className={inputClass}
-                    popperPlacement="bottom-start"
-                    portalId="datepicker-portal"
-                  />
-                </div>
-                <div>
-                  <label className={labelClass}>שעה</label>
-                  <DatePicker
-                    selected={form.date ? new Date(form.date) : new Date()}
-                    onChange={(date) => {
-                      if (!date) return; // clearing the text field emits null
-                      const prev = form.date ? new Date(form.date) : new Date();
-                      prev.setHours(date.getHours(), date.getMinutes());
-                      update('date', prev.toISOString());
-                      const autoSession = sessionForDate(prev);
-                      if (autoSession) update('session', autoSession);
-                    }}
-                    showTimeSelect
-                    showTimeSelectOnly
-                    timeIntervals={15}
-                    timeFormat="HH:mm"
-                    dateFormat="HH:mm"
-                    className={inputClass}
-                    popperPlacement="bottom-start"
-                    portalId="datepicker-portal"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
                 <StrategySelector
                   label="טריגר כניסה"
                   required
-                  hint="חובה טריגר או אסטרטגיה"
                   value={form.trigger}
                   onChange={(t) => update('trigger', t)}
                   strategies={allTriggers}
@@ -682,14 +657,70 @@ export default function BacktestTracker() {
                   emptyText="אין טריגרים"
                   placeholder="בחר טריגר..."
                 />
-                <div />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <div className={labelClass}>תאריך ושעה</div>
+                  <div className="grid grid-cols-[1.7fr_1fr] divide-x divide-border-primary rounded-lg border border-border-primary bg-bg-tertiary focus-within:border-accent-primary transition-colors">
+                    <div>
+                      <label htmlFor="bt-date" className="sr-only">תאריך</label>
+                      <DatePicker
+                        id="bt-date"
+                        selected={form.date ? new Date(form.date) : new Date()}
+                        onChange={(date) => {
+                          if (!date) return; // clearing the text field emits null
+                          const prev = form.date ? new Date(form.date) : new Date();
+                          date.setHours(prev.getHours(), prev.getMinutes());
+                          update('date', date.toISOString());
+                          const autoSession = sessionForDate(date);
+                          if (autoSession) update('session', autoSession);
+                        }}
+                        dateFormat="dd/MM/yyyy"
+                        className={whenClass}
+                        popperPlacement="bottom-start"
+                        portalId="datepicker-portal"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="bt-time" className="sr-only">שעה</label>
+                      <DatePicker
+                        id="bt-time"
+                        selected={form.date ? new Date(form.date) : new Date()}
+                        onChange={(date) => {
+                          if (!date) return; // clearing the text field emits null
+                          const prev = form.date ? new Date(form.date) : new Date();
+                          prev.setHours(date.getHours(), date.getMinutes());
+                          update('date', prev.toISOString());
+                          const autoSession = sessionForDate(prev);
+                          if (autoSession) update('session', autoSession);
+                        }}
+                        showTimeSelect
+                        showTimeSelectOnly
+                        timeIntervals={15}
+                        timeFormat="HH:mm"
+                        dateFormat="HH:mm"
+                        className={whenClass}
+                        popperPlacement="bottom-start"
+                        portalId="datepicker-portal"
+                      />
+                    </div>
+                  </div>
+                </div>
+                <TimeframeSelector
+                  label="טווח זמן"
+                  value={form.timeframe}
+                  onChange={(tf) => update('timeframe', tf)}
+                  timeframes={allTimeframes}
+                  onAdd={addTimeframe}
+                  onRemove={removeTimeframe}
+                />
               </div>
               <div>
                 <label className={labelClass}>סשן <span className="text-text-muted/60">(מתמלא אוטומטית)</span></label>
-                <div className="flex gap-1.5 flex-wrap">
-                  {SESSIONS.map((s) => (
-                    <button key={s} type="button" onClick={() => update('session', form.session === s ? '' : s)}
-                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
+                <div className="flex gap-1.5">
+                  {choices(SESSIONS, form.session).map((s) => (
+                    <button key={s} type="button" aria-pressed={form.session === s} onClick={() => update('session', form.session === s ? '' : s)}
+                      className={`h-8 flex-auto px-1.5 whitespace-nowrap rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
                         form.session === s ? getSessionClasses(s) : 'border-border-primary text-text-muted hover:text-text-primary hover:bg-bg-tertiary'
                       }`}>
                       {s}
@@ -697,57 +728,53 @@ export default function BacktestTracker() {
                   ))}
                 </div>
               </div>
-              <NewsPicker trade={form} onChange={(news) => update('news', news)} labelClass={labelClass} />
+              <NewsPicker trade={form} onChange={(news) => update('news', news)} />
             </div>
 
-            {/* Left Column */}
-            <div className={`space-y-2 ${mobileStep !== 1 ? 'hidden' : ''} md:!block`}>
-              <div>
-                <label className={labelClass}>תוצאה <span className="text-text-muted/60">(מתמלא אוטומטית)</span></label>
-                <div className="flex gap-1">
-                  <button type="button" onClick={() => update('result', 'win')}
-                    className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${form.result === 'win' ? 'bg-profit/15 text-profit border border-profit/30' : 'bg-bg-tertiary text-text-muted border border-transparent'}`}>
-                    Win
-                  </button>
-                  <button type="button" onClick={() => update('result', 'breakeven')}
-                    className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${form.result === 'breakeven' ? 'bg-yellow-500/15 text-yellow-400 border border-yellow-500/30' : 'bg-bg-tertiary text-text-muted border border-transparent'}`}>
-                    BE
-                  </button>
-                  <button type="button" onClick={() => update('result', 'loss')}
-                    className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${form.result === 'loss' ? 'bg-loss/15 text-loss border border-loss/30' : 'bg-bg-tertiary text-text-muted border border-transparent'}`}>
-                    Loss
-                  </button>
+            {/* Left column: how it went, and what there is to remember from it. */}
+            <div className={`space-y-2.5 ${mobileStep !== 1 ? 'hidden' : ''} md:!flex md:flex-col`}>
+              <FormPart icon={Trophy} title="התוצאה">
+                <div role="group" aria-label="תוצאה" className="flex rounded-lg bg-bg-tertiary p-0.5">
+                  {RESULTS.map(({ value, label, on }) => (
+                    <button key={value} type="button" aria-pressed={form.result === value} onClick={() => update('result', value)}
+                      className={`h-7 w-14 rounded-md text-xs font-semibold transition-colors cursor-pointer ${form.result === value ? on : 'text-text-muted hover:text-text-primary'}`}>
+                      {label}
+                    </button>
+                  ))}
                 </div>
-              </div>
+              </FormPart>
+              {!fromSimulator(form) && <TradePriceFields form={form} onChange={update} inputClass={inputClass} labelClass={labelClass} />}
               <div className="grid grid-cols-3 gap-2">
                 <div>
                   <label className={labelClass}>R Result</label>
                   <input type="number" step="any" value={form.rResult} onChange={(e) => update('rResult', e.target.value)} className={inputClass} placeholder="1.2" />
+                  <MeasuredHint value={measured.rResult} current={form.rResult} unit="R" onUse={(v) => update('rResult', v)} />
                 </div>
                 <div>
                   <label className={labelClass}>Max R</label>
                   <input type="number" step="any" value={form.maxR} onChange={(e) => update('maxR', e.target.value)} className={inputClass} placeholder="5.7" />
                 </div>
                 <div>
-                  <label className={labelClass}>Stop Distance %</label>
+                  <label className={labelClass}>Stop %</label>
                   <input type="number" step="any" value={form.stopDistancePct} onChange={(e) => update('stopDistancePct', e.target.value)} className={inputClass} placeholder="0.90" />
+                  <MeasuredHint value={measured.stopDistancePct} current={form.stopDistancePct} unit="%" onUse={(v) => update('stopDistancePct', v)} />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className={labelClass}>לינק צ'ארט כניסה</label>
-                  <input type="url" value={form.entryChartUrl} onChange={(e) => update('entryChartUrl', e.target.value)} className={inputClass} placeholder="https://tradingview.com/..." />
+                  <input type="url" value={form.entryChartUrl} onChange={(e) => update('entryChartUrl', e.target.value)} className={inputClass} placeholder="tradingview.com/x" />
                 </div>
                 <div>
                   <label className={labelClass}>לינק צ'ארט ניהול</label>
-                  <input type="url" value={form.managementChartUrl} onChange={(e) => update('managementChartUrl', e.target.value)} className={inputClass} placeholder="https://tradingview.com/..." />
+                  <input type="url" value={form.managementChartUrl} onChange={(e) => update('managementChartUrl', e.target.value)} className={inputClass} placeholder="tradingview.com/x" />
                 </div>
               </div>
-              <div>
-                <label className={labelClass}>הערות</label>
-                <textarea value={form.notes} onChange={(e) => update('notes', e.target.value)} className={`${inputClass} h-14 resize-none`} placeholder="תובנות..." />
+              {/* The notes take what is left of the column. */}
+              <div className="md:flex-1 md:flex md:flex-col">
+                <label htmlFor="bt-notes" className={labelClass}>הערות</label>
+                <textarea id="bt-notes" value={form.notes} onChange={(e) => update('notes', e.target.value)} className={`${inputClass} h-20 md:h-auto md:min-h-16 md:flex-1 resize-none`} placeholder="מה עבד? מה תעשה אחרת בפעם הבאה?" />
               </div>
-              <MarketContextFields className="pt-1" value={form} onChange={update} />
             </div>
           </div>
 

@@ -3,7 +3,7 @@ import { act, createElement, useEffect } from 'react';
 import { describe, expect, it } from 'vitest';
 import { createRoot } from 'react-dom/client';
 import {
-  DIMENSIONS, MIN_SAMPLE, backtestBreakdown, breakdownBy, firstDimension, journalBreakdown,
+  DIMENSIONS, MIN_SAMPLE, backtestBreakdown, breakdownBy, dimensionsOf, firstDimension, journalBreakdown,
 } from './performanceBreakdown';
 import { computeDashboardStats } from './dashboardStats';
 import { useBacktestStats } from '../hooks/useBacktestStats';
@@ -83,16 +83,23 @@ describe('the eight numbers of a group', () => {
 });
 
 describe('the splits', () => {
-  it('are the four context fields, then asset, strategy, direction and timeframe', () => {
-    expect(DIMENSIONS.map((d) => d.id)).toEqual([
-      'marketRegime', 'session', 'setupType', 'directionBias', 'pair', 'strategy', 'direction', 'timeframe',
-    ]);
+  const ids = (data) => dimensionsOf(data).map((d) => d.id);
+
+  it('are the context fields, then what the trade was', () => {
+    expect(ids(journalBreakdown(journal([1])))).toEqual(['marketRegime', 'session', 'setupType', 'directionBias', 'pair', 'strategy', 'direction', 'timeframe']);
+    // Its form asks for the trigger, and not for the market context.
+    expect(ids(backtestBreakdown(backtest([1])))).toEqual(['session', 'pair', 'strategy', 'trigger', 'direction', 'timeframe']);
     expect(DIMENSIONS.filter((d) => d.context).map((d) => d.id)).toEqual(['marketRegime', 'session', 'setupType', 'directionBias']);
   });
 
+  it('of a backtest keep a context field of trades that have one from before', () => {
+    const data = backtestBreakdown([...backtest([1]), ...backtest([1], { setupType: 'Breakout' }, 1)]);
+    expect(ids(data).slice(0, 2)).toEqual(['session', 'setupType']);
+  });
+
   it('put every trade in one group of every split', () => {
-    const a = { marketRegime: 'Trending', session: 'London', setupType: 'Breakout', directionBias: 'Bullish', pair: 'NAS100', strategy: 'A', direction: 'long', timeframe: '5m' };
-    const b = { marketRegime: 'Range', session: 'Asia', setupType: 'פריצה עם נפח', directionBias: 'Bearish', pair: 'XAUUSD', strategy: 'B', direction: 'short', timeframe: '4H' };
+    const a = { trigger: 'Sweep', marketRegime: 'Trending', session: 'London', setupType: 'Breakout', directionBias: 'Bullish', pair: 'NAS100', strategy: 'A', direction: 'long', timeframe: '5m' };
+    const b = { trigger: 'LPSY', marketRegime: 'Range', session: 'Asia', setupType: 'פריצה עם נפח', directionBias: 'Bearish', pair: 'XAUUSD', strategy: 'B', direction: 'short', timeframe: '4H' };
     const both = (make) => [...make([1, -1], a), ...make([2], b, 2)];
     for (const data of [backtestBreakdown(both(backtest)), journalBreakdown(both(journal))]) {
       for (const { id } of DIMENSIONS) {

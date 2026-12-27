@@ -143,7 +143,45 @@ describe('BacktestTradeModal layout', () => {
     });
   });
 
-  it('shows none of that for a trade written by hand', () => {
+  describe('a trade written by hand', () => {
+    const cells = () => [...view.el.querySelector('[data-testid="backtest-hand-cells"]').children].map((x) => x.textContent);
+    const news = [{ kind: 'cpi', at: '2026-11-11T13:30:00.000Z', values: [], previous: [] }];
+
+    it('has its news with the details, and not under the pictures', () => {
+      render({ ...BASE, entryChartUrl: ENTRY, managementChartUrl: MGMT, date: '2026-11-11T13:00:00.000Z', news });
+      const list = view.el.querySelector('[data-testid="trade-news"]');
+      expect(view.el.querySelectorAll('[data-testid="trade-news"]')).toHaveLength(1);
+      expect(view.el.querySelector('[data-testid="backtest-charts"]').contains(list)).toBe(false);
+      expect(view.el.querySelector('[data-testid="backtest-notes"]').compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('says when it was entered, and never cuts a long name', async () => {
+      const at = new Date(2026, 10, 11, 15, 5).toISOString();
+      render({ ...BASE, date: at, session: 'London/NY Overlap', strategy: 'Liquidity Sweep' });
+      expect(view.el.textContent).toContain('נכנסת ב-11/11/2026 15:05');
+      expect(view.el.textContent).not.toContain('מהסימולטור');
+      for (const name of ['London/NY Overlap', 'Liquidity Sweep']) {
+        const el = [...view.el.querySelectorAll('div')].find((x) => x.textContent === name);
+        expect(el.className).not.toContain('truncate');
+      }
+      await view.unmount();
+      render({ ...BASE, date: '' });
+      expect(view.el.textContent).not.toContain('נכנסת');
+    });
+
+    it('shows the prices that were filled in, and no empty places for the others', async () => {
+      render({ ...BASE, entryPrice: 4399.57, stopLoss: 4405, takeProfit: 4375, exitPrice: 4380.5 });
+      expect(cells()).toEqual(['כניסה4,399.57', 'סטופ4,405', 'יעד4,375', 'יציאה4,380.5', 'Stop %0.82%', 'Max R3.1']);
+      await view.unmount();
+      render({ ...BASE, entryPrice: 4399.57, takeProfit: null });
+      expect(cells()).toEqual(['כניסה4,399.57', 'Stop %0.82%', 'Max R3.1']);
+      await view.unmount();
+      render(BASE);
+      expect(cells()).toEqual(['Stop %0.82%', 'Max R3.1']);
+    });
+  });
+
+  it('shows none of what only the simulator knows for a trade written by hand', () => {
     render(BASE);
     expect(view.el.querySelector('[data-testid="backtest-replay-cells"]')).toBeNull();
     expect(view.el.querySelector('[data-testid="trade-chart"]')).toBeNull();

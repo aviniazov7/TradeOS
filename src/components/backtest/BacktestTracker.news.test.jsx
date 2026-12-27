@@ -49,7 +49,12 @@ const chips = (el) => [...el.querySelectorAll('[data-testid="trade-news-chips"] 
 const rows = () => [...find('news-picker').querySelectorAll('li')].map((li) => li.dataset.news);
 const added = () => [...find('news-picker').querySelectorAll('li')].filter((li) => li.querySelector('[aria-pressed="true"]')).map((li) => li.dataset.news);
 const toggle = (kind) => press(find('news-picker').querySelector(`[data-news="${kind}"] [aria-pressed]`));
-const loaded = () => vi.waitFor(async () => { await act(async () => {}); expect(find('news-picker')).not.toBeNull(); });
+/** The line that says how many there are, and opens the list. */
+const line = () => find('news-picker').querySelector('[aria-expanded]');
+const loaded = async () => {
+  await vi.waitFor(async () => { await act(async () => {}); expect(find('news-picker')).not.toBeNull(); });
+  if (line()) await press(line());
+};
 const submit = () => press([...document.querySelectorAll('button[type="submit"]')].at(-1));
 
 async function open() {
@@ -92,6 +97,17 @@ describe('economic news on a backtest trade', () => {
     await press([...document.querySelectorAll('[data-popover] button, [data-popover] [role="option"]')].find((b) => b.textContent.trim() === 'Break'));
     await submit();
     expect(state.add).toHaveBeenCalledWith(expect.objectContaining({ pair: 'XAUUSD', news: [CPI] }));
+  });
+
+  it('take one line until it is pressed, which says how many are on the trade', async () => {
+    state.trades = [trade()];
+    await edit();
+    expect(line().textContent).toBe('חדשות כלכליות באותו יום2');
+    await toggle('cpi');
+    expect(line().textContent).toBe('חדשות כלכליות באותו יום1 בעסקה');
+    await press(line());
+    expect(line().getAttribute('aria-expanded')).toBe('false');
+    expect(rows()).toEqual([]);
   });
 
   it('stay behind when the trade is moved to another day, but only once it is saved', async () => {
@@ -156,7 +172,7 @@ describe('economic news on a backtest trade', () => {
     await open();
     await press(button('ייצוא CSV'));
     const [head, row] = (await file.mock.calls[0][0].text()).split('\n');
-    expect(head.split(',').at(-1)).toBe('חדשות');
-    expect(row).toBe('2026-12-10T13:00:00.000Z,XAUUSD,long,,Break,,,,,2,win,,"CPI, Claims"');
+    expect(head.split(',').slice(-5)).toEqual(['חדשות', 'כניסה', 'סטופ', 'יעד', 'יציאה']);
+    expect(row).toBe('2026-12-10T13:00:00.000Z,XAUUSD,long,,Break,,,,,2,win,,"CPI, Claims",,,,');
   });
 });

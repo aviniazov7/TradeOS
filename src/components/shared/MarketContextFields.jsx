@@ -40,7 +40,8 @@ function Chips({ name, options, value, onChange, tones = {} }) {
 }
 
 /**
- * The market a trade was taken in, for the trade form and the backtest form. None of
+ * The market a trade was taken in, for the trade form of the journal. The form of a
+ * backtest asks for the regime and the bias in lists of its own. None of
  * it is required, and every answer can be cleared again. `value` is the form, and
  * `onChange` gets the field and its new answer.
  */

@@ -88,6 +88,11 @@ describe('the Excel file of a user', () => {
     expect((await rows('יומן ערב'))[0]).toMatchObject({ 'תאריך': '22/12/2026', 'דירוג היום (1-10)': 6, 'רגש': 'עייפות', 'עמידה בתוכנית': 'לא', 'הלקח שלי למחר': 'Rest' });
   });
 
+  it('has the prices of a backtest trade, and an empty place for one that was not filled in', async () => {
+    files.docs = { backtests: [{ id: 'a', pair: 'XAUUSD', entryPrice: 4399.57, stopLoss: 4405, takeProfit: null }] };
+    expect((await rows('בקטסטים'))[0]).toMatchObject({ 'מחיר כניסה': 4399.57, 'סטופ': 4405, 'יעד': '', 'מחיר יציאה': '' });
+  });
+
   it('has the newest first, and no made up hour on a day that was saved with none', async () => {
     files.docs = { backtests: [{ id: 'a', pair: 'A', date: '2026-02-01' }, { id: 'b', pair: 'B', date: '2026-03-01T10:20:30' }, { id: 'c', pair: 'C' }, { id: 'd', pair: 'D', date: '2026-02-20' }] };
     expect((await rows('בקטסטים')).map((trade) => [trade['מטבע'], trade['תאריך']])).toEqual([['B', '01/03/2026 10:20'], ['D', '20/02/2026'], ['A', '01/02/2026'], ['C', '']]);

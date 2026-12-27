@@ -20,9 +20,22 @@ export const DIMENSIONS = [
   { id: 'directionBias', label: CONTEXT_LABELS.directionBias, context: true },
   { id: 'pair', label: 'נכס' },
   { id: 'strategy', label: 'אסטרטגיה' },
+  { id: 'trigger', label: 'טריגר' },
   { id: 'direction', label: 'כיוון' },
   { id: 'timeframe', label: 'טווח זמן' },
 ];
+
+/**
+ * What these trades can be split by. The form of a backtest asks for the trigger of
+ * the entry, and not for the market context, so a backtest is split by its trigger,
+ * and by a context field only if some of its trades have one from before.
+ */
+export function dimensionsOf({ unit, rows }) {
+  return DIMENSIONS.filter(({ id }) => {
+    if (id === 'trigger') return unit === 'r';
+    return unit !== 'r' || !(id in CONTEXT_LABELS) || rows.some((row) => row.groups[id]);
+  });
+}
 
 const DIRECTION_NAMES = { long: 'Long', short: 'Short' };
 const sum = (values) => values.reduce((total, value) => total + value, 0);
@@ -42,6 +55,7 @@ function breakdownRow(trade, { time, amount, r, session, sessionByHour = false }
       session,
       pair: name(trade.pair || trade.symbol),
       strategy: name(trade.strategy),
+      trigger: name(trade.trigger),
       direction: DIRECTION_NAMES[trade.direction] || '',
       timeframe: name(trade.timeframe),
     },
@@ -166,7 +180,7 @@ export function breakdownBy({ unit, rows }, dimension) {
 
 /** The split to open with: one that already says something, if there is one. */
 export function firstDimension(data) {
-  const split = DIMENSIONS.map(({ id }) => ({ id, ...breakdownBy(data, id) }));
+  const split = dimensionsOf(data).map(({ id }) => ({ id, ...breakdownBy(data, id) }));
   const found = split.find((d) => d.insight) || split.find((d) => d.groups.filter((g) => g.key).length > 1);
   return found ? found.id : 'pair';
 }

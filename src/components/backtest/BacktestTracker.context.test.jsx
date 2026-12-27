@@ -55,12 +55,10 @@ const button = (text, within = document) => [...within.querySelectorAll('button'
 const press = (node) => act(() => { node.click(); });
 const openNew = () => press([...document.querySelectorAll('button')].find((b) => /עסקה חדשה|הוסף עסקה ראשונה/.test(b.textContent)));
 const openEdit = () => press(document.querySelector('.lucide-pencil').closest('button'));
-const block = () => document.querySelector('[data-testid="market-context"]');
-const chosen = () => [...block().querySelectorAll('[aria-pressed="true"]')].map((b) => b.textContent);
 const save = () => act(async () => { dialog().querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
 const contextOf = (saved) => Object.fromEntries(KEYS.filter((key) => key in saved).map((key) => [key, saved[key]]));
 
-describe('market context in the backtest form', () => {
+describe('the backtest form and the market context', () => {
   beforeAll(() => { globalThis.IS_REACT_ACT_ENVIRONMENT = true; });
   beforeEach(() => { state.backtests = []; state.add = vi.fn(async () => {}); state.update = vi.fn(async () => {}); });
   afterEach(() => { view?.unmount(); view = null; });
@@ -69,19 +67,6 @@ describe('market context in the backtest form', () => {
     press(button('בחר...', dialog()));
     press(button('Pullback'));
   }
-
-  it('saves the answers of a new trade, and starts the next one without them', async () => {
-    render();
-    openNew();
-    chooseStrategy();
-    press(button('Range'));
-    press(button('Bullish'));
-    await save();
-    expect(state.add).toHaveBeenCalledTimes(1);
-    expect(contextOf(state.add.mock.calls[0][0])).toEqual({ marketRegime: 'Range', directionBias: 'Bullish' });
-    openNew();
-    expect(chosen()).toEqual([]);
-  });
 
   it('the next trade starts on the timeframe of the last one, and on nothing else of it', async () => {
     const timeframe = () => [...dialog().querySelectorAll('button')].map((b) => b.textContent.trim()).find((text) => /^(\d+[mHDW]|\d+ (דק|שע))/.test(text));
@@ -98,43 +83,19 @@ describe('market context in the backtest form', () => {
     expect(dialog().textContent).not.toContain('Pullback');
   });
 
-  it('is not required: a trade without it is saved in the shape it always had', async () => {
-    render();
-    openNew();
-    chooseStrategy();
-    await save();
-    expect(contextOf(state.add.mock.calls[0][0])).toEqual({});
-  });
-
-  it('adds nothing to an old trade that is opened and saved', async () => {
-    state.backtests = [OLD_TRADE];
+  it('is not in the form, and stays as it was on a trade that has it from before', async () => {
+    state.backtests = [{ ...OLD_TRADE, session: 'Sydney', marketRegime: 'Trending', setupType: 'Reversal', directionBias: 'Bullish' }];
     render();
     openEdit();
-    expect(chosen()).toEqual([]);
+    for (const name of ['מצב השוק', 'סטאפ', 'הכיוון שציפית לו']) expect(dialog().textContent).not.toContain(name);
     await save();
-    expect(state.update).toHaveBeenCalledTimes(1);
     const [id, saved] = state.update.mock.calls[0];
     expect(id).toBe('b1');
+    // A field that is not sent is not touched. A session that is not in the list is kept.
     expect(contextOf(saved)).toEqual({});
+    expect(saved.session).toBe('Sydney');
   });
 
-  it('shows the answers of a saved trade, and stores a cleared one as empty', async () => {
-    state.backtests = [{ ...OLD_TRADE, marketRegime: 'Trending', setupType: 'Reversal' }];
-    render();
-    openEdit();
-    expect(chosen()).toEqual(['Trending']);
-    press(button('Trending'));
-    await save();
-    expect(contextOf(state.update.mock.calls[0][1])).toEqual({ marketRegime: '', setupType: 'Reversal' });
-  });
-
-  it('asks before closing when only the context was changed', () => {
-    render();
-    openNew();
-    press(button('Low Volatility'));
-    press(document.querySelector('button[aria-label="סגור"]'));
-    expect(document.body.textContent).toContain('לסגור בלי לשמור?');
-  });
 });
 
 describe('the two steps on a phone', () => {

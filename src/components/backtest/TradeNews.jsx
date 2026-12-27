@@ -179,23 +179,35 @@ export function TradeNewsList({ trade, wide }) {
 }
 
 /**
- * The news of the day of a trade that is typed in by hand, to add to it.
+ * The news of the day of a trade that is typed in by hand, to add to it. One line
+ * says how many there are, and opens the list.
  * @param trade    { pair, date, exitDate, news }
  * @param onChange (news) the list to save with the trade
  */
-export function NewsPicker({ trade, onChange, labelClass }) {
+export function NewsPicker({ trade, onChange }) {
   const table = useEconNews();
+  const [open, setOpen] = useState(false);
   if (!table || !Number.isFinite(Date.parse(trade.date))) return null;
   const added = fittingNews(trade);
   const has = (event) => added.some((e) => e.id === event.id);
   const list = [...added, ...newsFor(table, trade.pair).filter((e) => newsFits(e, trade) && !has(e))].sort(byTime);
   const target = { has, toggle: (event) => onChange(toggledNews(trade, event)), full: added.length >= MAX_TRADE_NEWS };
+  if (!list.length) {
+    return (
+      <p data-testid="news-picker" className="text-[11px] text-text-muted">
+        {newsCovered(table, trade.pair, Date.parse(trade.date)) ? 'אין ביום הזה חדשות חשובות.' : 'אין לנו נתוני חדשות לתאריך הזה.'}
+      </p>
+    );
+  }
   return (
     <div data-testid="news-picker">
-      <span className={labelClass}>חדשות כלכליות באותו יום</span>
-      {list.length > 0
-        ? <div className="max-h-56 overflow-y-auto"><NewsRows list={list} trade={target} /></div>
-        : <p className="text-xs text-text-muted">{newsCovered(table, trade.pair, Date.parse(trade.date)) ? 'אין ביום הזה חדשות חשובות.' : 'אין לנו נתוני חדשות לתאריך הזה.'}</p>}
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
+        className="flex h-9 w-full items-center gap-2 rounded-lg border border-border-primary bg-bg-tertiary px-3 text-xs text-text-secondary hover:text-text-primary transition-colors cursor-pointer">
+        חדשות כלכליות באותו יום
+        <span className="rounded-full bg-accent-primary/15 px-1.5 text-[11px] font-bold leading-5 text-accent-primary">{added.length ? `${added.length} בעסקה` : list.length}</span>
+        <ChevronDown aria-hidden className={`ms-auto w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && <div className="mt-1.5 max-h-56 md:max-h-36 overflow-y-auto"><NewsRows list={list} trade={target} /></div>}
     </div>
   );
 }
