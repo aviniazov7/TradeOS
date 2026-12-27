@@ -110,7 +110,7 @@ describe('backtest trade form discard confirm', () => {
   it('asks for confirm on Esc when notes have been typed', () => {
     render();
     openNew();
-    setTextarea('תובנות...', 'some notes');
+    setTextarea('מה עבד? מה תעשה אחרת בפעם הבאה?', 'some notes');
     pressEsc();
     expect(document.body.textContent).toContain('לסגור בלי לשמור?');
     expect(document.body.textContent).toContain('עסקת בקטסט חדשה');
@@ -119,7 +119,7 @@ describe('backtest trade form discard confirm', () => {
   it('asks for confirm when X is clicked and form is dirty', () => {
     render();
     openNew();
-    setTextarea('תובנות...', 'changed');
+    setTextarea('מה עבד? מה תעשה אחרת בפעם הבאה?', 'changed');
     const xBtn = document.querySelector('button[aria-label="סגור"]');
     act(() => { xBtn.click(); });
     expect(document.body.textContent).toContain('לסגור בלי לשמור?');
@@ -129,7 +129,7 @@ describe('backtest trade form discard confirm', () => {
   it('asks for confirm when desktop Cancel is clicked and form is dirty', () => {
     render();
     openNew();
-    setTextarea('תובנות...', 'edited');
+    setTextarea('מה עבד? מה תעשה אחרת בפעם הבאה?', 'edited');
     const cancelBtn = [...document.querySelectorAll('button')].find(
       (b) => b.textContent.trim() === 'ביטול',
     );
@@ -140,7 +140,7 @@ describe('backtest trade form discard confirm', () => {
   it('"המשך עריכה" dismisses the confirm and keeps the form open with content', () => {
     render();
     openNew();
-    setTextarea('תובנות...', 'my notes');
+    setTextarea('מה עבד? מה תעשה אחרת בפעם הבאה?', 'my notes');
     pressEsc();
     expect(document.body.textContent).toContain('לסגור בלי לשמור?');
 
@@ -151,13 +151,13 @@ describe('backtest trade form discard confirm', () => {
 
     expect(document.body.textContent).not.toContain('לסגור בלי לשמור?');
     expect(document.body.textContent).toContain('עסקת בקטסט חדשה');
-    expect(document.querySelector('textarea[placeholder="תובנות..."]').value).toBe('my notes');
+    expect(document.querySelector('#bt-notes').value).toBe('my notes');
   });
 
   it('confirming "סגור בלי לשמור" closes the form', async () => {
     render();
     openNew();
-    setTextarea('תובנות...', 'something');
+    setTextarea('מה עבד? מה תעשה אחרת בפעם הבאה?', 'something');
     pressEsc();
 
     const discardBtn = [...document.querySelectorAll('button')].find(

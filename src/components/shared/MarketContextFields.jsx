@@ -21,16 +21,16 @@ const PLAIN = {
 
 // One answer out of a few. Pressing the chosen one again clears it. A saved answer
 // that is not in the list is shown as well, so that editing a trade does not lose it.
-function Chips({ name, options, value, onChange, tones = {} }) {
+function Chips({ name, options, value, onChange, tones = {}, row = 'flex flex-wrap', size = 'h-8 px-3' }) {
   const shown = value && !options.includes(value) ? [...options, value] : options;
   return (
-    <div className="flex flex-wrap gap-1.5" role="group" aria-label={name}>
+    <div className={`${row} gap-1.5`} role="group" aria-label={name}>
       {shown.map((option) => {
         const chosen = value === option;
         const tone = tones[option] || PLAIN;
         return (
           <button key={option} type="button" aria-pressed={chosen} onClick={() => onChange(chosen ? '' : option)}
-            className={`h-8 cursor-pointer rounded-lg border px-3 text-[11px] font-medium transition-colors ${chosen ? tone.chosen : tone.rest}`}>
+            className={`${size} cursor-pointer rounded-lg border text-[11px] font-medium transition-colors ${chosen ? tone.chosen : tone.rest}`}>
             {option}
           </button>
         );
@@ -39,13 +39,47 @@ function Chips({ name, options, value, onChange, tones = {} }) {
   );
 }
 
+// `row` and `size` are the classes of the row and of one button, for a form that lays them out by itself.
+export function RegimeChips({ value, onChange, row, size }) {
+  return <Chips name={CONTEXT_LABELS.marketRegime} options={MARKET_REGIMES} value={value.marketRegime} onChange={(next) => onChange('marketRegime', next)} row={row} size={size} />;
+}
+
+export function BiasChips({ value, onChange, row, size }) {
+  return <Chips name={CONTEXT_LABELS.directionBias} options={DIRECTION_BIASES} tones={BIAS_TONES} value={value.directionBias} onChange={(next) => onChange('directionBias', next)} row={row} size={size} />;
+}
+
+export function SetupClear({ value, onChange }) {
+  if (!value.setupType) return null;
+  return (
+    <button type="button" onClick={() => onChange('setupType', '')} aria-label={`ניקוי ${CONTEXT_LABELS.setupType}`} className="ms-auto cursor-pointer text-accent-primary hover:underline">
+      נקה
+    </button>
+  );
+}
+
+export function SetupSelect({ value, onChange }) {
+  const { allSetupTypes, addSetupType, removeSetupType } = useUserSetupTypes();
+  return (
+    <StrategySelector
+      value={value.setupType}
+      onChange={(name) => onChange('setupType', cleanContext(name))}
+      strategies={allSetupTypes}
+      onAdd={(name) => addSetupType(cleanContext(name))}
+      onRemove={removeSetupType}
+      addLabel="סוג משלך"
+      inputPlaceholder="שם הסוג..."
+      emptyText="אין סוגים"
+    />
+  );
+}
+
 /**
- * The market a trade was taken in, for the trade form and the backtest form. None of
+ * The market a trade was taken in, for the trade form. The backtest form has the same
+ * questions in places of their own. None of
  * it is required, and every answer can be cleared again. `value` is the form, and
  * `onChange` gets the field and its new answer.
  */
 export default function MarketContextFields({ value, onChange, className = '' }) {
-  const { allSetupTypes, addSetupType, removeSetupType } = useUserSetupTypes();
   const titleId = useId();
   return (
     <div className={className} role="group" aria-labelledby={titleId} data-testid="market-context">
@@ -56,33 +90,17 @@ export default function MarketContextFields({ value, onChange, className = '' })
       <div className="flex flex-wrap gap-x-5 gap-y-3">
         <div>
           <Label name={CONTEXT_LABELS.marketRegime} hebrew="מצב השוק" />
-          <Chips name={CONTEXT_LABELS.marketRegime} options={MARKET_REGIMES}
-            value={value.marketRegime} onChange={(next) => onChange('marketRegime', next)} />
+          <RegimeChips value={value} onChange={onChange} />
         </div>
         <div className="w-full sm:w-52">
           <Label name={CONTEXT_LABELS.setupType} hebrew="סוג הסטאפ">
-            {value.setupType && (
-              <button type="button" onClick={() => onChange('setupType', '')} aria-label={`ניקוי ${CONTEXT_LABELS.setupType}`}
-                className="ms-auto cursor-pointer text-accent-primary hover:underline">
-                נקה
-              </button>
-            )}
+            <SetupClear value={value} onChange={onChange} />
           </Label>
-          <StrategySelector
-            value={value.setupType}
-            onChange={(name) => onChange('setupType', cleanContext(name))}
-            strategies={allSetupTypes}
-            onAdd={(name) => addSetupType(cleanContext(name))}
-            onRemove={removeSetupType}
-            addLabel="סוג משלך"
-            inputPlaceholder="שם הסוג..."
-            emptyText="אין סוגים"
-          />
+          <SetupSelect value={value} onChange={onChange} />
         </div>
         <div>
           <Label name={CONTEXT_LABELS.directionBias} hebrew="הכיוון שציפית לו" />
-          <Chips name={CONTEXT_LABELS.directionBias} options={DIRECTION_BIASES} tones={BIAS_TONES}
-            value={value.directionBias} onChange={(next) => onChange('directionBias', next)} />
+          <BiasChips value={value} onChange={onChange} />
         </div>
       </div>
     </div>

@@ -156,7 +156,7 @@ describe('economic news on a backtest trade', () => {
     await open();
     await press(button('ייצוא CSV'));
     const [head, row] = (await file.mock.calls[0][0].text()).split('\n');
-    expect(head.split(',').at(-1)).toBe('חדשות');
-    expect(row).toBe('2026-12-10T13:00:00.000Z,XAUUSD,long,,Break,,,,,2,win,,"CPI, Claims"');
+    expect(head.split(',').slice(-5)).toEqual(['חדשות', 'כניסה', 'סטופ', 'יעד', 'יציאה']);
+    expect(row).toBe('2026-12-10T13:00:00.000Z,XAUUSD,long,,Break,,,,,2,win,,"CPI, Claims",,,,');
   });
 });
