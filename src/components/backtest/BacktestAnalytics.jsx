@@ -90,18 +90,21 @@ export default function BacktestAnalytics({ backtests, period = 'all' }) {
           {stats.dailyR.length > 0 && (
             <div className={`${cardClass} p-6`}>
               <h3 className="text-sm font-semibold text-text-primary mb-4">R Results יומי</h3>
-              <ResponsiveContainer width="100%" height={200}>
-                <BarChart data={stats.dailyR}>
-                  <XAxis dataKey="date" tick={chartTick} axisLine={false} tickLine={false} reversed />
-                  <YAxis tick={{ fill: 'var(--color-text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} orientation="right" tickFormatter={(v) => `${LRM}${v}`} />
-                  <Tooltip contentStyle={tooltipStyle} formatter={(val) => [`${LRM}${formatR(val)}`, 'R Result']} />
-                  <Bar dataKey="r" radius={[4, 4, 0, 0]} animationDuration={800}>
-                    {stats.dailyR.map((entry, i) => (
-                      <Cell key={i} fill={entry.r >= 0 ? '#22c55e' : '#ef4444'} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
+              {/* In RTL the numbers of the axis are drawn to its left, over the bars. */}
+              <div dir="ltr">
+                <ResponsiveContainer width="100%" height={200}>
+                  <BarChart data={stats.dailyR}>
+                    <XAxis dataKey="date" tick={chartTick} axisLine={false} tickLine={false} reversed />
+                    <YAxis tick={{ fill: 'var(--color-text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} orientation="right" tickFormatter={(v) => `${LRM}${v}`} />
+                    <Tooltip contentStyle={tooltipStyle} formatter={(val) => [`${LRM}${formatR(val)}`, 'R Result']} />
+                    <Bar dataKey="r" radius={[4, 4, 0, 0]} animationDuration={800}>
+                      {stats.dailyR.map((entry, i) => (
+                        <Cell key={i} fill={entry.r >= 0 ? '#22c55e' : '#ef4444'} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           )}
 

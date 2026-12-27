@@ -32,7 +32,8 @@ export default function BusinessCharts({ series, currency }) {
     <div data-testid="business-chart" data-currency={currency} className="grid grid-cols-1 gap-3 lg:grid-cols-2">
       <Card className="flex flex-col p-3">
         <h2 className="mb-2 text-[13px] font-semibold text-text-primary">נטו לפי קטגוריה</h2>
-        <div className="h-[168px]">
+        {/* In RTL the numbers of the axis are drawn to its left, over the bars. */}
+        <div dir="ltr" className="h-[168px]">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={series}>
               <XAxis dataKey="name" tick={chartTick} axisLine={false} tickLine={false} interval={0} />
