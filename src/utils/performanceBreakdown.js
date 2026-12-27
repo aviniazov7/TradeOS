@@ -26,14 +26,16 @@ export const DIMENSIONS = [
 ];
 
 /**
- * What these trades can be split by. The form of a backtest asks for the trigger of
- * the entry, and not for the market context, so a backtest is split by its trigger,
- * and by a context field only if some of its trades have one from before.
+ * What these trades can be split by. The journal asks for the setup type, and a
+ * backtest for the trigger of the entry. A context field that the form does not ask
+ * for is offered only if some of the trades have one from before.
  */
 export function dimensionsOf({ unit, rows }) {
+  const backtest = unit === 'r';
   return DIMENSIONS.filter(({ id }) => {
-    if (id === 'trigger') return unit === 'r';
-    return unit !== 'r' || !(id in CONTEXT_LABELS) || rows.some((row) => row.groups[id]);
+    if (id === 'trigger') return backtest;
+    if (id === 'setupType' && !backtest) return true;
+    return !(id in CONTEXT_LABELS) || rows.some((row) => row.groups[id]);
   });
 }
 

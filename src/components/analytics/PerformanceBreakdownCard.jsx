@@ -162,8 +162,9 @@ function notesOf({ unit, rows }, dimension) {
 }
 
 function DimensionPicker({ dimensions, value, onChange }) {
-  // With the session alone there is no market context to speak of.
-  const split = dimensions.filter((dimension) => dimension.context).length > 1;
+  // No form asks for the regime and the bias any more. Without a trade that has one,
+  // the session and the setup type are details of the trade like the rest.
+  const split = dimensions.some(({ id }) => id === 'marketRegime' || id === 'directionBias');
   const parts = split
     ? [{ title: 'הקשר שוק', list: dimensions.filter((d) => d.context) }, { title: 'פרטי העסקה', list: dimensions.filter((d) => !d.context) }]
     : [{ title: 'פרטי העסקה', list: dimensions }];

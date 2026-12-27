@@ -53,11 +53,13 @@ function open(trade) {
   act(() => { root.render(<TradeForm isOpen onClose={() => {}} onSave={onSave} trade={trade} journalAssetClass="futures_cme" />); });
   view = { async close() { await act(async () => { root.unmount(); }); el.remove(); } };
 }
-const button = (text) => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === text);
-const press = (text) => act(() => { button(text).click(); });
 const openDetails = () => act(() => { [...document.querySelectorAll('button')].find((b) => b.textContent.includes('פרטים נוספים')).click(); });
-const block = () => document.querySelector('[data-testid="market-context"]');
-const chosen = () => [...block().querySelectorAll('[aria-pressed="true"]')].map((b) => b.textContent);
+const field = () => [...document.querySelectorAll('span')].find((e) => e.textContent === 'Setup Type')?.closest('.min-w-0');
+const chosen = () => field().querySelector('.tt-pick button').textContent.trim();
+const choose = (name) => {
+  act(() => { field().querySelector('.tt-pick button').click(); });
+  act(() => { [...document.querySelectorAll('[data-popover] button, button')].findLast((b) => b.textContent.trim() === name).click(); });
+};
 async function typeEntry(value) {
   const input = document.getElementById('tt-entry');
   await act(async () => {
@@ -80,14 +82,22 @@ describe('market context in the trade form', () => {
   beforeEach(() => { localStorage.clear(); });
   afterEach(async () => { await view?.close(); view = null; });
 
-  it('saves the answers of a new trade, and only the ones that were given', async () => {
+  it('asks for the setup type, and not for the regime and the bias', () => {
     open();
     openDetails();
-    expect(chosen()).toEqual([]);
-    press('Range');
-    press('Bearish');
+    expect(field()).toBeTruthy();
+    for (const text of ['הקשר שוק', 'Market Regime', 'Trending', 'High Volatility', 'Direction Bias', 'Bullish', 'Neutral']) {
+      expect(document.body.textContent).not.toContain(text);
+    }
+  });
+
+  it('saves the setup type of a new trade', async () => {
+    open();
+    openDetails();
+    expect(chosen()).toBe('בחר...');
+    choose('Pullback');
     await typeEntry('2650.5');
-    expect(contextOf(await save())).toEqual({ marketRegime: 'Range', directionBias: 'Bearish' });
+    expect(contextOf(await save())).toEqual({ setupType: 'Pullback' });
   });
 
   it('is not required: a trade without it is saved in the shape it always had', async () => {
@@ -98,33 +108,38 @@ describe('market context in the trade form', () => {
 
   it('adds nothing to an old trade that is opened and saved', async () => {
     open(OLD_TRADE);
-    expect(chosen()).toEqual([]);
+    expect(chosen()).toBe('בחר...');
     expect(contextOf(await save())).toEqual({});
   });
 
-  it('shows the answers of a saved trade, and stores a cleared one as empty', async () => {
-    open({ ...OLD_TRADE, marketRegime: 'Trending', setupType: 'פריצה עם נפח' });
-    expect(chosen()).toEqual(['Trending']);
-    expect(block().textContent).toContain('פריצה עם נפח');
-    press('Trending');
-    expect(contextOf(await save())).toEqual({ marketRegime: '', setupType: 'פריצה עם נפח' });
+  it('leaves the regime and the bias of a saved trade as they are', async () => {
+    open({ ...OLD_TRADE, marketRegime: 'Trending', setupType: 'פריצה עם נפח', directionBias: 'Bullish' });
+    expect(chosen()).toBe('פריצה עם נפח');
+    expect(document.body.textContent).not.toContain('Trending');
+    // The two are not in what is written, and the update of a trade leaves out what it does not get.
+    expect(contextOf(await save())).toEqual({ setupType: 'פריצה עם נפח' });
   });
 
-  it('opens the details of a trade whose only detail is a context', () => {
-    open({ ...OLD_TRADE, strategy: '', session: '', entryDate: null, directionBias: 'Neutral' });
-    expect(chosen()).toEqual(['Neutral']);
+  it('stores a setup type that was cleared as empty', async () => {
+    open({ ...OLD_TRADE, setupType: 'Breakout' });
+    act(() => { document.querySelector('[aria-label="ניקוי Setup Type"]').click(); });
+    expect(contextOf(await save())).toEqual({ setupType: '' });
   });
 
-  it('does not carry the answers to the next trade', async () => {
+  it('opens the details of a trade whose only detail is a setup type', () => {
+    open({ ...OLD_TRADE, strategy: '', session: '', entryDate: null, setupType: 'Breakout' });
+    expect(chosen()).toBe('Breakout');
+  });
+
+  it('does not carry the setup type to the next trade', async () => {
     open();
     openDetails();
-    press('Range');
+    choose('Pullback');
     await typeEntry('2650.5');
     await save();
     await view.close();
-    expect(JSON.stringify({ ...localStorage })).not.toContain('Range');
     open();
     openDetails();
-    expect(chosen()).toEqual([]);
+    expect(chosen()).toBe('בחר...');
   });
 });
