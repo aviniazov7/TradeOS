@@ -112,18 +112,16 @@ describe('the prices of a backtest trade', () => {
     expect(line().getAttribute('aria-label')).toBe('סיכון 1R, יעד 5R, יציאה -1R');
   });
 
-  it('leave the form in two halves: the trade and its market, then how it went', async () => {
+  it('leave the form in two halves: the trade, then how it went', async () => {
     await edit();
     const [entry, outcome] = document.querySelector('form').firstElementChild.children;
     const has = (half, selector) => half.querySelector(selector) !== null;
-    for (const name of ['טריגר כניסה', 'סשן', 'מצב השוק', 'הכיוון שציפית לו']) {
+    for (const name of ['טריגר כניסה', 'תאריך ושעה', 'טווח זמן', 'סשן']) {
       expect(entry.textContent).toContain(name);
       expect(outcome.textContent).not.toContain(name);
     }
     expect(has(outcome, '#bt-entryPrice') && has(outcome, '#bt-notes')).toBe(true);
     expect(has(entry, '#bt-notes')).toBe(false);
-    // The trigger says it already.
-    expect(entry.textContent).not.toContain('סטאפ');
   });
 
   it('of the simulator are not in the form, and stay as they were', async () => {

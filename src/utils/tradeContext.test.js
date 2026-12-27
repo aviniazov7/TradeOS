@@ -3,7 +3,6 @@ import {
   CONTEXT_LABELS, DIRECTION_BIASES, EMPTY_CONTEXT, MARKET_REGIMES, MAX_CONTEXT_LENGTH, SETUP_TYPES,
   cleanContext, contextItems, contextToSave, readContext,
 } from './tradeContext';
-import { backtestTradeSnapshot } from './backtestForm';
 
 // A trade from before the context fields: it has none of the three.
 const OLD_TRADE = { id: 't1', pair: 'EURUSD', direction: 'long', strategy: 'Pullback', session: 'London', netPnl: 12 };
@@ -64,15 +63,5 @@ describe('contextItems', () => {
       { label: CONTEXT_LABELS.marketRegime, value: 'Trending' },
       { label: CONTEXT_LABELS.directionBias, value: 'Neutral' },
     ]);
-  });
-});
-
-describe('backtest form', () => {
-  it('counts a changed answer as an unsaved change', () => {
-    const form = { pair: 'EURUSD', ...EMPTY_CONTEXT };
-    for (const key of Object.keys(EMPTY_CONTEXT)) {
-      expect(backtestTradeSnapshot({ ...form, [key]: 'Range' })).not.toEqual(backtestTradeSnapshot(form));
-    }
-    expect(backtestTradeSnapshot({ pair: 'EURUSD' })).toEqual(backtestTradeSnapshot(form));
   });
 });

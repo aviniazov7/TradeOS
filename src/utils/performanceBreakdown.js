@@ -27,13 +27,13 @@ export const DIMENSIONS = [
 
 /**
  * What these trades can be split by. The form of a backtest asks for the trigger of
- * the entry and not for a setup type, so a backtest is split by its trigger, and by
- * the setup type only if some of its trades have one from before.
+ * the entry, and not for the market context, so a backtest is split by its trigger,
+ * and by a context field only if some of its trades have one from before.
  */
 export function dimensionsOf({ unit, rows }) {
   return DIMENSIONS.filter(({ id }) => {
     if (id === 'trigger') return unit === 'r';
-    return id !== 'setupType' || unit !== 'r' || rows.some((row) => row.groups.setupType);
+    return unit !== 'r' || !(id in CONTEXT_LABELS) || rows.some((row) => row.groups[id]);
   });
 }
 

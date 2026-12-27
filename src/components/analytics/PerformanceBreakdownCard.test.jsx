@@ -113,7 +113,7 @@ describe('choosing a split', () => {
   it('has the context fields and the trade details of a backtest', () => {
     show(MIXED);
     const [context, details] = [...view.el.querySelectorAll('[role="group"]')].map((g) => [...g.querySelectorAll('button')].map((b) => b.textContent));
-    expect(context).toEqual(['Market Regime', 'סשן', 'Direction Bias']);
+    expect(context).toEqual(['Market Regime', 'סשן']);
     expect(details).toEqual(['נכס', 'אסטרטגיה', 'טריגר', 'כיוון', 'טווח זמן']);
   });
 
@@ -131,11 +131,24 @@ describe('choosing a split', () => {
     expect(coloured(row('לא צוין'))).toEqual([]);
   });
 
+  it('has one row of splits for a backtest with no market context', () => {
+    show(backtestBreakdown(backtest(3, 1)));
+    const parts = [...view.el.querySelectorAll('[role="group"]')];
+    expect(parts.map((g) => g.getAttribute('aria-label'))).toEqual(['פרטי העסקה']);
+    expect([...parts[0].querySelectorAll('button')].map((b) => b.textContent)).toEqual(['סשן', 'נכס', 'אסטרטגיה', 'טריגר', 'כיוון', 'טווח זמן']);
+  });
+
   it('explains an empty split instead of showing one unnamed row', () => {
     show(MIXED);
+    press('טריגר');
+    expect(plain(at('breakdown-empty').textContent)).toBe('לאף עסקה בתקופה הזו אין טריגר.');
+    expect(rows()).toHaveLength(0);
+  });
+
+  it('says where a context field of the journal is filled in', () => {
+    show(journalBreakdown([{ id: 'a', pair: 'BTCUSDT', status: 'closed', direction: 'long', result: 'win', netPnl: 10, pnl: 10, entryDate: '2026-03-02T09:00:00.000Z', exitDate: '2026-03-02T10:00:00.000Z' }]));
     press('Direction Bias');
     expect(plain(at('breakdown-empty').textContent)).toBe('לאף עסקה בתקופה הזו אין Direction Bias. בוחרים אותו בטופס העסקה, וזה לא חובה.');
-    expect(rows()).toHaveLength(0);
   });
 
   it('opens a long list on demand', () => {
