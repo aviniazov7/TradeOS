@@ -152,14 +152,17 @@ export default function DCAAnalytics({ plans, prices }) {
               <BarChart3 className="w-4 h-4 text-accent-primary" />
               <h3 className="text-sm font-semibold text-text-primary">השקעה לפי חודש</h3>
             </div>
-            <ResponsiveContainer width="100%" height={200}>
-              <BarChart data={analytics.monthlyData}>
-                <XAxis dataKey="month" tick={chartTick} axisLine={false} tickLine={false} />
-                <YAxis tick={chartTick} axisLine={false} tickLine={false} width={52} tickFormatter={(v) => `$${v}`} />
-                <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'var(--color-bg-tertiary)' }} formatter={(v) => [`$${formatNumber(v)}`, 'סכום']} />
-                <Bar dataKey="amount" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            {/* In RTL the numbers of the axis are drawn to its right, over the bars. */}
+            <div dir="ltr">
+              <ResponsiveContainer width="100%" height={200}>
+                <BarChart data={analytics.monthlyData}>
+                  <XAxis dataKey="month" tick={chartTick} axisLine={false} tickLine={false} />
+                  <YAxis tick={chartTick} axisLine={false} tickLine={false} width={52} tickFormatter={(v) => `$${v}`} />
+                  <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'var(--color-bg-tertiary)' }} formatter={(v) => [`$${formatNumber(v)}`, 'סכום']} />
+                  <Bar dataKey="amount" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         )}
 

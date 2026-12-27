@@ -6,6 +6,7 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ### Fixed
 
+- #897 The numbers beside the charts of income and expenses, of the DCA plans and of the backtest no longer cover the bars.
 - #894 The numbers beside the charts by session and by day of the week no longer cover the last bar.
 - #891 Premium is only what was paid for. A coupon gives its days once for each user, and no more users than it allows, also when they press at the same moment. The server keeps the free plan at one exchange, as the page does. Nothing that is connected is disconnected.
 - #886 The site does not use up its daily lists of Cloudflare KV. Pending journal shares are looked up once a day for each user, and not on every request. When the lists do run out, the economic calendar, the news brief and the other background jobs that do not need them go on.
