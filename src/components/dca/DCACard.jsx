@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { m, AnimatePresence } from 'framer-motion';
 import { Plus, Pencil, Trash2, ChevronDown } from 'lucide-react';
 import DatePicker from 'react-datepicker';
+import { PICKER_PROPS } from '../shared/pickerProps';
 import 'react-datepicker/dist/react-datepicker.css';
 import toast from 'react-hot-toast';
 import { COINS, DCA_FREQUENCY_LABELS, DCA_STATUS_LABELS } from '../../utils/constants';
@@ -199,12 +200,11 @@ export default function DCACard({ plan, onAddEntry, onEdit, onDelete, currentPri
                     // (submit asks for a date) instead of crashing.
                     onChange={(date) => setEntryForm((f) => ({ ...f, date: date ? localDayKey(date) : '' }))}
                     dateFormat="dd/MM/yyyy"
-                    locale="he"
                     placeholderText="בחר תאריך..."
                     className={miniInputClass}
                     wrapperClassName="w-full"
                     popperPlacement="bottom-start"
-                    portalId="datepicker-portal"
+                    {...PICKER_PROPS}
                   />
                 </div>
                 <div>

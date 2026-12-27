@@ -2,6 +2,7 @@ import { lazy, Suspense, useState, useMemo, useRef, useEffect } from 'react';
 import { m } from 'framer-motion';
 import { Plus, FlaskConical, Trash2, Pencil, ExternalLink, TrendingUp, TrendingDown, Settings, Download, ChevronRight, ChevronLeft, Eye, ArrowUp, ArrowDown, ArrowUpDown, X, BrainCircuit, Crown, Sparkles, Play, Crosshair, Trophy } from 'lucide-react';
 import DatePicker from 'react-datepicker';
+import { PICKER_PROPS } from '../shared/pickerProps';
 import 'react-datepicker/dist/react-datepicker.css';
 import toast from 'react-hot-toast';
 import { useBacktests } from '../../hooks/useBacktests';
@@ -317,7 +318,7 @@ export default function BacktestTracker() {
   const inputClass = 'w-full bg-bg-tertiary border border-border-primary rounded-lg px-3 py-2.5 text-sm text-text-primary outline-none focus:border-accent-primary transition-colors text-right';
   const labelClass = 'block text-xs text-text-muted mb-1';
   // The date and the time are two inputs in one box.
-  const whenClass = 'w-full bg-transparent px-2 sm:px-3 py-2.5 text-[13px] sm:text-sm text-text-primary outline-none text-right';
+  const whenClass = 'w-full bg-transparent px-1 sm:px-3 py-2.5 text-[13px] sm:text-sm leading-5 text-text-primary outline-none text-center sm:text-right';
   // The simulator measured its own trades, also those with more than one exit.
   const measured = fromSimulator(form) ? {} : measuredByPrices(form);
   const cardClass = 'bg-bg-secondary border border-border-primary rounded-xl p-4';
@@ -661,7 +662,7 @@ export default function BacktestTracker() {
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <div className={labelClass}>תאריך ושעה</div>
-                  <div className="grid grid-cols-[1.7fr_1fr] divide-x divide-border-primary rounded-lg border border-border-primary bg-bg-tertiary focus-within:border-accent-primary transition-colors">
+                  <div className="grid grid-cols-[1.95fr_1fr] divide-x divide-border-primary rounded-lg border border-border-primary bg-bg-tertiary focus-within:border-accent-primary transition-colors">
                     <div>
                       <label htmlFor="bt-date" className="sr-only">תאריך</label>
                       <DatePicker
@@ -678,7 +679,7 @@ export default function BacktestTracker() {
                         dateFormat="dd/MM/yyyy"
                         className={whenClass}
                         popperPlacement="bottom-start"
-                        portalId="datepicker-portal"
+                        {...PICKER_PROPS}
                       />
                     </div>
                     <div>
@@ -701,7 +702,7 @@ export default function BacktestTracker() {
                         dateFormat="HH:mm"
                         className={whenClass}
                         popperPlacement="bottom-start"
-                        portalId="datepicker-portal"
+                        {...PICKER_PROPS}
                       />
                     </div>
                   </div>
