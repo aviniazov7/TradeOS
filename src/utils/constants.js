@@ -355,7 +355,8 @@ export const PREMIUM_PRICING = {
   yearly: { id: 'yearly', price: 290, label: 'שנתי', per: 'שנה', note: 'חודשיים חינם' },
 };
 
-// Marketing copy for the upgrade page (free vs premium comparison).
+// Marketing copy for the upgrade page (free vs premium comparison). Only what
+// the code really treats differently: people pay for what is written here.
 export const PREMIUM_FEATURES = [
   // What the AI reads in the journal: see coachScopeTrades.
   { icon: 'Sparkles', title: `${GUIDANCE_FEATURE_NAME} עם AI`, free: 'חודש אחרון', premium: 'כל העסקאות' },
@@ -367,8 +368,6 @@ export const PREMIUM_FEATURES = [
   { icon: 'BookOpen', title: 'יומני מסחר', free: upTo(FREE_LIMITS.journals, 'יומן אחד'), premium: 'ללא הגבלה' },
   { icon: 'Wallet', title: "ארנקים על הבלוקצ'יין", free: upTo(FREE_LIMITS.wallets, 'ארנק אחד'), premium: 'ללא הגבלה' },
   { icon: 'Link2', title: 'חיבורי בורסה', free: upTo(FREE_LIMITS.exchanges, 'חיבור אחד'), premium: 'ללא הגבלה' },
-  { icon: 'Bell', title: 'התראות עסקאות', free: 'בסיסי', premium: 'מתקדם' },
-  { icon: 'BarChart3', title: 'אנליטיקה מתקדמת', free: '—', premium: 'כלול' },
   { icon: 'Briefcase', title: 'הכנסות והוצאות', free: upTo(FREE_LIMITS.businessEntries, 'רשומה אחת'), premium: 'ללא הגבלה' },
   { icon: 'NotebookPen', title: 'מחברת', free: upTo(FREE_LIMITS.notebookEntries, 'רשומה אחת'), premium: 'ללא הגבלה' },
   // Premium-gated page that was missing from the table entirely, so the one

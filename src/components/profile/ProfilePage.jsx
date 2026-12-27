@@ -18,7 +18,7 @@ import {
 } from '../../utils/profileAccount';
 import { useAuth } from '../../contexts/AuthContext';
 import { formatDate } from '../../utils/formatters';
-import { APP_VERSION } from '../../utils/constants';
+import { APP_VERSION, FREE_LIMITS } from '../../utils/constants';
 import Modal from '../shared/Modal';
 import { pageVariants, pageTransition } from '../../utils/animations';
 import { useTheme } from '../../hooks/useTheme';
@@ -768,11 +768,10 @@ export default function ProfilePage() {
 //   - free               → blue, upgrade CTA + feature bullets
 const EXPIRY_WARN_DAYS = 7;
 const PREMIUM_BULLETS = [
-  'יומנים ללא הגבלה',
+  'יומנים, ארנקים וחיבורי בורסה ללא הגבלה',
   'סימולטור מסחר על גרפים מהעבר',
-  'TradeAI לניתוח עסקאות',
-  'סנכרון בורסות אוטומטי',
-  'מעקב ארנקים על הבלוקצ\'יין',
+  `TradeAI: עד ${FREE_LIMITS.aiPerDayPremium} שאלות ביום`,
+  'ניתוח גרפים מתמונה',
 ];
 
 function PlanCard({ profile, isAdmin, isPremium, onUpgrade }) {

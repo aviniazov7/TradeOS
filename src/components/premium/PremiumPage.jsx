@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { m } from 'framer-motion';
 import {
-  Crown, Check, Bot, BookOpen, NotebookPen, Wallet, Link2, Bell, BarChart3, Sparkles, Ticket, Loader2, Image, Layers, Trophy, Briefcase,
+  Crown, Check, Bot, BookOpen, NotebookPen, Wallet, Link2, Sparkles, Ticket, Loader2, Image, Layers, Trophy, Briefcase,
   ChartCandlestick, ShieldCheck, CalendarClock, Minus,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -14,7 +14,7 @@ import { planExpiresMs } from '../../utils/premium';
 import { formatDate } from '../../utils/formatters';
 import PageHeader from '../shared/PageHeader';
 
-const ICONS = { Bot, BookOpen, NotebookPen, Wallet, Link2, Bell, BarChart3, Sparkles, Image, Layers, Trophy, Briefcase, ChartCandlestick };
+const ICONS = { Bot, BookOpen, NotebookPen, Wallet, Link2, Sparkles, Image, Layers, Trophy, Briefcase, ChartCandlestick };
 
 // What makes the upgrade worth it, shown next to the price.
 const HIGHLIGHTS = [
@@ -22,7 +22,7 @@ const HIGHLIGHTS = [
   `סוכן AI עד ${FREE_LIMITS.aiPerDayPremium} שאלות ביום`,
   'ניתוח גרפים מקצועי מצילום מסך',
   'יומנים, ארנקים וחיבורי בורסה ללא הגבלה',
-  'אנליטיקה מתקדמת ו-Polymarket',
+  'מכ"ם כסף חכם של Polymarket',
 ];
 
 const yearlySavePct = Math.round((1 - PREMIUM_PRICING.yearly.price / (PREMIUM_PRICING.monthly.price * 12)) * 100);
