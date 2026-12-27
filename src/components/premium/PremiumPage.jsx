@@ -135,7 +135,7 @@ export default function PremiumPage() {
                 <h2 className="text-xl md:text-2xl font-extrabold text-text-primary leading-snug">
                   המסחר שלך, <span className="text-gradient">ברמה אחרת</span>
                 </h2>
-                <p className="text-sm text-text-secondary mt-2">כל מה שבחינם, ועוד הכלים שעוזרים לך להפסיק להפסיד על אותן טעויות.</p>
+                <p className="text-sm text-text-secondary mt-2">ניתוח של כל העסקאות שלך: איזו אסטרטגיה עובדת, באיזה סשן אתה מרוויח, ואילו טעויות עולות לך הכי הרבה כסף.</p>
                 <ul className="mt-5 space-y-3">
                   {HIGHLIGHTS.map((h) => (
                     <li key={h} className="flex items-center gap-3 text-sm text-text-primary">
