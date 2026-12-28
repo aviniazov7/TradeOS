@@ -27,6 +27,7 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ### Changed
 
+- #916 The hand-over note says what is live, what waits for a release, what is still open and what stops when nobody works on the site for a while. The README says that all the documents are in English.
 - #891 The Premium page, the profile, the welcome email and the questions on the first page promise only what is different from the free plan. Trade alerts and advanced analytics were listed, and everybody has them.
 - #890 Premium has 50 AI questions a day. It was 200. The day is the day in Israel, the same count the page shows, and starts again at midnight. News headlines that a page translates by itself do not use up the questions of Premium any more. The welcome email says the real number, where it promised no limit.
 - #881 The economic calendar gets this week's list from a GitHub Action every three hours. The source limits each address and refused most requests of the Worker, so for days the page had only the big releases. The Worker asks the source itself only when the saved list is five hours old. In the admin panel the line of the background job says that its sign of life is written once an hour.
