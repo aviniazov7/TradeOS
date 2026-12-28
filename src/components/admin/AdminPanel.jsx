@@ -590,7 +590,7 @@ function BulkNotifyModal({ isOpen, onClose, segments, initialSegment = 'all' }) 
         <div className="rounded-xl border border-border-primary bg-bg-tertiary/50">
           <button type="button" onClick={() => setListOpen((v) => !v)} aria-expanded={listOpen}
             className="w-full flex items-center gap-3 px-3.5 py-3 text-right cursor-pointer">
-            <span className="flex -space-x-2 space-x-reverse shrink-0">
+            <span className="flex -space-x-2 shrink-0">
               {chosen.slice(0, 5).map((u) => (
                 <span key={u.id} className="rounded-full ring-2 ring-bg-primary"><Avatar user={u} size="w-7 h-7 text-[10px]" /></span>
               ))}

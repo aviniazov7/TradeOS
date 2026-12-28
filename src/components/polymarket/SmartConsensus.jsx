@@ -34,7 +34,7 @@ function ConsensusRow({ c, rank, onOpen }) {
           </span>
           {c.curPrice > 0 && <span className="text-[10px] text-text-muted num-mono">{Math.round(c.curPrice * 100)}¢</span>}
           {/* who exactly — the faces behind the consensus */}
-          <span className="flex -space-x-1.5 rtl:space-x-reverse">
+          <span className="flex -space-x-1.5">
             {c.wallets.slice(0, 4).map((w) => (
               w.profileImage
                 ? <img key={w.wallet} src={w.profileImage} alt="" title={w.name || shortWallet(w.wallet)} className="w-4 h-4 rounded-full object-cover ring-1 ring-bg-secondary" loading="lazy" />
