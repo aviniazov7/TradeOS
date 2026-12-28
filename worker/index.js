@@ -23,7 +23,7 @@ import { recipientConsent } from './marketingConsent.js';
 import { runMarketingEmailBackfill, marketingSubscribeWrites, uidsStillMissingChoice, BACKFILL_KV_KEY } from './marketingBackfill.js';
 import { deliverWithGmail, hasGmailPassword, MISSING_SECRET_MESSAGE } from './gmailMail.js';
 import { unsubscribeUrl, verifyUnsubscribe, unsubscribePage, UID_RE } from './unsubscribe.js';
-import { purgeUserResidue } from './accountPurge.js';
+import { deleteUserDocs, purgeUserResidue } from './accountPurge.js';
 import { handleCspReport } from './cspReport.js';
 import { calendarAlertBody, CALENDAR_ALERT_TITLE, upcomingAlerts } from './calendarAlert.js';
 import { calendarHttpResponse, loadCalendarWeek, readSavedCalendar } from './calendarFeed.js';
@@ -5315,45 +5315,38 @@ async function handleRequest(request, env) {
     const base = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)`;
     const gh = { Authorization: `Bearer ${gtoken}`, 'Content-Type': 'application/json' };
 
-    // Refuse to delete another admin.
+    // Refuse to delete another admin. Without an answer about the role there is
+    // no deletion: a failed read must not pass for "not an admin".
     const docRes = await fetch(`${base}/documents/users/${uid}`, { headers: gh });
+    if (!docRes.ok && docRes.status !== 404) {
+      console.error('admin delete: profile read failed', uid, docRes.status);
+      return new Response(JSON.stringify({ error: 'not_deleted' }), { status: 502, headers: { ...cors, 'Content-Type': 'application/json' } });
+    }
     const fields = docRes.ok ? (await docRes.json())?.fields || {} : {};
     if (fields.role?.stringValue === 'admin') {
       return new Response(JSON.stringify({ error: 'cannot delete an admin' }), { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } });
     }
 
     // Every subcollection the app writes — shared list (worker/userData.js),
-    // test-enforced to match the client's USER_SUBCOLLECTIONS.
-    let deletedDocs = 0;
-    for (const sub of USER_SUBCOLLECTIONS) {
-      let pageToken = '';
-      do {
-        // __name__-only mask: we only need document paths for the deletes.
-        const listUrl = `${base}/documents/users/${uid}/${sub}?pageSize=300&mask.fieldPaths=__name__${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
-        const lr = await fetch(listUrl, { headers: gh });
-        if (!lr.ok) break;
-        const ld = await lr.json();
-        const names = (ld.documents || []).map((d) => d.name);
-        pageToken = ld.nextPageToken || '';
-        if (names.length) {
-          await fetch(`${base}/documents:batchWrite`, {
-            method: 'POST', headers: gh,
-            body: JSON.stringify({ writes: names.map((n) => ({ delete: n })) }),
-          });
-          deletedDocs += names.length;
-        }
-      } while (pageToken);
+    // test-enforced to match the client's USER_SUBCOLLECTIONS — then the
+    // leaderboard entry and the profile. "Deleted" is only said when Firestore
+    // confirmed all of it; otherwise the user stays in the list for another try.
+    const wiped = await deleteUserDocs({ fetchFn: fetch, base, headers: gh, uid, subcollections: USER_SUBCOLLECTIONS });
+    if (wiped.errors.length) {
+      console.error('admin delete failed', uid, wiped.errors.join('; '));
+      return new Response(JSON.stringify({ error: 'not_deleted' }), { status: 502, headers: { ...cors, 'Content-Type': 'application/json' } });
     }
 
-    await fetch(`${base}/documents/leaderboard/${uid}`, { method: 'DELETE', headers: gh }).catch(() => {});
-    await fetch(`${base}/documents/users/${uid}`, { method: 'DELETE', headers: gh }).catch(() => {});
-
     // The Auth account — the piece no client can touch. cloud-platform scope
-    // on the admin token covers Identity Toolkit.
+    // on the admin token covers Identity Toolkit. An account that is already
+    // gone (deleted in the Firebase console) counts as deleted.
     const authRes = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:delete', {
       method: 'POST', headers: gh,
       body: JSON.stringify({ localId: uid }),
-    });
+    }).catch((e) => new Response(e?.message || 'network', { status: 502 }));
+    const authError = authRes.ok ? '' : await authRes.text().catch(() => '');
+    const authDeleted = authRes.ok || authError.includes('USER_NOT_FOUND');
+    if (!authDeleted) console.error('admin delete auth failed', uid, authRes.status, authError.slice(0, 200));
 
     // Per-user KV leftovers: encrypted exchange keys (so the cron stops
     // polling the exchange), push subscriptions, schedule, plan cache, …
@@ -5364,9 +5357,9 @@ async function handleRequest(request, env) {
 
     await appendAudit(env, {
       kind: 'account_deleted', source: 'admin', actor: adminUid, target: uid,
-      docs: deletedDocs, authDeleted: authRes.ok, residuePurged: residue.errors.length === 0,
+      docs: wiped.docs, authDeleted, residuePurged: residue.errors.length === 0,
     });
-    return new Response(JSON.stringify({ ok: true, docs: deletedDocs, authDeleted: authRes.ok }), { headers: { ...cors, 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify({ ok: true, docs: wiped.docs, authDeleted }), { headers: { ...cors, 'Content-Type': 'application/json' } });
   }
 
   // Self-service deletion — called by the client right before it deletes its

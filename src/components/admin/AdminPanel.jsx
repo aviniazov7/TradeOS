@@ -15,7 +15,7 @@ import AdminInbox from './AdminInbox';
 import { primaryBtn, softBtn, Pill, Meter, Avatar } from './AdminUi';
 import {
   DAY_MS, RISK_DAYS, ILS, EXCHANGE_NAMES, KIND_META, toDate, formatDate, isUserPremium, lastActiveMs, createdMs,
-  daysSinceActive, relativeActive, activeWithin, daysUntilExpiry, isAtRisk, systemChecks, userStatus,
+  daysSinceActive, relativeActive, activeWithin, daysUntilExpiry, isAtRisk, systemChecks, userStatus, deletionNotice,
 } from './adminUtils';
 import { getAllUsers, getUserSubcollectionCount, adminGrantPremium, adminRevokePremium, addPayment, getAllPayments, getAdminMeta, setAdminMeta } from '../../services/firestoreService';
 import { APP_VERSION, FREE_LIMITS } from '../../utils/constants';
@@ -733,8 +733,9 @@ function UserDetailModal({ user, onClose, onUserChanged, startWith = null }) {
     if (!user) return;
     setDeleting(true);
     try {
-      await adminDeleteUser(user.id);
-      toast.success(`המשתמש ${user.email || user.id} נמחק לצמיתות`);
+      const notice = deletionNotice(user, await adminDeleteUser(user.id));
+      if (notice.complete) toast.success(notice.text);
+      else toast(notice.text, { icon: '⚠️', duration: 10_000 });
       onClose();
       onUserChanged?.();
     } catch (e) {
@@ -1601,13 +1602,7 @@ function CouponUsageModal({ code, users = [], onClose }) {
             const name = u?.displayName || u?.email || (e.actor ? `${e.actor.slice(0, 8)}…` : 'משתמש');
             return (
               <div key={`${e.actor}-${e.ts}-${i}`} className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg bg-bg-secondary border border-border-primary">
-                {u?.photoURL ? (
-                  <img src={u.photoURL} alt="" className="w-7 h-7 rounded-full object-cover shrink-0" referrerPolicy="no-referrer" />
-                ) : (
-                  <div className="w-7 h-7 rounded-full bg-bg-primary border border-border-primary flex items-center justify-center text-text-secondary text-xs font-semibold shrink-0">
-                    {(name || '?').charAt(0).toUpperCase()}
-                  </div>
-                )}
+                <Avatar user={u || { id: e.actor, displayName: name }} size="w-7 h-7 text-[10px]" />
                 <div className="min-w-0 flex-1">
                   <div className="text-sm text-text-primary truncate">{name}</div>
                   {u?.email && u?.displayName && <div className="text-[10px] text-text-muted truncate" dir="ltr">{u.email}</div>}

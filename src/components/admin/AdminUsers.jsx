@@ -8,7 +8,7 @@ import { adminGetPushStatus, adminGetExchangesStatus, adminDeleteUser } from '..
 import { Pill, Avatar, softBtn, primaryBtn } from './AdminUi';
 import {
   DAY_MS, isUserPremium, isAtRisk, activeWithin, lastActiveMs, createdMs, relativeActive,
-  formatDate, shortDate, userStatus, displayName, csvCell, EXCHANGE_NAMES,
+  formatDate, shortDate, userStatus, displayName, deletionNotice, csvCell, EXCHANGE_NAMES,
 } from './adminUtils';
 
 const FILTERS = [
@@ -81,8 +81,9 @@ function UserPanel({ user, onOpenDetail, onDeleted }) {
 
   const doDelete = async () => {
     try {
-      await adminDeleteUser(user.id);
-      toast.success(`המשתמש ${user.email || user.id} נמחק לצמיתות`);
+      const notice = deletionNotice(user, await adminDeleteUser(user.id));
+      if (notice.complete) toast.success(notice.text);
+      else toast(notice.text, { icon: '⚠️', duration: 10_000 });
       onDeleted?.();
     } catch (e) {
       toast.error(e.message || 'מחיקת המשתמש נכשלה');

@@ -197,7 +197,8 @@ export async function saveNotifySchedule(settings) {
 // Admin-only: permanently delete a user via the worker's service account —
 // all Firestore data, leaderboard entry, per-user KV keys AND the Auth
 // account (none of which an admin can delete client-side; the rules make
-// other users' data read-only for admins).
+// other users' data read-only for admins). Resolves only when the server says
+// that the data is gone; `authDeleted: false` means the sign-in account stayed.
 export async function adminDeleteUser(uid) {
   const res = await fetch(`${WORKER_BASE}/admin/delete-user`, {
     method: 'POST',
@@ -205,6 +206,7 @@ export async function adminDeleteUser(uid) {
     body: JSON.stringify({ uid }),
   });
   const data = await res.json().catch(() => ({}));
+  if (data.error === 'not_deleted') throw new Error('המחיקה לא הושלמה והמשתמש עדיין ברשימה. אפשר ללחוץ שוב על המחיקה.');
   if (!res.ok || !data.ok) throw new Error(data.error || 'מחיקת המשתמש נכשלה');
   return data;
 }

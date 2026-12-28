@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import Card from '../shared/Card';
+import { profilePicture } from './adminUtils';
 
 // Small building blocks shared by the admin tabs, so every panel, pill and
 // meter looks the same.
@@ -51,11 +53,13 @@ const GRADIENTS = [
   'from-indigo-500 to-sky-500',
 ];
 
-// Photo when we have one, otherwise initials on a gradient picked from the id
-// (stable per user).
+// Photo when we have one that loads, otherwise initials on a gradient picked
+// from the id (stable per user).
 export function Avatar({ user, size = 'w-9 h-9 text-xs' }) {
-  if (user?.photoURL) {
-    return <img src={user.photoURL} alt="" className={`${size} rounded-full object-cover shrink-0`} referrerPolicy="no-referrer" />;
+  const [failed, setFailed] = useState('');
+  const src = profilePicture(user);
+  if (src && failed !== src) {
+    return <img src={src} alt="" onError={() => setFailed(src)} className={`${size} rounded-full object-cover shrink-0`} referrerPolicy="no-referrer" />;
   }
   const name = user?.displayName || user?.email || '?';
   const parts = name.trim().split(/\s+/);

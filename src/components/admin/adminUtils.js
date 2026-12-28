@@ -65,6 +65,14 @@ export function createdMs(u) {
   return toDate(u?.createdAt)?.getTime() || 0;
 }
 
+// The picture the user sees in their own profile: the uploaded one first, then
+// the picture of the account they sign in with. The uploaded one is written by
+// the user, so only an image that is inside the field is shown, never an address.
+export function profilePicture(u) {
+  if (/^data:image\/(webp|jpeg|png);base64,/.test(u?.avatarDataUrl || '')) return u.avatarDataUrl;
+  return u?.photoURL || '';
+}
+
 export function daysSinceActive(u) {
   const t = lastActiveMs(u);
   return t ? Math.floor((Date.now() - t) / DAY_MS) : Infinity;
@@ -137,6 +145,15 @@ export function userStatus(u) {
   else if (Date.now() - createdMs(u) <= 7 * DAY_MS) key = 'new';
   else if (activeWithin(u, 7)) key = 'active';
   return { key, ...STATUS[key] };
+}
+
+// What to say after a deletion. The sign-in account is deleted separately from
+// the data, and when it stays the user can come back as a new one.
+export function deletionNotice(u, result) {
+  const who = u.email || u.id;
+  return result?.authDeleted === false
+    ? { complete: false, text: `הנתונים של ${who} נמחקו, אבל חשבון הכניסה נשאר. כניסה איתו תפתח משתמש חדש.` }
+    : { complete: true, text: `המשתמש ${who} נמחק לצמיתות` };
 }
 
 // The worker writes the cron heartbeat at most hourly, so 3h of silence means
