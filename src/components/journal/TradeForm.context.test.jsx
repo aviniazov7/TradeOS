@@ -4,7 +4,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { createRoot } from 'react-dom/client';
 import TradeForm from './TradeForm';
 
-// The market context of a trade: optional, never guessed, never carried over.
+// The market context of a trade: the form does not ask for it, and an edit does not touch
+// what a trade has from before.
 
 vi.mock('../../hooks/useUserStrategies', () => ({
   useUserStrategies: () => ({ allStrategies: [], addStrategy: () => {}, removeStrategy: () => {} }),
@@ -20,9 +21,6 @@ vi.mock('../../hooks/useUserTags', () => ({
 }));
 vi.mock('../../hooks/useUserSetups', () => ({
   useUserSetups: () => ({ allSetups: [], addSetup: () => {}, removeSetup: () => {} }),
-}));
-vi.mock('../../hooks/useUserSetupTypes', () => ({
-  useUserSetupTypes: () => ({ allSetupTypes: ['Breakout', 'Pullback'], addSetupType: () => {}, removeSetupType: () => {} }),
 }));
 vi.mock('../../hooks/useUserMistakes', () => ({
   useUserMistakes: () => ({ allMistakes: [], addMistake: () => {}, removeMistake: () => {} }),
@@ -53,11 +51,7 @@ function open(trade) {
   act(() => { root.render(<TradeForm isOpen onClose={() => {}} onSave={onSave} trade={trade} journalAssetClass="futures_cme" />); });
   view = { async close() { await act(async () => { root.unmount(); }); el.remove(); } };
 }
-const button = (text) => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === text);
-const press = (text) => act(() => { button(text).click(); });
 const openDetails = () => act(() => { [...document.querySelectorAll('button')].find((b) => b.textContent.includes('פרטים נוספים')).click(); });
-const block = () => document.querySelector('[data-testid="market-context"]');
-const chosen = () => [...block().querySelectorAll('[aria-pressed="true"]')].map((b) => b.textContent);
 async function typeEntry(value) {
   const input = document.getElementById('tt-entry');
   await act(async () => {
@@ -80,17 +74,16 @@ describe('market context in the trade form', () => {
   beforeEach(() => { localStorage.clear(); });
   afterEach(async () => { await view?.close(); view = null; });
 
-  it('saves the answers of a new trade, and only the ones that were given', async () => {
+  it('is not asked for', () => {
     open();
     openDetails();
-    expect(chosen()).toEqual([]);
-    press('Range');
-    press('Bearish');
-    await typeEntry('2650.5');
-    expect(contextOf(await save())).toEqual({ marketRegime: 'Range', directionBias: 'Bearish' });
+    expect(document.body.textContent).toContain('טריגר כניסה');
+    for (const text of ['הקשר שוק', 'Market Regime', 'Trending', 'High Volatility', 'Setup Type', 'Direction Bias', 'Bullish', 'Neutral']) {
+      expect(document.body.textContent).not.toContain(text);
+    }
   });
 
-  it('is not required: a trade without it is saved in the shape it always had', async () => {
+  it('is not in a new trade that is saved', async () => {
     open();
     await typeEntry('2650.5');
     expect(contextOf(await save())).toEqual({});
@@ -98,33 +91,13 @@ describe('market context in the trade form', () => {
 
   it('adds nothing to an old trade that is opened and saved', async () => {
     open(OLD_TRADE);
-    expect(chosen()).toEqual([]);
     expect(contextOf(await save())).toEqual({});
   });
 
-  it('shows the answers of a saved trade, and stores a cleared one as empty', async () => {
-    open({ ...OLD_TRADE, marketRegime: 'Trending', setupType: 'פריצה עם נפח' });
-    expect(chosen()).toEqual(['Trending']);
-    expect(block().textContent).toContain('פריצה עם נפח');
-    press('Trending');
-    expect(contextOf(await save())).toEqual({ marketRegime: '', setupType: 'פריצה עם נפח' });
-  });
-
-  it('opens the details of a trade whose only detail is a context', () => {
-    open({ ...OLD_TRADE, strategy: '', session: '', entryDate: null, directionBias: 'Neutral' });
-    expect(chosen()).toEqual(['Neutral']);
-  });
-
-  it('does not carry the answers to the next trade', async () => {
-    open();
-    openDetails();
-    press('Range');
-    await typeEntry('2650.5');
-    await save();
-    await view.close();
-    expect(JSON.stringify({ ...localStorage })).not.toContain('Range');
-    open();
-    openDetails();
-    expect(chosen()).toEqual([]);
+  it('stays on a trade that has it: an edit does not show it and does not write it', async () => {
+    open({ ...OLD_TRADE, marketRegime: 'Trending', setupType: 'פריצה עם נפח', directionBias: 'Bullish' });
+    for (const text of ['Trending', 'פריצה עם נפח', 'Bullish']) expect(document.body.textContent).not.toContain(text);
+    // The update of a trade leaves out what it does not get.
+    expect(contextOf(await save())).toEqual({});
   });
 });

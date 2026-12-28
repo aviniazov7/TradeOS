@@ -104,7 +104,6 @@ body {
   --color-long: var(--status-long);
   --color-short: var(--status-short);
   --color-flat: var(--status-flat);
-  --color-flat-tint: var(--status-flat-tint);
   --color-chart-purple: var(--chart-3);
 }
 
@@ -332,6 +331,17 @@ body {
 .react-datepicker__navigation:hover *::before {
   border-color: #f0f0f0 !important;
 }
+/* The arrows of the month stay over the month, beside the column of the hours. */
+.react-datepicker__navigation--next--with-time.react-datepicker__navigation--next {
+  right: 97px !important;
+}
+/* A list of hours alone is one plain list, without the panel of the column. */
+.react-datepicker--time-only .react-datepicker__time {
+  background-color: transparent !important;
+}
+.react-datepicker--time-only .react-datepicker__time-container {
+  border-right: none !important;
+}
 .react-datepicker__time-container {
   border-left: none !important;
   border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
@@ -454,17 +464,33 @@ body {
     font-size: 12px !important;
     padding: 6px 8px !important;
   }
+  /* As wide as what is in it. Stretched between two margins, a list of hours alone
+     was a wide empty box, and a window under a field in the left column started
+     outside the screen: the library places it by its width. */
   .react-datepicker-popper {
-    width: auto !important;
-    max-width: calc(100vw - 24px) !important;
-    left: 12px !important;
-    right: 12px !important;
+    width: max-content !important;
+    max-width: calc(100vw - 16px) !important;
   }
   .react-datepicker__current-month {
     font-size: 14px !important;
   }
   .react-datepicker__navigation {
     top: 10px !important;
+  }
+  /* Here the hours are at the left of the month, and not at its right. */
+  .react-datepicker__navigation--next--with-time.react-datepicker__navigation--next {
+    right: 2px !important;
+  }
+  .react-datepicker:has(.react-datepicker__month-container + .react-datepicker__time-container) .react-datepicker__navigation--previous {
+    left: 77px !important;
+  }
+  .react-datepicker--time-only .react-datepicker__time-container {
+    border-right: none !important;
+  }
+  .react-datepicker--time-only .react-datepicker__time-list-item {
+    height: auto !important;
+    padding: 9px 8px !important;
+    font-size: 14px !important;
   }
   /* Portal mobile: bigger days */
   .react-datepicker__portal .react-datepicker__day,

@@ -1,7 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, memo } from 'react';
 import toast from 'react-hot-toast';
-import DatePicker, { registerLocale } from 'react-datepicker';
-import { he } from 'date-fns/locale';
+import DatePicker from 'react-datepicker';
+import { PICKER_PROPS } from '../shared/pickerProps';
 import 'react-datepicker/dist/react-datepicker.css';
 import { X, Plus, AlertTriangle, ShieldAlert, TrendingUp, TrendingDown, Check, Target, ClipboardCheck, Gauge, ShieldCheck, Layers, Calculator, ChevronDown } from 'lucide-react';
 import Modal from '../shared/Modal';
@@ -14,7 +14,6 @@ import NumberStepper from '../shared/NumberStepper';
 import TimeframeSelector from '../shared/TimeframeSelector';
 import StrategySelector from '../shared/StrategySelector';
 import MultiSelector from '../shared/MultiSelector';
-import MarketContextFields from '../shared/MarketContextFields';
 import { MISTAKE_LABELS, TAG_LABELS, SESSIONS, getContractSpec, instrumentMenuOptions, DEFAULT_LEVERAGE, TRIGGER_LABELS } from '../../utils/constants';
 import { tradeSetups } from '../../utils/setupStats';
 import { asList, asStringList } from '../../utils/tradeLists';
@@ -43,14 +42,11 @@ import { costInputs, costsToSave, formCosts, typedNumber } from '../../utils/tra
 import { contractNotional, dayOf, priceIsRate, rateText, withDollarContract } from '../../utils/tradeCurrency';
 import { categoryForSymbol, cryptoQuantityPnl, formatCost, formatQuoteAmount } from '../../utils/pairCatalog';
 import { getSessionFromDate } from '../../utils/sessions';
-import { EMPTY_CONTEXT, contextToSave, readContext } from '../../utils/tradeContext';
 import { formatCurrency, formatPercent } from '../../utils/formatters';
 import {
   customFormState, customPayload, customSaveProblem, tradeHasCustom,
 } from '../../utils/customTradeFields';
 import { useCustomTradeFieldEditor } from './CustomTradeFieldsEditor';
-
-registerLocale('he', he);
 
 const defaultForm = {
   assetClass: 'crypto',
@@ -98,7 +94,6 @@ const defaultForm = {
   emotionAfter: '',
   mistakes: [],
   session: '',
-  ...EMPTY_CONTEXT,
   chartLinks: [''],
   source: 'manual',
   focusRating: 3,
@@ -513,7 +508,6 @@ function TradeForm({
         // A saved session stays. An empty one is filled the same way the
         // auto-detect effect would, so that fill is part of the clean baseline.
         session: trade.session || (parseDate(trade.entryDate) ? (getSessionFromDate(trade.entryDate) || '') : ''),
-        ...readContext(trade),
         exitDate: parseDate(trade.exitDate),
         exitDateEdited: !!parseDate(trade.exitDate),
         focusRating: trade.focusRating ?? 3,
@@ -1129,15 +1123,13 @@ function TradeForm({
   // is linked. Journal: closed on a new trade, open on edit when anything in
   // it was filled. Scale-ins: open once there are rows.
   const planOpen = planOpenState ?? (isFutures ? !!form.planId : (!!form.planId || planOptions.length > 0));
-  const contextAnswers = Object.values(readContext(form)).filter(Boolean);
-  const setupHasContent = !!(form.strategy?.trim() || form.trigger?.trim() || form.setups?.length || form.session || form.orderType === 'limit' || contextAnswers.length);
+  const setupHasContent = !!(form.strategy?.trim() || form.trigger?.trim() || form.setups?.length || form.session || form.orderType === 'limit');
   const setupOpen = setupOpenState ?? (!!trade && setupHasContent);
   const setupSummary = [
     form.orderType === 'limit' ? 'Limit' : null,
     form.strategy?.trim() || null,
     form.trigger?.trim() || null,
     form.session || null,
-    ...contextAnswers,
   ].filter(Boolean).join(' · ');
   const riskHasContent = (parseFloat(form.stopLoss) > 0) || form.scaleIns.length > 0;
   const riskOpen = riskOpenState ?? (!!trade && riskHasContent);
@@ -1475,7 +1467,6 @@ function TradeForm({
         emotionAfter: form.emotionAfter,
         mistakes: asStringList(form.mistakes),
         session: form.session || '',
-        ...contextToSave(form, trade),
         ...savedLinks.fields,
         // Preserve original source — don't overwrite exchange trades with 'manual'
         source: trade?.source || 'manual',
@@ -1900,7 +1891,7 @@ function TradeForm({
                   { value: 'limit', label: 'Limit' },
                 ]} />
               </Field>
-              <Field label="אסטרטגיה" pick className="col-span-2 md:col-span-4">
+              <Field label="אסטרטגיה" pick className={isFutures ? 'md:col-span-3' : 'md:col-span-4'}>
                 <StrategySelector
                   value={form.strategy}
                   onChange={(s) => {
@@ -1918,7 +1909,7 @@ function TradeForm({
                   onRemove={removeStrategy}
                 />
               </Field>
-              <Field label="טווח זמן" pick className="md:col-span-4">
+              <Field label="טווח זמן" pick className={isFutures ? 'md:col-span-3' : 'md:col-span-4'}>
                 <TimeframeSelector
                   value={form.timeframe}
                   onChange={(tf) => update('timeframe', tf)}
@@ -1927,7 +1918,7 @@ function TradeForm({
                   onRemove={removeTimeframe}
                 />
               </Field>
-              <Field label="טריגר כניסה" pick className="md:col-span-4">
+              <Field label="טריגר כניסה" pick className={isFutures ? 'md:col-span-3' : 'col-span-2 md:col-span-4'}>
                 <StrategySelector
                   value={form.trigger}
                   onChange={(t) => update('trigger', t)}
@@ -1947,7 +1938,7 @@ function TradeForm({
                   {SESSIONS.map((s) => (
                     <button key={s} type="button" role="radio" aria-checked={form.session === s}
                       onClick={() => { sessionManuallySet.current = true; update('session', s); }}
-                      className={`h-8 px-3 rounded-lg text-[11px] font-medium transition-colors cursor-pointer border ${
+                      className={`h-8 grow px-2 sm:grow-0 sm:px-3 whitespace-nowrap rounded-lg text-[11px] font-medium transition-colors cursor-pointer border ${
                         form.session === s
                           ? 'bg-accent-primary/15 text-accent-primary border-accent-primary/30'
                           : 'bg-bg-tertiary text-text-muted border-border-primary hover:text-text-primary'
@@ -1955,7 +1946,6 @@ function TradeForm({
                   ))}
                 </div>
               </Field>
-              <MarketContextFields className="col-span-2 md:col-span-12" value={form} onChange={update} />
               </>
               )}
             </div>
@@ -2001,15 +1991,15 @@ function TradeForm({
                 <DatePicker id="tt-entry-date" selected={form.entryDate} onChange={(date) => update('entryDate', date)}
                   showTimeSelect timeFormat="HH:mm" timeIntervals={15} dateFormat="dd/MM/yy HH:mm"
                   injectTimes={exitPickerInjectTimes(form.entryDate, form.entryDate)}
-                  locale="he" placeholderText="עכשיו" className={`${numInputClass} ${fieldErrors.entryDate ? 'border-loss' : ''}`} wrapperClassName="w-full"
-                  popperPlacement="bottom-start" portalId="datepicker-portal" />
+                  placeholderText="עכשיו" className={`${numInputClass} ${fieldErrors.entryDate ? 'border-loss' : ''}`} wrapperClassName="w-full"
+                  popperPlacement="bottom-start" {...PICKER_PROPS} />
               </Field>
               <Field label="תאריך סגירה" htmlFor="tt-exit-date" anchor="tt-field-exitDate" error={fieldErrors.exitDate}>
                 <DatePicker id="tt-exit-date" selected={form.exitDate} onChange={(date) => update('exitDate', date)}
                   showTimeSelect timeFormat="HH:mm" timeIntervals={15} dateFormat="dd/MM/yy HH:mm"
                   injectTimes={exitPickerInjectTimes(form.exitDate, form.entryDate, undefined, form.exitDate)}
-                  locale="he" placeholderText="—" className={`${numInputClass} ${fieldErrors.exitDate ? 'border-loss' : ''}`} wrapperClassName="w-full"
-                  popperPlacement="bottom-start" portalId="datepicker-portal" />
+                  placeholderText="—" className={`${numInputClass} ${fieldErrors.exitDate ? 'border-loss' : ''}`} wrapperClassName="w-full"
+                  popperPlacement="bottom-start" {...PICKER_PROPS} />
               </Field>
               {!isFutures && (
               <Field label="מרחק לסטופ">
@@ -2089,8 +2079,8 @@ function TradeForm({
                       <DatePicker selected={a.date} onChange={(date) => updateScaleIn(i, 'date', date)}
                         showTimeSelect timeFormat="HH:mm" timeIntervals={15} dateFormat="dd/MM HH:mm"
                         maxDate={new Date()} minDate={form.entryDate || undefined}
-                        locale="he" placeholderText="תאריך" className={compactNumClass} wrapperClassName="w-full min-w-0"
-                        popperPlacement="bottom-start" portalId="datepicker-portal" />
+                        placeholderText="תאריך" className={compactNumClass} wrapperClassName="w-full min-w-0"
+                        popperPlacement="bottom-start" {...PICKER_PROPS} />
                       <button type="button" onClick={() => removeScaleIn(i)} aria-label="הסרת הוספה"
                         className="h-8 w-6 flex items-center justify-center text-text-muted hover:text-loss transition-colors cursor-pointer">
                         <X className="w-3.5 h-3.5" />
@@ -2216,9 +2206,9 @@ function TradeForm({
                         showTimeSelect timeFormat="HH:mm" timeIntervals={15} dateFormat="dd/MM/yy HH:mm"
                         openToDate={exit.date || partialExitDefaultDate(form.exitDate, form.entryDate) || undefined}
                         injectTimes={exitPickerInjectTimes(exit.date || form.exitDate || form.entryDate, form.entryDate, undefined, form.exitDate)}
-                        locale="he" placeholderText="תאריך יציאה"
+                        placeholderText="תאריך יציאה"
                         className={compactNumClass} wrapperClassName="w-full min-w-0"
-                        popperPlacement="bottom-start" portalId="datepicker-portal" />
+                        popperPlacement="bottom-start" {...PICKER_PROPS} />
                     </div>
                   </div>
                 );
@@ -2260,9 +2250,9 @@ function TradeForm({
                   <DatePicker selected={closeDate} onChange={(date) => setCloseDate(date)}
                     showTimeSelect timeFormat="HH:mm" timeIntervals={15} dateFormat="dd/MM/yy HH:mm"
                     injectTimes={exitPickerInjectTimes(closeDate, form.entryDate, undefined, form.exitDate)}
-                    locale="he" placeholderText="תאריך היציאה"
+                    placeholderText="תאריך היציאה"
                     className={compactNumClass} wrapperClassName="w-full min-w-0"
-                    popperPlacement="bottom-start" portalId="datepicker-portal" />
+                    popperPlacement="bottom-start" {...PICKER_PROPS} />
                 )}
               </div>
             </div>
