@@ -10,7 +10,7 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ### Changed
 
-- #906 The trade form of the journal is shorter. The market regime and the direction bias are out of it, and the setup type is beside the trigger. What was saved on a trade stays, and the statistics offer a split by them only when some trades have them.
+- #906 #907 The trade form of the journal is shorter. The market regime, the setup type and the direction bias are out of it. What was saved on a trade stays, and the statistics offer a split by them only when some trades have them.
 
 ### Fixed
 

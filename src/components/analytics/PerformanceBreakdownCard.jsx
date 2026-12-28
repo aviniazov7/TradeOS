@@ -162,9 +162,9 @@ function notesOf({ unit, rows }, dimension) {
 }
 
 function DimensionPicker({ dimensions, value, onChange }) {
-  // No form asks for the regime and the bias any more. Without a trade that has one,
-  // the session and the setup type are details of the trade like the rest.
-  const split = dimensions.some(({ id }) => id === 'marketRegime' || id === 'directionBias');
+  // The session alone is a detail of the trade like the rest. It is market context only
+  // beside the answers that trades have from before.
+  const split = dimensions.filter((dimension) => dimension.context).length > 1;
   const parts = split
     ? [{ title: 'הקשר שוק', list: dimensions.filter((d) => d.context) }, { title: 'פרטי העסקה', list: dimensions.filter((d) => !d.context) }]
     : [{ title: 'פרטי העסקה', list: dimensions }];
@@ -199,7 +199,9 @@ export default function PerformanceBreakdownCard({ data, className = 'rounded-2x
   const [chosen, setChosen] = useState(null);
   const [showAll, setShowAll] = useState(false);
   const opening = useMemo(() => firstDimension(data), [data]);
-  const dimension = chosen ?? opening;
+  const dimensions = useMemo(() => dimensionsOf(data), [data]);
+  // A split can be missing in another period, when none of its trades has that field.
+  const dimension = dimensions.some(({ id }) => id === chosen) ? chosen : opening;
   const { groups, insight, rated } = useMemo(() => breakdownBy(data, dimension), [data, dimension]);
   if (!data.rows.length) return null;
 
@@ -213,7 +215,7 @@ export default function PerformanceBreakdownCard({ data, className = 'rounded-2x
       <h3 id="breakdown-title" className="text-sm font-semibold text-text-primary">ניתוח ביצועים</h3>
       <p className="mb-4 mt-0.5 text-[11px] text-text-muted">איפה אתה מרוויח ואיפה אתה מפסיד</p>
 
-      <DimensionPicker dimensions={dimensionsOf(data)} value={dimension} onChange={(id) => { setChosen(id); setShowAll(false); }} />
+      <DimensionPicker dimensions={dimensions} value={dimension} onChange={(id) => { setChosen(id); setShowAll(false); }} />
 
       {!named ? (
         <p className="text-sm leading-relaxed text-text-muted" data-testid="breakdown-empty">

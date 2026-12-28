@@ -21,9 +21,6 @@ vi.mock('../../hooks/useBacktests', () => ({
 vi.mock('../../hooks/useUserStrategies', () => ({
   useUserStrategies: () => ({ allStrategies: ['Pullback'], addStrategy: () => {}, removeStrategy: () => {} }),
 }));
-vi.mock('../../hooks/useUserSetupTypes', () => ({
-  useUserSetupTypes: () => ({ allSetupTypes: ['Breakout', 'Reversal'], addSetupType: () => {}, removeSetupType: () => {} }),
-}));
 vi.mock('../../hooks/useUserTimeframes', () => ({
   useUserTimeframes: () => ({ allTimeframes: ['4H'], addTimeframe: () => {}, removeTimeframe: () => {} }),
 }));
