@@ -79,9 +79,10 @@ export function pnlSplit(positions) {
 
 // ── formatting helpers (shared by the page + the modal) ──
 
+// The leading LRM keeps the minus before the "$" in the RTL page ("-$9.0K").
 export function fmtUsd(n) {
   const v = Number(n) || 0;
-  const sign = v < 0 ? '-' : '';
+  const sign = `${LRM}${v < 0 ? '-' : ''}`;
   const a = Math.abs(v);
   if (a >= 1_000_000) return `${sign}$${(a / 1_000_000).toFixed(2)}M`;
   if (a >= 1_000) return `${sign}$${(a / 1_000).toFixed(1)}K`;
