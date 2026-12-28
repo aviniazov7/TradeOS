@@ -30,7 +30,7 @@ A trade keeps its own copy (`news: [{ kind, at, values, previous }]`), so an old
 |---|---|---|
 | US releases since 2010 | BLS, BEA, Census and Department of Labor releases, collected by [ZipLime](https://huggingface.co/datasets/ZipLime/us-economic-events). Gaps were filled from the releases themselves | Public domain. The dataset is Apache-2.0 |
 | US release dates to come | [XOOMAR](https://huggingface.co/datasets/XOOMAR/us-economic-release-calendar) | Public domain |
-| Fed decisions and minutes | [Meeting calendar](https://huggingface.co/datasets/pushbuildteam/fomc-meeting-calendar), and the Fed's statements for the range | CC0, public domain |
+| Fed decisions and minutes | [Meeting calendar](https://huggingface.co/datasets/pushbuildteam/fomc-meeting-calendar), the Fed's statements for the range, and [the Fed's own calendar](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm) for the dates to come | CC0, public domain |
 | Other central banks, and PCE and GDP dates to come | The banks' own announcements and calendars, [TradingLookup](https://tradinglookup.com/economic-calendar/) and [Forexuro](https://forexuro.com) | CC BY 4.0 |
 
 The Hebrew names and the importance (`high`, `top`) are ours. The credits are in the simulator's settings and in `public/third-party-notices.txt`. Do not copy from Forex Factory: its terms forbid it.
@@ -39,6 +39,6 @@ The Hebrew names and the importance (`high`, `top`) are ours. The credits are in
 
 By hand for now.
 
-1. Write the numbers of the releases that came out, and add new dates.
+1. Write the numbers of the releases that came out, and add new dates. The dates to come are also in `src/data/econDates.json`, for the economic calendar: change both. A test compares them.
 2. Set `updated` to the last day that is complete.
 3. Run `npx vitest run src/utils/econNews.test.js`. It checks the order, the format, and that every number is one that can be.

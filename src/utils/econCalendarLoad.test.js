@@ -71,7 +71,7 @@ describe('fetchCalendarWeek', () => {
 
 it('officialWeek is this week only', () => {
   const now = new Date(2027, 0, 13, 12, 0, 0).getTime();
-  expect(officialWeek(now).map((e) => e.title)).toEqual(['CPI', 'PPI', 'Retail Sales']);
+  expect(officialWeek(now).map((e) => e.title)).toEqual(['CPI', 'PPI', 'Unemployment Claims', 'Retail Sales']);
 });
 
 it('the notice of an old list says when it is from, as dd/mm/yyyy', () => {

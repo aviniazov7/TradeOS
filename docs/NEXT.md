@@ -11,7 +11,7 @@
 ## Where things stand
 
 - **Live:** version 2.6.1 at [tradeoslive.web.app](https://tradeoslive.web.app). The last release is #912 (28/12/2026). The top row of the table in [`docs/RELEASES.md`](RELEASES.md) is always the last release.
-- **On `dev`, waiting for the next release:** #914 and #915, the sign of an amount stays in front of it in Hebrew text, and documents. Nothing in it is urgent.
+- **On `dev`, waiting for the next release:** #914 and #915, the sign of an amount stays in front of it in Hebrew text, #917, dates of 2027 in the economic calendar, and documents. Nothing in it is urgent.
 - To see what waits at any moment: `git fetch origin && git log --oneline origin/main..origin/dev`.
 
 ## Shipped since November
@@ -36,7 +36,8 @@ The whole list is in [`CHANGELOG.md`](../CHANGELOG.md). The big ones:
 | **Cloudflare: a second admin** | Add a second admin to the app's Cloudflare account (*Manage account → Members*), so one lost login does not lock the site. Do not write a personal address in the repository | Owner |
 | **Firestore location** | Firebase console → Firestore → Settings. Needed for the legal document | Owner |
 | **Open positions against an exchange** | Compare the journal tab "פוזיציות פתוחות" with the exchange itself, positions and orders. Read-only | Owner |
-| **Official dates of the calendar** | In `src/data/econDates.json` the US unemployment claims end on 31/12/2026 and the rate decisions of New Zealand in March 2027. The page uses the file only when the weekly list is missing. How to extend it: [`docs/ECONOMIC_CALENDAR.md`](ECONOMIC_CALENDAR.md) | Developer |
+| **Economic news in the simulator** | The results in `src/data/econNews.json` are written by hand, and they go up to 22/12/2026. Later releases show a time without a number. How to add them: [`docs/ECON_NEWS.md`](ECON_NEWS.md) | Developer |
+| **Dates of 2028** | The official dates in `src/data/econDates.json` and `src/data/econNews.json` end on 31/12/2027. How to extend them: [`docs/ECONOMIC_CALENDAR.md`](ECONOMIC_CALENDAR.md) | Developer |
 | **Binance sync** | Needs a fixed IP address. Until then: CSV import | - |
 
 **Decided, do not start again without the owner:**
