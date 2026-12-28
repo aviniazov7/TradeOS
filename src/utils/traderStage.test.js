@@ -3,6 +3,7 @@ import {
   assessTrader, buildAiSummary, STAGES, MIN_CLOSED_TRADES, formatGateValue, formatGateTarget, stageGates,
 } from './traderStage';
 import { localDayKey } from './calculations';
+import { isolateLtr } from './formatters';
 
 const NOW = new Date(2026, 9, 8, 12); // Thu 8 Oct 2026, local noon
 const daysAgo = (n, h = 12) => new Date(2026, 9, 8 - n, h);
@@ -275,7 +276,8 @@ describe('psychology / self-awareness', () => {
       ...[10, 11, 12, 13].map((i) => ({ date: dayKey(i), readinessLevel: 3 })),
     ];
     const d = dim(assessTrader({ trades, morningEntries, now: NOW }), 'psychology');
-    expect(d.evidence.some((e) => e.includes('$20') && e.includes('−$10'))).toBe(true);
+    // Each amount is isolated, or the minus moves behind it in the RTL page.
+    expect(d.evidence.some((e) => e.includes(isolateLtr('$20')) && e.includes(isolateLtr('−$10')))).toBe(true);
   });
 });
 
@@ -286,14 +288,14 @@ describe('edge', () => {
     expect(small.score).toBeLessThan(large.score);
     expect(large.score).toBe(100);
     expect(small.evidence.some((e) => e.includes('הציון מוגבל'))).toBe(true);
-    expect(small.evidence[0]).toBe('תוחלת +0.50R לעסקה (20 עסקאות עם סטופ)');
+    expect(small.evidence[0]).toBe(`תוחלת ${isolateLtr('+0.50R')} לעסקה (20 עסקאות עם סטופ)`);
   });
 
   it('scores a negative expectancy low and says so', () => {
     const trades = series(120, { win: 0.5 }); // +0.5R / −1R alternating
     const d = dim(assessTrader({ trades, now: NOW }), 'edge');
     expect(d.score).toBeLessThan(15);
-    expect(d.evidence[0]).toContain('−0.25R');
+    expect(d.evidence[0]).toContain(isolateLtr('−0.25R'));
     expect(d.tip).toContain('התוחלת שלילית');
   });
 

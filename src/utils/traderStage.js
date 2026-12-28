@@ -2,6 +2,7 @@ import {
   isClosedTrade, localDayKey, winRateOf, safePnl, initialRiskUsd, tradeRMultiple, calculateProfitFactor,
 } from './calculations';
 import { auditPlan } from './planAudit';
+import { isolateLtr } from './formatters';
 import { asStringList } from './tradeLists';
 import { pickActivePlan } from './pickActivePlan';
 
@@ -82,8 +83,9 @@ export const DIMENSION_LABELS = {
 const clamp01 = (v) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
 const round = (v) => Math.round(v);
 const pct = (part, whole) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
-const signed = (v, d = 2) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(d)}`;
-const usd = (v) => `${v < 0 ? '−' : ''}$${Math.abs(Math.round(v)).toLocaleString('en-US')}`;
+// Isolated, so the sign stays before the digits inside a Hebrew sentence.
+const signedR = (v) => isolateLtr(`${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}R`);
+const usd = (v) => isolateLtr(`${v < 0 ? '−' : ''}$${Math.abs(Math.round(v)).toLocaleString('en-US')}`);
 const mean = (arr) => (arr.length ? arr.reduce((s, v) => s + v, 0) / arr.length : 0);
 
 function ms(d) {
@@ -468,7 +470,7 @@ function scoreEdge(m) {
   const score = round(raw * (0.4 + 0.6 * confidence) * 100);
 
   const evidence = [];
-  if (expR != null) evidence.push(`תוחלת ${signed(expR)}R לעסקה (${m.rs.length} עסקאות עם סטופ)`);
+  if (expR != null) evidence.push(`תוחלת ${signedR(expR)} לעסקה (${m.rs.length} עסקאות עם סטופ)`);
   else evidence.push('פחות מ-15 עסקאות עם סטופ: אי אפשר למדוד תוחלת ב-R');
   evidence.push(`מקדם רווח ${Number.isFinite(pf) ? pf.toFixed(2) : '∞'} · אחוז הצלחה ${wr}%`);
   if (m.n < 100) evidence.push(`מדגם של ${m.n} עסקאות: הציון מוגבל עד שיצטברו 100`);
