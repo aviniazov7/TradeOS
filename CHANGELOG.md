@@ -8,6 +8,10 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 - #900 #901 #902 A backtest trade typed in by hand can have its entry, stop, target and exit. The stop distance and the R are measured from them, and a number that was already typed stays. Its window shows the time of the entry, whole names, and the news next to the charts. The form is short, in two full halves, the trade and how it went, and draws the trade as a line from the stop to the target. The market context (regime, setup type, direction bias) is out of this form: what was saved stays, and the statistics of a backtest are split by the trigger in its place.
 
+### Changed
+
+- #906 The trade form of the journal is shorter. The market regime and the direction bias are out of it, and the setup type is beside the trigger. What was saved on a trade stays, and the statistics offer a split by them only when some trades have them.
+
 ### Fixed
 
 - #905 On a phone, the windows of dates and hours open as wide as their content and stay on the screen. The list of hours in the backtest form was a wide empty box that started outside it. The calendar is in Hebrew in every form, and the arrows of the month are not over the text.

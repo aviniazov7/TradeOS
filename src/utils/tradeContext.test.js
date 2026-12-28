@@ -1,29 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CONTEXT_LABELS, DIRECTION_BIASES, EMPTY_CONTEXT, MARKET_REGIMES, MAX_CONTEXT_LENGTH, SETUP_TYPES,
-  cleanContext, contextItems, contextToSave, readContext,
+  CONTEXT_LABELS, MAX_CONTEXT_LENGTH, SETUP_TYPES, cleanContext, contextItems, readContext, setupTypeToSave,
 } from './tradeContext';
 
 // A trade from before the context fields: it has none of the three.
 const OLD_TRADE = { id: 't1', pair: 'EURUSD', direction: 'long', strategy: 'Pullback', session: 'London', netPnl: 12 };
 
-describe('the choices', () => {
-  it('offers the four market regimes', () => {
-    expect(MARKET_REGIMES).toEqual(['Trending', 'Range', 'High Volatility', 'Low Volatility']);
-  });
-
-  it('belongs to no single method, and every choice fits in the field', () => {
-    const all = [...MARKET_REGIMES, ...DIRECTION_BIASES, ...SETUP_TYPES];
-    expect(all.filter((name) => cleanContext(name) !== name)).toEqual([]);
+describe('the setup types on offer', () => {
+  it('belong to no single method, and each fits in the field', () => {
+    expect(SETUP_TYPES.filter((name) => cleanContext(name) !== name)).toEqual([]);
     expect(SETUP_TYPES.join(' ')).not.toMatch(/wyckoff|spring|utad|order block|smc|ict/i);
   });
 });
 
 describe('readContext', () => {
   it('finds nothing on an old trade and does not guess', () => {
-    expect(readContext(OLD_TRADE)).toEqual({ marketRegime: '', setupType: '', directionBias: '' });
-    expect(readContext(null)).toEqual(EMPTY_CONTEXT);
-    expect(readContext(undefined)).toEqual(EMPTY_CONTEXT);
+    for (const trade of [OLD_TRADE, null, undefined]) expect(readContext(trade)).toEqual({ marketRegime: '', setupType: '', directionBias: '' });
   });
 
   it('reads one short line and nothing that is not text', () => {
@@ -35,24 +27,21 @@ describe('readContext', () => {
   });
 });
 
-describe('contextToSave', () => {
-  it('adds nothing to an old trade that is opened and saved', () => {
-    expect(contextToSave({ ...OLD_TRADE, ...readContext(OLD_TRADE) }, OLD_TRADE)).toEqual({});
+describe('setupTypeToSave', () => {
+  it('adds nothing to a trade that was saved without one', () => {
+    expect(setupTypeToSave({ setupType: '' }, OLD_TRADE)).toEqual({});
+    expect(setupTypeToSave({ setupType: '   ' }, null)).toEqual({});
+    expect(setupTypeToSave({}, undefined)).toEqual({});
   });
 
-  it('adds nothing to a new trade that was saved without an answer', () => {
-    expect(contextToSave({ ...EMPTY_CONTEXT }, undefined)).toEqual({});
-    expect(contextToSave({ ...EMPTY_CONTEXT, marketRegime: '   ' }, null)).toEqual({});
+  it('writes the one that was chosen, and an empty value for one that was cleared', () => {
+    expect(setupTypeToSave({ setupType: ' Reversal ' }, null)).toEqual({ setupType: 'Reversal' });
+    expect(setupTypeToSave({ setupType: '' }, { ...OLD_TRADE, setupType: 'Reversal' })).toEqual({ setupType: '' });
   });
 
-  it('writes only the answers that were given', () => {
-    expect(contextToSave({ marketRegime: 'Range', setupType: '', directionBias: 'Bearish' }, null))
-      .toEqual({ marketRegime: 'Range', directionBias: 'Bearish' });
-  });
-
-  it('writes an empty value for an answer that was cleared, and only for it', () => {
-    const trade = { ...OLD_TRADE, marketRegime: 'Range', setupType: 'Reversal' };
-    expect(contextToSave({ ...readContext(trade), marketRegime: '' }, trade)).toEqual({ marketRegime: '', setupType: 'Reversal' });
+  it('does not write the regime and the bias, so an edit cannot erase them', () => {
+    const trade = { ...OLD_TRADE, marketRegime: 'Range', setupType: 'Reversal', directionBias: 'Bearish' };
+    expect(setupTypeToSave({ setupType: 'News' }, trade)).toEqual({ setupType: 'News' });
   });
 });
 

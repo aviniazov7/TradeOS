@@ -85,9 +85,8 @@ describe('the eight numbers of a group', () => {
 describe('the splits', () => {
   const ids = (data) => dimensionsOf(data).map((d) => d.id);
 
-  it('are the context fields, then what the trade was', () => {
-    expect(ids(journalBreakdown(journal([1])))).toEqual(['marketRegime', 'session', 'setupType', 'directionBias', 'pair', 'strategy', 'direction', 'timeframe']);
-    // Its form asks for the trigger, and not for the market context.
+  it('are what the form of the trade asks for', () => {
+    expect(ids(journalBreakdown(journal([1])))).toEqual(['session', 'setupType', 'pair', 'strategy', 'direction', 'timeframe']);
     expect(ids(backtestBreakdown(backtest([1])))).toEqual(['session', 'pair', 'strategy', 'trigger', 'direction', 'timeframe']);
     expect(DIMENSIONS.filter((d) => d.context).map((d) => d.id)).toEqual(['marketRegime', 'session', 'setupType', 'directionBias']);
   });
@@ -95,6 +94,11 @@ describe('the splits', () => {
   it('of a backtest keep a context field of trades that have one from before', () => {
     const data = backtestBreakdown([...backtest([1]), ...backtest([1], { setupType: 'Breakout' }, 1)]);
     expect(ids(data).slice(0, 2)).toEqual(['session', 'setupType']);
+  });
+
+  it('of a journal keep the regime and the bias of trades that have them from before', () => {
+    const data = journalBreakdown([...journal([1]), ...journal([1], { marketRegime: 'Range', directionBias: 'Bullish' }, 1)]);
+    expect(ids(data).slice(0, 4)).toEqual(['marketRegime', 'session', 'setupType', 'directionBias']);
   });
 
   it('put every trade in one group of every split', () => {

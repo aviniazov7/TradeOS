@@ -11,7 +11,7 @@ export default function MarketContextLine({ trade }) {
       <span className="text-[11px] font-semibold text-text-muted">הקשר שוק</span>
       {items.map(({ label, value }) => (
         <span key={label} className="text-text-secondary">
-          {label} <bdi className={`font-semibold ${(label === CONTEXT_LABELS.directionBias && BIAS_TONES[value]?.word) || 'text-text-primary'}`}>{value}</bdi>
+          {label} <bdi className={`font-semibold ${(label === CONTEXT_LABELS.directionBias && BIAS_TONES[value]) || 'text-text-primary'}`}>{value}</bdi>
         </span>
       ))}
     </div>
