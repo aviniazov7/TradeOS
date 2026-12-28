@@ -1,7 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, memo } from 'react';
 import toast from 'react-hot-toast';
-import DatePicker, { registerLocale } from 'react-datepicker';
-import { he } from 'date-fns/locale';
+import DatePicker from 'react-datepicker';
+import { PICKER_PROPS } from '../shared/pickerProps';
 import 'react-datepicker/dist/react-datepicker.css';
 import { X, Plus, AlertTriangle, ShieldAlert, TrendingUp, TrendingDown, Check, Target, ClipboardCheck, Gauge, ShieldCheck, Layers, Calculator, ChevronDown } from 'lucide-react';
 import Modal from '../shared/Modal';
@@ -49,8 +49,6 @@ import {
   customFormState, customPayload, customSaveProblem, tradeHasCustom,
 } from '../../utils/customTradeFields';
 import { useCustomTradeFieldEditor } from './CustomTradeFieldsEditor';
-
-registerLocale('he', he);
 
 const defaultForm = {
   assetClass: 'crypto',
@@ -2001,15 +1999,15 @@ function TradeForm({
                 <DatePicker id="tt-entry-date" selected={form.entryDate} onChange={(date) => update('entryDate', date)}
                   showTimeSelect timeFormat="HH:mm" timeIntervals={15} dateFormat="dd/MM/yy HH:mm"
                   injectTimes={exitPickerInjectTimes(form.entryDate, form.entryDate)}
-                  locale="he" placeholderText="עכשיו" className={`${numInputClass} ${fieldErrors.entryDate ? 'border-loss' : ''}`} wrapperClassName="w-full"
-                  popperPlacement="bottom-start" portalId="datepicker-portal" />
+                  placeholderText="עכשיו" className={`${numInputClass} ${fieldErrors.entryDate ? 'border-loss' : ''}`} wrapperClassName="w-full"
+                  popperPlacement="bottom-start" {...PICKER_PROPS} />
               </Field>
               <Field label="תאריך סגירה" htmlFor="tt-exit-date" anchor="tt-field-exitDate" error={fieldErrors.exitDate}>
                 <DatePicker id="tt-exit-date" selected={form.exitDate} onChange={(date) => update('exitDate', date)}
                   showTimeSelect timeFormat="HH:mm" timeIntervals={15} dateFormat="dd/MM/yy HH:mm"
                   injectTimes={exitPickerInjectTimes(form.exitDate, form.entryDate, undefined, form.exitDate)}
-                  locale="he" placeholderText="—" className={`${numInputClass} ${fieldErrors.exitDate ? 'border-loss' : ''}`} wrapperClassName="w-full"
-                  popperPlacement="bottom-start" portalId="datepicker-portal" />
+                  placeholderText="—" className={`${numInputClass} ${fieldErrors.exitDate ? 'border-loss' : ''}`} wrapperClassName="w-full"
+                  popperPlacement="bottom-start" {...PICKER_PROPS} />
               </Field>
               {!isFutures && (
               <Field label="מרחק לסטופ">
@@ -2089,8 +2087,8 @@ function TradeForm({
                       <DatePicker selected={a.date} onChange={(date) => updateScaleIn(i, 'date', date)}
                         showTimeSelect timeFormat="HH:mm" timeIntervals={15} dateFormat="dd/MM HH:mm"
                         maxDate={new Date()} minDate={form.entryDate || undefined}
-                        locale="he" placeholderText="תאריך" className={compactNumClass} wrapperClassName="w-full min-w-0"
-                        popperPlacement="bottom-start" portalId="datepicker-portal" />
+                        placeholderText="תאריך" className={compactNumClass} wrapperClassName="w-full min-w-0"
+                        popperPlacement="bottom-start" {...PICKER_PROPS} />
                       <button type="button" onClick={() => removeScaleIn(i)} aria-label="הסרת הוספה"
                         className="h-8 w-6 flex items-center justify-center text-text-muted hover:text-loss transition-colors cursor-pointer">
                         <X className="w-3.5 h-3.5" />
@@ -2216,9 +2214,9 @@ function TradeForm({
                         showTimeSelect timeFormat="HH:mm" timeIntervals={15} dateFormat="dd/MM/yy HH:mm"
                         openToDate={exit.date || partialExitDefaultDate(form.exitDate, form.entryDate) || undefined}
                         injectTimes={exitPickerInjectTimes(exit.date || form.exitDate || form.entryDate, form.entryDate, undefined, form.exitDate)}
-                        locale="he" placeholderText="תאריך יציאה"
+                        placeholderText="תאריך יציאה"
                         className={compactNumClass} wrapperClassName="w-full min-w-0"
-                        popperPlacement="bottom-start" portalId="datepicker-portal" />
+                        popperPlacement="bottom-start" {...PICKER_PROPS} />
                     </div>
                   </div>
                 );
@@ -2260,9 +2258,9 @@ function TradeForm({
                   <DatePicker selected={closeDate} onChange={(date) => setCloseDate(date)}
                     showTimeSelect timeFormat="HH:mm" timeIntervals={15} dateFormat="dd/MM/yy HH:mm"
                     injectTimes={exitPickerInjectTimes(closeDate, form.entryDate, undefined, form.exitDate)}
-                    locale="he" placeholderText="תאריך היציאה"
+                    placeholderText="תאריך היציאה"
                     className={compactNumClass} wrapperClassName="w-full min-w-0"
-                    popperPlacement="bottom-start" portalId="datepicker-portal" />
+                    popperPlacement="bottom-start" {...PICKER_PROPS} />
                 )}
               </div>
             </div>

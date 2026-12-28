@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import DatePicker from 'react-datepicker';
-import { he } from 'date-fns/locale';
+import { PICKER_PROPS } from '../../shared/pickerProps';
 import { CalendarDays, FastForward, HelpCircle, Loader2, Maximize2, Minimize2, Pause, Play, RotateCcw, StepBack, StepForward } from 'lucide-react';
 import SelectDropdown from '../../shared/SelectDropdown';
 import { clockText } from '../../../utils/clockTime';
@@ -30,12 +30,10 @@ function GoToDate({ clock, onGoTo, children }) {
         setPicked(null);
       }}
       maxDate={new Date()}
-      locale={he}
       showTimeSelect
-      timeCaption="שעה"
       timeFormat="HH:mm"
       timeIntervals={15}
-      portalId="datepicker-portal"
+      {...PICKER_PROPS}
       popperPlacement="top-end"
       customInput={children}
     />
