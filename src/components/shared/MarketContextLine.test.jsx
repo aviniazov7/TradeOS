@@ -5,7 +5,6 @@ import { resolve } from 'node:path';
 import { cwd } from 'node:process';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createRoot } from 'react-dom/client';
-import { SETUP_TYPES } from '../../utils/tradeContext';
 import MarketContextLine from './MarketContextLine';
 
 let view;
@@ -23,9 +22,9 @@ afterEach(() => { view?.unmount(); view = null; });
 
 describe('MarketContextLine', () => {
   it('shows the answers of a trade in full', () => {
-    const el = show(<MarketContextLine trade={{ marketRegime: 'High Volatility', setupType: SETUP_TYPES[4] }} />);
+    const el = show(<MarketContextLine trade={{ marketRegime: 'High Volatility', setupType: 'Mean Reversion' }} />);
     expect(el.textContent).toContain('Market Regime High Volatility');
-    expect(el.textContent).toContain(`Setup Type ${SETUP_TYPES[4]}`);
+    expect(el.textContent).toContain('Setup Type Mean Reversion');
     expect(el.textContent).not.toContain('Direction Bias');
     expect(el.querySelector('.truncate')).toBeNull();
   });

@@ -18,9 +18,6 @@ vi.mock('../../hooks/useUserTriggers', () => ({
 vi.mock('../../hooks/useUserTags', () => ({
   useUserTags: () => ({ allTags: [], addTag: () => {}, removeTag: () => {} }),
 }));
-vi.mock('../../hooks/useUserSetupTypes', () => ({
-  useUserSetupTypes: () => ({ allSetupTypes: [], addSetupType: () => {}, removeSetupType: () => {} }),
-}));
 vi.mock('../../hooks/useUserSetups', () => ({
   useUserSetups: () => ({ allSetups: [], addSetup: () => {}, removeSetup: () => {} }),
 }));

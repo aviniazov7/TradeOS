@@ -27,7 +27,7 @@ function show(data) {
   document.body.appendChild(el);
   const root = createRoot(el);
   act(() => { root.render(<PerformanceBreakdownCard data={data} />); });
-  view = { el, unmount() { act(() => { root.unmount(); }); el.remove(); } };
+  view = { el, root, unmount() { act(() => { root.unmount(); }); el.remove(); } };
   return el;
 }
 const press = (text) => act(() => { [...view.el.querySelectorAll('button')].find((b) => b.textContent.trim() === text).click(); });
@@ -145,13 +145,18 @@ describe('choosing a split', () => {
     expect(rows()).toHaveLength(0);
   });
 
-  it('offers the setup type of the journal, and says where it is filled in', () => {
-    show(journalBreakdown([{ id: 'a', pair: 'BTCUSDT', status: 'closed', direction: 'long', result: 'win', netPnl: 10, pnl: 10, entryDate: '2026-03-02T09:00:00.000Z', exitDate: '2026-03-02T10:00:00.000Z' }]));
-    const parts = [...view.el.querySelectorAll('[role="group"]')];
-    expect(parts.map((g) => g.getAttribute('aria-label'))).toEqual(['פרטי העסקה']);
-    expect([...parts[0].querySelectorAll('button')].map((b) => b.textContent)).toEqual(['סשן', 'Setup Type', 'נכס', 'אסטרטגיה', 'כיוון', 'טווח זמן']);
+  it('offers a setup type only in a period with trades that have one', () => {
+    const trade = (id, more) => ({ id, pair: 'BTCUSDT', status: 'closed', direction: 'long', result: 'win', netPnl: 10, pnl: 10, entryDate: '2026-03-02T09:00:00.000Z', exitDate: '2026-03-02T10:00:00.000Z', ...more });
+    const names = () => [...view.el.querySelectorAll('[role="group"]')].map((g) => [g.getAttribute('aria-label'), ...[...g.querySelectorAll('button')].map((b) => b.textContent)]);
+    show(journalBreakdown([trade('a'), trade('b', { setupType: 'Breakout' })]));
+    expect(names()).toEqual([['הקשר שוק', 'סשן', 'Setup Type'], ['פרטי העסקה', 'נכס', 'אסטרטגיה', 'כיוון', 'טווח זמן']]);
     press('Setup Type');
-    expect(plain(at('breakdown-empty').textContent)).toBe('לאף עסקה בתקופה הזו אין Setup Type. בוחרים אותו בטופס העסקה, וזה לא חובה.');
+    expect(rows()).toHaveLength(2);
+    // The split that was chosen is not there any more: the card opens with one that is.
+    act(() => { view.root.render(<PerformanceBreakdownCard data={journalBreakdown([trade('a')])} />); });
+    expect(names()).toEqual([['פרטי העסקה', 'סשן', 'נכס', 'אסטרטגיה', 'כיוון', 'טווח זמן']]);
+    expect(view.el.querySelectorAll('[aria-pressed="true"]')).toHaveLength(1);
+    expect(at('breakdown-empty')).toBeNull();
   });
 
   it('opens a long list on demand', () => {

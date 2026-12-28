@@ -23,7 +23,6 @@ import { useUserTimeframes } from '../../hooks/useUserTimeframes';
 import { useUserTriggers } from '../../hooks/useUserTriggers';
 import { useUserTags } from '../../hooks/useUserTags';
 import { useUserSetups } from '../../hooks/useUserSetups';
-import { useUserSetupTypes } from '../../hooks/useUserSetupTypes';
 import { useUserMistakes } from '../../hooks/useUserMistakes';
 import { useTradingPlans } from '../../hooks/useTradingPlans';
 import { useUsdRates } from '../../hooks/useUsdRates';
@@ -43,7 +42,6 @@ import { costInputs, costsToSave, formCosts, typedNumber } from '../../utils/tra
 import { contractNotional, dayOf, priceIsRate, rateText, withDollarContract } from '../../utils/tradeCurrency';
 import { categoryForSymbol, cryptoQuantityPnl, formatCost, formatQuoteAmount } from '../../utils/pairCatalog';
 import { getSessionFromDate } from '../../utils/sessions';
-import { CONTEXT_LABELS, cleanContext, setupTypeToSave } from '../../utils/tradeContext';
 import { formatCurrency, formatPercent } from '../../utils/formatters';
 import {
   customFormState, customPayload, customSaveProblem, tradeHasCustom,
@@ -96,7 +94,6 @@ const defaultForm = {
   emotionAfter: '',
   mistakes: [],
   session: '',
-  setupType: '',
   chartLinks: [''],
   source: 'manual',
   focusRating: 3,
@@ -272,7 +269,6 @@ function TradeForm({
   const { allStrategies, addStrategy, removeStrategy } = useUserStrategies('journal');
   const { allTimeframes, addTimeframe, removeTimeframe } = useUserTimeframes();
   const { allTriggers, addTrigger, removeTrigger } = useUserTriggers();
-  const { allSetupTypes, addSetupType, removeSetupType } = useUserSetupTypes();
   const { allTags, addTag, removeTag } = useUserTags();
   // Custom names the trader added on the old setup list. Presets now live on
   // the trigger list, so only the extras are merged in.
@@ -512,7 +508,6 @@ function TradeForm({
         // A saved session stays. An empty one is filled the same way the
         // auto-detect effect would, so that fill is part of the clean baseline.
         session: trade.session || (parseDate(trade.entryDate) ? (getSessionFromDate(trade.entryDate) || '') : ''),
-        setupType: cleanContext(trade.setupType),
         exitDate: parseDate(trade.exitDate),
         exitDateEdited: !!parseDate(trade.exitDate),
         focusRating: trade.focusRating ?? 3,
@@ -1128,13 +1123,12 @@ function TradeForm({
   // is linked. Journal: closed on a new trade, open on edit when anything in
   // it was filled. Scale-ins: open once there are rows.
   const planOpen = planOpenState ?? (isFutures ? !!form.planId : (!!form.planId || planOptions.length > 0));
-  const setupHasContent = !!(form.strategy?.trim() || form.trigger?.trim() || form.setups?.length || form.session || form.orderType === 'limit' || form.setupType);
+  const setupHasContent = !!(form.strategy?.trim() || form.trigger?.trim() || form.setups?.length || form.session || form.orderType === 'limit');
   const setupOpen = setupOpenState ?? (!!trade && setupHasContent);
   const setupSummary = [
     form.orderType === 'limit' ? 'Limit' : null,
     form.strategy?.trim() || null,
     form.trigger?.trim() || null,
-    form.setupType || null,
     form.session || null,
   ].filter(Boolean).join(' · ');
   const riskHasContent = (parseFloat(form.stopLoss) > 0) || form.scaleIns.length > 0;
@@ -1473,7 +1467,6 @@ function TradeForm({
         emotionAfter: form.emotionAfter,
         mistakes: asStringList(form.mistakes),
         session: form.session || '',
-        ...setupTypeToSave(form, trade),
         ...savedLinks.fields,
         // Preserve original source — don't overwrite exchange trades with 'manual'
         source: trade?.source || 'manual',
@@ -1892,13 +1885,13 @@ function TradeForm({
               )}
               {(!isFutures || setupOpen) && (
               <>
-              <Field label="סוג פקודה" className={isFutures ? 'col-span-2 md:col-span-3' : 'md:col-span-3'}>
+              <Field label="סוג פקודה" className="md:col-span-3">
                 <Segmented ariaLabel="סוג פקודה" value={form.orderType} onChange={(v) => update('orderType', v)} options={[
                   { value: 'market', label: 'Market' },
                   { value: 'limit', label: 'Limit' },
                 ]} />
               </Field>
-              <Field label="אסטרטגיה" pick className={isFutures ? 'md:col-span-5' : 'md:col-span-3'}>
+              <Field label="אסטרטגיה" pick className={isFutures ? 'md:col-span-3' : 'md:col-span-4'}>
                 <StrategySelector
                   value={form.strategy}
                   onChange={(s) => {
@@ -1916,7 +1909,7 @@ function TradeForm({
                   onRemove={removeStrategy}
                 />
               </Field>
-              <Field label="טווח זמן" pick className={isFutures ? 'md:col-span-4' : 'md:col-span-3'}>
+              <Field label="טווח זמן" pick className={isFutures ? 'md:col-span-3' : 'md:col-span-4'}>
                 <TimeframeSelector
                   value={form.timeframe}
                   onChange={(tf) => update('timeframe', tf)}
@@ -1925,7 +1918,7 @@ function TradeForm({
                   onRemove={removeTimeframe}
                 />
               </Field>
-              <Field label="טריגר כניסה" pick className={isFutures ? 'md:col-span-6' : 'md:col-span-3'}>
+              <Field label="טריגר כניסה" pick className={isFutures ? 'md:col-span-3' : 'col-span-2 md:col-span-4'}>
                 <StrategySelector
                   value={form.trigger}
                   onChange={(t) => update('trigger', t)}
@@ -1937,22 +1930,6 @@ function TradeForm({
                   inputPlaceholder="שם טריגר..."
                   emptyText="אין טריגרים"
                   placeholder="בחר טריגר..."
-                />
-              </Field>
-              <Field label={CONTEXT_LABELS.setupType} pick className={isFutures ? 'md:col-span-6' : 'md:col-span-3'}
-                aside={form.setupType ? (
-                  <button type="button" onClick={() => update('setupType', '')} aria-label={`ניקוי ${CONTEXT_LABELS.setupType}`}
-                    className="text-[11px] text-accent-primary hover:underline cursor-pointer">נקה</button>
-                ) : null}>
-                <StrategySelector
-                  value={form.setupType}
-                  onChange={(s) => update('setupType', cleanContext(s))}
-                  strategies={allSetupTypes}
-                  onAdd={(s) => addSetupType(cleanContext(s))}
-                  onRemove={removeSetupType}
-                  addLabel="סוג משלך"
-                  inputPlaceholder="שם הסוג..."
-                  emptyText="אין סוגים"
                 />
               </Field>
               <Field label="סשן" className="col-span-2 md:col-span-12"
