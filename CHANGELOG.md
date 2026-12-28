@@ -14,6 +14,7 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ### Fixed
 
+- #910 The admin page shows a user with the picture of the profile: the uploaded one first, then the one of the account. It showed the picture that was saved at the signup, and that copy never changed. It is now updated when the user opens the site with another picture.
 - #905 On a phone, the windows of dates and hours open as wide as their content and stay on the screen. The list of hours in the backtest form was a wide empty box that started outside it. The calendar is in Hebrew in every form, and the arrows of the month are not over the text.
 - #897 The numbers beside the charts of income and expenses, of the DCA plans and of the backtest no longer cover the bars.
 - #894 The numbers beside the charts by session and by day of the week no longer cover the last bar.

@@ -65,6 +65,14 @@ export function createdMs(u) {
   return toDate(u?.createdAt)?.getTime() || 0;
 }
 
+// The picture the user sees in their own profile: the uploaded one first, then
+// the picture of the account they sign in with. The uploaded one is written by
+// the user, so only an image that is inside the field is shown, never an address.
+export function profilePicture(u) {
+  if (/^data:image\/(webp|jpeg|png);base64,/.test(u?.avatarDataUrl || '')) return u.avatarDataUrl;
+  return u?.photoURL || '';
+}
+
 export function daysSinceActive(u) {
   const t = lastActiveMs(u);
   return t ? Math.floor((Date.now() - t) / DAY_MS) : Infinity;
