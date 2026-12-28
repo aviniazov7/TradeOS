@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildPsychologyStats } from './coachPsychology';
+import { isolateLtr } from './formatters';
 import { auditPlan } from './planAudit';
 
 // Regressions for the AI-coach enrichment payloads. Every case here failed
@@ -64,6 +65,22 @@ describe('buildPsychologyStats', () => {
     expect(f).toBeDefined();
     expect(f).toContain('פחות בהצלחה');
     expect(f.startsWith('הפעולה')).toBe(true); // feminine head noun agrees with all six labels
+  });
+
+  it('isolates a signed amount, so the sign stays in front of it in Hebrew', () => {
+    const morning = [];
+    const trades = [];
+    for (let i = 0; i < 20; i += 1) {
+      const d = `2026-03-${pad(i + 1)}`;
+      const good = i < 10;
+      morning.push(day(d, good ? 'calm' : 'anxious', good ? 8 : 3));
+      trades.push(T({ id: `m${i}`, exitDate: `${d}T12:00`, netPnl: good ? 60 : -20 }));
+    }
+
+    const { findings } = buildPsychologyStats(trades, morning, []);
+    const readiness = findings.find((x) => x.startsWith('מוכנות גבוהה'));
+    expect(readiness).toContain(isolateLtr('+$60.00'));
+    expect(readiness).toContain(isolateLtr('-$20.00'));
   });
 
   it('publishes no discipline delta when only one side exists', () => {

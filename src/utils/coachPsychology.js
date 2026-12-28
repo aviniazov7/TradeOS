@@ -1,3 +1,4 @@
+import { isolateLtr } from './formatters';
 import { computeMentalStats } from './mentalStats';
 
 // Below this many trades a bucket is statistically meaningless — we still send
@@ -6,7 +7,8 @@ export const PSYCH_MIN_SAMPLE = 8;
 
 const r1 = (v) => Math.round(v * 10) / 10;
 const r2 = (v) => Math.round(v * 100) / 100;
-const usd = (v) => `${v >= 0 ? '+' : '-'}$${Math.abs(r2(v)).toFixed(2)}`;
+// Isolated, so the sign stays before the "$" inside a Hebrew sentence.
+const usd = (v) => isolateLtr(`${v >= 0 ? '+' : '-'}$${Math.abs(r2(v)).toFixed(2)}`);
 // For sentences that already carry the direction in words ("נמוך ב-", "שווה
 // לך") — a signed number there reads as "נמוך ב--$40".
 const usdAbs = (v) => `$${Math.abs(r2(v)).toFixed(2)}`;
