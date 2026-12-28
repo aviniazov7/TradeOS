@@ -101,3 +101,56 @@ export async function purgeUserResidue({ fetchFn, base, headers, uid, kv }) {
 
   return out;
 }
+
+// Firestore answers batchWrite with 200 also when single writes failed; each
+// write has its own status, and code 0 (or no code) is success.
+const failedWrites = (body) => (body?.status || []).filter((s) => s?.code).length;
+
+/**
+ * Everything of the user in Firestore that is under users/{uid}, the public
+ * leaderboard entry, and the profile document last. The profile is what the
+ * admin page lists, so it stays when something before it was not deleted:
+ * the user is still in the list and the admin can press delete again.
+ *
+ * @returns {Promise<{ docs: number, errors: string[] }>} no errors = all gone
+ */
+export async function deleteUserDocs({ fetchFn, base, headers, uid, subcollections }) {
+  const out = { docs: 0, errors: [] };
+  const attempt = async (label, fn) => {
+    try { await fn(); } catch (e) { out.errors.push(`${label} ${e?.message || e}`); }
+  };
+
+  for (const sub of subcollections) {
+    await attempt(sub, async () => {
+      let pageToken = '';
+      do {
+        // __name__-only mask: we only need document paths for the deletes.
+        const listUrl = `${base}/documents/users/${uid}/${sub}?pageSize=300&mask.fieldPaths=__name__${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
+        const list = await fetchFn(listUrl, { headers });
+        if (!list.ok) throw new Error(`list ${list.status}`);
+        const page = await list.json();
+        const names = (page.documents || []).map((d) => d.name);
+        pageToken = page.nextPageToken || '';
+        if (names.length) {
+          const del = await fetchFn(`${base}/documents:batchWrite`, {
+            method: 'POST', headers,
+            body: JSON.stringify({ writes: names.map((n) => ({ delete: n })) }),
+          });
+          if (!del.ok) throw new Error(`delete ${del.status}`);
+          const failed = failedWrites(await del.json());
+          out.docs += names.length - failed;
+          if (failed) throw new Error(`delete failed for ${failed}`);
+        }
+      } while (pageToken);
+    });
+  }
+
+  // A missing document is also a 200 here, so anything else is a real failure.
+  const remove = (path) => attempt(path, async () => {
+    const r = await fetchFn(`${base}/documents/${path}/${uid}`, { method: 'DELETE', headers });
+    if (!r.ok && r.status !== 404) throw new Error(`${r.status}`);
+  });
+  await remove('leaderboard');
+  if (!out.errors.length) await remove('users');
+  return out;
+}

@@ -15,6 +15,7 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 ### Fixed
 
 - #905 On a phone, the windows of dates and hours open as wide as their content and stay on the screen. The list of hours in the backtest form was a wide empty box that started outside it. The calendar is in Hebrew in every form, and the arrows of the month are not over the text.
+- #911 When an admin deletes a user, the page says so only after Firestore confirmed it. A deletion that stopped in the middle was reported as done; now the user stays in the list and the admin can press again. When only the sign-in account stayed, the message says that.
 - #897 The numbers beside the charts of income and expenses, of the DCA plans and of the backtest no longer cover the bars.
 - #894 The numbers beside the charts by session and by day of the week no longer cover the last bar.
 - #891 Premium is only what was paid for. A coupon gives its days once for each user, and no more users than it allows, also when they press at the same moment. The server keeps the free plan at one exchange, as the page does. Nothing that is connected is disconnected.
