@@ -1601,13 +1601,7 @@ function CouponUsageModal({ code, users = [], onClose }) {
             const name = u?.displayName || u?.email || (e.actor ? `${e.actor.slice(0, 8)}…` : 'משתמש');
             return (
               <div key={`${e.actor}-${e.ts}-${i}`} className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg bg-bg-secondary border border-border-primary">
-                {u?.photoURL ? (
-                  <img src={u.photoURL} alt="" className="w-7 h-7 rounded-full object-cover shrink-0" referrerPolicy="no-referrer" />
-                ) : (
-                  <div className="w-7 h-7 rounded-full bg-bg-primary border border-border-primary flex items-center justify-center text-text-secondary text-xs font-semibold shrink-0">
-                    {(name || '?').charAt(0).toUpperCase()}
-                  </div>
-                )}
+                <Avatar user={u || { id: e.actor, displayName: name }} size="w-7 h-7 text-[10px]" />
                 <div className="min-w-0 flex-1">
                   <div className="text-sm text-text-primary truncate">{name}</div>
                   {u?.email && u?.displayName && <div className="text-[10px] text-text-muted truncate" dir="ltr">{u.email}</div>}

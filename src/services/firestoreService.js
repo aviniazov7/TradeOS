@@ -263,12 +263,18 @@ export async function adminRevokePremium(uid) {
  * Stamp the user's `lastActive` timestamp. Called on app open (throttled by
  * the caller) so the admin panel can show who's active and detect churn.
  * `lastActive` is not a privileged field, so the owner-update rule allows it.
+ * `photoURL` is passed only when the picture of the account has changed, so the
+ * copy the admin panel shows does not stay the one from the day of the signup.
  */
-export async function touchLastActive(uid) {
+export async function touchLastActive(uid, { photoURL } = {}) {
   // Stamp the running app version alongside activity so the admin panel can see
   // which build each user is on (and spot users stuck on stale versions). Same
   // hourly throttle as lastActive — one extra string, no added writes.
-  return setDoc(doc(db, 'users', uid), { lastActive: serverTimestamp(), appVersion: APP_VERSION }, { merge: true });
+  return setDoc(doc(db, 'users', uid), {
+    lastActive: serverTimestamp(),
+    appVersion: APP_VERSION,
+    ...(photoURL ? { photoURL } : {}),
+  }, { merge: true });
 }
 
 /** Delete the user's main document */

@@ -143,8 +143,10 @@ export function AuthProvider({ children }) {
               if (exists) {
                 setProfile(data);
                 clearSignupMarketingChoice();
-                if (Date.now() - toMillis(data.lastActive) > 60 * 60 * 1000) {
-                  api.touchLastActive(firebaseUser.uid).catch(() => {});
+                const photoURL = firebaseUser.photoURL && firebaseUser.photoURL !== data.photoURL
+                  ? firebaseUser.photoURL : null;
+                if (photoURL || Date.now() - toMillis(data.lastActive) > 60 * 60 * 1000) {
+                  api.touchLastActive(firebaseUser.uid, photoURL ? { photoURL } : {}).catch(() => {});
                 }
               } else {
                 setProfile(defaultProfile);
