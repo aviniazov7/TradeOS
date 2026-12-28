@@ -147,6 +147,15 @@ export function userStatus(u) {
   return { key, ...STATUS[key] };
 }
 
+// What to say after a deletion. The sign-in account is deleted separately from
+// the data, and when it stays the user can come back as a new one.
+export function deletionNotice(u, result) {
+  const who = u.email || u.id;
+  return result?.authDeleted === false
+    ? { complete: false, text: `הנתונים של ${who} נמחקו, אבל חשבון הכניסה נשאר. כניסה איתו תפתח משתמש חדש.` }
+    : { complete: true, text: `המשתמש ${who} נמחק לצמיתות` };
+}
+
 // The worker writes the cron heartbeat at most hourly, so 3h of silence means
 // the scheduler really stopped.
 const CRON_STALE_MS = 3 * 60 * 60 * 1000;

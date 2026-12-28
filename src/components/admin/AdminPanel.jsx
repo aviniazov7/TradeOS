@@ -15,7 +15,7 @@ import AdminInbox from './AdminInbox';
 import { primaryBtn, softBtn, Pill, Meter, Avatar } from './AdminUi';
 import {
   DAY_MS, RISK_DAYS, ILS, EXCHANGE_NAMES, KIND_META, toDate, formatDate, isUserPremium, lastActiveMs, createdMs,
-  daysSinceActive, relativeActive, activeWithin, daysUntilExpiry, isAtRisk, systemChecks, userStatus,
+  daysSinceActive, relativeActive, activeWithin, daysUntilExpiry, isAtRisk, systemChecks, userStatus, deletionNotice,
 } from './adminUtils';
 import { getAllUsers, getUserSubcollectionCount, adminGrantPremium, adminRevokePremium, addPayment, getAllPayments, getAdminMeta, setAdminMeta } from '../../services/firestoreService';
 import { APP_VERSION, FREE_LIMITS } from '../../utils/constants';
@@ -733,8 +733,9 @@ function UserDetailModal({ user, onClose, onUserChanged, startWith = null }) {
     if (!user) return;
     setDeleting(true);
     try {
-      await adminDeleteUser(user.id);
-      toast.success(`המשתמש ${user.email || user.id} נמחק לצמיתות`);
+      const notice = deletionNotice(user, await adminDeleteUser(user.id));
+      if (notice.complete) toast.success(notice.text);
+      else toast(notice.text, { icon: '⚠️', duration: 10_000 });
       onClose();
       onUserChanged?.();
     } catch (e) {
