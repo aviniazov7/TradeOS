@@ -77,6 +77,7 @@ The top row is the last release. `git` tags exist from `v2.3.0`. Before that the
 
 | Date (Israel) | Merge | What entered, by the git history | Tag | APP_VERSION |
 |--|--|--|--|--|
+| 2026-12-28 | [#912](https://github.com/aviniazov7/TradeOS/pull/912) `51b1ddc` | #909 to #911, `a4206c5` to `4a4013b` | none | 2.6.1 |
 | 2026-12-28 | [#908](https://github.com/aviniazov7/TradeOS/pull/908) `77f8792` | #904 to #907, `67b64e7` to `88c2442` | none | 2.6.1 |
 | 2026-12-28 | [#903](https://github.com/aviniazov7/TradeOS/pull/903) `1351a6a` | #899 to #902, `1ddecb2` to `7a0fdc0` | none | 2.6.1 |
 | 2026-12-27 | [#898](https://github.com/aviniazov7/TradeOS/pull/898) `6cfcfd1` | #896 and #897, `b427e0a` to `4abfcb0` | none | 2.6.1 |
