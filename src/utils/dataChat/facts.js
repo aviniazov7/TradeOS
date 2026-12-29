@@ -1,4 +1,5 @@
 import { GUIDANCE_CHAT_WELCOME } from '../guidanceName';
+import { journalText } from '../journalBooks';
 import { inTrades } from './groups';
 import { namesOfGroup } from './names';
 import { dayText, periodDates, whenText } from './periods';
@@ -34,18 +35,20 @@ function span(rows) {
 /**
  * The answer to a plan, from the trades that are passed in and nothing else.
  *
- * @param {object[]} trades the active journal of the signed-in user
+ * @param {object[]} trades the chosen journal of the signed-in user, or all the journals
  * @param {object} plan from planQuestion()
- * @param {{ now?: Date, journalName?: string }} [options]
+ * @param {{ now?: Date, journalName?: string, many?: boolean }} [options] `many` is for more
+ *   than one journal
  * @returns {{ topic: string, answer: string, table: object|null, basis: string[],
  *   caveats: string[], facts: string[], excerpts: string[], entities: object[],
  *   times: object|null, focus: object|null, ai: boolean }} `basis` is what the answer is
  *   based on. `focus` is the group it is mostly about, for the next question. `ai` is
  *   false when there is nothing for the AI to explain.
  */
-export function answerFromData(trades, plan, { now = new Date(), journalName = '' } = {}) {
+export function answerFromData(trades, plan, { now = new Date(), journalName = '', many = false } = {}) {
   let { topic } = plan;
-  const journal = journalName ? [/יומן/.test(journalName) ? journalName : `יומן ${journalName}`] : [];
+  const journal = journalName ? [journalText(journalName)] : [];
+  const here = many ? 'ביומנים שלך' : 'ביומן הזה';
   const pack = ({ answer, focus = null, ...parts }) => ({
     topic, table: null, basis: [], caveats: [], facts: [], excerpts: [], entities: [], times: null, ai: true, ...parts,
     answer: answer.join(' '),
@@ -53,14 +56,14 @@ export function answerFromData(trades, plan, { now = new Date(), journalName = '
   });
   if (FIXED[topic]) return pack({ answer: [FIXED[topic]], ai: false });
   if (topic === 'open') {
-    const open = openTrades(trades);
+    const open = openTrades(trades, here);
     return pack({ ...open, basis: [...open.basis, ...journal], ai: false });
   }
 
   const all = readRows(trades);
   const nothing = (...answer) => pack({ answer, ai: false, basis: [closedText(all.length), span(all), ...journal].filter(Boolean) });
-  if (!all.length) return nothing('אין עדיין עסקאות סגורות ביומן הזה, ולכן אין נתונים לענות מהם.', 'אחרי שתסגור עסקאות אפשר לשאול שוב.');
-  if (plan.missing.length) return nothing(`אין ביומן הזה עסקאות סגורות ב-${plan.missing.join(', ')}, ולכן אין נתונים לענות מהם.`);
+  if (!all.length) return nothing(`אין עדיין עסקאות סגורות ${here}, ולכן אין נתונים לענות מהם.`, 'אחרי שתסגור עסקאות אפשר לשאול שוב.');
+  if (plan.missing.length) return nothing(`אין ${here} עסקאות סגורות ב-${plan.missing.join(', ')}, ולכן אין נתונים לענות מהם.`);
 
   const inPeriod = ({ from, to }) => (from ? all.filter(({ closed }) => closed && closed >= from && closed < to) : all);
   const belongs = (row) => plan.filters.every(({ dimension, keys }) => dimensionOf(dimension).read(row).some((name) => keys.includes(name)));

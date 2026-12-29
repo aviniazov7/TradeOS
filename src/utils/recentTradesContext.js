@@ -1,7 +1,7 @@
 // Compact per-trade rows for TradeAI chat. The coach snapshot is aggregates
 // only (best/worst 3, no dates), so a question like "my last 5 trades" had
 // nothing to answer from. This stays inside the chat token budget: short
-// keys, newest closed trades of ONE journal, with a symbol/date query that
+// keys, newest closed trades of the chosen journals, with a symbol/date query that
 // pulls older matches ahead of the window so the packer keeps them.
 
 import {

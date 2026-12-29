@@ -5,12 +5,15 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { LazyMotion, MotionGlobalConfig, domAnimation } from 'framer-motion';
 import { NOW, sampleTrades } from '../../utils/dataChat/dataChatFixtures';
+import { journalBooks } from '../../utils/journalBooks';
 
 const auth = { isPremium: true };
+const page = { activeJournal: { id: 'j2', name: 'Bybit' }, setActiveJournalId: vi.fn() };
 const usage = { loading: false, limit: 200, used: 3, premium: true, imageLimit: 10, imageUsed: 1, refresh: vi.fn() };
 const log = { entries: [], add: vi.fn(), remove: vi.fn() };
 
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => auth }));
+vi.mock('../../contexts/JournalContext', () => ({ useJournalContext: () => page }));
 vi.mock('../../services/dataChatApi', () => ({ explainAnswer: vi.fn() }));
 vi.mock('../../services/groqApi', () => ({ sendMessageStream: vi.fn() }));
 vi.mock('../../services/coingeckoApi', () => ({ fetchCoinChart: vi.fn() }));
@@ -19,7 +22,9 @@ vi.mock('../../hooks/useDataChatLog', () => ({ useDataChatLog: () => log }));
 vi.mock('../../hooks/useUserStrategies', () => ({ useUserStrategies: () => ({ allStrategies: ['Wyckoff', 'Order Block'] }) }));
 vi.mock('../../utils/aiChatHelpers', async (original) => ({ ...await original(), fileToCompressedDataUrl: vi.fn(async () => 'data:image/jpeg;base64,AAAA') }));
 vi.mock('./ChatChart', () => ({ default: ({ coinSymbol }) => <div data-testid="coin-chart">{coinSymbol}</div> }));
-vi.mock('../journal/AnalystInsights', () => ({ default: ({ trades }) => <div data-testid="check">{trades.length} trades checked</div> }));
+vi.mock('../journal/AnalystInsights', () => ({
+  default: ({ trades, journals }) => <div data-testid="check">{trades.length} trades checked, {journals.map(({ name }) => name).join(' and ')}</div>,
+}));
 
 const { explainAnswer } = await import('../../services/dataChatApi');
 const { sendMessageStream } = await import('../../services/groqApi');
@@ -27,6 +32,12 @@ const { fetchCoinChart } = await import('../../services/coingeckoApi');
 const { default: AIChat } = await import('./AIChat');
 
 const trades = sampleTrades().map((trade) => ({ ...trade, journalId: 'j1' }));
+const [MAIN] = journalBooks(trades, [{ id: 'j1', name: 'היומן הראשי' }]);
+// The same trades, split between two journals: gold in one, and the rest in the other.
+const BOOKS = journalBooks(
+  trades.map((trade) => ({ ...trade, journalId: trade.pair === 'XAUUSD' ? 'j1' : 'j2' })),
+  [{ id: 'j1', name: 'היומן הראשי' }, { id: 'j2', name: 'Bybit' }],
+);
 const LOSING = 'איפה אני מפסיד הכי הרבה?';
 const WORDS = 'הכי הרבה הפסדת ב-XAUUSD: נטו -$860.65 ב-27 עסקאות.';
 const SPRING = 'מה זה Spring?';
@@ -119,7 +130,7 @@ beforeEach(async () => {
   explainAnswer.mockResolvedValue({ answer: WORDS });
   sendMessageStream.mockImplementation(async (messages, onChunk) => { onChunk(EXPLAINED); });
   fetchCoinChart.mockResolvedValue(null);
-  props = { heightClass: 'h-96', uid: 'user-a', trades, loading: false, journalId: 'j1', journalName: 'היומן הראשי' };
+  props = { heightClass: 'h-96', uid: 'user-a', books: [MAIN], bookId: null, onBook: vi.fn(), loading: false };
   await start();
 });
 afterEach(async () => {
@@ -144,7 +155,7 @@ describe('an empty chat', () => {
   });
 
   it('waits for the trades', async () => {
-    await show({ loading: true, trades: [] });
+    await show({ loading: true, books: [{ ...MAIN, trades: [] }] });
     expect(box().placeholder).toBe('טוען את העסקאות שלך…');
     await ask(LOSING);
     expect(questions()).toHaveLength(0);
@@ -225,7 +236,7 @@ describe('a question about the trades', () => {
   });
 
   it('comes at once and costs nothing when there is nothing for the AI to explain', async () => {
-    await show({ trades: [] });
+    await show({ books: [{ ...MAIN, trades: [] }] });
     await ask(LOSING);
     expect(explainAnswer).not.toHaveBeenCalled();
     expect(text(answers()[0])).toContain('אין עדיין עסקאות סגורות');
@@ -239,7 +250,7 @@ describe('a question about the trades', () => {
     expect(explainAnswer.mock.calls[1][0].previous).toBe('מה אחוז ההצלחה שלי בזהב?');
     expect(explainAnswer.mock.calls[1][0].pack.answer).toContain('ETHUSDT');
 
-    await show({ journalId: 'j2', journalName: 'יומן אחר' });
+    await show({ books: [{ ...MAIN, id: 'j2', name: 'יומן אחר' }] });
     await ask('ומה עם BTC?');
     await pass(6_000);
     expect(explainAnswer.mock.calls[2][0].previous).toBe('');
@@ -411,9 +422,99 @@ describe('the risk and the plan', () => {
   });
 
   it('say when there is nothing to check', async () => {
-    await show({ trades: [] });
+    await show({ books: [{ ...MAIN, trades: [] }] });
     await click(button('בדיקת הסיכון והתוכנית שלי'));
     expect(text(answers()[0])).toContain('אין עדיין עסקאות ביומן הזה');
+  });
+});
+
+describe('the journals to ask about', () => {
+  const picker = () => el.querySelector('header [aria-haspopup="listbox"]');
+  const rows = () => [...document.body.querySelectorAll('[role="option"]')];
+  const based = (node) => text(node).split('מבוסס על: ')[1];
+
+  it('are a name and no menu when there is one', () => {
+    expect(picker()).toBeNull();
+    expect(text(el.querySelector('header'))).toContain('היומן הראשי');
+  });
+
+  it('are chosen from the chat itself, and start at all of them', async () => {
+    await show({ books: BOOKS });
+    expect(text(picker())).toBe('כל היומנים');
+    await click(picker());
+    expect(rows().map((row) => text(row))).toEqual(['כל היומנים', 'היומן הראשי', 'Bybit']);
+    await click(rows()[2]);
+    expect(props.onBook).toHaveBeenCalledWith('j2');
+    await show({ bookId: 'j2' });
+    expect(text(picker())).toBe('Bybit');
+  });
+
+  it('decide which trades an answer is from, and the answer says it', async () => {
+    await show({ books: BOOKS });
+    await ask('מה אחוז ההצלחה שלי?');
+    expect(based(answers()[0])).toContain('96 עסקאות סגורות');
+    expect(based(answers()[0])).toContain('כל היומנים');
+    expect(based(answers()[0])).not.toContain('יומן כל');
+
+    await show({ bookId: 'j1' });
+    await ask('מה אחוז ההצלחה שלי?');
+    await pass(6_000);
+    const gold = BOOKS[1].trades.filter(({ status }) => status !== 'open').length;
+    expect(gold).toBeLessThan(96);
+    expect(based(answers()[1])).toContain(`${gold} עסקאות סגורות`);
+    expect(based(answers()[1])).toContain('היומן הראשי');
+    // What was already answered stays as it was.
+    expect(based(answers()[0])).toContain('96 עסקאות סגורות');
+  });
+
+  it('are named under an answer of the general AI that read the trades', async () => {
+    await show({ books: BOOKS });
+    await ask('מתי כדאי לי לצאת מעסקה?');
+    expect(sent().context).toMatchObject({ journal: 'כל היומנים' });
+    expect(based(answers()[0])).toContain('כל היומנים');
+    await pass(6_000);
+    await ask(SPRING);
+    await pass(6_000);
+    expect(text(answers()[1])).not.toContain('מבוסס על');
+  });
+
+  it('stay with the risk check that was made for them', async () => {
+    await show({ books: BOOKS });
+    await click(button('בדיקת הסיכון והתוכנית שלי'));
+    expect(text(answers()[0])).toContain(`${trades.length} trades checked, היומן הראשי and Bybit`);
+    expect(based(answers()[0])).toContain('כל היומנים');
+    // The full report is about one journal: the one that is open in the journal page.
+    expect(text(answers()[0].querySelector('a')).trim()).toBe('דוח AI מלא על יומן Bybit');
+
+    await show({ bookId: 'j1' });
+    await ask('האם הסיכון שלי כרגע סביר?');
+    expect(text(answers()[1])).toContain(`${BOOKS[1].trades.length} trades checked, היומן הראשי`);
+    expect(text(answers()[0])).toContain(`${trades.length} trades checked`);
+    const report = answers()[1].querySelector('a');
+    expect(text(report).trim()).toBe('דוח AI מלא על היומן הראשי');
+    expect(page.setActiveJournalId).not.toHaveBeenCalled();
+    await click(report);
+    expect(page.setActiveJournalId).toHaveBeenCalledWith('j1');
+    expect(path).toBe('/journal?ai=1');
+  });
+
+  it('are not changed while an answer is on its way', async () => {
+    await show({ books: BOOKS });
+    const answer = later();
+    await ask(LOSING);
+    expect(picker().disabled).toBe(true);
+    await answer({ answer: WORDS });
+    expect(picker().disabled).toBe(false);
+  });
+
+  it('say that nothing is there in all of them', async () => {
+    await show({ books: BOOKS.map((book) => ({ ...book, trades: [] })) });
+    await ask(LOSING);
+    expect(text(answers()[0])).toContain('אין עדיין עסקאות סגורות ביומנים שלך');
+    await ask('אילו עסקאות פתוחות יש לי?');
+    expect(text(answers()[1])).toContain('אין כרגע עסקאות פתוחות ביומנים שלך');
+    await ask('האם הסיכון שלי כרגע סביר?');
+    expect(text(answers()[2])).toContain('אין עדיין עסקאות ביומנים שלך');
   });
 });
 

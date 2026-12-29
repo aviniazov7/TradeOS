@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useLayoutEffect, useId } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect, useId, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 
 const isOptionRow = (o) => !!o && !o.header && o.value != null;
@@ -37,8 +37,10 @@ function stepSelectable(opts, from, dir) {
  *   id               - optional id for the trigger (label htmlFor)
  *   ariaLabel        - accessible name when there is no visible `label`
  *   dim              - darken the page behind the menu (default true)
+ *   menuMinWidth     - width in px of the menu when the trigger is narrower
+ *   disabled         - the menu does not open
  */
-export default function SelectDropdown({ value, onChange, options = [], placeholder = 'בחר...', label, allowClear = false, compact = false, className = '', triggerClassName = '', id, ariaLabel, dim = true }) {
+export default function SelectDropdown({ value, onChange, options = [], placeholder = 'בחר...', label, allowClear = false, compact = false, className = '', triggerClassName = '', id, ariaLabel, dim = true, menuMinWidth = 0, disabled = false }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState(null);
   const [active, setActive] = useState(0);
@@ -53,25 +55,27 @@ export default function SelectDropdown({ value, onChange, options = [], placehol
   const listId = `${buttonId}-list`;
   const labelId = `${buttonId}-label`;
 
-  const updatePos = () => {
+  const updatePos = useCallback(() => {
     const el = btnRef.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
     // Open upward when there isn't enough room below the trigger.
     const spaceBelow = window.innerHeight - r.bottom;
     const openUp = spaceBelow < 240 && r.top > spaceBelow;
+    // A wider menu keeps the right side of the trigger, and stays on the screen.
+    const width = Math.max(r.width, Math.min(menuMinWidth, window.innerWidth - 16));
     setPos({
-      left: r.left,
-      width: r.width,
+      left: width > r.width ? Math.max(8, r.right - width) : r.left,
+      width,
       top: openUp ? null : r.bottom + 4,
       bottom: openUp ? window.innerHeight - r.top + 4 : null,
       maxHeight: Math.max(140, (openUp ? r.top : spaceBelow) - 16),
     });
-  };
+  }, [menuMinWidth]);
 
   useLayoutEffect(() => {
     if (open) updatePos();
-  }, [open]);
+  }, [open, updatePos]);
 
   useEffect(() => {
     if (!open) return;
@@ -82,7 +86,7 @@ export default function SelectDropdown({ value, onChange, options = [], placehol
       window.removeEventListener('scroll', handler, true);
       window.removeEventListener('resize', handler);
     };
-  }, [open]);
+  }, [open, updatePos]);
 
   const selectedOption = options.find((o) => isOptionRow(o) && o.value === value);
   const displayText = selectedOption?.label || placeholder;
@@ -170,6 +174,7 @@ export default function SelectDropdown({ value, onChange, options = [], placehol
         ref={btnRef}
         id={buttonId}
         type="button"
+        disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
@@ -178,7 +183,7 @@ export default function SelectDropdown({ value, onChange, options = [], placehol
         aria-labelledby={label ? labelId : undefined}
         onClick={() => (open ? setOpen(false) : openMenu())}
         onKeyDown={onTriggerKey}
-        className={`${btnClass} ${triggerClassName}`}
+        className={`${btnClass} ${disabled ? 'disabled:cursor-not-allowed disabled:opacity-50' : ''} ${triggerClassName}`}
       >
         <span
           dir={selectedOption?.dir === 'ltr' ? 'ltr' : undefined}

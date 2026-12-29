@@ -1,18 +1,32 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { m } from 'framer-motion';
 import { pageVariants, pageTransition } from '../../utils/animations';
 import { useAuth } from '../../contexts/AuthContext';
 import { useJournalContext } from '../../contexts/JournalContext';
+import { useKeyedState } from '../../hooks/useKeyedState';
 import { useRoomBelow } from '../../hooks/useRoomBelow';
 import { useTrades } from '../../hooks/useTrades';
+import { journalBooks } from '../../utils/journalBooks';
 import AIChat from './AIChat';
+
+// The journal that was chosen here, on this device. The journal page has a choice of its own.
+const chosenKey = (uid) => `tradeos-ai-journal:${uid}`;
+const readChosen = (uid) => {
+  try { return localStorage.getItem(chosenKey(uid)); } catch { return null; }
+};
 
 // One chat that does everything, and nothing else on the page. On a phone it takes the
 // whole screen between the header of the app and the bottom bar, from side to side.
 export default function TradeAIPage() {
   const { user } = useAuth();
-  const { activeJournalId, activeJournal, loading: journalsLoading } = useJournalContext();
-  const { trades, loading: tradesLoading } = useTrades(activeJournalId);
+  const { journals, loading: journalsLoading } = useJournalContext();
+  const { trades, loading: tradesLoading } = useTrades();
+  const books = useMemo(() => journalBooks(trades, journals), [trades, journals]);
+  const [chosen, setChosen] = useKeyedState(user?.uid, readChosen);
+  const choose = (id) => {
+    setChosen(id);
+    try { localStorage.setItem(chosenKey(user?.uid), id); } catch { /* private mode: until the page closes */ }
+  };
   const { ref, room, slack } = useRoomBelow();
 
   // Lock body scroll while the page is open on mobile (iOS needs
@@ -42,10 +56,10 @@ export default function TradeAIPage() {
           key={user?.uid}
           uid={user?.uid}
           heightClass="h-[var(--chat-room,calc(100dvh-12rem))] min-h-72"
-          trades={trades}
+          books={books}
+          bookId={chosen}
+          onBook={choose}
           loading={tradesLoading || journalsLoading}
-          journalId={activeJournalId}
-          journalName={activeJournal?.name || ''}
         />
       </div>
     </m.div>
