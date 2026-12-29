@@ -21,6 +21,7 @@ import { buildChatJournalContext, chatRowHint } from '../../utils/recentTradesCo
 import { detectCoinFromText } from '../../utils/technicals';
 import AgentAvatar from '../shared/AgentAvatar';
 import ConfirmDialog from '../shared/ConfirmDialog';
+import SelectDropdown from '../shared/SelectDropdown';
 import ChatComposer from './ChatComposer';
 import ChatMessage from './ChatMessage';
 import ChatWelcome from './ChatWelcome';
@@ -54,14 +55,18 @@ function resumed({ items, open }) {
  * TradeAI: one box for everything. A question about the trader's own trades is worked out in
  * code, and the AI only puts the result into words. A picture of a chart is analyzed, the open
  * risk and the plan are checked in place, and the rest is a conversation with the AI.
+ *
+ * `books` are the journals to ask about (see journalBooks), and `bookId` is the chosen one.
  */
-export default function AIChat({ heightClass = '', uid, trades = null, loading = false, journalId = null, journalName = '' }) {
+export default function AIChat({ heightClass = '', uid, books, bookId = null, onBook, loading = false }) {
+  const book = books.find(({ id }) => id === bookId) || books[0];
+  const { trades } = book;
   const { isPremium } = useAuth();
   const usage = useAiUsage();
   const { refresh } = usage;
   const history = useChatHistory(uid);
   const { allStrategies } = useUserStrategies('journal');
-  const known = useMemo(() => knownNames(readRows(trades || []), allStrategies), [trades, allStrategies]);
+  const known = useMemo(() => knownNames(readRows(trades), allStrategies), [trades, allStrategies]);
 
   const [start] = useState(() => resumed(history));
   const [messages, setMessages] = useState(start.messages);
@@ -159,11 +164,11 @@ export default function AIChat({ heightClass = '', uid, trades = null, loading =
     taken();
     last.current = null;
     talked.current = false;
-    put((list) => [...list, { role: 'user', text: question, timestamp: at }, { role: 'model', text: CHECK, timestamp: at + 1, check: true }]);
+    put((list) => [...list, { role: 'user', text: question, timestamp: at }, { role: 'model', text: CHECK, timestamp: at + 1, check: true, book: book.id }]);
   };
 
   const answerFromTrades = async (question, plan, now) => {
-    const pack = answerFromData(trades || [], plan, { now, journalName });
+    const pack = answerFromData(trades, plan, { now, journalName: book.name, many: book.journals.length > 1 });
     const previous = plan.goesOn ? last.current?.question || '' : '';
     const at = now.getTime();
     const id = newEntryId(at);
@@ -172,7 +177,7 @@ export default function AIChat({ heightClass = '', uid, trades = null, loading =
         id, by, why, names: namesInText([text, ...pack.basis, ...pack.caveats].join('\n'), pack.entities),
         table: pack.table, basis: pack.basis, caveats: pack.caveats,
       };
-      last.current = { journalId, question, plan: { ...plan, focus: pack.focus } };
+      last.current = { bookId: book.id, question, plan: { ...plan, focus: pack.focus } };
       talked.current = false;
       put((list) => [...list, { role: 'model', text, timestamp: Date.now(), data }]);
       history.addToLog({ ...data, at, q: question, a: text });
@@ -205,7 +210,7 @@ export default function AIChat({ heightClass = '', uid, trades = null, loading =
     const mine = { role: 'user', text: question, timestamp: now.getTime(), ...(image ? { image } : {}) };
     // The trades go along only when the question speaks of the trader. A picture goes alone:
     // it fills most of what the vision model reads.
-    const context = personal && trades?.length ? buildChatJournalContext(trades, question, { journalId, journalName }) : null;
+    const context = personal && trades.length ? buildChatJournalContext(trades, question, { journalName: book.name }) : null;
     const outgoing = image ? [{ role: 'user', text: chartPrompt(question), image }] : [
       ...live.current.messages.map(said).slice(-REMEMBERED),
       { role: 'user', text: `${question}${context ? chatRowHint(question) : ''}` },
@@ -222,7 +227,7 @@ export default function AIChat({ heightClass = '', uid, trades = null, loading =
     let words = '';
     const answered = () => {
       const timestamp = Date.now();
-      put((list) => [...list, { role: 'model', text: words, timestamp, ...(image ? { picture: true } : {}) }]);
+      put((list) => [...list, { role: 'model', text: words, timestamp, ...(image ? { picture: true } : {}), ...(context ? { about: book.name } : {}) }]);
       // The answer never waits for the chart of the coin. It joins when it comes.
       chart?.then((found) => found && put((list) => list.map((one) => (one.timestamp === timestamp ? { ...one, chart: found } : one))));
     };
@@ -260,7 +265,7 @@ export default function AIChat({ heightClass = '', uid, trades = null, loading =
       talk(question, { image: picture, now });
       return;
     }
-    const previous = last.current?.journalId === journalId ? last.current.plan : null;
+    const previous = last.current?.bookId === book.id ? last.current.plan : null;
     const { way, plan, personal } = routeQuestion(question, { now, known, previous, talked: talked.current });
     if (way === 'check') showCheck(question);
     else if (way === 'data') answerFromTrades(question, plan, now);
@@ -329,7 +334,20 @@ export default function AIChat({ heightClass = '', uid, trades = null, loading =
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border-primary px-3 md:h-14 md:px-4">
         <AgentAvatar size="w-7 h-7" thinking={!!busy} />
         <h1 className="text-base font-bold text-text-primary">TradeAI</h1>
-        {journalName && <span className="min-w-0 truncate text-xs text-text-muted"><bdi>{journalName}</bdi></span>}
+        {books.length > 1 ? (
+          <SelectDropdown
+            compact
+            dim={false}
+            value={book.id}
+            onChange={onBook}
+            options={books.map(({ id, name }) => ({ value: id, label: name }))}
+            ariaLabel={`על איזה יומן לשאול: ${book.name}`}
+            className="min-w-0 max-w-60"
+            triggerClassName="h-9"
+            menuMinWidth={224}
+            disabled={!!busy}
+          />
+        ) : book.name && <span className="min-w-0 truncate text-xs text-text-muted"><bdi>{book.name}</bdi></span>}
         <span className="flex-1" />
         <button type="button" ref={historyBtn} onClick={() => setHistoryOpen(true)} disabled={!!busy} className={tool} aria-label="שיחות קודמות" title="שיחות קודמות" aria-expanded={historyOpen}>
           <History className="h-5 w-5" aria-hidden />
@@ -388,7 +406,7 @@ export default function AIChat({ heightClass = '', uid, trades = null, loading =
               <ChatMessage
                 key={`${message.timestamp ?? i}-${message.role}`}
                 message={message}
-                trades={trades}
+                book={message.check ? books.find(({ id }) => id === message.book) || book : null}
                 today={today}
                 copied={!!copied && copied === message.timestamp}
                 onCopy={copy}

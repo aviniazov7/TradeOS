@@ -6,8 +6,10 @@ import { MemoryRouter } from 'react-router-dom';
 import { LazyMotion, MotionGlobalConfig, domAnimation } from 'framer-motion';
 
 const auth = { user: { uid: 'user-a' } };
-const journal = { activeJournalId: 'j1', activeJournal: { name: 'היומן הראשי' }, loading: false };
-const book = { trades: [{ id: 't1', status: 'closed', pnl: 5 }], loading: false };
+const J1 = { id: 'j1', name: 'היומן הראשי' };
+const J2 = { id: 'j2', name: 'Bybit' };
+const journal = { journals: [J1, J2], activeJournalId: 'j1', activeJournal: J1, setActiveJournalId: vi.fn(), loading: false };
+const book = { trades: [{ id: 't1', journalId: 'j1' }, { id: 't2', journalId: 'j2' }], loading: false };
 const space = { ref: { current: null }, room: null, slack: 0 };
 const chatProps = vi.fn();
 
@@ -48,7 +50,8 @@ beforeAll(() => {
 beforeEach(() => {
   vi.clearAllMocks();
   auth.user = { uid: 'user-a' };
-  Object.assign(journal, { activeJournalId: 'j1', loading: false });
+  localStorage.clear();
+  Object.assign(journal, { journals: [J1, J2], loading: false });
   book.loading = false;
   Object.assign(space, { room: null, slack: 0 });
   el = document.createElement('div');
@@ -67,12 +70,29 @@ describe('TradeAI', () => {
     expect(el.querySelector('[role="tab"]')).toBeNull();
   });
 
-  it('gives the chat the trades of the open journal only', async () => {
+  it('gives the chat all the journals together and each one, and starts at all of them', async () => {
     await show();
-    expect(useTrades).toHaveBeenCalledWith('j1');
-    expect(chatProps).toHaveBeenLastCalledWith(expect.objectContaining({
-      uid: 'user-a', trades: book.trades, journalId: 'j1', journalName: 'היומן הראשי', loading: false,
-    }));
+    expect(useTrades).toHaveBeenCalledWith();
+    const { uid, books, bookId, loading } = chatProps.mock.lastCall[0];
+    expect({ uid, bookId, loading }).toEqual({ uid: 'user-a', bookId: null, loading: false });
+    expect(books.map(({ name, trades }) => [name, trades.map(({ id }) => id)])).toEqual([
+      ['כל היומנים', ['t1', 't2']], ['היומן הראשי', ['t1']], ['Bybit', ['t2']],
+    ]);
+  });
+
+  it('remembers the journal that was chosen here, for this user, and leaves the journal page as it is', async () => {
+    await show();
+    await act(async () => { chatProps.mock.lastCall[0].onBook('j2'); });
+    expect(chatProps.mock.lastCall[0].bookId).toBe('j2');
+    expect(journal.setActiveJournalId).not.toHaveBeenCalled();
+
+    await act(async () => { root.render(null); });
+    await show();
+    expect(chatProps.mock.lastCall[0].bookId).toBe('j2');
+
+    auth.user = { uid: 'user-b' };
+    await show();
+    expect(chatProps.mock.lastCall[0].bookId).toBeNull();
   });
 
   it('does not let a question start before the journal and its trades are loaded', async () => {

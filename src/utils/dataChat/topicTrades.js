@@ -196,11 +196,11 @@ export function notes(context) {
 }
 
 /** Open trades have no result yet, so there is nothing to add up. */
-export function openTrades(all) {
+export function openTrades(all, here = 'ביומן הזה') {
   const rows = (all || []).filter((trade) => trade?.status === 'open' && !isClosedTrade(trade))
     .map((trade) => ({ trade, entered: tradeEntryDate(trade) }))
     .sort((a, b) => (b.entered?.getTime() ?? 0) - (a.entered?.getTime() ?? 0));
-  if (!rows.length) return { answer: ['אין כרגע עסקאות פתוחות ביומן הזה.'], basis: ['אין עסקאות פתוחות'] };
+  if (!rows.length) return { answer: [`אין כרגע עסקאות פתוחות ${here}.`], basis: ['אין עסקאות פתוחות'] };
   const count = rows.length === 1 ? 'עסקה פתוחה אחת' : `${rows.length} עסקאות פתוחות`;
   return {
     answer: [

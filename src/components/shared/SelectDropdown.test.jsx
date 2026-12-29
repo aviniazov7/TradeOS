@@ -67,6 +67,29 @@ describe('SelectDropdown', () => {
     view.unmount();
   });
 
+  it('opens a menu that is wider than a narrow trigger, from its right side and inside the screen', () => {
+    const menu = (trigger, menuMinWidth) => {
+      const view = render(<SelectDropdown id="pick" ariaLabel="בחירה" value="a" onChange={() => {}} options={options} menuMinWidth={menuMinWidth} />);
+      const btn = document.getElementById('pick');
+      btn.getBoundingClientRect = () => ({ top: 10, bottom: 40, width: trigger.right - trigger.left, ...trigger });
+      act(() => { btn.click(); });
+      const { left, width } = document.querySelector('[data-popover] > div').style;
+      view.unmount();
+      return [left, width];
+    };
+    expect(menu({ left: 600, right: 700 }, 224)).toEqual(['476px', '224px']);
+    expect(menu({ left: 20, right: 120 }, 224)).toEqual(['8px', '224px']);
+    expect(menu({ left: 400, right: 700 }, 224)).toEqual(['400px', '300px']);
+    expect(menu({ left: 600, right: 700 }, undefined)).toEqual(['600px', '100px']);
+  });
+
+  it('does not open while it is disabled', () => {
+    const view = render(<SelectDropdown id="pick" ariaLabel="בחירה" value="a" onChange={() => {}} options={options} disabled />);
+    act(() => { document.getElementById('pick').click(); });
+    expect(document.querySelector('[role="listbox"]')).toBeNull();
+    view.unmount();
+  });
+
   it('darkens the page behind its menu, unless what is behind has to be seen', () => {
     const behind = (dim) => {
       const view = render(<SelectDropdown id="pick" ariaLabel="בחירה" value="a" onChange={() => {}} options={options} dim={dim} />);
