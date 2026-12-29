@@ -30,6 +30,7 @@ import { SETTINGS_SECTIONS, scrollSettingsSectionIntoView, settingsSectionFromPa
 import { replayUiTour } from '../../utils/uiTour';
 import { planExpiresMs } from '../../utils/premium';
 import { lazyWithChunkReload as lazy } from '../../utils/chunkReload';
+import { daysText } from '../../utils/hebrewCount';
 
 // With what makes the Excel file, so it is loaded only for an export.
 const ExportDialog = lazy(() => import('./ExportDialog'));
@@ -804,7 +805,7 @@ function PlanCard({ profile, isAdmin, isPremium, onUpgrade }) {
 
   // 2. Premium — expiring soon (≤7 days) → orange-amber warning
   if (isExpiringSoon) {
-    const daysText = daysLeft === 0 ? 'היום' : daysLeft === 1 ? 'מחר' : `עוד ${daysLeft} ימים`;
+    const whenText = daysLeft === 0 ? 'היום' : daysLeft === 1 ? 'מחר' : `עוד ${daysText(daysLeft)}`;
     return (
       <div className="relative overflow-hidden bg-gradient-to-br from-amber-500/15 via-bg-secondary to-bg-secondary border border-amber-500/40 rounded-2xl px-5 py-4">
         <div className="flex items-start gap-3">
@@ -812,7 +813,7 @@ function PlanCard({ profile, isAdmin, isPremium, onUpgrade }) {
             <Clock className="w-5 h-5" />
           </div>
           <div className="flex-1 min-w-0">
-            <div className="text-sm font-bold text-amber-400">המנוי שלך נגמר {daysText}</div>
+            <div className="text-sm font-bold text-amber-400">המנוי שלך נגמר {whenText}</div>
             <div className="text-xs text-text-secondary mt-0.5">חדש עכשיו לפני שתאבד גישה לפיצ׳רים</div>
             <button
               onClick={onUpgrade}
@@ -840,7 +841,7 @@ function PlanCard({ profile, isAdmin, isPremium, onUpgrade }) {
             <div className="text-sm font-bold text-amber-400">Premium פעיל</div>
             {daysLeft != null && (
               <div className="text-xs text-text-secondary mt-1">
-                נשארו לך <span className="font-bold text-text-primary">{daysLeft} ימים</span>
+                נשארו לך <span className="font-bold text-text-primary">{daysText(daysLeft)}</span>
               </div>
             )}
             {expiryStr && (

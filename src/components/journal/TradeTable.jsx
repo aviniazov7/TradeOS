@@ -10,6 +10,7 @@ import TradeDetailModal from './TradeDetailModal';
 import CoinIcon from '../shared/CoinIcon';
 import ExchangeLogo from '../shared/ExchangeLogo';
 import FitText from '../shared/FitText';
+import { tradesText } from '../../utils/hebrewCount';
 
 function showPnl(trade, value) {
   const quote = formatQuoteAmount(value, trade?.contract?.currency, { signed: true });
@@ -93,7 +94,7 @@ function MonthSeparator({ trade, totals }) {
       <span className="text-[11px] font-bold text-accent-primary/80 shrink-0 tracking-wide">{getMonthLabel(trade)}</span>
       {totals && (
         <span className="text-[11px] text-text-muted shrink-0 inline-flex items-center gap-1.5">
-          <span>· {totals.count} עסקאות ·</span>
+          <span>· {tradesText(totals.count)} ·</span>
           <span className={`num-mono font-semibold ${pnlColor(totals.pnl)}`} dir="ltr">{formatCurrency(totals.pnl)}</span>
         </span>
       )}

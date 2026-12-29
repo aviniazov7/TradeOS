@@ -129,7 +129,7 @@ describe('buildIbkrImportTrades', () => {
     expect(trades).toEqual([]);
     expect(counts).toEqual({ opened_before: 1, still_open: 1, unsupported_asset: 1, non_usd: 1, unknown_symbol: 1 });
     expect(unknownSymbols).toEqual(['ZZ']);
-    expect(describeIbkrSkipped(counts)).toBe('1 אופציות או סוג נכס שלא נתמך · 1 חוזה עתידי לא מוכר · 1 מטבע שאינו דולר · 1 נפתחו לפני תחילת הדוח · 1 עדיין פתוחות');
+    expect(describeIbkrSkipped(counts)).toBe('אופציות או סוג נכס שלא נתמך (1) · חוזה עתידי לא מוכר (1) · מטבע שאינו דולר (1) · עסקה שנפתחה לפני תחילת הדוח (1) · עסקה שעדיין פתוחה (1)');
   });
 
   it('does not import the same report twice', () => {

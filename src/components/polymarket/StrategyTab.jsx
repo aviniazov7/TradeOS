@@ -10,6 +10,7 @@ import StrategyFormModal from './StrategyFormModal';
 import { runStrategy, describeStrategy } from '../../utils/polymarketStrategy';
 import { fmtUsd } from '../../utils/polymarketScore';
 import { staggerContainer, staggerItem } from '../../utils/animations';
+import { countText, daysText } from '../../utils/hebrewCount';
 
 function FitBadge({ fit }) {
   const tone = fit >= 70 ? 'bg-profit/15 text-profit border-profit/40'
@@ -33,7 +34,7 @@ function MatchRow({ match, onOpen }) {
         <div className="flex items-center gap-2 mt-1 text-[10px] text-text-muted num-mono flex-wrap">
           <span className="text-accent-primary font-bold">{band.outcome} · {Math.round(band.price * 100)}¢</span>
           <span>· נזילות {fmtUsd(market.liquidity)}</span>
-          {daysLeft != null && <span>· {daysLeft <= 0 ? 'נסגר היום' : `${daysLeft} ימים`}</span>}
+          {daysLeft != null && <span>· {daysLeft <= 0 ? 'נסגר היום' : daysText(daysLeft)}</span>}
           {match.smartCount > 0 && (
             <span className="inline-flex items-center gap-0.5 text-accent-primary">
               <Gem className="w-2.5 h-2.5" />{match.smartCount} חכמים
@@ -66,7 +67,7 @@ function StrategyCard({ s, active, matchCount, onRun, onEdit, onDelete }) {
         className={`w-full mt-2.5 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
           active ? 'bg-accent-primary text-bg-primary' : 'bg-bg-tertiary text-text-secondary hover:text-accent-primary'
         }`}>
-        <Play className="w-3.5 h-3.5" /> {active ? `${matchCount} התאמות` : 'הרץ סריקה'}
+        <Play className="w-3.5 h-3.5" /> {active ? countText(matchCount, 'התאמה אחת', 'התאמות') : 'הרץ סריקה'}
       </button>
     </div>
   );

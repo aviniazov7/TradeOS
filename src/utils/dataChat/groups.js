@@ -1,6 +1,7 @@
 import { namesOfGroup } from './names';
 import { DIMENSIONS, METRICS, measure, metricText, shownValue, splitBy } from './rows';
 import { MIN_SAMPLE, listText, normalize } from './text';
+import { inTrades, tradesText } from '../hebrewCount';
 
 // Groups of trades, and the three ways the data chat writes one: a sentence for the
 // trader, a table row under the answer, and a line of facts for the AI.
@@ -13,8 +14,8 @@ const TOTAL = 'סך הכל';
 export const REST = 'שאר העסקאות';
 
 export const has = (value) => value !== null && value !== undefined;
-export const tradesText = (n) => (n === 1 ? 'עסקה אחת' : `${n.toLocaleString('en-US')} עסקאות`);
-export const inTrades = (n) => (n === 1 ? 'בעסקה אחת' : `ב-${n.toLocaleString('en-US')} עסקאות`);
+export { inTrades, tradesText };
+export const onDays = (n) => (n === 1 ? 'ביום אחד' : `ב-${n} ימים שונים`);
 export const write = (group, id) => metricText(id, group.stats[id]);
 
 /**

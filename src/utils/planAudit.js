@@ -1,6 +1,7 @@
 import { MISTAKE_LABELS } from './constants';
 import { isClosedTrade, localDayKey, winRateOf } from './calculations';
 import { asStringList } from './tradeLists';
+import { countText, inTrades, tradesText } from './hebrewCount';
 
 // A rule needs at least this many trades on the offending side before we let it
 // become a finding. Below it the rule still ships, marked thin.
@@ -8,7 +9,6 @@ export const AUDIT_MIN_SAMPLE = 5;
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const usdAbs = (v) => `$${Math.abs(r2(v)).toFixed(2)}`;
-const countTrades = (n) => (n === 1 ? 'עסקה אחת' : `${n} עסקאות`);
 const pnlOf = (t) => Number(t.netPnl ?? t.pnl ?? 0) || 0;
 const norm = (v) => String(v ?? '').trim().toLowerCase();
 
@@ -260,7 +260,7 @@ export function auditPlan(plan, allTrades, { accountBalance = 0 } = {}) {
   if (unmeasuredTrades > 0) {
     notMeasurable.push({
       rule: 'השוואת עמידה בתוכנית',
-      reason: `${unmeasuredTrades} עסקאות נשמרו בלי מטבע/טיימפריים/סשן ולכן לא נכללו בהשוואה`,
+      reason: `${countText(unmeasuredTrades, 'עסקה אחת נשמרה', 'עסקאות נשמרו')} בלי מטבע/טיימפריים/סשן, ולכן ${unmeasuredTrades === 1 ? 'לא נכללה' : 'לא נכללו'} בהשוואה`,
     });
   }
 
@@ -295,12 +295,12 @@ export function auditPlan(plan, allTrades, { accountBalance = 0 } = {}) {
     if (solidValue) {
       findings.push({
         cost: Math.abs(solidValue.pnl),
-        text: `"${solidValue.value}" לא נמצא ב${rule.label} של התוכנית, ועלה ${usdAbs(solidValue.pnl)} על פני ${countTrades(solidValue.trades)}.`,
+        text: `"${solidValue.value}" לא נמצא ב${rule.label} של התוכנית, ועלה ${usdAbs(solidValue.pnl)} על פני ${tradesText(solidValue.trades)}.`,
       });
     } else {
       findings.push({
         cost: Math.abs(rule.offPlan.pnl),
-        text: `${rule.offPlan.trades} עסקאות חרגו מ${rule.label} של התוכנית ועלו ${usdAbs(rule.offPlan.pnl)}. הבולטת ביניהן "${lead.value}", אך היא נשענת על ${countTrades(lead.trades)} בלבד: מדגם קטן מכדי להסיק על הערך עצמו.`,
+        text: `${rule.offPlan.trades} עסקאות חרגו מ${rule.label} של התוכנית ועלו ${usdAbs(rule.offPlan.pnl)}. הבולטת ביניהן "${lead.value}", אך היא נשענת על ${tradesText(lead.trades)} בלבד: מדגם קטן מכדי להסיק על הערך עצמו.`,
       });
     }
   }
@@ -334,7 +334,7 @@ export function auditPlan(plan, allTrades, { accountBalance = 0 } = {}) {
   if (worstMistake && worstMistake.pnl < 0 && worstMistake.trades >= AUDIT_MIN_SAMPLE) {
     findings.push({
       cost: Math.abs(worstMistake.pnl),
-      text: `הטעות "${worstMistake.label}" מתויגת ב-${countTrades(worstMistake.trades)} שסיכומן ${usdAbs(worstMistake.pnl)} הפסד.`,
+      text: `הטעות "${worstMistake.label}" מתויגת ${inTrades(worstMistake.trades)} שסיכומן ${usdAbs(worstMistake.pnl)} הפסד.`,
     });
   }
   findings.sort((a, b) => b.cost - a.cost);

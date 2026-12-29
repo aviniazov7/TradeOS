@@ -9,6 +9,7 @@ import { buildIbkrImportTrades, describeIbkrSkipped, parseIbkrFlex } from '../..
 import { formatDateTime } from '../../utils/formatters';
 import ConfirmDialog from '../shared/ConfirmDialog';
 import { AvailableTile, ExLogo } from './ExchangeTiles';
+import { countText } from '../../utils/hebrewCount';
 
 // Interactive Brokers by Flex Web Service: the user pastes a Flex token and
 // a Flex Query id once; "סנכרן" downloads the report through the Worker and
@@ -95,7 +96,7 @@ export default function IbkrFlexCard({ uid, journalId, existingTrades = [], onIm
         return;
       }
       const imported = (await onImportBulk(trades)) ?? trades.length;
-      toast.success(skipped ? `${imported} עסקאות יובאו מ-IBKR · דולגו: ${skipped}` : `${imported} עסקאות יובאו מ-IBKR`,
+      toast.success(skipped ? `${countText(imported, 'עסקה אחת יובאה', 'עסקאות יובאו')} מ-IBKR · דולגו: ${skipped}` : `${countText(imported, 'עסקה אחת יובאה', 'עסקאות יובאו')} מ-IBKR`,
         { duration: skipped ? 6000 : 4000 });
     } catch (err) {
       if (IBKR_RECONNECT_CODES.has(err?.code)) setProblem(err.code);

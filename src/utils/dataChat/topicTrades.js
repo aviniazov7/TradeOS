@@ -5,7 +5,7 @@ import { tradeEntryDate } from '../tradeDates';
 import { asStringList } from '../tradeLists';
 import {
   REST, SHOWN, SUMMARY, entityOf, factLine, first, groupTable, has, inTrades, makeGroup, markEnds,
-  numberOf, summary, tradesText, wholeAndRest, winsAndLosses, write,
+  numberOf, onDays, summary, tradesText, wholeAndRest, winsAndLosses, write,
 } from './groups';
 import { namesOfGroup } from './names';
 import { dayText } from './periods';
@@ -60,7 +60,7 @@ export function frequency(context) {
     .map(([from, to, name]) => makeGroup(name, [...days.values()].filter((list) => list.length >= from && list.length <= to).flat()))
     .filter((group) => group.stats.count), SHOWN);
   const solid = groups.filter((group) => !group.small && has(group.stats.avg));
-  const answer = [about(scope, `סחרת ב-${whole.stats.days} ימים שונים, בממוצע ${write(whole, 'perDay')} עסקאות ביום מסחר.`)];
+  const answer = [about(scope, `סחרת ${onDays(whole.stats.days)}, בממוצע ${write(whole, 'perDay')} עסקאות ביום מסחר.`)];
   if (solid.length > 1) {
     const [top, bottom] = [first(solid, 'avg'), first(solid, 'avg', false)];
     answer.push(`הממוצע לעסקה הגבוה ביותר הוא בימים של ${top.name} (${write(top, 'avg')}), והנמוך ביותר בימים של ${bottom.name} (${write(bottom, 'avg')}).`);

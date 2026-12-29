@@ -15,6 +15,7 @@ import {
   isFlowView,
   summarizeTrades,
 } from '../../utils/insiderTrades';
+import { countText } from '../../utils/hebrewCount';
 
 const card = 'bg-bg-secondary border border-border-primary rounded-2xl';
 const CLUSTER_MIN_VALUE = 25_000;
@@ -120,7 +121,7 @@ function InsiderPanel({ compact = false }) {
   const unavailable = Boolean(error) && !trades.length;
   const waiting = loading && !trades.length;
   const money = (v) => (waiting ? '—' : formatUsdShort(v));
-  const filings = (n) => (waiting ? '—' : `${n} דיווחים`);
+  const filings = (n) => (waiting ? '—' : countText(n, 'דיווח אחד', 'דיווחים'));
 
   return (
     <section data-testid="insider-panel" className="space-y-3">

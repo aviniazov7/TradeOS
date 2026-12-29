@@ -9,6 +9,7 @@ import { formatCurrency, formatPrice } from '../../utils/formatters';
 import { isClosedTrade } from '../../utils/calculations';
 import { stockSymbol } from '../../utils/stocks';
 import { EUROPE } from '../../utils/tradeChart';
+import { countText, daysText } from '../../utils/hebrewCount';
 
 const toMs = (d) => {
   const date = d?.toDate ? d.toDate() : d ? new Date(d) : null;
@@ -32,7 +33,7 @@ const fmtDuration = (ms) => {
   const m = Math.round(ms / 60000);
   if (m < 60) return `${m} דק׳`;
   if (m < 48 * 60) return `${Math.round(m / 60)} שע׳`;
-  return `${Math.round(m / 1440)} ימים`;
+  return daysText(Math.round(m / 1440));
 };
 
 function Stat({ label, usd, r, tone }) {
@@ -155,7 +156,7 @@ export default function TradeExcursion({ trade }) {
             </p>
           )}
           <div className="mt-2 flex items-center justify-between gap-2">
-            <span className="text-[10px] text-text-muted">{data.source === 'bybit' ? 'Bybit' : 'Yahoo'} · {r.candles} נרות · ברוטו, לפני עמלות</span>
+            <span className="text-[10px] text-text-muted">{data.source === 'bybit' ? 'Bybit' : 'Yahoo'} · {countText(r.candles, 'נר אחד', 'נרות')} · ברוטו, לפני עמלות</span>
             {saved ? <span className="text-[11px] text-profit">נשמר ✓</span> : <SaveButton trade={trade} result={r} onSaved={() => setSaved(true)} />}
           </div>
         </>

@@ -40,6 +40,7 @@ import { fetchNewsFeed } from '../../services/newsService';
 import { readSessionCache, writeSessionCache } from '../../utils/sessionCache';
 import { onRefresh } from '../../utils/pageRefresh';
 import { pageVariants, pageTransition } from '../../utils/animations';
+import { countText, tradesText } from '../../utils/hebrewCount';
 
 
 // "Good evening, Avi" + today's date, for the page header.
@@ -71,7 +72,7 @@ function JournalTile({ j, mask, onOpen }) {
             : <span className="journal-card__mark" aria-hidden>{String(j.name || 'י').trim().slice(0, 1)}</span>}
           <span style={{ minWidth: 0 }}>
             <span className="journal-card__name">{j.name}</span>
-            <span className="journal-card__meta">{venueName || 'ללא חיבור'} · {j.tradesCount} עסקאות</span>
+            <span className="journal-card__meta">{venueName || 'ללא חיבור'} · {tradesText(j.tradesCount)}</span>
           </span>
         </span>
         <span className="journal-card__badges">
@@ -606,7 +607,7 @@ export default function Dashboard() {
                     className={`journal-toggle${showAllJournals ? ' is-open' : ''}`}
                     aria-expanded={showAllJournals}
                   >
-                    <span>{showAllJournals ? 'הצג פחות' : `הצג עוד ${journalStats.length - 3} יומנים`}</span>
+                    <span>{showAllJournals ? 'הצג פחות' : `הצג עוד ${countText(journalStats.length - 3, 'יומן אחד', 'יומנים')}`}</span>
                     <ChevronDown className="w-3.5 h-3.5" aria-hidden />
                   </button>
                 )}

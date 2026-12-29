@@ -10,6 +10,7 @@ import {
   SHARE_VIEW_UNAVAILABLE,
   fetchSharedJournal,
 } from '../../services/journalShareService';
+import { tradesText } from '../../utils/hebrewCount';
 
 const DIRECTION = { long: 'לונג', short: 'שורט' };
 const STATUS = { open: 'פתוחה', closed: 'סגורה', partial: 'חלקית' };
@@ -129,7 +130,7 @@ function ShareBody({ share }) {
       )}
       {stats && trades && (
         <p className="text-xs text-text-secondary">
-          {isolateLtr(String(trades.length))} עסקאות
+          {tradesText(trades.length)}
           {' · '}
           נטו {formatCurrency(stats.net)}
           {stats.winRate != null ? ` · הצלחה ${isolateLtr(`${Math.round(stats.winRate)}%`)}` : ''}

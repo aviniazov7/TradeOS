@@ -68,8 +68,8 @@ describe('ImportTrades with an Interactive Brokers Flex report', () => {
 
     expect(host.textContent).toContain('Interactive Brokers · 6 ביצועים נמצאו');
     expect(host.textContent).toContain('2 תקינות');
-    expect(host.textContent).toContain('1 ידולגו (אופציות או סוג נכס שלא נתמך)');
-    expect(host.textContent).toContain('1 ידולגו (עדיין פתוחות)');
+    expect(host.textContent).toContain('אחת תדולג (אופציות או סוג נכס שלא נתמך)');
+    expect(host.textContent).toContain('אחת תדולג (עסקה שעדיין פתוחה)');
     expect(host.querySelector('[data-testid="ibkr-note"]')).toBeTruthy();
     expect(host.textContent).not.toContain('מיפוי עמודות');
 
@@ -82,7 +82,7 @@ describe('ImportTrades with an Interactive Brokers Flex report', () => {
       ['MES', 'futures_cme', 20, 'ibkr_import'],
     ]);
     expect(toast.success).toHaveBeenCalledWith(
-      '2 עסקאות יובאו · דולגו: 1 אופציות או סוג נכס שלא נתמך · 1 עדיין פתוחות',
+      '2 עסקאות יובאו · דולגו: אופציות או סוג נכס שלא נתמך (1) · עסקה שעדיין פתוחה (1)',
       expect.anything(),
     );
   });

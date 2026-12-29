@@ -1,8 +1,9 @@
 import { formatCurrency, LRM } from '../../utils/formatters';
+import { formatRText } from '../../utils/signedNumbers';
 
 function formatR(value) {
-  if (value == null || !Number.isFinite(value)) return '—';
-  return `${LRM}${value >= 0 ? '+' : ''}${value.toFixed(2)}R`;
+  const text = formatRText(value);
+  return text ? `${LRM}${text}` : '—';
 }
 
 const pnlColor = (v) => (v > 0 ? 'text-profit' : v < 0 ? 'text-loss' : 'text-text-primary');

@@ -6,6 +6,7 @@ import { isClosedTrade } from '../../utils/calculations';
 import { formatCurrency, LRM } from '../../utils/formatters';
 import { isWaiting } from '../../utils/limitOrders';
 import { stockSymbol, usMarketHoliday, usMarketSession, SESSION_LABELS } from '../../utils/stocks';
+import { countText } from '../../utils/hebrewCount';
 
 const TONE_CLS = {
   profit: 'bg-profit/12 text-profit border-profit/30',
@@ -78,7 +79,7 @@ export default function StockMarketPanel({ trades, quotes, hidden = false }) {
           <div className="min-w-0">
             <p className="text-sm font-bold text-text-primary">החזקות פתוחות</p>
             <p className="text-xs text-text-muted">
-              {holdings.length ? `${holdings.length} מניות · שווי ${m(formatCurrency(totalValue).replace('+', ''))}` : 'אין כרגע פוזיציות פתוחות'}
+              {holdings.length ? `${countText(holdings.length, 'מניה אחת', 'מניות')} · שווי ${m(formatCurrency(totalValue).replace('+', ''))}` : 'אין כרגע פוזיציות פתוחות'}
             </p>
           </div>
         </div>

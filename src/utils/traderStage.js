@@ -5,6 +5,8 @@ import { auditPlan } from './planAudit';
 import { isolateLtr } from './formatters';
 import { asStringList } from './tradeLists';
 import { pickActivePlan } from './pickActivePlan';
+import { countText, tradesText } from './hebrewCount';
+import { shownSign } from './signedNumbers';
 
 // "Where am I as a trader" — a deterministic development assessment.
 //
@@ -84,7 +86,7 @@ const clamp01 = (v) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
 const round = (v) => Math.round(v);
 const pct = (part, whole) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
 // Isolated, so the sign stays before the digits inside a Hebrew sentence.
-const signedR = (v) => isolateLtr(`${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}R`);
+const signedR = (v) => isolateLtr(`${shownSign(v) < 0 ? '−' : '+'}${Math.abs(v).toFixed(2)}R`);
 const usd = (v) => isolateLtr(`${v < 0 ? '−' : ''}$${Math.abs(Math.round(v)).toLocaleString('en-US')}`);
 const mean = (arr) => (arr.length ? arr.reduce((s, v) => s + v, 0) / arr.length : 0);
 
@@ -206,8 +208,8 @@ function scoreExperience(m) {
     { w: 40, v: weeksV, tip: 'סחור ותעד באופן קבוע לאורך שבועות רבים. ניסיון שמפוזר בזמן שווה יותר מנפח גדול בשבוע אחד.' },
   ];
   const evidence = [];
-  evidence.push(m.n ? `${m.n} עסקאות סגורות מתועדות` : 'עדיין אין עסקאות סגורות ביומן');
-  if (m.n) evidence.push(`פעילות מתועדת ב-${m.weeks} שבועות שונים`);
+  evidence.push(m.n ? countText(m.n, 'עסקה סגורה אחת מתועדת', 'עסקאות סגורות מתועדות') : 'עדיין אין עסקאות סגורות ביומן');
+  if (m.n) evidence.push(m.weeks === 1 ? 'פעילות מתועדת בשבוע אחד' : `פעילות מתועדת ב-${m.weeks} שבועות שונים`);
   if (m.firstAt) evidence.push(`מתעד מאז ${heDate(localDayKey(new Date(m.firstAt)))}`);
   return {
     score: blend(components),
@@ -432,10 +434,10 @@ function scorePsychology(m) {
     { w: 30, v: m.n ? clamp01(crossDays.length / 15) : null, tip: 'מלא יומן בוקר דווקא בימים שבהם אתה סוחר, כדי לקשר בין מצב הראש לתוצאות.' },
   ];
 
-  const evidence = [`${days30.size} ימים מתועדים ביומן ב-30 הימים האחרונים`];
+  const evidence = [`${countText(days30.size, 'יום אחד מתועד', 'ימים מתועדים')} ביומן ב-30 הימים האחרונים`];
   if (m.evening.length >= 3) evidence.push(`${pct(reflections, m.evening.length)}% מיומני הערב כוללים לקח כתוב`);
   if (m.n) evidence.push(`${pct(tagged, m.n)}% מהעסקאות מתויגות ברגש או בטעות`);
-  if (m.n) evidence.push(`${crossDays.length} ימים עם יומן בוקר וגם עסקה סגורה`);
+  if (m.n) evidence.push(`${countText(crossDays.length, 'יום אחד', 'ימים')} עם יומן בוקר וגם עסקה סגורה`);
   if (high.length >= 3 && low.length >= 3) {
     evidence.push(`ממוצע לעסקה בימי מוכנות 7+: ${usd(mean(high))}, בימי מוכנות 5 ומטה: ${usd(mean(low))}`);
   }
@@ -473,7 +475,7 @@ function scoreEdge(m) {
   if (expR != null) evidence.push(`תוחלת ${signedR(expR)} לעסקה (${m.rs.length} עסקאות עם סטופ)`);
   else evidence.push('פחות מ-15 עסקאות עם סטופ: אי אפשר למדוד תוחלת ב-R');
   evidence.push(`מקדם רווח ${Number.isFinite(pf) ? pf.toFixed(2) : '∞'} · אחוז הצלחה ${wr}%`);
-  if (m.n < 100) evidence.push(`מדגם של ${m.n} עסקאות: הציון מוגבל עד שיצטברו 100`);
+  if (m.n < 100) evidence.push(`מדגם של ${tradesText(m.n)}: הציון מוגבל עד שיצטברו 100`);
 
   let tip;
   if ((expR != null && expR < 0) || (Number.isFinite(pf) && pf < 1)) {
@@ -565,7 +567,7 @@ export function assessTrader({ trades = [], plans = [], morningEntries = [], eve
       label: DIMENSION_LABELS[id],
       score: thin ? null : d.score,
       evidence: thin ? [`צריך לפחות ${MIN_CLOSED_TRADES} עסקאות סגורות (כרגע ${m.n})`] : d.evidence,
-      tip: thin ? `תעד עוד ${MIN_CLOSED_TRADES - m.n} עסקאות סגורות עם סטופ כדי לפתוח את המדד הזה.` : d.tip,
+      tip: thin ? `תעד עוד ${countText(MIN_CLOSED_TRADES - m.n, 'עסקה סגורה אחת', 'עסקאות סגורות')} עם סטופ כדי לפתוח את המדד הזה.` : d.tip,
     };
   });
   const scores = Object.fromEntries(dimensions.map((d) => [d.id, d.score]));

@@ -313,7 +313,7 @@ export default function AIChat({ heightClass = '', uid, trades = null, loading =
   const count = !usage.loading && usage.limit ? Math.max(0, usage.limit - usage.used) : null;
   const pictures = picture && usage.imageLimit > 0 ? Math.max(0, usage.imageLimit - usage.imageUsed) : null;
   const left = count === null ? null : {
-    text: pictures === null ? `נשארו ${count} מתוך ${usage.limit} שאלות היום` : `נשארו ${pictures} ניתוחי גרף היום`,
+    text: pictures === null ? `${count === 1 ? 'נשארה שאלה אחת' : `נשארו ${count}`} מתוך ${usage.limit}${count === 1 ? '' : ' שאלות'} היום` : `${pictures === 1 ? 'נשאר ניתוח גרף אחד' : `נשארו ${pictures} ניתוחי גרף`} היום`,
     few: (pictures ?? count) <= 3,
   };
   const today = dayText(new Date());

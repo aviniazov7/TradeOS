@@ -159,7 +159,7 @@ describe('MT4 detailed statement', () => {
     const again = buildMtImportTrades(rows, { existingTrades: first.trades });
     expect(again.trades).toHaveLength(0);
     expect(again.counts).toEqual({ unknown_symbol: 1, duplicate: 3 });
-    expect(describeMtSkipped(again.counts)).toBe('1 סימבול שלא נתמך · 3 כבר קיימות ביומן');
+    expect(describeMtSkipped(again.counts)).toBe('סימבול שלא נתמך (1) · עסקה שכבר קיימת ביומן (3)');
   });
 });
 

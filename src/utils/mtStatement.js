@@ -199,7 +199,7 @@ export function parseMtStatement(html, { DOMParserImpl } = {}) {
 export const MT_SKIP_REASON_LABELS = {
   unknown_symbol: 'סימבול שלא נתמך',
   invalid_row: 'שורה לא תקינה',
-  duplicate: 'כבר קיימות ביומן',
+  duplicate: 'עסקה שכבר קיימת ביומן',
 };
 
 /**
@@ -271,12 +271,12 @@ export function buildMtImportTrades(rows = [], opts = {}) {
   return { trades, counts, unknownSymbols: [...unknownSymbols].sort() };
 }
 
-/** "3 סימבול שלא נתמך · 2 כבר קיימות ביומן" */
+/** "סימבול שלא נתמך (3) · עסקה שכבר קיימת ביומן (2)" */
 export function describeMtSkipped(counts = {}) {
   // Fixed order, so the toast reads the same however the rows were met.
   const order = [...Object.keys(MT_SKIP_REASON_LABELS), ...Object.keys(counts).filter((k) => !(k in MT_SKIP_REASON_LABELS))];
   return order
     .filter((reason) => counts[reason] > 0)
-    .map((reason) => `${counts[reason]} ${MT_SKIP_REASON_LABELS[reason] || reason}`)
+    .map((reason) => `${MT_SKIP_REASON_LABELS[reason] || reason} (${counts[reason]})`)
     .join(' · ');
 }

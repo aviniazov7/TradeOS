@@ -33,6 +33,7 @@ import { resolveSyncOutcome } from './syncOutcome';
 import { securityBadge } from './securityBadge';
 import { entryHasPlaintextSecret, migratePlaintextExchangeKeys } from '../../services/exchangeCredentialMigration';
 import { onRefresh } from '../../utils/pageRefresh';
+import { countText, daysText } from '../../utils/hebrewCount';
 
 const ImportTrades = lazy(() => import('../journal/ImportTrades'));
 
@@ -133,7 +134,7 @@ function ConnectedCard({ exchange, balance, syncing, onSync, onEdit, onDisconnec
         <div className="relative rounded-xl border border-breakeven/30 bg-breakeven/10 px-3 py-2.5">
           <p className="text-sm font-semibold text-breakeven flex items-center gap-1.5">
             <Clock className="w-4 h-4 shrink-0" />
-            {daysLeft <= 0 ? 'המפתח פג היום' : `המפתח יפוג בעוד ${daysLeft} ${daysLeft === 1 ? 'יום' : 'ימים'}`}{estimated ? ' (הערכה)' : ''}
+            {daysLeft <= 0 ? 'המפתח פג היום' : `המפתח יפוג בעוד ${daysText(daysLeft)}`}{estimated ? ' (הערכה)' : ''}
           </p>
           <p className="text-[11px] text-text-secondary mt-1 leading-relaxed">
             חדש אותו ב-{name}{exchange.renewHint ? ` (${exchange.renewHint})` : ''}, או צור מפתח חדש ועדכן כאן.
@@ -168,7 +169,7 @@ function ConnectedCard({ exchange, balance, syncing, onSync, onEdit, onDisconnec
         </button>
         {daysLeft !== null && !expiringSoon && !problem && (
           <span className="text-[11px] text-text-muted" title="מפתח MEXC בלי IP מוגבל ל-90 יום">
-            בתוקף עוד {daysLeft} ימים{estimated ? ' (הערכה)' : ''}
+            בתוקף עוד {daysText(daysLeft)}{estimated ? ' (הערכה)' : ''}
           </span>
         )}
         <button onClick={onDisconnect}
@@ -561,8 +562,8 @@ export default function ExchangeSettings({ journalId: propJournalId, embedded = 
       const results = await Promise.allSettled(merged.map((t) => importTrade(t, journalForImport)));
       const imported = results.filter((r) => r.status === 'fulfilled').length;
       const failed = results.length - imported;
-      if (imported) toast.success(`יובאו ${imported} עסקאות ליומן`);
-      if (failed) toast.error(`לא יובאו ${failed} עסקאות: אפשר לסנכרן שוב מהכרטיס`);
+      if (imported) toast.success(`${countText(imported, 'עסקה אחת יובאה', 'עסקאות יובאו')} ליומן`);
+      if (failed) toast.error(`${countText(failed, 'עסקה אחת לא יובאה', 'עסקאות לא יובאו')}: אפשר לסנכרן שוב מהכרטיס`);
     } catch (err) {
       if (err?.reason) {
         setBalances((b) => ({ ...b, [id]: { problem: err.reason } }));
@@ -714,10 +715,10 @@ export default function ExchangeSettings({ journalId: propJournalId, embedded = 
     setSyncModal(null);
     if (failed.length > 0) {
       const firstErr = failed[0]?.reason?.message || 'שגיאה לא ידועה';
-      if (imported > 0) toast.success(`יובאו ${imported} עסקאות ✓`);
+      if (imported > 0) toast.success(`${countText(imported, 'עסקה אחת יובאה', 'עסקאות יובאו')} ✓`);
       toast.error(`נכשלו ${failed.length}: ${firstErr}`);
     } else {
-      toast.success(`🎉 יובאו ${imported} עסקאות בהצלחה!`);
+      toast.success(`🎉 ${countText(imported, 'עסקה אחת יובאה', 'עסקאות יובאו')} בהצלחה!`);
     }
   };
 
@@ -757,7 +758,7 @@ export default function ExchangeSettings({ journalId: propJournalId, embedded = 
 
         {/* Connected */}
         <section className="mb-7">
-          <SectionTitle aside={connected.length > 0 && <span className="text-[11px] text-text-muted">{connected.length} פעילות</span>}>
+          <SectionTitle aside={connected.length > 0 && <span className="text-[11px] text-text-muted">{countText(connected.length, 'אחת פעילה', 'פעילות')}</span>}>
             הבורסות שלי
           </SectionTitle>
           {connected.length > 0 ? (

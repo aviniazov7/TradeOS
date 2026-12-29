@@ -12,6 +12,7 @@ import {
 import {
   buildIbkrImportTrades, describeIbkrSkipped, looksLikeIbkrFlex, parseIbkrFlex, IBKR_SKIP_REASON_LABELS,
 } from '../../utils/ibkrFlex';
+import { countText, tradesText } from '../../utils/hebrewCount';
 
 const ASSET_LABELS = { crypto: 'קריפטו', futures_cme: 'חוזים עתידיים', stocks: 'מניות' };
 const UNITS_LABEL = { crypto: 'כמות (מטבעות)', futures_cme: 'כמות חוזים', stocks: 'מספר מניות' };
@@ -120,9 +121,10 @@ export default function ImportTrades({ isOpen, onClose, onImport, onImportBulk, 
         }
       }
       const skippedText = mt ? describeMtSkipped(counts) : ibkr ? describeIbkrSkipped(counts) : describeSkipped(counts);
+      const doneText = countText(imported, 'עסקה אחת יובאה', 'עסקאות יובאו');
       toast.success(skippedText
-        ? `${imported} עסקאות יובאו · דולגו: ${skippedText}`
-        : `${imported} עסקאות יובאו בהצלחה`, { duration: skippedText ? 6000 : 4000 });
+        ? `${doneText} · דולגו: ${skippedText}`
+        : `${doneText} בהצלחה`, { duration: skippedText ? 6000 : 4000 });
       handleReset();
       onClose();
     } catch (err) {
@@ -180,8 +182,8 @@ export default function ImportTrades({ isOpen, onClose, onImport, onImportBulk, 
               <p className="text-sm text-text-primary truncate">{file?.name}</p>
               <p className="text-xs text-text-muted">
                 {mt
-                  ? `${PLATFORM_LABEL[mt.platform]} · ${mt.rows.length} עסקאות סגורות נמצאו`
-                  : `Interactive Brokers · ${ibkr.executions.length} ביצועים נמצאו`}
+                  ? `${PLATFORM_LABEL[mt.platform]} · ${countText(mt.rows.length, 'עסקה סגורה אחת נמצאה', 'עסקאות סגורות נמצאו')}`
+                  : `Interactive Brokers · ${countText(ibkr.executions.length, 'ביצוע אחד נמצא', 'ביצועים נמצאו')}`}
               </p>
             </div>
             <button onClick={handleReset} className="text-xs text-text-muted hover:text-text-primary cursor-pointer">שנה קובץ</button>
@@ -190,12 +192,12 @@ export default function ImportTrades({ isOpen, onClose, onImport, onImportBulk, 
           <div className="bg-bg-tertiary rounded-lg p-3 flex items-start gap-3">
             <AlertCircle className="w-4 h-4 text-accent-primary shrink-0 mt-0.5" />
             <div className="flex flex-col gap-1 text-xs min-w-0">
-              <span className="text-profit font-semibold">{validTrades} תקינות</span>
+              <span className="text-profit font-semibold">{countText(validTrades, 'אחת תקינה', 'תקינות')}</span>
               {skippedEntries.length > 0 && (
                 <div className="flex flex-wrap gap-x-3 gap-y-1">
                   {skippedEntries.map(([reason, n]) => (
                     <span key={reason} className={reason === 'duplicate' ? 'text-text-muted font-semibold' : 'text-loss font-semibold'}>
-                      {n} ידולגו ({(mt ? MT_SKIP_REASON_LABELS : IBKR_SKIP_REASON_LABELS)[reason] || reason})
+                      {countText(n, 'אחת תדולג', 'ידולגו')} ({(mt ? MT_SKIP_REASON_LABELS : IBKR_SKIP_REASON_LABELS)[reason] || reason})
                     </span>
                   ))}
                 </div>
@@ -225,7 +227,7 @@ export default function ImportTrades({ isOpen, onClose, onImport, onImportBulk, 
             </button>
             <button onClick={handleImport} disabled={importing || validTrades === 0}
               className="flex-1 py-2.5 rounded-lg bg-accent-primary text-bg-primary font-semibold hover:bg-accent-hover transition-colors cursor-pointer disabled:opacity-50">
-              {importing ? `מייבא... ${importProgress.current}/${importProgress.total}` : `ייבא ${validTrades} עסקאות`}
+              {importing ? `מייבא... ${importProgress.current}/${importProgress.total}` : `ייבא ${tradesText(validTrades)}`}
             </button>
           </div>
         </div>
@@ -265,7 +267,7 @@ export default function ImportTrades({ isOpen, onClose, onImport, onImportBulk, 
             <FileText className="w-5 h-5 text-accent-primary" />
             <div className="flex-1">
               <p className="text-sm text-text-primary">{file?.name}</p>
-              <p className="text-xs text-text-muted">{parsed.rows.length} שורות נמצאו</p>
+              <p className="text-xs text-text-muted">{countText(parsed.rows.length, 'שורה אחת נמצאה', 'שורות נמצאו')}</p>
             </div>
             <button onClick={handleReset} className="text-xs text-text-muted hover:text-text-primary cursor-pointer">שנה קובץ</button>
           </div>
@@ -273,7 +275,8 @@ export default function ImportTrades({ isOpen, onClose, onImport, onImportBulk, 
           {/* Column mapping */}
           <div>
             <p className="text-sm font-medium text-text-primary mb-2">מיפוי עמודות</p>
-            <div className="grid grid-cols-2 gap-2">
+            {/* One column on a phone: two leave a letter or so for the name of the column in the file. */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {fields.map((f) => (
                 <div key={f.key} className="flex items-center gap-2">
                   <label className="text-xs text-text-muted w-20 shrink-0">
@@ -284,6 +287,7 @@ export default function ImportTrades({ isOpen, onClose, onImport, onImportBulk, 
                     compact
                     allowClear
                     className="flex-1 min-w-0"
+                    ariaLabel={f.label}
                     value={columnMapping[f.key] || ''}
                     onChange={(v) => updateMapping(f.key, v)}
                     placeholder="-- לא ממופה --"
@@ -312,14 +316,14 @@ export default function ImportTrades({ isOpen, onClose, onImport, onImportBulk, 
               <AlertCircle className="w-4 h-4 text-accent-primary shrink-0 mt-0.5" />
               <div className="flex flex-col gap-1 text-xs min-w-0">
                 <div className="flex flex-wrap gap-x-3 gap-y-1">
-                  <span className="text-profit font-semibold">{validTrades} תקינות</span>
-                  <span className="text-text-muted">יובאו כ{ASSET_LABELS[journalClass]} (לפי סוג היומן)</span>
+                  <span className="text-profit font-semibold">{countText(validTrades, 'אחת תקינה', 'תקינות')}</span>
+                  <span className="text-text-muted">{validTrades === 1 ? 'תיובא' : 'יובאו'} כ{ASSET_LABELS[journalClass]} (לפי סוג היומן)</span>
                 </div>
                 {skippedEntries.length > 0 && (
                   <div className="flex flex-wrap gap-x-3 gap-y-1">
                     {skippedEntries.map(([reason, n]) => (
                       <span key={reason} className={reason === 'duplicate' ? 'text-text-muted font-semibold' : 'text-loss font-semibold'}>
-                        {n} ידולגו ({SKIP_REASON_LABELS[reason] || reason})
+                        {countText(n, 'אחת תדולג', 'ידולגו')} ({SKIP_REASON_LABELS[reason] || reason})
                       </span>
                     ))}
                   </div>
@@ -341,7 +345,7 @@ export default function ImportTrades({ isOpen, onClose, onImport, onImportBulk, 
             </button>
             <button onClick={handleImport} disabled={importing || validTrades === 0}
               className="flex-1 py-2.5 rounded-lg bg-accent-primary text-bg-primary font-semibold hover:bg-accent-hover transition-colors cursor-pointer disabled:opacity-50">
-              {importing ? `מייבא... ${importProgress.current}/${importProgress.total}` : `ייבא ${validTrades} עסקאות`}
+              {importing ? `מייבא... ${importProgress.current}/${importProgress.total}` : `ייבא ${tradesText(validTrades)}`}
             </button>
           </div>
         </div>

@@ -13,6 +13,7 @@ import { redeemCoupon } from '../../services/couponService';
 import { planExpiresMs } from '../../utils/premium';
 import { formatDate } from '../../utils/formatters';
 import PageHeader from '../shared/PageHeader';
+import { countText, daysText } from '../../utils/hebrewCount';
 
 const ICONS = { Bot, BookOpen, NotebookPen, Wallet, Link2, Sparkles, Image, Layers, Trophy, Briefcase, ChartCandlestick };
 
@@ -48,11 +49,13 @@ function timeLeftLabel(planExpires) {
   if (days >= 30) {
     const months = Math.floor(days / 30);
     const extraDays = days - months * 30;
-    return extraDays > 0 ? `${months} חודשים ו-${extraDays} ימים` : `${months} חודשים`;
+    const monthsText = months === 2 ? 'חודשיים' : countText(months, 'חודש', 'חודשים');
+    if (!extraDays) return monthsText;
+    return extraDays > 2 ? `${monthsText} ו-${extraDays} ימים` : `${monthsText} ו${daysText(extraDays)}`;
   }
-  if (days >= 1) return `${days} ימים`;
-  if (hours >= 1) return `${hours} שעות`;
-  return `${minutes} דקות`;
+  if (days >= 1) return daysText(days);
+  if (hours >= 1) return hours === 2 ? 'שעתיים' : countText(hours, 'שעה', 'שעות');
+  return countText(minutes, 'דקה', 'דקות');
 }
 
 export default function PremiumPage() {
@@ -109,7 +112,7 @@ export default function PremiumPage() {
                 {timeLeft ? (
                   <p className="flex items-center gap-1.5 text-sm text-text-secondary mt-0.5">
                     <CalendarClock className="w-4 h-4 text-accent-hover shrink-0" />
-                    נשארו <b className="text-text-primary">{timeLeft}</b> · עד {expiresAt}
+                    עוד <b className="text-text-primary">{timeLeft}</b> · עד {expiresAt}
                   </p>
                 ) : (
                   <p className="text-sm text-text-secondary mt-0.5">מסלול Premium, ללא הגבלת זמן</p>

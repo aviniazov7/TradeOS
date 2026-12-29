@@ -95,7 +95,7 @@ describe('analytics tab return percent', () => {
         onAddFirstTrade={() => {}}
       />,
     );
-    expect(view.text()).toContain('1 עסקאות');
+    expect(view.text()).toContain('עסקה אחת');
     expect(view.text()).not.toContain('% מההתחלה');
     await view.cleanup();
   });

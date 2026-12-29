@@ -3,6 +3,7 @@ import { m } from 'framer-motion';
 import { Check, RefreshCw, Download, X } from 'lucide-react';
 import { tradeExternalIds } from '../../utils/tradeIds';
 import { formatCurrency, formatDate } from '../../utils/formatters';
+import { tradesText } from '../../utils/hebrewCount';
 
 // ── Sync modal ────────────────────────────────────────────────────────────────
 function fmtPnl(v) {
@@ -138,9 +139,9 @@ export function SyncModal({ exchange, trades, onClose, onImport, existingExterna
             className="flex-1 py-2.5 rounded-xl bg-accent-primary text-bg-primary text-sm font-bold hover:bg-accent-hover transition-colors cursor-pointer disabled:opacity-40 flex items-center justify-center gap-2">
             {importing ? <RefreshCw className="w-4 h-4 animate-spin" /> : (
               <><Download className="w-4 h-4" />
-              {updatesCount > 0 && newCount === 0 ? `עדכן ${updatesCount} עסקאות` :
+              {updatesCount > 0 && newCount === 0 ? `עדכן ${tradesText(updatesCount)}` :
                updatesCount > 0 ? `ייבא ${newCount} + עדכן ${updatesCount}` :
-               `ייבא ${selected.size} עסקאות`}
+               `ייבא ${tradesText(selected.size)}`}
               </>
             )}
           </button>

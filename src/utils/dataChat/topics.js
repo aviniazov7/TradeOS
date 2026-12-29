@@ -1,6 +1,6 @@
 import {
   REST, SHOWN, SUMMARY, by, entityOf, factLine, first, groupTable, groupsOf, has, inTrades, isSolid,
-  mainDimensions, makeGroup, markEnds, numberOf, numberTable, summary, tradesText, wholeAndRest, winsAndLosses, write,
+  mainDimensions, makeGroup, markEnds, numberOf, numberTable, onDays, summary, tradesText, wholeAndRest, winsAndLosses, write,
 } from './groups';
 import { whenText } from './periods';
 import { METRICS, currentStreak, dimensionOf, metricText } from './rows';
@@ -185,7 +185,7 @@ const ofKind = (n, one, many) => (n === 1 ? `עסקה ${one} אחת` : `${n} ע�
 const EXPLAINED = {
   avg: (g, at) => `הממוצע לעסקה${at} הוא ${write(g, 'avg')}, ${inTrades(g.stats.count)}.`,
   count: (g, at) => `סגרת ${tradesText(g.stats.count)}${at}: ${winsAndLosses(g)}.`,
-  days: (g, at) => `סחרת${at} ב-${g.stats.days} ימים שונים, בממוצע ${write(g, 'perDay')} עסקאות ביום מסחר.`,
+  days: (g, at) => `סחרת${at} ${onDays(g.stats.days)}, בממוצע ${write(g, 'perDay')} עסקאות ביום מסחר.`,
   winRate: (g, at) => `אחוז ההצלחה${at} הוא ${write(g, 'winRate')}: ${winsAndLosses(g)}.`,
   profitFactor: (g, at) => `מקדם הרווח${at} הוא ${write(g, 'profitFactor')}: על כל $1.00 של הפסד יש $${write(g, 'profitFactor')} של רווח.`,
   expectancy: (g, at) => `התוחלת${at} היא ${write(g, 'expectancy')} לעסקה, ${inTrades(g.stats.count)}.`,

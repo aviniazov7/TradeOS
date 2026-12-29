@@ -10,6 +10,8 @@ import { formatCurrency, formatCurrencyShort, formatRelativeTime, LRM } from '..
 import { safePnl, tradeRMultiple } from '../../utils/calculations';
 import { SESSION_LABELS_HE, sessionNow } from '../../utils/marketSessions';
 import { TIME, until, whenIs } from '../../utils/untilTime';
+import { countText, tradesText } from '../../utils/hebrewCount';
+import { formatRText } from '../../utils/signedNumbers';
 
 // The home page's sections, all on the same surface: rounded-2xl cards, a
 // bold title + a quiet link, big tabular numbers, one thin colour bar.
@@ -85,7 +87,7 @@ export function HomeKpis({ kpi, hidden }) {
           label="רווח/הפסד"
           value={m(formatCurrencyShort(netPnl))}
           valueCls={pnlCls}
-          sub={`${tradeCount} עסקאות סגורות`}
+          sub={countText(tradeCount, 'עסקה סגורה אחת', 'עסקאות סגורות')}
         />
         <Kpi
           label="אחוז הצלחה"
@@ -118,7 +120,7 @@ export function HomeKpis({ kpi, hidden }) {
               {lastResults.map((w, i) => <span key={i} className={w ? 'win' : 'loss'} />)}
             </div>
           )}
-          sub={`${streakDaysLabel(streakDays.current)} · שיא ${streakTrades.best || 0} רווחים ברצף`}
+          sub={`${streakDaysLabel(streakDays.current)} · שיא ${countText(streakTrades.best || 0, 'רווח אחד', 'רווחים')} ברצף`}
         />
       </div>
     </section>
@@ -162,7 +164,7 @@ export function RecentTradesCard({ trades, hidden, className = '' }) {
                   </span>
                   <span className="trade-meta">
                     {formatRelativeTime(t.exitDate || t.entryDate)}
-                    {r != null && <> · <span className="num">{LRM}{r > 0 ? '+' : ''}{r.toFixed(1)}R</span></>}
+                    {r != null && <> · <span className="num">{LRM}{formatRText(r, 1)}</span></>}
                   </span>
                 </span>
                 <FitText as="b" className={`trade-pnl ${p > 0 ? 'profit text-profit' : p < 0 ? 'loss text-loss' : ''}`} dir="ltr" style={{ width: 'auto' }}>{m(formatCurrency(p))}</FitText>
@@ -185,7 +187,7 @@ export function ScoreCard({ metrics, score, sampleSize = 0, className = '' }) {
       <section className={`panel score ${className}`} aria-labelledby="scoreTitle">
         <div className="panel__head">
           <h2 className="panel__title" id="scoreTitle">ציון ביצועים</h2>
-          <span className="panel__meta">{sampleSize} עסקאות</span>
+          <span className="panel__meta">{tradesText(sampleSize)}</span>
         </div>
         <div className="score__empty">
           <p>לא מספיק נתונים עדיין</p>
@@ -204,7 +206,7 @@ export function ScoreCard({ metrics, score, sampleSize = 0, className = '' }) {
     <section className={`panel score ${className}`} aria-labelledby="scoreTitle">
       <div className="panel__head">
         <h2 className="panel__title" id="scoreTitle">ציון ביצועים</h2>
-        <span className="panel__meta">{sampleSize} עסקאות</span>
+        <span className="panel__meta">{tradesText(sampleSize)}</span>
       </div>
       <div className="score__body">
         <div className="score__top">
@@ -233,6 +235,12 @@ export function ScoreCard({ metrics, score, sampleSize = 0, className = '' }) {
   );
 }
 
+function plansText(active, all) {
+  if (!all) return 'עוד לא התחלת';
+  if (all === 1) return active ? 'תוכנית אחת, פעילה' : 'תוכנית אחת, לא פעילה';
+  return `${countText(active, 'אחת פעילה', 'פעילות')} מתוך ${all}`;
+}
+
 // Backtests, plans, DCA and the mental journals as one row of small links.
 export function QuickLinks({ backtests, backtestStats, plans, activePlans, dcaPlans, todayMorning, todayEvening, loading = false }) {
   const navigate = useNavigate();
@@ -243,11 +251,11 @@ export function QuickLinks({ backtests, backtestStats, plans, activePlans, dcaPl
     },
     {
       to: '/plans', name: 'תוכניות מסחר',
-      sub: plans.length ? `${activePlans.length} פעילות מתוך ${plans.length}` : 'עוד לא התחלת',
+      sub: plansText(activePlans.length, plans.length),
     },
     {
       to: '/dca', name: 'מעקב DCA',
-      sub: dcaPlans.length ? `${dcaPlans.length} תוכניות` : 'עוד לא התחלת',
+      sub: dcaPlans.length ? countText(dcaPlans.length, 'תוכנית אחת', 'תוכניות') : 'עוד לא התחלת',
     },
     {
       to: '/mentality/morning', name: 'יומן בוקר',

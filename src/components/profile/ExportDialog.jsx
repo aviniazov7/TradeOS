@@ -5,6 +5,7 @@ import { EXPORT_KINDS, exportToExcel, loadExportData } from '../../services/expo
 import { chosenRows, journalsWith, yearsIn } from '../../utils/exportChoice';
 import { headerPrimaryBtn } from '../shared/headerStyles';
 import Modal from '../shared/Modal';
+import { countText } from '../../utils/hebrewCount';
 
 function Tick({ on, onChange, label, count, className = '' }) {
   return (
@@ -111,7 +112,7 @@ export default function ExportDialog({ user, onClose }) {
       footer={(
         <button type="button" onClick={save} disabled={!total || busy} className={`${headerPrimaryBtn} w-full`}>
           {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-          {!loaded ? 'טוען...' : total ? `ייצוא ${total.toLocaleString('en-US')} שורות` : 'בחר מה לייצא'}
+          {!loaded ? 'טוען...' : total ? `ייצוא ${countText(total, 'שורה אחת', 'שורות')}` : 'בחר מה לייצא'}
         </button>
       )}
     >
