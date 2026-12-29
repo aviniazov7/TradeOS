@@ -481,7 +481,7 @@ export default function BacktestTracker() {
                       <SortableTh label="Stop %" col="stopDistancePct" sort={sort} onSort={toggleSort} />
                       <SortableTh label="R Result" col="rResult" tip="תוצאת ה-R הסופית של העסקה" sort={sort} onSort={toggleSort} />
                       <th className="text-right pb-2.5 font-medium">תוצאה</th>
-                      <th className="text-right pb-2.5 font-medium">צ'ארט</th>
+                      <th className="text-right pb-2.5 font-medium">גרף</th>
                       <th className="text-right pb-2.5 font-medium">פעולות</th>
                     </tr>
                   </thead>
@@ -772,11 +772,11 @@ export default function BacktestTracker() {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className={labelClass}>לינק צ'ארט כניסה</label>
+                  <label className={labelClass}>גרף כניסה</label>
                   <input type="url" value={form.entryChartUrl} onChange={(e) => update('entryChartUrl', e.target.value)} className={inputClass} placeholder="tradingview.com/x" />
                 </div>
                 <div>
-                  <label className={labelClass}>לינק צ'ארט ניהול</label>
+                  <label className={labelClass}>גרף ניהול</label>
                   <input type="url" value={form.managementChartUrl} onChange={(e) => update('managementChartUrl', e.target.value)} className={inputClass} placeholder="tradingview.com/x" />
                 </div>
               </div>
