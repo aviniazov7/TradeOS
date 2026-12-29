@@ -52,6 +52,7 @@ import { PLAN_BUILDER_DAILY_LIMIT, draftFromAnswers, validatePlanBuilderAnswers 
 import { PLAN_AI_KEYS, validateAiPlan } from '../src/utils/planAiValidator.js';
 import { DATA_CHAT_MAX_BODY, DATA_CHAT_MAX_TOKENS, explainData, problemKind, readDataChat } from './dataChat.js';
 import { isClosedTrade, safePnl } from '../src/utils/calculations.js';
+import { tradesText } from '../src/utils/hebrewCount.js';
 import { decodeFields } from './firestoreValues.js';
 import { handleFxUsdIls } from './fxRates.js';
 import { handleFxUsd, putInDollars } from './usdRates.js';
@@ -949,7 +950,7 @@ async function checkExchangeClosedTrades(env, keyNames) {
           const wins = todays.filter((t) => t.pnl >= 0).length;
           const wr = Math.round((wins / todays.length) * 100);
           await sendPushToUser(env, uid, {
-            title: `📊 סיכום יומי ${venue}: ${todays.length} עסקאות`,
+            title: `📊 סיכום יומי ${venue}: ${tradesText(todays.length)}`,
             body: `P&L יומי: ${fmtPnl(total)} · אחוז הצלחה ${wr}%`,
             url: '/', // the dashboard is the app root — '/dashboard' isn't a route
             tag: `daily-${israelDate}-${exchange}`,
@@ -2090,7 +2091,7 @@ async function checkDailySummaries(env, settingsMap) {
     if (stats && stats.tradeCount > 0) {
       const pnlStr = stats.pnl >= 0 ? `+$${stats.pnl.toFixed(2)}` : `-$${Math.abs(stats.pnl).toFixed(2)}`;
       const wr = Math.round((stats.wins / stats.tradeCount) * 100);
-      body = `${stats.tradeCount} עסקאות · P&L: ‏${pnlStr} · אחוז הצלחה: ‏${wr}%`;
+      body = `${tradesText(stats.tradeCount)} · P&L: ‏${pnlStr} · אחוז הצלחה: ‏${wr}%`;
       if (stats.bestTrade && stats.bestTrade.pnl > 0) body += ` · 🏆 ${stats.bestTrade.pair} ‏+$${stats.bestTrade.pnl.toFixed(2)}`;
     } else {
       // Say which day, so a summary that lands after midnight is not read as

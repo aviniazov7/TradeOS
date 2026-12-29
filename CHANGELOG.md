@@ -14,6 +14,7 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ### Fixed
 
+- #919 The daily summary on the phone says "עסקה אחת" when one trade closed, also in the summary of each exchange. It read "1 עסקאות".
 - #918 On a phone, the window that imports a CSV file shows the whole name of each column. Two fields shared a row and left room for one letter.
 - #918 A number that rounds to zero is "0.00" and not "-0.00", and it is not red in the risk card: Sharpe, Sortino, R and amounts.
 - #918 One is said in words all over the site: "עסקה אחת", "ממצא אחד", "יום אחד". It read "1 עסקאות". The counts come from one place in the code.
