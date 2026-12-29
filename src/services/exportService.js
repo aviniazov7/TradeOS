@@ -123,6 +123,7 @@ const SHEETS = {
       { header: 'סטופ', get: (b) => fmtNum(b.stopLoss, 6) },
       { header: 'יעד', get: (b) => fmtNum(b.takeProfit, 6) },
       { header: 'מחיר יציאה', get: (b) => fmtNum(b.exitPrice, 6) },
+      { header: 'יציאות', get: (b) => exitsSummary(b) },
       { header: 'תוצאת R', get: (b) => fmtNum(b.rResult) },
       { header: 'סשן', get: (b) => b.session },
       ...CONTEXT_COLUMNS,

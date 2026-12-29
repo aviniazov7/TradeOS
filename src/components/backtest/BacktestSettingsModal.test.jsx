@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot } from 'react-dom/client';
 
 const state = vi.hoisted(() => ({
+  update: null,
   journal: {
     id: 'j1',
     name: 'יומן פורקס',
@@ -20,7 +21,7 @@ vi.mock('../../contexts/BacktestContext', () => ({
   useBacktestContext: () => ({
     activeJournal: state.journal,
     activeJournalId: 'j1',
-    updateJournal: vi.fn(async () => {}),
+    updateJournal: state.update,
     deleteJournal: vi.fn(async () => {}),
   }),
 }));
@@ -57,6 +58,7 @@ describe('backtest settings discard confirm', () => {
   let onClose;
 
   beforeAll(() => { globalThis.IS_REACT_ACT_ENVIRONMENT = true; });
+  beforeEach(() => { state.update = vi.fn(async () => {}); });
 
   afterEach(() => {
     if (!view) return;
@@ -64,12 +66,12 @@ describe('backtest settings discard confirm', () => {
     view = null;
   });
 
-  function render() {
+  function render(props) {
     onClose = vi.fn();
     const el = document.createElement('div');
     document.body.appendChild(el);
     const root = createRoot(el);
-    act(() => { root.render(<BacktestSettingsModal isOpen onClose={onClose} />); });
+    act(() => { root.render(<BacktestSettingsModal isOpen onClose={onClose} {...props} />); });
     view = {
       unmount() { root.unmount(); el.remove(); },
     };
@@ -84,6 +86,28 @@ describe('backtest settings discard confirm', () => {
     escape();
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(document.body.textContent).not.toContain('לסגור בלי לשמור?');
+  });
+
+  const depth = (name) => [...document.querySelectorAll('[data-testid="journal-depth"] button')].find((b) => b.textContent === name);
+
+  it('chooses a regular or an advanced journal, and saves it', async () => {
+    render();
+    expect(depth('רגיל').getAttribute('aria-pressed')).toBe('true');
+    act(() => { depth('מתקדם').click(); });
+    expect(depth('מתקדם').getAttribute('aria-pressed')).toBe('true');
+    // A choice is a change, and closing asks about it.
+    escape();
+    expect(onClose).not.toHaveBeenCalled();
+    act(() => { [...document.querySelectorAll('button')].find((b) => b.textContent.includes('המשך עריכה')).click(); });
+    await act(async () => { document.querySelector('button[type="submit"]').click(); });
+    expect(state.update).toHaveBeenCalledWith('j1', expect.objectContaining({ name: 'יומן פורקס', advanced: true }));
+  });
+
+  it('starts from what the journal does now', () => {
+    render({ advanced: true });
+    expect(depth('מתקדם').getAttribute('aria-pressed')).toBe('true');
+    escape();
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('asks before Esc, the X, or cancel discards typed settings', async () => {

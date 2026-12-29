@@ -6,6 +6,7 @@ import ConfirmDialog from '../shared/ConfirmDialog';
 import PairSearchMulti from '../shared/PairSearchMulti';
 import TimeframeSelector from '../shared/TimeframeSelector';
 import CoinIcon from '../shared/CoinIcon';
+import JournalDepthField from './JournalDepthField';
 import { useBacktestContext } from '../../contexts/BacktestContext';
 import { SESSIONS, SECTORS, getSessionClasses } from '../../utils/constants';
 import { resolveTypedSymbol, uniqueSymbols } from '../../utils/pairCatalog';
@@ -15,7 +16,7 @@ import { useUserTimeframes } from '../../hooks/useUserTimeframes';
 const SECTOR_ICONS = { Bitcoin, Layers, Dog, Landmark };
 
 const defaultForm = {
-  name: '', description: '', entryRules: '', exitRules: '',
+  name: '', description: '', advanced: false, entryRules: '', exitRules: '',
   riskManagement: '', notes: '', color: '#06b6d4',
   pairs: [], timeframes: [], sessions: [],
   checklist: [],
@@ -24,7 +25,8 @@ const defaultForm = {
   tradeManagement: '',
 };
 
-export default function BacktestSettingsModal({ isOpen, onClose }) {
+/** @param advanced  whether the journal asks for prices now, chosen or not */
+export default function BacktestSettingsModal({ isOpen, onClose, advanced = false }) {
   const { activeJournal, activeJournalId, updateJournal, deleteJournal } = useBacktestContext();
   const { allTimeframes, addTimeframe, removeTimeframe } = useUserTimeframes();
   const [form, setForm] = useState(defaultForm);
@@ -63,6 +65,7 @@ export default function BacktestSettingsModal({ isOpen, onClose }) {
     const next = {
       name: activeJournal.name || '',
       description: activeJournal.description || '',
+      advanced,
       entryRules: activeJournal.entryRules || '',
       exitRules: activeJournal.exitRules || '',
       riskManagement: activeJournal.riskManagement || '',
@@ -81,7 +84,7 @@ export default function BacktestSettingsModal({ isOpen, onClose }) {
     setForm(next);
     setNewItem('');
     baselineRef.current = backtestSettingsSnapshot(next, '');
-  }, [activeJournal, isOpen]);
+  }, [activeJournal, isOpen, advanced]);
 
   const requestClose = () => {
     if (saving) return;
@@ -273,7 +276,7 @@ export default function BacktestSettingsModal({ isOpen, onClose }) {
         <form onSubmit={handleSave} onKeyDown={(e) => { if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') e.preventDefault(); }}>
           {/* ── Desktop: 3-column grid ── */}
           <div className="hidden md:grid md:grid-cols-3 md:gap-6">
-            {/* Column 1: Basic + Entry/Exit */}
+            {/* Column 1: name, kind, description + entry and exit rules */}
             <div className="space-y-3">
               <div>
                 <label className={labelClass}>שם היומן</label>
@@ -285,6 +288,7 @@ export default function BacktestSettingsModal({ isOpen, onClose }) {
                   </label>
                 </div>
               </div>
+              <JournalDepthField value={form.advanced} onChange={(v) => update('advanced', v)} labelClass={labelClass} />
               <div>
                 <label className={labelClass}>תיאור</label>
                 <textarea value={form.description} onChange={(e) => update('description', e.target.value)} className={`${inputClass} h-16 resize-none`} placeholder="על מה הבקטסט הזה?" />
@@ -298,18 +302,18 @@ export default function BacktestSettingsModal({ isOpen, onClose }) {
                 <label className={labelClass}>כללי יציאה</label>
                 <textarea value={form.exitRules} onChange={(e) => update('exitRules', e.target.value)} className={`${inputClass} h-[5.5rem] resize-none`} placeholder="מתי יוצאים? TP, SL..." />
               </div>
-              <h3 className={sectionClass}>ניהול עסקה</h3>
-              <div>
-                <textarea value={form.tradeManagement} onChange={(e) => update('tradeManagement', e.target.value)} className={`${inputClass} h-16 resize-none`} placeholder="סקיילינג, הזזת סטופ, BE..." />
-              </div>
             </div>
 
-            {/* Column 2: Risk + Market + Routine + Checklist + Mistakes + Notes */}
+            {/* Column 2: risk, trade management, market, checklist, notes */}
             <div className="space-y-3">
               <h3 className={sectionClass}>ניהול סיכונים</h3>
               <div>
                 <label className={labelClass}>כללי ניהול סיכונים</label>
                 <textarea value={form.riskManagement} onChange={(e) => update('riskManagement', e.target.value)} className={`${inputClass} h-16 resize-none`} placeholder="סיכון מקסימלי, גודל פוזיציה..." />
+              </div>
+              <h3 className={sectionClass}>ניהול עסקה</h3>
+              <div>
+                <textarea value={form.tradeManagement} onChange={(e) => update('tradeManagement', e.target.value)} className={`${inputClass} h-16 resize-none`} placeholder="סקיילינג, הזזת סטופ, BE..." />
               </div>
               <h3 className={sectionClass}>תנאי שוק</h3>
               <div>
@@ -394,7 +398,7 @@ export default function BacktestSettingsModal({ isOpen, onClose }) {
 
           {/* ── Mobile: Step-based layout (5 steps, no scrolling) ── */}
           <div className="md:hidden">
-            {/* Step 0: שם + תיאור */}
+            {/* Step 0: שם + סוג + תיאור */}
             <div className={`space-y-4 ${mobileStep !== 0 ? 'hidden' : ''}`}>
               <div>
                 <label className={labelClass}>שם היומן</label>
@@ -406,6 +410,7 @@ export default function BacktestSettingsModal({ isOpen, onClose }) {
                   </label>
                 </div>
               </div>
+              <JournalDepthField value={form.advanced} onChange={(v) => update('advanced', v)} labelClass={labelClass} />
               <div>
                 <label className={labelClass}>תיאור</label>
                 <textarea value={form.description} onChange={(e) => update('description', e.target.value)} className={`${inputClass} h-28 resize-none`} placeholder="על מה הבקטסט הזה?" />

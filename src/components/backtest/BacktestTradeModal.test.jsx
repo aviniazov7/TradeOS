@@ -147,6 +147,20 @@ describe('BacktestTradeModal layout', () => {
     const cells = () => [...view.el.querySelector('[data-testid="backtest-hand-cells"]').children].map((x) => x.textContent);
     const news = [{ kind: 'cpi', at: '2026-11-11T13:30:00.000Z', values: [], previous: [] }];
 
+    it('lists its exits when it was closed in parts', () => {
+      const parts = { ...BASE, direction: 'short', entryPrice: 4400, stopLoss: 4404, takeProfit: 4380, exitPrice: 4364, exits: [{ price: 4376, percent: 75 }, { price: 4328, percent: 25 }] };
+      render(parts);
+      expect(cells()).toContain('יציאה ממוצעת4,364');
+      const rows = [...view.el.querySelectorAll('[aria-label="יציאות"] li')].map((x) => x.textContent);
+      expect(rows).toEqual(['75%יציאה 14,376+6R', '25%יציאה 24,328+18R']);
+    });
+
+    it('has one exit price when it was closed at once', () => {
+      render({ ...BASE, entryPrice: 100, stopLoss: 99, exitPrice: 102 });
+      expect(cells()).toContain('יציאה102');
+      expect(view.el.querySelector('[aria-label="יציאות"]')).toBeNull();
+    });
+
     it('has its news with the details, and not under the pictures', () => {
       render({ ...BASE, entryChartUrl: ENTRY, managementChartUrl: MGMT, date: '2026-11-11T13:00:00.000Z', news });
       const list = view.el.querySelector('[data-testid="trade-news"]');
