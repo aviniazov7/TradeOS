@@ -15,6 +15,7 @@ import {
   EXCHANGE_LABELS, positionMetrics, positionTotals, journalTradeForPosition, saneLiveMark,
   fmtUsd, fmtPct, agoLabel, pnlTone, syncedBalanceFor,
 } from '../../utils/terminal';
+import { positionsText } from '../../utils/hebrewCount';
 
 const ExchangeSettings = lazy(() => import('../exchange/ExchangeSettings'));
 
@@ -111,7 +112,7 @@ function Totals({ totals, count }) {
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
       <div className={cell}>
-        <div className="text-[10px] text-text-muted">שווי כולל · {count} פוזיציות</div>
+        <div className="text-[10px] text-text-muted">שווי כולל · {positionsText(count)}</div>
         <Num className="text-sm md:text-base font-bold text-text-primary">{fmtUsd(totals.value)}</Num>
       </div>
       <div className={cell}>

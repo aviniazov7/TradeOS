@@ -71,6 +71,7 @@ function Answer({ answer, moved, onSaveNote }) {
 export default function SimulatorCoach({ answer, can, clock, onAsk, onSaveNote }) {
   const usage = useAiUsage();
   const spent = isDailyAiQuotaExhausted(usage) ? dailyAiQuotaMessage(usage) : '';
+  const left = Math.max(0, usage.limit - usage.used);
   const loading = Boolean(answer?.loading);
   useOnChange(loading, () => { if (!loading) usage.refresh(); });
   const problem = !loading && (answer?.error || spent);
@@ -108,7 +109,7 @@ export default function SimulatorCoach({ answer, can, clock, onAsk, onSaveNote }
       </div>
       <p className="text-[11px] leading-relaxed text-text-muted">
         ה-AI לא מקבל תאריך ולא מחירים, רק את מה שכבר רואים על הגרף. ככה הוא לא יכול לדעת מה קרה אחר כך.
-        {!usage.loading && !usage.unlimited && !spent && ` נשארו לך ${Math.max(0, usage.limit - usage.used)} שאלות היום.`}
+        {!usage.loading && !usage.unlimited && !spent && ` ${left === 1 ? 'נשארה לך שאלה אחת' : `נשארו לך ${left} שאלות`} היום.`}
       </p>
     </div>
   );

@@ -35,4 +35,24 @@ describe('home shortcuts (Apple style)', () => {
     }
     expect(host.textContent).toContain('בקטסטים');
   });
+
+  it('says one plan in words', () => {
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    root = createRoot(host);
+    const show = (plans, active, dca) => {
+      act(() => root.render(
+        <MemoryRouter>
+          <QuickLinks backtests={[]} backtestStats={null} plans={plans} activePlans={active} dcaPlans={dca} todayMorning={null} todayEvening={null} />
+        </MemoryRouter>,
+      ));
+      return host.textContent;
+    };
+    expect(show([{}], [{}], [{}])).toContain('תוכנית אחת, פעילה');
+    expect(host.textContent).not.toMatch(/(^|\D)1 (פעילות|תוכניות)/);
+    expect(show([{}], [], [])).toContain('תוכנית אחת, לא פעילה');
+    expect(show([{}, {}], [{}], [{}, {}])).toContain('אחת פעילה מתוך 2');
+    expect(host.textContent).toContain('2 תוכניות');
+    expect(show([{}, {}, {}], [{}, {}], [])).toContain('2 פעילות מתוך 3');
+  });
 });

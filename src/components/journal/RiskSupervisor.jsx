@@ -1,5 +1,6 @@
 import { ShieldAlert, ShieldCheck, AlertTriangle, Info } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatters';
+import { countText } from '../../utils/hebrewCount';
 
 // Severity carries meaning here, so it gets form as well as colour — a chip and
 // a rule, not just a hue. Semantic tokens, never a raw palette colour.
@@ -21,7 +22,7 @@ function Figure({ label, value, sub, tone = 'neutral', dir = 'ltr' }) {
     <div className="min-w-0 px-3.5 py-3 bg-bg-tertiary">
       <div className="text-xs text-text-secondary truncate">{label}</div>
       <div className={`num-mono text-lg font-bold truncate mt-0.5 ${toneClass}`} dir={dir} style={{ textAlign: 'right' }}>{value}</div>
-      {sub && <div className="text-[11px] text-text-muted mt-0.5 truncate">{sub}</div>}
+      {sub && <div className="text-[11px] leading-snug text-text-muted mt-0.5">{sub}</div>}
     </div>
   );
 }
@@ -34,7 +35,7 @@ function exposureView(risk) {
   if (risk.unmeasurablePositions >= risk.openCount) {
     return { value: '—', sub: 'אי אפשר לתמחר אף פוזיציה פתוחה' };
   }
-  const partial = risk.unmeasurablePositions > 0 ? ` · ${risk.unmeasurablePositions} לא נמדדו` : '';
+  const partial = risk.unmeasurablePositions > 0 ? ` · ${countText(risk.unmeasurablePositions, 'אחת לא נמדדה', 'לא נמדדו')}` : '';
   if (risk.openRiskPct === null) {
     return { value: `$${risk.openRiskUsd.toFixed(2)}`, sub: `ללא יתרת פתיחה ביומן${partial}` };
   }
@@ -45,7 +46,7 @@ function stopsView(risk) {
   if (!risk.openCount) return null;
   if (risk.stoplessPositions) return `${risk.stoplessPositions} בלי סטופ`;
   if (risk.unsizedPositions) return `${risk.unsizedPositions} עם סטופ שאי אפשר לתמחר`;
-  return 'כולן עם סטופ';
+  return risk.openCount === 1 ? 'עם סטופ' : 'כולן עם סטופ';
 }
 
 export default function RiskSupervisor({ risk }) {
@@ -58,7 +59,7 @@ export default function RiskSupervisor({ risk }) {
   if (risk.realizedToday > 0) dayTone = 'profit'; else if (risk.realizedToday < 0) dayTone = 'loss';
   const bookedToday = risk.closedTodayCount + risk.partialTodayCount;
   const daySub = bookedToday
-    ? `${risk.closedTodayCount} נסגרו${risk.partialTodayCount ? ` · ${risk.partialTodayCount} חלקיות` : ''}`
+    ? `${countText(risk.closedTodayCount, 'אחת נסגרה', 'נסגרו')}${risk.partialTodayCount ? ` · ${countText(risk.partialTodayCount, 'אחת חלקית', 'חלקיות')}` : ''}`
     : 'לא נסגר כלום היום';
 
   // The headline status. An all-clear is a claim: it may only be made when
@@ -66,7 +67,7 @@ export default function RiskSupervisor({ risk }) {
   let status;
   if (findings.length) {
     const meta = SEVERITY[worst] || SEVERITY.info;
-    status = { Icon: meta.Icon, cls: meta.text, chip: `${meta.bg} ${meta.border}`, title: `${findings.length} ממצאים מול התוכנית`, sub: 'פירוט ומה לעשות: למטה' };
+    status = { Icon: meta.Icon, cls: meta.text, chip: `${meta.bg} ${meta.border}`, title: `${countText(findings.length, 'ממצא אחד', 'ממצאים')} מול התוכנית`, sub: 'פירוט ומה לעשות: למטה' };
   } else if (risk.hasPlan) {
     status = { Icon: ShieldCheck, cls: 'text-profit', chip: 'bg-profit/10 border-profit/30', title: 'הספר הפתוח תואם את התוכנית', sub: 'אין חריגה ממגבלת הפוזיציות, מתקרת ההפסד היומי או מרשימות המסחר' };
   } else {

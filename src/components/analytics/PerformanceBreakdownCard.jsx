@@ -4,6 +4,7 @@ import { DIMENSIONS, MIN_SAMPLE, breakdownBy, dimensionsOf, firstDimension } fro
 import { formatCurrency, formatCurrencyShort } from '../../utils/formatters';
 import { profitFactorText, winRateText } from '../../utils/homeStats';
 import { formatRText } from '../../utils/signedNumbers';
+import { tradesText } from '../../utils/hebrewCount';
 
 // Groups on screen before "show all". An asset list can be long.
 const SHOWN = 8;
@@ -12,7 +13,6 @@ const UNNAMED = 'לא צוין';
 const fmtR = (value) => formatRText(value) ?? '—';
 const fmtMoney = (value) => (value === null ? '—' : formatCurrency(value));
 const fmtMoneyShort = (value) => (value === null ? '—' : formatCurrencyShort(value));
-const tradesLabel = (n) => (n === 1 ? 'עסקה אחת' : `${n.toLocaleString('en-US')} עסקאות`);
 
 const NEUTRAL = 'bg-bg-tertiary text-text-secondary border-border-primary';
 const VERDICTS = {
@@ -96,7 +96,7 @@ function GroupCard({ group, inMoney }) {
         {group.verdict && <Verdict verdict={group.verdict} />}
       </div>
       <p className="mt-0.5 text-xs text-text-secondary">
-        {tradesLabel(group.count)} · אחוז הצלחה <bdi dir="ltr">{winRate(group)}</bdi>
+        {tradesText(group.count)} · אחוז הצלחה <bdi dir="ltr">{winRate(group)}</bdi>
       </p>
       <dl className="mt-2.5 grid grid-cols-[1fr_1.1fr_1fr] gap-x-2 gap-y-2.5">
         {metricsOf(group, inMoney, fmtMoneyShort).map((metric) => (
@@ -139,7 +139,7 @@ function Insight({ insight, inMoney }) {
             <Fragment key={group.key}>
               {i > 0 && ' '}
               <span className="inline-block max-w-full">
-                <bdi>{group.key}</bdi> <bdi dir="ltr">{amount(group.expectancy)}</bdi> ({tradesLabel(group.count)}){i === 0 && ','}
+                <bdi>{group.key}</bdi> <bdi dir="ltr">{amount(group.expectancy)}</bdi> ({tradesText(group.count)}){i === 0 && ','}
               </span>
             </Fragment>
           ))}
@@ -152,12 +152,12 @@ function Insight({ insight, inMoney }) {
 function notesOf({ unit, rows }, dimension) {
   const notes = [`סימון חיובי או שלילי הוא לפי התוחלת, ורק מ-${MIN_SAMPLE} עסקאות ומעלה.`];
   const byHour = dimension === 'session' ? rows.filter((row) => row.sessionByHour).length : 0;
-  if (byHour) notes.push(`${tradesLabel(byHour)} בלי סשן שמור, ולכן השיוך הוא לפי שעת הכניסה.`);
+  if (byHour) notes.push(`${tradesText(byHour)} בלי סשן שמור, ולכן השיוך הוא לפי שעת הכניסה.`);
   const foreign = unit === 'money' ? rows.filter((row) => row.amount === null).length : 0;
-  if (foreign) notes.push(`${tradesLabel(foreign)} במטבע שאינו דולר, ולכן לא בסכומים ולא ב-R.`);
+  if (foreign) notes.push(`${tradesText(foreign)} במטבע שאינו דולר, ולכן לא בסכומים ולא ב-R.`);
   const withoutR = rows.filter((row) => row.r === null).length - foreign;
-  if (withoutR && unit === 'money') notes.push(`${tradesLabel(withoutR)} בלי סטופ, ולכן בלי R.`);
-  if (withoutR && unit === 'r') notes.push(`${tradesLabel(withoutR)} בלי R Result, ולכן לא בחישובי ה-R.`);
+  if (withoutR && unit === 'money') notes.push(`${tradesText(withoutR)} בלי סטופ, ולכן בלי R.`);
+  if (withoutR && unit === 'r') notes.push(`${tradesText(withoutR)} בלי R Result, ולכן לא בחישובי ה-R.`);
   return notes;
 }
 

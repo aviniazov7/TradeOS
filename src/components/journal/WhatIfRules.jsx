@@ -7,10 +7,10 @@ import {
   WHAT_IF_MAX_WITHOUT, WHAT_IF_MIN_TRADES, emptyWhatIfRules, hasWhatIfPatch,
   toggleWhatIfPatch, whatIfLabels, withoutLabel,
 } from '../../utils/whatIf';
+import { inTrades, tradesText } from '../../utils/hebrewCount';
 
 const card = 'bg-bg-secondary border border-border-primary rounded-2xl p-4 min-w-0';
 const field = 'h-10 bg-bg-tertiary border border-border-primary rounded-lg text-sm text-text-primary outline-none focus:border-accent-primary transition-colors';
-const countTrades = (n) => (n === 1 ? 'עסקה אחת' : `${n} עסקאות`);
 // A name of its own direction (FSI...PDI), so "XAUUSD" does not pull the count after it to the other side.
 const isolate = (name) => `\u2068${name}\u2069`;
 
@@ -81,7 +81,7 @@ function Suggestions({ suggestions, rules, onChange, tradeCount }) {
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm text-text-primary">{label}</span>
                     <span className="block text-[11px] text-text-muted">
-                      {s.skipped ? `${countTrades(s.skipped)} פחות` : `התוצאה משתנה ב-${countTrades(s.changed)}`}
+                      {s.skipped ? `${tradesText(s.skipped)} פחות` : `התוצאה משתנה ${inTrades(s.changed)}`}
                     </span>
                   </span>
                   <span className="shrink-0 text-sm font-semibold tabular-nums text-profit">{formatCurrency(s.delta)}</span>
@@ -110,7 +110,7 @@ export default function WhatIfRules({ rules, onChange, amounts, suggestions, opt
   const choices = options.flatMap((group) => {
     const values = group.values.filter((v) => !picked.has(`${v.by}|${v.value}`));
     return values.length ? [{ header: group.title }, ...values.map((v) => ({
-      value: `${v.by}|${v.value}`, label: `${isolate(v.label)} · ${formatCurrency(v.pnl)} · ${countTrades(v.trades)}`,
+      value: `${v.by}|${v.value}`, label: `${isolate(v.label)} · ${formatCurrency(v.pnl)} · ${tradesText(v.trades)}`,
     }))] : [];
   });
   const addWithout = (id) => {

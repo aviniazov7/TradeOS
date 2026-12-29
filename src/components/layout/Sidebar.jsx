@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import PositionCalculator from '../calculator/PositionCalculator';
 import { useAuth } from '../../contexts/AuthContext';
+import { countText } from '../../utils/hebrewCount';
 
 // One flat list — no collapsible groups. Pages with several views (Market,
 // Portfolio) keep them as tabs inside the page, not as menu sub-rows.
@@ -86,7 +87,7 @@ function NavRow({ item, active, onClose }) {
         <span
           data-testid="admin-nav-unread"
           className="ms-auto min-w-[18px] h-[18px] px-1 rounded-full bg-loss text-white text-[10px] font-bold grid place-items-center num-mono"
-          aria-label={`${badge} הודעות שלא נקראו`}
+          aria-label={countText(badge, 'הודעה אחת שלא נקראה', 'הודעות שלא נקראו')}
         >
           {badge > 99 ? '99+' : badge}
         </span>

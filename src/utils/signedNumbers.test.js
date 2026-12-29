@@ -3,10 +3,12 @@ import {
   classifyNumericHeader,
   columnLooksNumeric,
   formatPnlText,
+  formatRatioText,
   formatRText,
   normalizeSignedToken,
   parseSignedNumber,
   presentNumericCell,
+  shownSign,
 } from './signedNumbers';
 
 describe('parseSignedNumber', () => {
@@ -53,6 +55,26 @@ describe('formatRText', () => {
     expect(formatRText(-1.064)).toBe('-1.06R');
     expect(formatRText(12.3, 1)).toBe('+12.3R');
     expect(formatRText(null)).toBeNull();
+  });
+});
+
+describe('a number that is shown as zero', () => {
+  it('has no minus and no plus', () => {
+    expect(formatRText(-0.004)).toBe('0.00R');
+    expect(formatRText(0.004)).toBe('0.00R');
+    expect(formatRText(-0.04, 1)).toBe('0.0R');
+    expect(formatRatioText(-0.0049)).toBe('0.00');
+    expect(formatRatioText(-0)).toBe('0.00');
+    expect(formatPnlText(-0.004)).toBe('+$0.00');
+    expect(formatPnlText(-0.4, { decimals: 0 })).toBe('+$0');
+  });
+
+  it('keeps the minus from the first digit that is shown', () => {
+    expect(formatRatioText(-0.006)).toBe('-0.01');
+    expect(formatRatioText(-1.25)).toBe('-1.25');
+    expect(formatRatioText(1.25)).toBe('1.25');
+    expect(formatRText(-0.006)).toBe('-0.01R');
+    expect([shownSign(-0.004), shownSign(-0.006), shownSign(0.006), shownSign(-0.06, 1)]).toEqual([0, -1, 1, -1]);
   });
 });
 

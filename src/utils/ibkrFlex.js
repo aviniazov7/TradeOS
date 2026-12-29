@@ -184,10 +184,10 @@ export const IBKR_SKIP_REASON_LABELS = {
   unsupported_asset: 'אופציות או סוג נכס שלא נתמך',
   unknown_symbol: 'חוזה עתידי לא מוכר',
   non_usd: 'מטבע שאינו דולר',
-  opened_before: 'נפתחו לפני תחילת הדוח',
-  still_open: 'עדיין פתוחות',
+  opened_before: 'עסקה שנפתחה לפני תחילת הדוח',
+  still_open: 'עסקה שעדיין פתוחה',
   invalid_row: 'שורה לא תקינה',
-  duplicate: 'כבר קיימות ביומן',
+  duplicate: 'עסקה שכבר קיימת ביומן',
 };
 
 const SUPPORTED = { STK: 'stocks', FUT: 'futures_cme' };
@@ -359,10 +359,10 @@ function toTrade(cur, inst, groupKey, account) {
   };
 }
 
-/** "3 עדיין פתוחות · 2 כבר קיימות ביומן" */
+/** "עסקה שעדיין פתוחה (3) · עסקה שכבר קיימת ביומן (2)" */
 export function describeIbkrSkipped(counts = {}) {
   return Object.keys(IBKR_SKIP_REASON_LABELS)
     .filter((reason) => counts[reason] > 0)
-    .map((reason) => `${counts[reason]} ${IBKR_SKIP_REASON_LABELS[reason]}`)
+    .map((reason) => `${IBKR_SKIP_REASON_LABELS[reason]} (${counts[reason]})`)
     .join(' · ');
 }

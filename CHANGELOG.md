@@ -14,6 +14,9 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ### Fixed
 
+- #918 On a phone, the window that imports a CSV file shows the whole name of each column. Two fields shared a row and left room for one letter.
+- #918 A number that rounds to zero is "0.00" and not "-0.00", and it is not red in the risk card: Sharpe, Sortino, R and amounts.
+- #918 One is said in words all over the site: "עסקה אחת", "ממצא אחד", "יום אחד". It read "1 עסקאות". The counts come from one place in the code.
 - #917 The official dates of 2027 are right again. The Fed changed its calendar in November 2026: no decision in October or December, and the last one is on 17/11/2027. The jobless claims have a date for every week of 2027 and New Zealand has all its eight rate decisions. The economic calendar uses these dates when the weekly list is missing, and the simulator marks them on its charts.
 - #915 In the Hebrew sentences of the trader's journey page and of the mood findings in the AI analyst, the sign of an amount stays in front of it: "+0.14R", "-$20.00". It moved to the other end of the number.
 - #914 In the Polymarket pages a loss reads "-$9.0K". On the Hebrew page the minus was at the other end. The small pictures of the wallets in the smart money list stay beside the price and overlap evenly, and so do those of the users in the admin's message window.

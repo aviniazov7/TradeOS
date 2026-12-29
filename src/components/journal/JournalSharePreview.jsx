@@ -1,5 +1,6 @@
 import { filterJournalShare } from '../../utils/journalShareFilter';
 import { formatCurrency, isolateLtr } from '../../utils/formatters';
+import { tradesText } from '../../utils/hebrewCount';
 
 const DIRECTION = { long: 'לונג', short: 'שורט' };
 
@@ -44,7 +45,7 @@ export default function JournalSharePreview({ journal, trades, fields }) {
       {rows && (
         <>
           <p className="text-xs text-text-primary">
-            {isolateLtr(String(rows.length))} עסקאות
+            {tradesText(rows.length)}
             {view.stats ? ` · נטו ${formatCurrency(view.stats.net)}` : ''}
             {view.stats?.winRate != null ? ` · הצלחה ${isolateLtr(`${Math.round(view.stats.winRate)}%`)}` : ''}
           </p>

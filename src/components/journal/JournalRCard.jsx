@@ -4,6 +4,7 @@ import { computeRStats } from '../../utils/journalAnalytics';
 import { formatCurrency } from '../../utils/formatters';
 import { formatRText } from '../../utils/signedNumbers';
 import StatTile from '../shared/StatTile';
+import { tradesText } from '../../utils/hebrewCount';
 
 const fmtR = (v, digits = 2) => (v === null || v === undefined ? '—' : (formatRText(v, digits) || '—'));
 const rTone = (v) => (v === null || v === undefined ? 'text-text-muted' : v > 0 ? 'text-profit' : v < 0 ? 'text-loss' : 'text-text-primary');
@@ -74,7 +75,7 @@ export default function JournalRCard({ trades }) {
         <div className="relative mt-4 flex items-start gap-2 rounded-xl border border-breakeven/25 bg-breakeven/5 px-3 py-2.5">
           <ShieldAlert className="w-4 h-4 text-breakeven shrink-0 mt-0.5" />
           <p className="text-[12px] text-text-secondary leading-relaxed">
-            <span className="font-semibold text-text-primary">{r.noStop.count} עסקאות בלי סטופ</span>
+            <span className="font-semibold text-text-primary">{tradesText(r.noStop.count)} בלי סטופ</span>
             {', '}סה״כ{' '}
             <span className={`num-mono font-semibold ${r.noStop.pnl >= 0 ? 'text-profit' : 'text-loss'}`} dir="ltr">{formatCurrency(r.noStop.pnl)}</span>.
             {' '}בלי סטופ הסיכון לא מוגדר, ועסקה אחת רעה יכולה למחוק שבועות של רווח.

@@ -2,6 +2,7 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 
 import { formatCurrency } from '../../utils/formatters';
 import { chartTick, ltrTick, zeroTicks } from '../../utils/chartTicks';
 import { SESSION_COLORS } from '../../utils/constants';
+import { tradesText } from '../../utils/hebrewCount';
 
 const tooltipStyle = {
   background: 'var(--color-bg-overlay)',
@@ -44,7 +45,7 @@ export default function SessionAnalysisChart({ data }) {
         {data.map((s) => (
           <div key={s.name} className="text-center text-xs text-text-secondary">
             <span className="block font-medium" style={{ color: SESSION_COLORS[s.name]?.hex || '#a0a0b0' }}>{s.name}</span>
-            <span>{s.count} עסקאות · {s.winRate.toFixed(0)}%</span>
+            <span>{tradesText(s.count)} · {s.winRate.toFixed(0)}%</span>
           </div>
         ))}
       </div>

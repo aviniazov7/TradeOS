@@ -11,6 +11,7 @@ import { auditPlan } from '../../utils/planAudit';
 import { buildPsychologyStats } from '../../utils/coachPsychology';
 import { pickActivePlan } from '../../utils/pickActivePlan';
 import RiskSupervisor from './RiskSupervisor';
+import { countText } from '../../utils/hebrewCount';
 
 const fmt$ = (v, gain) => formatCurrency(gain ? Math.abs(v) : -Math.abs(v));
 const PREVIEW = 3;
@@ -190,7 +191,7 @@ export default function AnalystInsights({ trades }) {
               className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-accent-hover hover:text-accent-primary cursor-pointer"
             >
               <ChevronDown className={`w-3.5 h-3.5 transition-transform ${expanded ? 'rotate-180' : ''}`} />
-              {expanded ? 'הצג פחות' : `עוד ${costs.length - PREVIEW} ממצאים`}
+              {expanded ? 'הצג פחות' : `עוד ${countText(costs.length - PREVIEW, 'ממצא אחד', 'ממצאים')}`}
             </button>
           )}
         </Section>

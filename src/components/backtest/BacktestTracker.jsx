@@ -44,6 +44,7 @@ import { useUserTriggers } from '../../hooks/useUserTriggers';
 import { pageVariants, pageTransition } from '../../utils/animations';
 import PageHeader from '../shared/PageHeader';
 import { headerIconBtn, headerPrimaryBtn, headerAiBtn } from '../shared/headerStyles';
+import { tradesText } from '../../utils/hebrewCount';
 
 // The chart library is only loaded when the simulator is opened.
 const ReplayTab = lazy(() => import('./replay/ReplayTab'));
@@ -370,7 +371,7 @@ export default function BacktestTracker() {
               filters, so filtering to one strategy shows that subset's numbers. */}
           {filtered.length > 0 && (
             <div className="flex items-center flex-wrap gap-x-5 gap-y-1.5 mb-3 px-3.5 py-2.5 bg-bg-secondary border border-border-primary rounded-xl">
-              <span className="text-xs text-text-muted">{recordStats.total} עסקאות</span>
+              <span className="text-xs text-text-muted">{tradesText(recordStats.total)}</span>
               <span className="inline-flex items-baseline gap-1.5">
                 <span className="text-xs text-text-muted">הצלחה</span>
                 <span className="text-sm font-bold text-text-primary" dir="ltr">{recordStats.winRate.toFixed(1)}%</span>

@@ -7,6 +7,7 @@ import { SyncModal } from '../exchange/SyncModal';
 import { getExchangeLogo } from '../../utils/constants';
 import { useExchangeProposals } from '../../hooks/useExchangeProposals';
 import { tradeExternalIds } from '../../utils/tradeIds';
+import { countText } from '../../utils/hebrewCount';
 
 // A stable dedup key: closed trades key off the exchange's externalId; open
 // positions (whose externalId can change between syncs) key off pair+direction
@@ -108,8 +109,8 @@ export default function ExchangeProposals({ exchange, trades, onImportTrade, ena
         return n;
       });
       setModalOpen(false);
-      if (ok > 0) toast.success(`🎉 נוספו ${ok} עסקאות ליומן`);
-      if (failed > 0) toast.error(`נכשלו ${failed} עסקאות. נסה שוב`);
+      if (ok > 0) toast.success(`🎉 ${countText(ok, 'עסקה אחת נוספה', 'עסקאות נוספו')} ליומן`);
+      if (failed > 0) toast.error(`${countText(failed, 'עסקה אחת לא נוספה', 'עסקאות לא נוספו')}. נסה שוב`);
     } finally {
       setImporting(false);
     }

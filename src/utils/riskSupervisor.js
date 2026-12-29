@@ -1,4 +1,5 @@
 import { isClosedTrade, localDayKey, positionUnits } from './calculations';
+import { countText } from './hebrewCount';
 
 // Severity is about what the trader can still do about it, not about size.
 // critical — a plan limit is breached RIGHT NOW by something still open.
@@ -12,7 +13,6 @@ const num = (v) => {
 };
 const pnlOf = (t) => num(t.netPnl ?? t.pnl);
 const usd = (v) => `$${Math.abs(Math.round(v * 100) / 100).toFixed(2)}`;
-const count = (n, one, many) => (n === 1 ? one : `${n} ${many}`);
 const isOpen = (t) => !!t && !isClosedTrade(t);
 const dayOf = (t) => localDayKey(t.exitDate || t.entryDate);
 
@@ -114,7 +114,7 @@ export function superviseRisk(trades, plan, { accountBalance = 0, now = new Date
         severity: 'critical',
         title: `עברת את תקרת ההפסד היומי: ${usd(lossToday)} מתוך ${usd(dailyLimit)}`,
         detail: 'התוכנית שלך אומרת לעצור להיום. כל עסקה נוספת היא כבר החלטה נגד התוכנית.',
-        evidence: [count(bookedCount, 'עסקה אחת נסגרה היום', 'עסקאות נסגרו היום'), `${maxDailyLoss}% מ-${usd(accountBalance)}`],
+        evidence: [countText(bookedCount, 'עסקה אחת נסגרה היום', 'עסקאות נסגרו היום'), `${maxDailyLoss}% מ-${usd(accountBalance)}`],
       });
     } else if (usedPct >= 70 && lossToday > 0) {
       add({
@@ -141,7 +141,7 @@ export function superviseRisk(trades, plan, { accountBalance = 0, now = new Date
     add({
       id: 'no-stop',
       severity: 'critical',
-      title: `${count(unprotected.length, 'פוזיציה פתוחה אחת', 'פוזיציות פתוחות')} בלי סטופ לוס`,
+      title: `${countText(unprotected.length, 'פוזיציה פתוחה אחת', 'פוזיציות פתוחות')} בלי סטופ לוס`,
       detail: 'בלי סטופ אין תקרה להפסד, ואף כלל סיכון אחר בתוכנית לא באמת חל.',
       evidence: unprotected.map((t) => t.pair || t.symbol || '—'),
     });
@@ -167,7 +167,7 @@ export function superviseRisk(trades, plan, { accountBalance = 0, now = new Date
     add({
       id: `off-plan-${rule.key}`,
       severity: 'warning',
-      title: `${count(offenders.length, 'פוזיציה פתוחה אחת', 'פוזיציות פתוחות')} מחוץ ל${rule.label} של התוכנית`,
+      title: `${countText(offenders.length, 'פוזיציה פתוחה אחת', 'פוזיציות פתוחות')} מחוץ ל${rule.label} של התוכנית`,
       detail: 'לא בהכרח טעות, אבל זו לא העסקה שתכננת מראש, ולכן אין לך עליה סטטיסטיקה.',
       evidence: [...new Set(offenders.map((t) => rule.valueOf(t)))],
     });
@@ -197,7 +197,7 @@ export function superviseRisk(trades, plan, { accountBalance = 0, now = new Date
         title: `אם כל הסטופים ייפגעו היום תסיים ב-${usd(worstCase)} הפסד, מעל התקרה של ${usd(dailyLimit)}`,
         detail: 'זה כבר נכון עכשיו, בלי לפתוח אף עסקה נוספת. הקטן פוזיציה או הדק סטופ.',
         evidence: [
-          count(open.length, 'פוזיציה פתוחה אחת', 'פוזיציות פתוחות'),
+          countText(open.length, 'פוזיציה פתוחה אחת', 'פוזיציות פתוחות'),
           `סיכון פתוח ${usd(riskUsd)}`,
           ...(lossToday > 0 ? [`הפסד שכבר מומש ${usd(lossToday)}`] : []),
         ],

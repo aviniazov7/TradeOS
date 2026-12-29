@@ -60,6 +60,7 @@ import {
   writeRiskBreachDismissed,
 } from '../../utils/journalRiskNotice';
 import { CRYPTO_JOURNAL_TABS, OTHER_JOURNAL_TABS, resolveJournalTab } from '../../utils/journalTabs';
+import { countText } from '../../utils/hebrewCount';
 
 const TAB_LABELS = { trades: 'עסקאות', exchange: 'בורסה', analytics: 'אנליטיקה', calendar: 'לוח שנה' };
 // Phone row: short labels. Four tabs (crypto) or three (stocks/futures) sit on one row.
@@ -891,7 +892,7 @@ export default function TradeJournal() {
                     style={{ background: 'var(--modal-header-solid)' }}>
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-text-primary">
-                        {selectedIds.size ? `נבחרו ${selectedIds.size} עסקאות` : 'סמן עסקאות ברשימה'}
+                        {selectedIds.size ? countText(selectedIds.size, 'נבחרה עסקה אחת', 'עסקאות נבחרו') : 'סמן עסקאות ברשימה'}
                       </p>
                       <button type="button"
                         onClick={() => setSelectedIds(selectedIds.size === sortedTrades.length ? new Set() : new Set(sortedTrades.map((t) => t.id)))}

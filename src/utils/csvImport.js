@@ -238,7 +238,7 @@ export const SKIP_REASON_LABELS = {
   invalid_date: 'תאריך כניסה לא תקין',
   missing_size: 'חסר גודל עסקה',
   unknown_contract: 'חוזה עתידי לא מוכר',
-  duplicate: 'כבר קיימות ביומן',
+  duplicate: 'עסקה שכבר קיימת ביומן',
 };
 
 const toMs = (v) => {
@@ -420,10 +420,10 @@ export function buildImportTrades(rows = [], mapping = {}, opts = {}) {
   return { trades, skipped, counts, estimatedSize };
 }
 
-/** "3 חסר מחיר כניסה · 2 כבר קיימות ביומן" */
+/** "חסר מחיר כניסה (3) · עסקה שכבר קיימת ביומן (2)": the reason reads the same for one and for many. */
 export function describeSkipped(counts = {}) {
   return Object.entries(counts)
     .filter(([, n]) => n > 0)
-    .map(([reason, n]) => `${n} ${SKIP_REASON_LABELS[reason] || reason}`)
+    .map(([reason, n]) => `${SKIP_REASON_LABELS[reason] || reason} (${n})`)
     .join(' · ');
 }

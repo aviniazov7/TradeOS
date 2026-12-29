@@ -1,5 +1,6 @@
 import { format, formatDistanceToNow } from 'date-fns';
 import { he } from 'date-fns/locale';
+import { formatRatioText, shownSign } from './signedNumbers';
 
 // Invisible LEFT-TO-RIGHT MARK. A signed number shown inside Hebrew (RTL)
 // text loses its sign to the end ("$14.13-") because the sign and "$" carry no
@@ -26,7 +27,7 @@ export function isolateLtr(text) {
  */
 export function formatCurrency(value, decimals = 2) {
   if (value == null || isNaN(value)) return isolateLtr('$0.00');
-  const sign = value >= 0 ? '+' : '-';
+  const sign = shownSign(value, decimals) < 0 ? '-' : '+';
   return isolateLtr(`${LRM}${sign}$${Math.abs(value).toLocaleString('en-US', {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
@@ -51,7 +52,7 @@ export function formatCurrencyShort(value) {
  */
 export function formatPercent(value, decimals = 2) {
   if (value == null || isNaN(value)) return '0.00%';
-  const sign = value >= 0 ? '+' : '-';
+  const sign = shownSign(value, decimals) < 0 ? '-' : '+';
   return isolateLtr(`${LRM}${sign}${Math.abs(value).toFixed(decimals)}%`);
 }
 
@@ -174,10 +175,11 @@ export function formatRelativeTime(date) {
  */
 export function formatDuration(hours) {
   if (!hours || hours <= 0) return '–';
-  if (hours < 1) return `${Math.round(hours * 60)} דקות`;
-  if (hours < 24) return `${hours.toFixed(1)} שעות`;
+  const minutes = Math.round(hours * 60);
+  if (minutes < 60) return minutes === 1 ? 'דקה אחת' : `${minutes} דקות`;
+  if (hours < 24) return hours.toFixed(1) === '1.0' ? 'שעה אחת' : `${hours.toFixed(1)} שעות`;
   const days = hours / 24;
-  return `${days.toFixed(1)} ימים`;
+  return days.toFixed(1) === '1.0' ? 'יום אחד' : `${days.toFixed(1)} ימים`;
 }
 
 /**
@@ -193,7 +195,5 @@ export function formatRR(value, pnl) {
 /** A signed net R (`+1.80R` is not used — wins omit the plus, matching formatRR). */
 export function formatSignedR(value) {
   if (value == null || !Number.isFinite(Number(value))) return '–';
-  const n = Number(value);
-  const sign = n < 0 ? '-' : '';
-  return isolateLtr(`${LRM}${sign}${Math.abs(n).toFixed(2)}R`);
+  return isolateLtr(`${LRM}${formatRatioText(Number(value))}R`);
 }

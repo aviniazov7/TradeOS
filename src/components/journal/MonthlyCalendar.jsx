@@ -9,6 +9,7 @@ import { chunkWeeks } from '../../utils/calendarWeeks';
 import { isClosedTrade } from '../../utils/calculations';
 import Modal from '../shared/Modal';
 import MonthlyShareModal from './MonthlyShareModal';
+import { tradesText } from '../../utils/hebrewCount';
 
 const HEBREW_MONTHS = {
   0: 'ינואר', 1: 'פברואר', 2: 'מרץ', 3: 'אפריל',
@@ -185,7 +186,7 @@ export default function MonthlyCalendar({ trades, journalName }) {
                     type="button"
                     onClick={() => data && setSelectedDay({ date: day, ...data })}
                     aria-current={today ? 'date' : undefined}
-                    aria-label={`${dayNum}${today ? ', היום' : ''}${count ? `, ${count} עסקאות` : ''}`}
+                    aria-label={`${dayNum}${today ? ', היום' : ''}${count ? `, ${tradesText(count)}` : ''}`}
                     className={`min-w-0 w-full h-12 md:h-16 rounded-lg border flex flex-col items-center justify-center gap-0.5 transition-all ${
                       data ? 'cursor-pointer hover:brightness-125 border-border-primary' : 'cursor-default opacity-50 border-border-primary'
                     } ${getCellBg(pnl)} ${today ? 'ring-2 ring-accent-primary bg-accent-primary/10 opacity-100' : ''}`}
@@ -241,7 +242,7 @@ export default function MonthlyCalendar({ trades, journalName }) {
         {selectedDay && (
           <div className="space-y-2">
             <div className="flex justify-between items-center pb-2 border-b border-border-primary">
-              <span className="text-sm text-text-muted">סה&quot;כ: {selectedDay.trades.length} עסקאות</span>
+              <span className="text-sm text-text-muted">סה&quot;כ: {tradesText(selectedDay.trades.length)}</span>
               <span className={`text-sm font-bold ${pnlColor(selectedDay.pnl)}`}>
                 {formatCurrency(selectedDay.pnl)}
               </span>

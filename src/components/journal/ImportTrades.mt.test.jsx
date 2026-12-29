@@ -75,7 +75,7 @@ describe('ImportTrades with a MetaTrader report', () => {
       ['EURUSD', 'futures_cme', 'mt_import'],
       ['XAUUSD', 'futures_cme', 'mt_import'],
     ]);
-    expect(toast.success).toHaveBeenCalledWith('2 עסקאות יובאו · דולגו: 1 סימבול שלא נתמך', expect.anything());
+    expect(toast.success).toHaveBeenCalledWith('2 עסקאות יובאו · דולגו: סימבול שלא נתמך (1)', expect.anything());
   });
 
   it('says so when the HTML file has no closed trades', async () => {

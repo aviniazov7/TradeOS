@@ -11,6 +11,7 @@ import { fmtUsd, shortWallet } from '../../utils/polymarketScore';
 import { marketUrl, fetchMarketByCondition } from '../../services/polymarketService';
 import ScoreRing from './ScoreRing';
 import { pageVariants, pageTransition } from '../../utils/animations';
+import { daysText } from '../../utils/hebrewCount';
 
 function fmtShares(n) {
   const v = Math.abs(Number(n) || 0);
@@ -182,7 +183,7 @@ export default function MarketDetailPage() {
             <h1 className="text-base font-bold leading-snug" dir="auto" style={{ color: 'var(--pm-hero-fg)' }}>{market.question}</h1>
             {dl != null && (
               <span className="inline-flex items-center gap-1 text-[11px] mt-1" style={{ color: 'var(--pm-hero-fg-faint)' }}>
-                <CalendarClock className="w-3 h-3" /> {dl <= 0 ? 'נסגר היום' : `נסגר בעוד ${dl} ימים`}
+                <CalendarClock className="w-3 h-3" /> {dl <= 0 ? 'נסגר היום' : `נסגר בעוד ${daysText(dl)}`}
               </span>
             )}
           </div>
