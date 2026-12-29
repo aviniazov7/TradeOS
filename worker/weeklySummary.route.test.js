@@ -158,9 +158,39 @@ describe('the daily summary', () => {
     expect(plain(message.body)).toBe('3 עסקאות · P&L: +$201.58 · אחוז הצלחה: 67% · 🏆 USDJPY +$131.58');
   });
 
+  it('says one trade in words', async () => {
+    outside.trades = [trade('a', '2026-12-20', 100), { readTime: 'now' }];
+    expect(plain((await tick()).body)).toBe('עסקה אחת · P&L: +$100.00 · אחוז הצלחה: 100% · 🏆 XAUUSD +$100.00');
+  });
+
   it('says that nothing closed', async () => {
     outside.trades = [{ readTime: 'now' }];
     expect((await tick()).body).toContain('לא נסגרו עסקאות היום');
+  });
+});
+
+// Each connected exchange has a summary of its own at 22:00, on the minute of its shard.
+describe('the daily summary of an exchange', () => {
+  const summaryOf = async (count) => {
+    const name = `pushexch:${UID}:bybit`;
+    vi.setSystemTime(Date.UTC(2026, 11, 20, 20, shardOf(name) + 1));
+    kv.store.set(name, { value: JSON.stringify({ apiKey: 'made-up', apiSecret: 'made-up' }) });
+    const firestore = fetch;
+    vi.stubGlobal('fetch', async (url, init) => {
+      if (!String(url).startsWith('https://api.bybit.com/')) return firestore(url, init);
+      const list = String(url).includes('/closed-pnl') ? Array.from({ length: count }, (_, i) => ({
+        orderId: `o${i}`, symbol: 'BTCUSDT', side: 'Sell', qty: '0.1', avgEntryPrice: '60000', avgExitPrice: '61000', closedPnl: '100', leverage: '5', updatedTime: String(Date.now() - (i + 1) * 60000),
+      })) : [];
+      return Response.json({ retCode: 0, result: { list } });
+    });
+    await worker.scheduled({ scheduledTime: Date.now() }, { ...env, ALERTS_KV: kv });
+    return outside.messages.find((m) => m.title.includes('סיכום יומי'));
+  };
+
+  it.each([[1, 'עסקה אחת'], [3, '3 עסקאות']])('counts %i as "%s"', async (count, words) => {
+    const message = await summaryOf(count);
+    expect(message.title).toBe(`📊 סיכום יומי Bybit: ${words}`);
+    expect(plain(message.body)).toContain('אחוז הצלחה 100%');
   });
 });
 
