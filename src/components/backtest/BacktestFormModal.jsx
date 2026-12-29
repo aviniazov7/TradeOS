@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import Modal from '../shared/Modal';
+import JournalDepthField from './JournalDepthField';
 
-const defaultForm = { name: '', description: '' };
+const defaultForm = { name: '', description: '', advanced: false };
 
 export default function BacktestFormModal({ isOpen, onClose, journal = null, onSave }) {
   const [form, setForm] = useState(defaultForm);
@@ -12,6 +13,7 @@ export default function BacktestFormModal({ isOpen, onClose, journal = null, onS
       setForm({
         name: journal.name || '',
         description: journal.description || '',
+        advanced: Boolean(journal.advanced),
       });
     } else {
       setForm(defaultForm);
@@ -26,6 +28,7 @@ export default function BacktestFormModal({ isOpen, onClose, journal = null, onS
       await onSave({
         name: form.name.trim(),
         description: form.description.trim(),
+        advanced: form.advanced,
       });
       onClose();
     } catch {
@@ -46,6 +49,7 @@ export default function BacktestFormModal({ isOpen, onClose, journal = null, onS
           <input type="text" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
             className={inputClass} placeholder="למשל: אסטרטגיית Wyckoff" />
         </div>
+        <JournalDepthField value={form.advanced} onChange={(advanced) => setForm((f) => ({ ...f, advanced }))} labelClass={labelClass} />
         <div>
           <label className={labelClass}>תיאור (אופציונלי)</label>
           <textarea value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
