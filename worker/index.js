@@ -14,7 +14,7 @@ import { decodeHtmlEntities } from '../src/utils/htmlEntities.js';
 import { httpsUrl } from '../src/utils/urls.js';
 import {
   classifyExchangeAuthError, mexcStopsByPosition, mexcEntryTypeByPosition, mexcOrderKind, mexcExitsByPosition,
-  enrichWithOrders, okxOrderRow, okxStopRow, bitgetOrderRow, bitgetStopRow, mexcCronOpen, mexcCronClosed,
+  enrichWithOrders, okxOrderRow, okxStopRow, bitgetOrderRow, bitgetStopRow, mexcCronClosed,
   normalizeMexcClosed, normalizeOkxClosed, normalizeOkxOpen, normalizeBitgetClosed,
   normalizeBybitOpen, normalizeMexcOpen, normalizeBitgetOpen,
 } from './exchangeNormalize.js';
@@ -123,19 +123,9 @@ function formatIsraelDate() {
   const n = getIsraelTime();
   return `${String(n.getDate()).padStart(2, '0')}/${String(n.getMonth() + 1).padStart(2, '0')}/${n.getFullYear()}`;
 }
-function fmtPrice(p) {
-  if (p >= 1000) return `$${p.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  if (p >= 1) return `$${p.toFixed(2)}`;
-  if (p >= 0.01) return `$${p.toFixed(4)}`;
-  return `$${p.toFixed(6)}`;
-}
 // Notification bodies are Hebrew (RTL): a leading LEFT-TO-RIGHT MARK keeps
 // the sign in front of the number ("-$5.00", not "$5.00-").
 const LRM = '\u200E';
-function fmtPct(v) {
-  const sign = v >= 0 ? '+' : '';
-  return `${LRM}${sign}${v.toFixed(2)}%`;
-}
 // Signed USD amount for P&L notifications, e.g. +$12.34 / -$5.00
 function fmtPnl(v) {
   const sign = v >= 0 ? '+' : '-';
@@ -369,7 +359,7 @@ async function sendPushToUser(env, uid, data, asking = null) {
   return { sent, total: names.size, results };
 }
 
-// ---- Background exchange polling for push notifications ----------------------
+// ---- The daily summary of a connected exchange ------------------------------
 // Bybit v5 HMAC-SHA256 signature (hex).
 async function bybitHmacHex(secret, msg) {
   const enc = new TextEncoder();
@@ -378,7 +368,7 @@ async function bybitHmacHex(secret, msg) {
   return Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-// Fetch recent closed positions from Bybit, normalized. Returns null on error.
+// The last closed positions on Bybit: { pnl, exitMs }. Null on error.
 async function fetchBybitClosedPnl(apiKey, apiSecret, limit = 50) {
   const ts = Date.now().toString();
   const recvWindow = '5000';
@@ -389,25 +379,10 @@ async function fetchBybitClosedPnl(apiKey, apiSecret, limit = 50) {
   });
   const data = await res.json().catch(() => ({}));
   if (data.retCode !== 0) return null;
-  return (data.result?.list || []).map((p) => {
-    const exitMs = parseInt(p.updatedTime) || parseInt(p.createdTime) || 0;
-    const pnl = parseFloat(p.closedPnl) || 0;
-    const entryPrice = parseFloat(p.avgEntryPrice || p.entryPrice) || 0;
-    const qty = parseFloat(p.qty) || 0;
-    const leverage = parseFloat(p.leverage) || 1;
-    // ROI% on the margin actually committed ≈ pnl / (notional / leverage).
-    const margin = entryPrice > 0 && qty > 0 ? (entryPrice * qty) / leverage : 0;
-    const roiPct = margin > 0 ? (pnl / margin) * 100 : 0;
-    return {
-      externalId: p.orderId || String(p.updatedTime || p.createdTime || Math.random()),
-      pair: p.symbol,
-      // closed-pnl `side` is the CLOSING order side — position side is the opposite
-      direction: p.side === 'Sell' ? 'long' : 'short',
-      pnl,
-      roiPct,
-      exitMs,
-    };
-  });
+  return (data.result?.list || []).map((p) => ({
+    pnl: parseFloat(p.closedPnl) || 0,
+    exitMs: parseInt(p.updatedTime) || parseInt(p.createdTime) || 0,
+  }));
 }
 
 // ---- Audit log --------------------------------------------------------------
@@ -784,28 +759,6 @@ async function checkWeeklyDigest(env) {
   }
 }
 
-// Fetch currently-open Bybit positions, normalized. Returns null on error.
-async function fetchBybitOpen(apiKey, apiSecret) {
-  const ts = Date.now().toString();
-  const recvWindow = '5000';
-  const qs = 'category=linear&settleCoin=USDT';
-  const sign = await bybitHmacHex(apiSecret, ts + apiKey + recvWindow + qs);
-  const res = await fetch(`https://api.bybit.com/v5/position/list?${qs}`, {
-    headers: { 'X-BAPI-API-KEY': apiKey, 'X-BAPI-TIMESTAMP': ts, 'X-BAPI-SIGN': sign, 'X-BAPI-RECV-WINDOW': recvWindow },
-  });
-  const data = await res.json().catch(() => ({}));
-  if (data.retCode !== 0) return null;
-  return (data.result?.list || []).filter((p) => parseFloat(p.size) > 0).map((p) => ({
-    id: `${p.symbol}_${p.side}`,
-    pair: p.symbol,
-    direction: p.side === 'Buy' ? 'long' : 'short',
-    entryPrice: parseFloat(p.avgPrice) || 0,
-    leverage: parseFloat(p.leverage) || 1,
-  }));
-}
-
-
-// ---- MEXC equivalents for the alerts cron (same shapes as the Bybit pair) ----
 async function mexcPrivateGet(apiKey, apiSecret, path, params = {}) {
   const ts = Date.now().toString();
   const qs = Object.keys(params).sort().map((k) => `${k}=${params[k]}`).join('&');
@@ -818,146 +771,62 @@ async function mexcPrivateGet(apiKey, apiSecret, path, params = {}) {
   return Array.isArray(data.data) ? data.data : (data.data?.resultList || data.data?.list || []);
 }
 
-async function fetchMexcOpen(apiKey, apiSecret) {
-  const rows = await mexcPrivateGet(apiKey, apiSecret, '/api/v1/private/position/open_positions');
-  return rows ? rows.filter((p) => parseFloat(p.holdVol) > 0).map(mexcCronOpen) : null;
-}
-
 async function fetchMexcClosed(apiKey, apiSecret) {
   const rows = await mexcPrivateGet(apiKey, apiSecret, '/api/v1/private/position/list/history_positions', {
     page_num: '1', page_size: '50', start_time: String(Date.now() - 7 * 24 * 60 * 60 * 1000),
   });
-  if (!rows) return null;
-  const cs = await mexcContractSizes();
-  return rows.map((p) => mexcCronClosed(p, cs[(p.symbol || '').replace(/_/g, '')] || 1));
+  return rows ? rows.map(mexcCronClosed) : null;
 }
 
-// Venues the alerts cron can watch, and how to label them in a notification.
-const ALERT_FETCHERS = {
-  bybit: { open: fetchBybitOpen, closed: (k, s) => fetchBybitClosedPnl(k, s, 50) },
-  mexc: { open: fetchMexcOpen, closed: fetchMexcClosed },
+// The exchanges that have a daily summary, and their names in it.
+const SUMMARY_EXCHANGES = {
+  bybit: { name: 'Bybit', closed: (k, s) => fetchBybitClosedPnl(k, s, 50) },
+  mexc: { name: 'MEXC', closed: fetchMexcClosed },
 };
-const ALERT_EXCHANGE_NAMES = { bybit: 'Bybit', mexc: 'MEXC' };
 
-// pushexch:{uid}:{exchange}) for newly closed trades → push a result
-// notification, plus a once-a-day summary. Runs from the 10-minute cron.
+// The 10-minute block of the daily summary, on Israel's clock.
+const isExchangeSummaryTime = (hhmm = getIsraelHHMM()) => hhmm >= '22:00' && hhmm < '22:10';
+
+// One push a day for each connected exchange with trades that closed today.
+// A trade that opens or closes is not announced: the exchange does it itself,
+// at once, while this check could only come minutes later.
 // `keyNames` is this minute's shard of the pushexch index (see cronShards.js).
-async function checkExchangeClosedTrades(env, keyNames) {
+async function sendExchangeSummaries(env, keyNames) {
   if (!env.VAPID_JWK) return; // can't sign pushes without the private key
   if (!keyNames?.length) return;
 
-  const hhmm = getIsraelHHMM();
-
   const israelDate = getIsraelDateStr();
-  // Daily summary fires once, in the 22:00 cron tick (cron runs every 10 min).
-  const summaryWindow = hhmm >= '22:00' && hhmm < '22:10';
   const it = getIsraelTime();
   const dayStartMs = Date.now() - ((it.getHours() * 3600 + it.getMinutes() * 60 + it.getSeconds()) * 1000);
 
   for (const name of keyNames) {
     const [, uid, exchange] = name.split(':');
-    const fetchers = ALERT_FETCHERS[exchange];
-    if (!fetchers) continue; // venue not watched in the background (yet)
-    const venue = ALERT_EXCHANGE_NAMES[exchange] || exchange;
+    const venue = SUMMARY_EXCHANGES[exchange];
+    if (!venue) continue; // this exchange has no summary (yet)
+    // Bybit keeps its original key; other venues get their own summary.
+    const sentKey = `pushdaily:${uid}:${israelDate}${exchange === 'bybit' ? '' : `:${exchange}`}`;
+    if (await env.ALERTS_KV.get(sentKey)) continue;
     const creds = await loadExchangeCreds(env, uid, exchange); // decrypts + self-heals legacy plaintext
     if (!creds?.apiKey || !creds?.apiSecret) {
-      // Key expired (CREDS_TTL) or was deleted — prune it from the index so
-      // the cron stops re-checking a dead entry.
+      // Key expired (CREDS_TTL) or was deleted: out of the index with it.
       await pushexchIndexRemove(env, (n) => n === name).catch(() => {});
       continue;
     }
 
-    // ---- Position-opened notifications ----
-    // Compare the live open positions to the snapshot from the previous tick;
-    // anything new → "position opened". First run only seeds the snapshot.
-    const openPositions = await fetchers.open(creds.apiKey, creds.apiSecret);
-    if (openPositions) {
-      const openKey = `pushopen:${uid}:${exchange}`;
-      const prevRaw = await env.ALERTS_KV.get(openKey);
-      const curIds = openPositions.map((p) => p.id);
-      if (prevRaw !== null) {
-        const prev = new Set(JSON.parse(prevRaw));
-        const opened = openPositions.filter((p) => !prev.has(p.id)).slice(0, 5);
-        for (const p of opened) {
-          const dir = p.direction === 'long' ? 'Long' : 'Short';
-          await sendPushToUser(env, uid, {
-            title: `🔵 נפתחה עסקה: ${p.pair} ${dir} · ${venue}`,
-            body: `כניסה: ${fmtPrice(p.entryPrice)}${p.leverage > 1 ? ` · מינוף ${p.leverage}x` : ''}`,
-            url: '/journal',
-            tag: `open-${p.id}`,
-          });
-        }
-      }
-      // Only write when the open-position set actually changed — the previous
-      // unconditional write ran every 10-min tick for every exchange user and
-      // alone blew the KV daily write quota.
-      const curJson = JSON.stringify(curIds);
-      if (prevRaw !== curJson) {
-        await env.ALERTS_KV.put(openKey, curJson, { expirationTtl: 60 * 60 * 24 * 7 });
-      }
-    }
-
-    const trades = await fetchers.closed(creds.apiKey, creds.apiSecret);
+    const trades = await venue.closed(creds.apiKey, creds.apiSecret);
     if (!trades || !trades.length) continue;
-
-    // ---- New-closed notifications ----
-    const cursorKey = `pushcursor:${uid}:${exchange}`;
-    const cursorRaw = await env.ALERTS_KV.get(cursorKey);
-    const maxExit = Math.max(...trades.map((t) => t.exitMs));
-    if (cursorRaw === null) {
-      // First run for this user: start watching from now, don't replay history.
-      await env.ALERTS_KV.put(cursorKey, String(maxExit), { expirationTtl: 60 * 60 * 24 * 60 });
-    } else {
-      const cursor = parseInt(cursorRaw) || 0;
-      const fresh = trades
-        .filter((t) => t.exitMs > cursor)
-        .sort((a, b) => a.exitMs - b.exitMs)
-        .slice(0, 5); // anti-flood per tick — the overflow ships on later ticks
-      for (const t of fresh) {
-        const dedupKey = `pushsent:${uid}:${t.externalId}`;
-        if (await env.ALERTS_KV.get(dedupKey)) continue;
-        await env.ALERTS_KV.put(dedupKey, '1', { expirationTtl: 60 * 60 * 24 * 3 });
-        const win = t.pnl >= 0;
-        const dir = t.direction === 'long' ? 'Long' : 'Short';
-        // A profitable close ≈ take-profit hit; a losing close ≈ stop-loss hit.
-        await sendPushToUser(env, uid, {
-          title: win
-            ? `🎯 טייק פרופיט: ${t.pair} ${dir} · ${venue}`
-            : `🛑 סטופ לוס: ${t.pair} ${dir} · ${venue}`,
-          body: `${win ? 'רווח' : 'הפסד'}: ${fmtPnl(t.pnl)} (${fmtPct(t.roiPct)})`,
-          url: '/journal',
-          tag: `closed-${t.externalId}`,
-        });
-      }
-      // Advance the cursor only to the newest close we actually PROCESSED —
-      // advancing straight to maxExit permanently skipped every close between
-      // the 5 oldest and the newest (7 closes in one window → 2 vanished).
-      // The overflow stays above the cursor and ships on the next ticks;
-      // pushsent dedup guards against any replay.
-      const newCursor = fresh.length ? fresh[fresh.length - 1].exitMs : maxExit;
-      if (newCursor > cursor) await env.ALERTS_KV.put(cursorKey, String(newCursor), { expirationTtl: 60 * 60 * 24 * 60 });
-    }
-
-    // ---- Daily summary (once per Israel day, ~22:00) ----
-    if (summaryWindow) {
-      // Bybit keeps its original key; other venues get their own summary.
-      const sentKey = `pushdaily:${uid}:${israelDate}${exchange === 'bybit' ? '' : `:${exchange}`}`;
-      if (!(await env.ALERTS_KV.get(sentKey))) {
-        await env.ALERTS_KV.put(sentKey, '1', { expirationTtl: 60 * 60 * 48 });
-        const todays = trades.filter((t) => t.exitMs >= dayStartMs);
-        if (todays.length) {
-          const total = todays.reduce((s, t) => s + t.pnl, 0);
-          const wins = todays.filter((t) => t.pnl >= 0).length;
-          const wr = Math.round((wins / todays.length) * 100);
-          await sendPushToUser(env, uid, {
-            title: `📊 סיכום יומי ${venue}: ${tradesText(todays.length)}`,
-            body: `P&L יומי: ${fmtPnl(total)} · אחוז הצלחה ${wr}%`,
-            url: '/', // the dashboard is the app root — '/dashboard' isn't a route
-            tag: `daily-${israelDate}-${exchange}`,
-          });
-        }
-      }
-    }
+    await env.ALERTS_KV.put(sentKey, '1', { expirationTtl: 60 * 60 * 48 });
+    const todays = trades.filter((t) => t.exitMs >= dayStartMs);
+    if (!todays.length) continue;
+    const total = todays.reduce((s, t) => s + t.pnl, 0);
+    const wins = todays.filter((t) => t.pnl >= 0).length;
+    const wr = Math.round((wins / todays.length) * 100);
+    await sendPushToUser(env, uid, {
+      title: `📊 סיכום יומי ${venue.name}: ${tradesText(todays.length)}`,
+      body: `P&L יומי: ${fmtPnl(total)} · אחוז הצלחה ${wr}%`,
+      url: '/', // the dashboard is the app root — '/dashboard' isn't a route
+      tag: `daily-${israelDate}-${exchange}`,
+    });
   }
 }
 
@@ -1813,8 +1682,8 @@ async function purgeUserKv(env, uid) {
   const exchKeys = await listAll(`pushexch:${uid}:`).catch(() => []);
   for (const k of exchKeys) {
     await del(k);
-    // The cron's per-exchange poll state for this user (TTL'd, but no reason
-    // to keep it around).
+    // What the old alerts on every trade remembered. Nothing writes it any
+    // more, and what is left expires within 60 days.
     const exchange = k.slice(`pushexch:${uid}:`.length);
     if (exchange) {
       await del(`pushopen:${uid}:${exchange}`);
@@ -2147,16 +2016,16 @@ const weeklyQueryFor = (env) => (uid) => async (body) => {
 
 async function handleCron(env, event) {
   // The cron fires every minute (worker/wrangler.toml). Minutes 1-9 of each
-  // 10-minute block only check their shard of the connected exchanges and send
-  // the weekly summaries that are due; the other jobs keep their 10-minute
-  // cadence on the main tick.
+  // 10-minute block only send summaries: the weekly ones that are due, and at
+  // 22:00 those of this minute's shard of the connected exchanges. The other
+  // jobs keep their 10-minute cadence on the main tick.
   const scheduledTime = event?.scheduledTime;
   const minute = cronMinute(scheduledTime);
   if (!isMainTick(minute)) {
     const round = cronRound(scheduledTime);
-    const keyNames = exchangeKeysForTick(await getPushexchKeys(env), minute, { round });
+    const keyNames = isExchangeSummaryTime() ? exchangeKeysForTick(await getPushexchKeys(env), minute, { round }) : [];
     await Promise.all([
-      checkExchangeClosedTrades(env, keyNames),
+      sendExchangeSummaries(env, keyNames),
       sendQueuedSummaries({
         kv: env.ALERTS_KV,
         put: (...args) => kvPutSafe(env, ...args),
@@ -4855,7 +4724,7 @@ async function handleRequest(request, env) {
     const asked = await request.json().catch(() => null);
     const result = await sendPushToUser(env, uid, {
       title: 'TradeOS 🔔',
-      body: 'ההתראות עובדות! תקבל התראה כשנפתחת עסקה חדשה.',
+      body: 'ההתראות עובדות! בפרופיל בוחרים מה לקבל.',
       url: '/profile',
       tag: 'test',
     }, asked?.subscription);
@@ -6100,61 +5969,6 @@ async function handleRequest(request, env) {
     const list = await env.ALERTS_KV.list({ prefix: `pushexch:${targetUid}:` });
     const exchanges = list.keys.map((k) => k.name.split(':')[2]).filter(Boolean);
     return new Response(JSON.stringify({ ok: true, exchanges }), { headers: { ...cors, 'Content-Type': 'application/json' } });
-  }
-
-  // Trade event notifications — delivered as Web Push to the caller's own
-  // registered devices (uid-keyed, #219).
-  if (request.method === 'POST' && path === '/notify') {
-    try {
-      // Auth: require a valid token; ignore any uid in the body and use the
-      // token's uid so a caller can only notify themselves.
-      const token = (request.headers.get('Authorization') || '').replace('Bearer ', '');
-      const uid = await verifyFirebaseToken(token);
-      if (!uid) return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401, headers: { ...cors, 'Content-Type': 'application/json' } });
-      const { type, pair, direction, price, pnl, entryPrice, stopLoss, leverage, positionSize, tpIndex, isLastTp } = await request.json();
-      if (!type) return new Response(JSON.stringify({ error: 'Missing fields' }), { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } });
-
-      const dirLabel = direction === 'long' ? 'Long' : 'Short';
-      const lev = parseFloat(leverage) || 1;
-      const entry = parseFloat(entryPrice) || 0;
-      const sl = parseFloat(stopLoss) || 0;
-      const posSize = parseFloat(positionSize) || 0;
-      const levStr = lev > 1 ? ` · ${lev}x` : '';
-
-      const pnlPct = (pnl != null && posSize > 0) ? ((pnl / posSize) * 100).toFixed(2) : null;
-      const pnlStr = pnl != null
-        ? `${fmtPnl(pnl)}${pnlPct ? ` (${pnl >= 0 ? '+' : '-'}${Math.abs(parseFloat(pnlPct))}%)` : ''}`
-        : null;
-
-      let title;
-      let bodyText;
-      if (type === 'entry') {
-        title = `🟢 פוזיציה נפתחה: ${pair} ${dirLabel}`;
-        const parts = [`כניסה ${fmtPrice(entry)}`];
-        if (sl > 0) parts.push(`סטופ ${fmtPrice(sl)}`);
-        if (posSize > 0) parts.push(`גודל $${posSize.toLocaleString()}`);
-        bodyText = parts.join(' · ') + levStr;
-      } else if (type === 'tp') {
-        const tpNum = tpIndex != null ? tpIndex + 1 : '?';
-        title = `✅ TP${tpNum} הושג: ${pair}${isLastTp ? ' 🏁' : ''}`;
-        const parts = [`מחיר ${fmtPrice(price)}`];
-        if (pnlStr) parts.push(`P&L ‏${pnlStr}`);
-        parts.push(isLastTp ? 'הפוזיציה נסגרה' : 'סגירה חלקית');
-        bodyText = parts.join(' · ');
-      } else if (type === 'sl') {
-        title = `🔴 סטופ לוס: ${pair} ${dirLabel}`;
-        const parts = [`מחיר ${fmtPrice(price)}`];
-        if (pnlStr) parts.push(`הפסד ‏${pnlStr}`);
-        parts.push('הפוזיציה נסגרה');
-        bodyText = parts.join(' · ');
-      } else {
-        title = `📊 ${pair} · ${dirLabel}`;
-        bodyText = fmtPrice(price);
-      }
-
-      const result = await sendPushToUser(env, uid, { title, body: bodyText, url: '/' });
-      return new Response(JSON.stringify({ ok: true, sent: result.sent }), { headers: { ...cors, 'Content-Type': 'application/json' } });
-    } catch (e) { return new Response(JSON.stringify({ error: String(e) }), { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } }); }
   }
 
   // Open positions sync — fetches currently open futures positions from the exchange

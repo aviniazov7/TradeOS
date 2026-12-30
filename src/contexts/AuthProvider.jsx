@@ -152,7 +152,7 @@ export function AuthProvider({ children }) {
                 setProfile(defaultProfile);
                 Promise.all([
                   api.setUserProfile(firebaseUser.uid, defaultProfile, false),
-                  api.setUserSetting(firebaseUser.uid, 'notifications', { pushEnabled: true, tradeOpenAlerts: true }, true),
+                  api.setUserSetting(firebaseUser.uid, 'notifications', { pushEnabled: true }, true),
                 ])
                   .then(() => clearSignupMarketingChoice())
                   .catch(() => {});

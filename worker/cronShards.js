@@ -1,19 +1,18 @@
-// Spreads the exchange-alert checks over the minutes of each 10-minute block.
+// Spreads the connected exchanges over the minutes of a 10-minute block.
 //
-// The cron used to run every 10 minutes and check every connected exchange
-// in one invocation. Each check makes 2 outbound fetches (open positions,
-// closed P&L), and a Workers Free invocation may make about 50, shared with
-// the news, calendar and reminder jobs on the same tick. Past roughly 15-20
-// connected exchanges the later fetches fail.
+// The daily summary of an exchange needs its closed trades, so it is a fetch
+// to the exchange and a push for each device. A Workers Free invocation may
+// make about 50, and the news, calendar and reminder jobs of the same tick
+// need theirs too.
 //
-// Now the cron runs every minute. Minute 0 of each block (:00, :10, :20 ...)
-// keeps every other job and checks no exchange. Minutes 1-9 each check one
-// shard of the exchanges, picked by a hash of the key name, so every exchange
-// is still checked once every 10 minutes and each invocation gets its own
+// The cron runs every minute. Minute 0 of each block (:00, :10, :20 ...)
+// keeps every other job and reads no exchange. Minutes 1-9 of the summary's
+// block (22:00) each take one shard of the exchanges, picked by a hash of the
+// key name, so every exchange is read once and each invocation gets its own
 // fetch budget.
 
 export const EXCHANGE_SHARDS = 9;
-// Two fetches per exchange plus room for the pushes it may send.
+// A fetch per exchange plus room for the pushes to its user's devices.
 export const MAX_EXCHANGES_PER_TICK = 18;
 
 // Minute of the hour for a cron event. Israel is a whole number of hours

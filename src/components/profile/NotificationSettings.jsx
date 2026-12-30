@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { m, AnimatePresence } from 'framer-motion';
-import { Bell, BellRing, BellOff, Send, NotebookPen, BarChart3, CalendarCheck, CalendarClock, ChevronDown, Zap, Activity } from 'lucide-react';
+import { Bell, BellRing, BellOff, Send, NotebookPen, BarChart3, CalendarCheck, CalendarClock, ChevronDown, Activity } from 'lucide-react';
 import { useNotifySchedule } from '../../hooks/useNotifySchedule';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
@@ -15,7 +15,7 @@ import { WEEKDAY_NAMES } from '../../utils/weeklySummaryText';
 const DAY_OPTIONS = WEEKDAY_NAMES.map((label, i) => ({ value: String(i), label }));
 
 // Push notifications are ON by default; the user can turn them off here.
-const DEFAULTS = { pushEnabled: true, tradeOpenAlerts: true };
+const DEFAULTS = { pushEnabled: true };
 
 // Small right-aligned toggle, matching the main push toggle's look.
 function MiniToggle({ on }) {
@@ -75,7 +75,6 @@ function ScheduleSection({ user }) {
 
   return (
     <div className="space-y-2.5">
-      <p className="text-[11px] text-text-muted font-semibold">התראות מתוזמנות</p>
       {rows.map((row) => {
         const { key, label, hasTime, hasDay } = row;
         const Icon = row.Icon;
@@ -165,8 +164,7 @@ export default function NotificationSettings() {
       await subscribeToPush();
       await save({ pushEnabled: true });
       // Exchange credentials already live in the encrypted server-side store, so
-      // the background poller can notify on closed trades without the client
-      // re-sending any keys here.
+      // the daily summary of an exchange needs no keys from the client here.
       toast.success('ההתראות הופעלו');
     } catch (e) {
       toast.error(e.message || 'הפעלת ההתראות נכשלה');
@@ -284,18 +282,7 @@ export default function NotificationSettings() {
                           transition={{ duration: 0.2 }}
                           className="overflow-hidden"
                         >
-                          <div className="space-y-2.5 pt-2">
-                            {/* Trade alerts (Firestore setting). */}
-                            <div className="flex items-center justify-between gap-2 min-h-9">
-                              <button onClick={() => save({ tradeOpenAlerts: settings.tradeOpenAlerts === false })}
-                                className="flex items-center gap-2.5 text-sm text-text-primary cursor-pointer text-right">
-                                <Zap className={`w-4 h-4 shrink-0 ${settings.tradeOpenAlerts !== false ? 'text-accent-primary' : 'text-text-muted'}`} />
-                                <span>התראות עסקאות<span className="block text-[10px] text-text-muted font-normal">פתיחה / TP / SL מהבורסה המחוברת</span></span>
-                              </button>
-                              <button onClick={() => save({ tradeOpenAlerts: settings.tradeOpenAlerts === false })} className="cursor-pointer shrink-0" aria-label="התראות עסקאות">
-                                <MiniToggle on={settings.tradeOpenAlerts !== false} />
-                              </button>
-                            </div>
+                          <div className="pt-2">
                             <ScheduleSection user={user} />
                           </div>
                         </m.div>

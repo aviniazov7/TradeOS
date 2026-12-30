@@ -109,11 +109,16 @@ describe('cron ticks', () => {
     };
   };
   const index = Array.from({ length: 27 }, (_, i) => `pushexch:user${i}:bybit`);
-  const at = (minute) => Date.UTC(2026, 11, 9, 12, minute, 0);
+  // 22:00 in Israel: the block of the daily summary of an exchange.
+  const at = (minute, hour = 20) => {
+    const time = Date.UTC(2026, 11, 9, hour, minute, 0);
+    vi.useFakeTimers({ toFake: ['Date'], now: time });
+    return time;
+  };
 
-  afterEach(() => { vi.unstubAllGlobals(); });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-  it('checks only this minute\'s shard of exchanges, and runs no other job', async () => {
+  it('reads only this minute\'s shard of exchanges at the time of their summary, and runs no other job', async () => {
     const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ retCode: 0, result: { list: [] } })));
     vi.stubGlobal('fetch', fetchSpy);
     const kv = fakeKv(index);
@@ -123,8 +128,17 @@ describe('cron ticks', () => {
     expect(checked.length).toBeGreaterThan(0);
     expect(checked.length).toBeLessThan(index.length);
     expect(kv.reads).not.toContain('cron:last');
-    // Two Bybit calls (open positions, closed P&L) per checked exchange.
-    expect(fetchSpy).toHaveBeenCalledTimes(checked.length * 2);
+    // One Bybit call (closed P&L) for each.
+    expect(fetchSpy).toHaveBeenCalledTimes(checked.length);
+  });
+
+  it('reads no exchange at any other time', async () => {
+    const fetchSpy = vi.fn(async () => new Response('{}', { status: 503 }));
+    vi.stubGlobal('fetch', fetchSpy);
+    const kv = fakeKv(index);
+    for (const [minute, hour] of [[3, 12], [53, 19], [13, 20]]) await worker.scheduled({ scheduledTime: at(minute, hour) }, { ALERTS_KV: kv, VAPID_JWK: 'x' });
+    expect(kv.reads.filter((k) => k.startsWith('pushexch:'))).toEqual([]);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it('runs the main jobs on minute 0 without checking any exchange', async () => {

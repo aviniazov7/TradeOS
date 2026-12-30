@@ -354,8 +354,8 @@ export async function adminGetExchangesStatus(uid) {
   return data; // { ok, exchanges } — exchange ids only
 }
 
-// Register read-only exchange keys with the worker so it can poll the exchange
-// in the background (closed-trade + daily-summary push notifications).
+// Register read-only exchange keys with the worker, for the daily summary of
+// the exchange.
 export async function registerExchangeForPush(exchange, apiKey, apiSecret, passphrase) {
   if (!exchange || !apiKey || !apiSecret) return false;
   try {

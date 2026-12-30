@@ -34,7 +34,7 @@ describe('admin messages are not trade pushes', () => {
     expect(churn).toContain('recordAdminInbox');
     expect(churn).not.toContain('sendPushToUser');
 
-    const digest = between('async function checkWeeklyDigest', 'async function fetchBybitOpen');
+    const digest = between('async function checkWeeklyDigest', 'async function mexcPrivateGet');
     expect(digest).toContain("type: 'digest'");
     expect(digest).toContain('digestInboxText');
     expect(digest).not.toContain('sendPushToUser');
