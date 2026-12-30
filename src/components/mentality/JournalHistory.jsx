@@ -203,7 +203,7 @@ export default function JournalHistory({ entries, type, onDeleteEntry, routineIt
     setDeleting(true);
     try {
       await onDeleteEntry(deleteId);
-      toast.success('רשומה נמחקה');
+      toast.success('נמחק מהיומן');
     } catch (err) {
       console.error(err);
       toast.error('שגיאה במחיקה');
@@ -216,8 +216,8 @@ export default function JournalHistory({ entries, type, onDeleteEntry, routineIt
     return (
       <div className="bg-bg-secondary border border-border-primary rounded-xl p-8 text-center">
         <Calendar className="w-10 h-10 text-text-muted mx-auto mb-3" />
-        <p className="text-text-secondary text-sm">אין רשומות עדיין</p>
-        <p className="text-text-muted text-xs mt-1">הרשומות שתשמור יופיעו כאן</p>
+        <p className="text-text-secondary text-sm">עוד לא כתבת ביומן</p>
+        <p className="text-text-muted text-xs mt-1">כל יום שתשמור יופיע כאן</p>
       </div>
     );
   }
@@ -293,8 +293,8 @@ export default function JournalHistory({ entries, type, onDeleteEntry, routineIt
       )}
 
       {/* Delete confirmation modal */}
-      <Modal isOpen={!!deleteId} onClose={() => setDeleteId(null)} title="מחיקת רשומה" maxWidth="max-w-sm">
-        <p className="text-sm text-text-secondary mb-4">האם אתה בטוח שברצונך למחוק את הרשומה הזו? פעולה זו לא ניתנת לביטול.</p>
+      <Modal isOpen={!!deleteId} onClose={() => setDeleteId(null)} title="מחיקה מהיומן" maxWidth="max-w-sm">
+        <p className="text-sm text-text-secondary mb-4">למחוק את מה שכתבת ביום הזה? אי אפשר לבטל את המחיקה.</p>
         <div className="flex gap-3">
           <button
             onClick={handleDelete}
