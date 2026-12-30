@@ -4,6 +4,7 @@ import { buildAccountReturnBook, summaryAccountReturn } from '../../utils/accoun
 import { formatCurrency, formatPercent } from '../../utils/formatters';
 import { formatRText } from '../../utils/signedNumbers';
 import FitText from '../shared/FitText';
+import { countText } from '../../utils/hebrewCount';
 
 function Cell({ label, value, sub, valueClass = 'text-text-primary', className = '', title }) {
   return (
@@ -51,7 +52,7 @@ export default function JournalSummaryBar({ trades, filtered, liveById = {}, acc
       <Cell
         label={filtered ? 'עסקאות (לפי הסינון)' : 'עסקאות'}
         value={s.closed}
-        sub={s.open > 0 ? `+ ${s.open} פתוחות` : 'סגורות'}
+        sub={s.open > 0 ? `+ ${countText(s.open, 'אחת פתוחה', 'פתוחות')}` : 'סגורות'}
       />
       <Cell
         className={rule}

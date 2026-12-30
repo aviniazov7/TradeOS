@@ -3,6 +3,7 @@ import Card from '../shared/Card';
 import FitText from '../shared/FitText';
 import { Panel, Pill, Avatar, softBtn } from './AdminUi';
 import { ILS, RISK_DAYS, DAY_MS, createdMs, daysUntilExpiry, displayName, relativeActive } from './adminUtils';
+import { countText } from '../../utils/hebrewCount';
 
 function Kpi({ icon: Icon, label, value, sub, subTone = 'text-text-secondary' }) {
   return (
@@ -61,14 +62,14 @@ export default function AdminOverview({
     todos.push({
       key: 'system', icon: AlertTriangle, tone: 'red',
       title: `בעיה במערכת: ${systemIssues[0]}`,
-      sub: systemIssues.length > 1 ? `ועוד ${systemIssues.length - 1} התראות` : 'פרטים בלשונית מערכת',
+      sub: systemIssues.length > 1 ? `ועוד ${countText(systemIssues.length - 1, 'בעיה אחת', 'בעיות')}` : 'פרטים בלשונית מערכת',
       action: 'למערכת', onAction: () => onGoTab('system'),
     });
   }
   if (segments.inactive.length) {
     todos.push({
       key: 'inactive', icon: Clock, tone: 'amber',
-      title: `${segments.inactive.length} משתמשים לא נכנסו כבר ${RISK_DAYS}+ ימים`,
+      title: `${countText(segments.inactive.length, 'משתמש אחד לא נכנס', 'משתמשים לא נכנסו')} כבר ${RISK_DAYS}+ ימים`,
       sub: `${namesLine(segments.inactive)} · בסיכון נטישה`,
       onTitle: () => onShowList(`לא נכנסו ${RISK_DAYS}+ ימים`, segments.inactive),
       action: 'שליחת תזכורת', onAction: () => onRemind('inactive'),
@@ -77,7 +78,7 @@ export default function AdminOverview({
   if (segments.churned.length) {
     todos.push({
       key: 'churned', icon: Crown, tone: 'violet',
-      title: `${segments.churned.length} לקוחות Premium לא נכנסו שבוע+`,
+      title: `${countText(segments.churned.length, 'לקוח Premium אחד לא נכנס', 'לקוחות Premium לא נכנסו')} כבר שבוע ומעלה`,
       sub: namesLine(segments.churned),
       onTitle: () => onShowList('Premium בסיכון נטישה', segments.churned),
       action: 'שליחת תזכורת', onAction: () => onRemind('churned'),
@@ -105,7 +106,7 @@ export default function AdminOverview({
   if (segments.notOnboarded.length) {
     todos.push({
       key: 'onboarding', icon: Plug, tone: 'blue',
-      title: `${segments.notOnboarded.length} נרשמו ועדיין לא השלימו את ההגדרה הראשונית`,
+      title: countText(segments.notOnboarded.length, 'משתמש אחד נרשם ועדיין לא השלים את ההגדרה הראשונית', 'נרשמו ועדיין לא השלימו את ההגדרה הראשונית'),
       sub: 'נרשמו בשבועיים האחרונים · בלי הגדרה ראשונית קשה להתחיל',
       onTitle: () => onShowList('לא השלימו הגדרה ראשונית', segments.notOnboarded),
       action: 'שליחת תזכורת', onAction: () => onRemind('notOnboarded'),
@@ -115,7 +116,7 @@ export default function AdminOverview({
     const list = quotaAlerts.map((a) => a.u).filter(Boolean);
     todos.push({
       key: 'quota', icon: Sparkles, tone: 'amber',
-      title: `${quotaAlerts.length} משתמשים קרובים למכסת ה-AI היום`,
+      title: countText(quotaAlerts.length, 'משתמש אחד קרוב למכסת ה-AI היום', 'משתמשים קרובים למכסת ה-AI היום'),
       sub: 'מעל 80% מהמכסה היומית',
       onTitle: () => onShowList('קרובים למכסת AI', list),
       action: 'הצגה', onAction: () => onShowList('קרובים למכסת AI', list),
@@ -130,7 +131,7 @@ export default function AdminOverview({
   return (
     <div className="space-y-4">
       <section aria-label="מספרים עיקריים" className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Kpi icon={Users} label="משתמשים" value={users.length} sub={`${growth.dau} פעילים היום`} />
+        <Kpi icon={Users} label="משתמשים" value={users.length} sub={countText(growth.dau, 'אחד פעיל היום', 'פעילים היום')} />
         <Kpi icon={Activity} label="פעילים השבוע" value={growth.wau} sub={`${wauPct}% מהמשתמשים`} />
         <Kpi icon={Crown} label="Premium" value={stats.premium.length}
           sub={`${ILS(analytics.mrr)} בחודש · ${analytics.conversion}% המרה`} />

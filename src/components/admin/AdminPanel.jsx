@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useKeyedState } from '../../hooks/useKeyedState';
 import { Navigate, useSearchParams } from 'react-router-dom';
-import { UserPlus, ShieldCheck, CheckCircle2, RefreshCw, Calendar, Coins, BookOpen, FlaskConical, Activity, FileText, Crown, Send, X, Ticket, Plus, Minus, Trash2, Copy, ScrollText, Share2, Link2, AlertTriangle, Clock, DollarSign, Loader2, Ban, ChevronDown, Bell } from 'lucide-react';
+import { UserPlus, ShieldCheck, CheckCircle2, RefreshCw, Calendar, Coins, BookOpen, FlaskConical, Activity, FileText, Crown, Send, X, Ticket, Plus, Minus, Trash2, Copy, ScrollText, Share2, Link2, AlertTriangle, Clock, DollarSign, Loader2, Ban, ChevronDown } from 'lucide-react';
 import { m } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
@@ -10,7 +10,6 @@ import AdminOverview from './AdminOverview';
 import AdminUsers from './AdminUsers';
 import AdminGrowth from './AdminGrowth';
 import AdminSystem from './AdminSystem';
-import AdminNotifications from './AdminNotifications';
 import AdminInbox from './AdminInbox';
 import { primaryBtn, softBtn, Pill, Meter, Avatar } from './AdminUi';
 import {
@@ -22,7 +21,6 @@ import { APP_VERSION, FREE_LIMITS } from '../../utils/constants';
 import { fetchUserAiUsage, fetchGlobalAiUsage, fetchAiStats, fetchSystemHealth, testAiProviders } from '../../hooks/useAiUsage';
 import { adminSendNotification, adminScheduleExpiryReminders, adminCancelExpiryReminders, adminRefreshPlanCache, adminListAuditEvents, adminSendPaymentEmail, adminDeleteUser, adminGetPushStatus, adminGetExchangesStatus, adminGetFirebaseUsage } from '../../services/pushService';
 import { adminListCoupons, adminCreateCoupon, adminDeleteCoupon, couponShareUrl } from '../../services/couponService';
-import { subscribeUnreadAdminNotificationCount } from '../../services/adminNotificationService';
 import { subscribeAdminMailboxUnread } from '../../services/adminInboxService';
 import LoadingSpinner from '../shared/LoadingSpinner';
 import SelectDropdown from '../shared/SelectDropdown';
@@ -37,7 +35,7 @@ import { onRefresh } from '../../utils/pageRefresh';
 const AI_TEXT_LIMIT = { free: FREE_LIMITS.aiPerDay, premium: FREE_LIMITS.aiPerDayPremium };
 const AI_IMAGE_LIMIT = 10; // premium only
 
-const TAB_IDS = ['overview', 'users', 'growth', 'system', 'inbox', 'notifications'];
+const TAB_IDS = ['overview', 'users', 'growth', 'system', 'inbox'];
 const LEVEL_DOT = {
   ok: 'bg-profit shadow-[0_0_8px_rgba(34,197,94,0.7)]',
   warn: 'bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.7)]',
@@ -51,7 +49,6 @@ export default function AdminPanel() {
   const { isAdmin, profile } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = TAB_IDS.includes(searchParams.get('tab')) ? searchParams.get('tab') : 'overview';
-  const demoNotifs = searchParams.get('demo') === '1';
   const setTab = (id) => setSearchParams((prev) => {
     const next = new URLSearchParams(prev);
     if (id === 'overview') next.delete('tab'); else next.set('tab', id);
@@ -93,9 +90,6 @@ export default function AdminPanel() {
   // Firebase document counts — { counts } or { error: true }.
   const [fbUsage, setFbUsage] = useState(null);
   const [fbLoading, setFbLoading] = useState(false);
-  const [liveUnread, setLiveUnread] = useState(0);
-  const [demoUnread, setDemoUnread] = useState(0);
-  const unread = demoNotifs ? demoUnread : liveUnread;
   const [inboxUnread, setInboxUnread] = useState(0);
 
   const load = () => {
@@ -121,11 +115,6 @@ export default function AdminPanel() {
     Promise.resolve().then(load);
     return onRefresh(load);
   }, [isAdmin]);
-
-  useEffect(() => {
-    if (!isAdmin || demoNotifs) return undefined;
-    return subscribeUnreadAdminNotificationCount(setLiveUnread, () => {});
-  }, [isAdmin, demoNotifs]);
 
   useEffect(() => {
     if (!isAdmin) return undefined;
@@ -377,7 +366,6 @@ export default function AdminPanel() {
       ),
     },
     { id: 'inbox', label: 'תיבה', mobileLabel: 'תיבה', count: inboxUnread },
-    { id: 'notifications', label: 'התראות', mobileLabel: 'התראות', count: unread },
   ];
 
   return (
@@ -388,24 +376,9 @@ export default function AdminPanel() {
         subtitle={loading && !users.length ? 'טוען…' : `${users.length} משתמשים · עודכן ${relativeActive(loadedAt)}`}
         actions={(
           <div className="flex items-center gap-2 w-full sm:w-auto">
-            <div className="hidden md:block rounded-xl bg-bg-tertiary border border-border-primary p-1">
+            <div className="hidden lg:block rounded-xl bg-bg-tertiary border border-border-primary p-1">
               <TabStrip tabs={tabs} value={tab} onChange={setTab} layoutKey="admin-tab" />
             </div>
-            <button
-              type="button"
-              onClick={() => setTab('notifications')}
-              aria-label={unread > 0 ? `התראות, ${unread} שלא נקראו` : 'התראות'}
-              title="התראות"
-              data-testid="admin-notif-bell"
-              className="relative w-11 h-11 shrink-0 rounded-xl border border-border-primary bg-bg-tertiary text-text-secondary hover:text-text-primary grid place-items-center cursor-pointer"
-            >
-              <Bell className="w-[18px] h-[18px]" />
-              {unread > 0 && (
-                <span className="absolute -top-1 -left-1 min-w-[18px] h-[18px] px-1 rounded-full bg-loss text-white text-[10px] font-bold grid place-items-center num-mono">
-                  {unread > 99 ? '99+' : unread}
-                </span>
-              )}
-            </button>
             <button type="button" onClick={load} disabled={loading} aria-label="רענון נתונים" title="רענון נתונים"
               className="w-11 h-11 shrink-0 rounded-xl border border-border-primary bg-bg-tertiary text-text-secondary hover:text-text-primary grid place-items-center cursor-pointer disabled:opacity-50">
               <RefreshCw className={`w-[18px] h-[18px] ${loading ? 'animate-spin' : ''}`} />
@@ -417,7 +390,7 @@ export default function AdminPanel() {
         )}
       />
 
-      <div className="md:hidden -mt-1 mb-4 rounded-xl bg-bg-tertiary border border-border-primary p-1">
+      <div className="lg:hidden -mt-1 mb-4 rounded-xl bg-bg-tertiary border border-border-primary p-1">
         <TabStrip tabs={tabs} value={tab} onChange={setTab} variant="mobile" layoutKey="admin-tab" />
       </div>
 
@@ -463,9 +436,6 @@ export default function AdminPanel() {
             const u = users.find((row) => row.id === uid);
             if (u) openUser(u);
           }} />
-        )}
-        {tab === 'notifications' && (
-          <AdminNotifications demo={demoNotifs} onUnreadChange={demoNotifs ? setDemoUnread : undefined} />
         )}
       </m.div>
 
@@ -590,7 +560,7 @@ function BulkNotifyModal({ isOpen, onClose, segments, initialSegment = 'all' }) 
         <div className="rounded-xl border border-border-primary bg-bg-tertiary/50">
           <button type="button" onClick={() => setListOpen((v) => !v)} aria-expanded={listOpen}
             className="w-full flex items-center gap-3 px-3.5 py-3 text-right cursor-pointer">
-            <span className="flex -space-x-2 space-x-reverse shrink-0">
+            <span className="flex -space-x-2 shrink-0">
               {chosen.slice(0, 5).map((u) => (
                 <span key={u.id} className="rounded-full ring-2 ring-bg-primary"><Avatar user={u} size="w-7 h-7 text-[10px]" /></span>
               ))}

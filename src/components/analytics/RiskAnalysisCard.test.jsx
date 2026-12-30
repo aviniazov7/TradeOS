@@ -77,6 +77,19 @@ describe('risk analysis card', () => {
     expect(clean(tile('העסקה הגרועה ביותר'))).toContain('XAUUSD · 04/03/2026');
   });
 
+  it('shows a ratio that rounds to zero as 0.00, with no minus and not in red', async () => {
+    // As many wins as losses, and the losses are a hair bigger: a tiny negative Sharpe and Sortino.
+    const rows = backtestRiskRows(backtests(Array.from({ length: 24 }, (_, i) => (i % 2 ? 1 : -1.0001))));
+    const risk = riskReport(rows);
+    expect(risk.sharpe).toBeLessThan(0);
+    expect(risk.sharpe).toBeGreaterThan(-0.005);
+    await mount(<RiskAnalysisCard rows={rows} noR="" />);
+    for (const [label, zero] of [['Sharpe Ratio', '0.00'], ['Sortino Ratio', '0.00'], ['תוצאה סופית צפויה', '0.0R']]) {
+      expect(clean(tile(label))).toContain(`${label}${zero}`);
+      expect(tile(label).querySelector('.text-loss')).toBeNull();
+    }
+  });
+
   it('shows the 1,000 scenarios: the expected fall, how many end in profit and where they end', async () => {
     const rows = backtestRiskRows(backtests(LIST));
     await mount(<RiskAnalysisCard rows={rows} noR="" />);

@@ -2,6 +2,7 @@ import { createPortal } from 'react-dom';
 import { ASSET_CLASS_LABELS, ASSET_CLASS_ORDER, MONTH_LABELS, TAX_RATE } from '../../utils/taxReport';
 import { formatIls, formatUsd, formatRate, formatDay, DIRECTION_LABELS } from './taxFormat';
 import { formatDate } from '../../utils/formatters';
+import { tradesText } from '../../utils/hebrewCount';
 
 // The print/PDF version of the report: a plain black-on-white document the
 // user saves as PDF from the browser's print dialog and hands to an
@@ -141,10 +142,10 @@ export default function TaxPrintView({ report, journalLabel, sourceLabel }) {
           <li>* שער חלופי (Yahoo, לא שער יציג) שימש בימים: {report.fallbackDays.map(formatDay).join(', ')}.</li>
         )}
         {report.missingRate.length > 0 && (
-          <li>{report.missingRate.length} עסקאות ללא שער המרה לא נכללו בסיכום.</li>
+          <li>{report.missingRate.length === 1 ? 'עסקה אחת ללא שער המרה לא נכללה' : `${tradesText(report.missingRate.length)} ללא שער המרה לא נכללו`} בסיכום.</li>
         )}
         {report.partial.count > 0 && (
-          <li>{report.partial.count} עסקאות פתוחות עם סגירה חלקית לא נכללו, הן ייכללו בשנה שבה ייסגרו.</li>
+          <li>{report.partial.count === 1 ? 'עסקה פתוחה אחת עם סגירה חלקית לא נכללה, היא תיכלל בשנה שבה תיסגר.' : `${report.partial.count} עסקאות פתוחות עם סגירה חלקית לא נכללו, הן ייכללו בשנה שבה ייסגרו.`}</li>
         )}
       </ul>
     </div>,

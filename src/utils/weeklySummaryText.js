@@ -4,6 +4,7 @@ import { SESSION_LABELS_HE } from './marketSessions';
 import { setupLabel } from './setupStats';
 import { mistakeLabel } from './tagMistakeStats';
 import { WEEKLY_MIN_TRADES, WEEKLY_WINDOW } from './weeklySummary';
+import { inTrades, tradesText } from './hebrewCount';
 
 // The weekly summary in words. One place, so the page, the line on the home
 // page and the notification on the phone say the same thing. They speak about
@@ -22,9 +23,7 @@ function named(name) {
   return `\u2068${letters.length > NAME_LENGTH ? `${letters.slice(0, NAME_LENGTH - 1).join('')}…` : letters.join('')}\u2069`;
 }
 
-const count = (n) => (n === 1 ? 'עסקה אחת' : `${n} עסקאות`);
-const inTrades = (n) => (n === 1 ? 'בעסקה אחת' : `ב-${n} עסקאות`);
-export const tradesCount = count;
+export { tradesText as tradesCount };
 
 /** "13/12" */
 export const dayMonth = (dayKey) => `${dayKey.slice(8, 10)}/${dayKey.slice(5, 7)}`;
@@ -74,7 +73,7 @@ function valueName(by, value) {
 
 /** One row of "what worked" or "what cost money": its name, what it is, and how many trades. */
 export function rowLabel({ by, value, trades }) {
-  return { name: valueName(by, value), kind: KIND_NAMES[by], count: by === 'trade' ? '' : count(trades) };
+  return { name: valueName(by, value), kind: KIND_NAMES[by], count: by === 'trade' ? '' : tradesText(trades) };
 }
 
 // The trader's own words for a mistake are in quotes. They can start with "לא".
@@ -140,7 +139,7 @@ export function improveReason({ improve, trades, weeks, windowTrades }) {
 export function followUpText({ kind, trades, money: amount }, money = formatCurrency) {
   const group = kind === 'pair' || kind === 'session' || kind === 'strategy';
   if (!trades) return group ? 'הפעם לא היו עסקאות כאלה.' : 'הפעם זה לא קרה.';
-  return `${group ? 'בשבוע הזה' : 'זה קרה שוב'}: ${count(trades)}, ${money(amount)}.`;
+  return `${group ? 'בשבוע הזה' : 'זה קרה שוב'}: ${tradesText(trades)}, ${money(amount)}.`;
 }
 
 const shortDay = (weekday) => `יום ${WEEKDAY_LETTERS[weekday]}`;

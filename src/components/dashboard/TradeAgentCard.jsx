@@ -6,6 +6,7 @@ import { conclusionsReady, NOT_ENOUGH_DATA_NOTE } from '../../utils/coachCopy';
 import CoinIcon from '../shared/CoinIcon';
 import AgentAvatar from '../shared/AgentAvatar';
 import { LRM } from '../../utils/formatters';
+import { tradesText } from '../../utils/hebrewCount';
 
 // ── Trade Agent card ────────────────────────────────────────────────────────
 // The home page's "AI agent": one sentence that says what matters most in the
@@ -17,7 +18,6 @@ import { LRM } from '../../utils/formatters';
 const money = (v) => `${LRM}${v < 0 ? '−' : '+'}$${Math.abs(Math.round(v)).toLocaleString('en-US')}`;
 // A signed amount inside Hebrew text: its own LTR island so the sign stays in front.
 const M = ({ v }) => <span dir="ltr" className="inline-block">{money(v)}</span>;
-const tradesLabel = (n) => (n === 1 ? 'עסקה אחת' : `${n} עסקאות`);
 
 function analyze(stats) {
   if (!stats || stats.empty) return null;
@@ -41,12 +41,12 @@ function analyze(stats) {
   } else if (s.pnl >= 0) {
     headline = `אתה במסלול טוב: ${s.winRate}% הצלחה ורווח כולל של $${s.pnl}. שמור על המשמעת ואל תגדיל סיכון אחרי רצף מנצח.`;
   } else {
-    headline = `${s.total} עסקאות נותחו, ${s.winRate}% הצלחה. המשך לתעד: ככל שיש יותר נתונים, הניתוח חד יותר.`;
+    headline = `${s.total === 1 ? 'עסקה אחת נותחה' : `${s.total} עסקאות נותחו`}, ${s.winRate}% הצלחה. המשך לתעד: ככל שיש יותר נתונים, הניתוח חד יותר.`;
   }
 
   const rows = [];
-  if (worstPair) rows.push({ key: 'worst', label: 'הזוג הכי מפסיד', pair: worstPair.key, value: money(worstPair.pnl), sub: tradesLabel(worstPair.trades), tone: 'loss' });
-  if (bestPair) rows.push({ key: 'best', label: 'הזוג הכי רווחי', pair: bestPair.key, value: money(bestPair.pnl), sub: tradesLabel(bestPair.trades), tone: 'profit' });
+  if (worstPair) rows.push({ key: 'worst', label: 'הזוג הכי מפסיד', pair: worstPair.key, value: money(worstPair.pnl), sub: tradesText(worstPair.trades), tone: 'loss' });
+  if (bestPair) rows.push({ key: 'best', label: 'הזוג הכי רווחי', pair: bestPair.key, value: money(bestPair.pnl), sub: tradesText(bestPair.trades), tone: 'profit' });
 
   // Long vs short — which side actually pays.
   const dir = Object.fromEntries((stats.byDirection || []).map((d) => [d.key, d]));
@@ -67,7 +67,7 @@ function analyze(stats) {
     const prev = cmp.prevMonth?.pnl;
     rows.push({
       key: 'month', label: 'החודש', Icon: CalendarDays, value: <M v={now} />,
-      sub: prev != null ? <>חודש קודם <M v={prev} /></> : tradesLabel(cmp.thisMonth.total),
+      sub: prev != null ? <>חודש קודם <M v={prev} /></> : tradesText(cmp.thisMonth.total),
       tone: now >= 0 ? 'profit' : 'loss',
     });
   } else if (stats.byStrategy?.length) {
@@ -115,7 +115,7 @@ export default function TradeAgentCard({ trades }) {
             <h2 className="agent__title" id="agentTitle">הסוכן שלך</h2>
             <AgentAvatar size="w-8 h-8" />
           </div>
-          <div className="agent__sub">ניתוח {a.total} העסקאות שלך</div>
+          <div className="agent__sub">{a.total === 1 ? 'ניתוח העסקה שלך' : `ניתוח ${a.total} העסקאות שלך`}</div>
         </div>
       </div>
       <p className="agent__headline">{a.headline}</p>

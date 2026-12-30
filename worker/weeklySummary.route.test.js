@@ -158,9 +158,89 @@ describe('the daily summary', () => {
     expect(plain(message.body)).toBe('3 עסקאות · P&L: +$201.58 · אחוז הצלחה: 67% · 🏆 USDJPY +$131.58');
   });
 
+  it('says one trade in words', async () => {
+    outside.trades = [trade('a', '2026-12-20', 100), { readTime: 'now' }];
+    expect(plain((await tick()).body)).toBe('עסקה אחת · P&L: +$100.00 · אחוז הצלחה: 100% · 🏆 XAUUSD +$100.00');
+  });
+
   it('says that nothing closed', async () => {
     outside.trades = [{ readTime: 'now' }];
     expect((await tick()).body).toContain('לא נסגרו עסקאות היום');
+  });
+});
+
+// Each connected exchange has a summary of its own at 22:00, on the minute of its shard.
+describe('the daily summary of an exchange', () => {
+  const summaryOf = async (count) => {
+    const name = `pushexch:${UID}:bybit`;
+    vi.setSystemTime(Date.UTC(2026, 11, 20, 20, shardOf(name) + 1));
+    kv.store.set(name, { value: JSON.stringify({ apiKey: 'made-up', apiSecret: 'made-up' }) });
+    const firestore = fetch;
+    vi.stubGlobal('fetch', async (url, init) => {
+      if (!String(url).startsWith('https://api.bybit.com/')) return firestore(url, init);
+      const list = String(url).includes('/closed-pnl') ? Array.from({ length: count }, (_, i) => ({
+        orderId: `o${i}`, symbol: 'BTCUSDT', side: 'Sell', qty: '0.1', avgEntryPrice: '60000', avgExitPrice: '61000', closedPnl: '100', leverage: '5', updatedTime: String(Date.now() - (i + 1) * 60000),
+      })) : [];
+      return Response.json({ retCode: 0, result: { list } });
+    });
+    await worker.scheduled({ scheduledTime: Date.now() }, { ...env, ALERTS_KV: kv });
+    return outside.messages.find((m) => m.title.includes('סיכום יומי'));
+  };
+
+  it.each([[1, 'עסקה אחת'], [3, '3 עסקאות']])('counts %i as "%s"', async (count, words) => {
+    const message = await summaryOf(count);
+    expect(message.title).toBe(`📊 סיכום יומי Bybit: ${words}`);
+    expect(plain(message.body)).toContain('אחוז הצלחה 100%');
+  });
+});
+
+// The exchange announces a trade itself, at once. The site says nothing about it.
+describe('a trade on a connected exchange', () => {
+  const NAME = `pushexch:${UID}:bybit`;
+  // 15:00 in Israel, and the minute of this exchange's shard.
+  const AFTERNOON = Date.UTC(2026, 11, 20, 13, shardOf(NAME) + 1);
+
+  it('sends nothing when it opens or closes', async () => {
+    kv.store.set(NAME, { value: JSON.stringify({ apiKey: 'made-up', apiSecret: 'made-up' }) });
+    const asked = [];
+    const account = { open: [], closed: [] };
+    const others = fetch;
+    vi.stubGlobal('fetch', async (url, init) => {
+      if (!String(url).startsWith('https://api.bybit.com/')) return others(url, init);
+      asked.push(String(url));
+      return Response.json({ retCode: 0, result: { list: String(url).includes('/closed-pnl') ? account.closed : account.open } });
+    });
+    const tick = async (minutes) => {
+      vi.setSystemTime(AFTERNOON + minutes * 60000);
+      await worker.scheduled({ scheduledTime: Date.now() }, { ...env, ALERTS_KV: kv });
+    };
+    const closed = (id, pnl, minutes) => ({
+      orderId: id, symbol: 'BTCUSDT', side: 'Sell', qty: '0.1', avgEntryPrice: '60000', closedPnl: pnl, leverage: '5', updatedTime: String(AFTERNOON + minutes * 60000),
+    });
+    account.closed = [closed('before', '10', -60)];
+    await tick(0);
+    account.open = [{ symbol: 'ETHUSDT', side: 'Buy', size: '1', avgPrice: '3000', leverage: '5' }];
+    account.closed = [closed('win', '100', 5), closed('loss', '-40', 6), ...account.closed];
+    await tick(10);
+    expect(outside.messages).toEqual([]);
+    // The exchange is asked once a day, for the summary.
+    expect(asked).toEqual([]);
+  });
+
+  it('has no route that announces it', async () => {
+    const res = await worker.fetch(new Request('https://x/notify', {
+      method: 'POST',
+      headers: { Origin: ORIGIN, 'Content-Type': 'application/json', Authorization: `Bearer ${await userToken()}` },
+      body: JSON.stringify({ type: 'entry', pair: 'BTCUSDT', direction: 'long', entryPrice: 60000 }),
+    }), { ...env, ALERTS_KV: kv, AI_QUOTA: quota });
+    expect(await res.text()).toBe('TradeOS Worker');
+    expect(outside.messages).toEqual([]);
+  });
+
+  it('is not promised by the test notification', async () => {
+    await call('/push/test', { body: {} });
+    expect(outside.messages).toHaveLength(1);
+    expect(outside.messages[0].body).toBe('ההתראות עובדות! בפרופיל בוחרים מה לקבל.');
   });
 });
 

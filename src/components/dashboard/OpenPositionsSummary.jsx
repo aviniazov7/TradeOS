@@ -10,6 +10,7 @@ import {
 } from '../../utils/terminal';
 import { tickerCoinKey } from '../../utils/tickerMarks';
 import { chipsThatFit } from '../../utils/chipsThatFit';
+import { positionsText } from '../../utils/hebrewCount';
 
 // Stable empty list so the memos don't recompute while the exchange list loads.
 const NONE = [];
@@ -139,7 +140,7 @@ export default function OpenPositionsSummary({ hidden = false }) {
             type="button"
             data-testid="open-positions-overflow"
             onClick={openAll}
-            aria-label={`עוד ${hiddenCount} פוזיציות`}
+            aria-label={`עוד ${positionsText(hiddenCount)}`}
             className={`${CHIP} text-text-secondary`}
           >
             +{hiddenCount}

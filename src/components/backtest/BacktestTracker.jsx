@@ -32,7 +32,8 @@ import StrategySelector from '../shared/StrategySelector';
 import { SESSIONS, getSessionClasses } from '../../utils/constants';
 import { resolveTypedSymbol } from '../../utils/pairCatalog';
 import { defaultBacktestPair, defaultBacktestTimeframe, backtestTradeSnapshot, sessionForDate } from '../../utils/backtestForm';
-import { EMPTY_PRICES, PRICE_FIELDS, followPrices, fromSimulator, measuredByPrices, pricesToForm, pricesToSave, readPrices, resultOfR } from '../../utils/backtestPrices';
+import { EMPTY_PRICES, PRICE_FIELDS, exitsProblem, followPrices, fromSimulator, hasPrices, isAdvancedJournal, measuredByPrices, pricesToForm, pricesToSave, readPrices, resultOfR } from '../../utils/backtestPrices';
+import { exitsSummary } from '../../utils/tradeExport';
 import { NEWS, fittingNews, readTradeNews, savedNews } from '../../utils/econNews';
 import { formatDate, formatDateShort, formatTime } from '../../utils/formatters';
 import { formatRText } from '../../utils/signedNumbers';
@@ -44,6 +45,7 @@ import { useUserTriggers } from '../../hooks/useUserTriggers';
 import { pageVariants, pageTransition } from '../../utils/animations';
 import PageHeader from '../shared/PageHeader';
 import { headerIconBtn, headerPrimaryBtn, headerAiBtn } from '../shared/headerStyles';
+import { tradesText } from '../../utils/hebrewCount';
 
 // The chart library is only loaded when the simulator is opened.
 const ReplayTab = lazy(() => import('./replay/ReplayTab'));
@@ -168,13 +170,15 @@ export default function BacktestTracker() {
     }
   };
 
+  const updatePrices = (changed) => setForm((f) => followPrices(f, { ...f, ...changed }));
+
   const update = (field, value) => setForm((f) => {
     const next = { ...f, [field]: value };
     if (field === 'rResult') {
       const r = parseFloat(value);
       if (!isNaN(r)) next.result = resultOfR(r);
     }
-    return field === 'direction' || field in EMPTY_PRICES ? followPrices(f, next) : next;
+    return field === 'direction' ? followPrices(f, next) : next;
   });
 
   const openEdit = (bt) => {
@@ -220,6 +224,8 @@ export default function BacktestTracker() {
     const pair = resolveTypedSymbol(form.pair);
     if (!pair) { toast.error('נא לבחור זוג תקין'); return; }
     if (!form.strategy && !form.trigger) { toast.error('נא להזין טריגר או אסטרטגיה'); return; }
+    const problem = exitsProblem(form);
+    if (problem) { toast.error(problem); return; }
 
     setSaving(true);
     const before = backtests.find((b) => b.id === editingId);
@@ -304,11 +310,11 @@ export default function BacktestTracker() {
 
   const exportCSV = () => {
     if (!filtered.length) return;
-    const headers = ['תאריך', 'זוג', 'כיוון', 'טריגר', 'אסטרטגיה', 'TF', 'סשן', 'Max R', 'Stop %', 'R Result', 'תוצאה', 'הערות', 'חדשות', ...PRICE_FIELDS.map((f) => f.label)];
+    const headers = ['תאריך', 'זוג', 'כיוון', 'טריגר', 'אסטרטגיה', 'TF', 'סשן', 'Max R', 'Stop %', 'R Result', 'תוצאה', 'הערות', 'חדשות', ...PRICE_FIELDS.map((f) => f.label), 'יציאות'];
     downloadCsv(stampedName('backtest'), headers, sortedFiltered.map((bt) => [
       bt.date, bt.pair, bt.direction, bt.trigger, bt.strategy, bt.timeframe, bt.session,
       bt.maxR, bt.stopDistancePct, bt.rResult, bt.result, bt.notes, readTradeNews(bt).map((e) => NEWS[e.kind].code).join(', '),
-      ...Object.values(readPrices(bt)).map((price) => price ?? ''),
+      ...Object.values(readPrices(bt)).map((price) => price ?? ''), exitsSummary(bt),
     ]));
     toast.success('הקובץ הורד');
   };
@@ -318,9 +324,12 @@ export default function BacktestTracker() {
   const inputClass = 'w-full bg-bg-tertiary border border-border-primary rounded-lg px-3 py-2.5 text-sm text-text-primary outline-none focus:border-accent-primary transition-colors text-right';
   const labelClass = 'block text-xs text-text-muted mb-1';
   // The date and the time are two inputs in one box.
-  const whenClass = 'w-full bg-transparent px-1 sm:px-3 py-2.5 text-[13px] sm:text-sm leading-5 text-text-primary outline-none text-center sm:text-right';
+  const whenClass = 'w-full bg-transparent px-1 max-[350px]:px-0 lg:px-3 py-2.5 text-[13px] sm:text-sm leading-5 text-text-primary outline-none text-center lg:text-right';
   // The simulator measured its own trades, also those with more than one exit.
   const measured = fromSimulator(form) ? {} : measuredByPrices(form);
+  // A trade that has prices shows them in a regular journal too.
+  const advanced = isAdvancedJournal(activeJournal, backtests);
+  const asksPrices = !fromSimulator(form) && (advanced || hasPrices(backtests.find((b) => b.id === editingId)));
   const cardClass = 'bg-bg-secondary border border-border-primary rounded-xl p-4';
 
   return (
@@ -370,7 +379,7 @@ export default function BacktestTracker() {
               filters, so filtering to one strategy shows that subset's numbers. */}
           {filtered.length > 0 && (
             <div className="flex items-center flex-wrap gap-x-5 gap-y-1.5 mb-3 px-3.5 py-2.5 bg-bg-secondary border border-border-primary rounded-xl">
-              <span className="text-xs text-text-muted">{recordStats.total} עסקאות</span>
+              <span className="text-xs text-text-muted">{tradesText(recordStats.total)}</span>
               <span className="inline-flex items-baseline gap-1.5">
                 <span className="text-xs text-text-muted">הצלחה</span>
                 <span className="text-sm font-bold text-text-primary" dir="ltr">{recordStats.winRate.toFixed(1)}%</span>
@@ -472,7 +481,7 @@ export default function BacktestTracker() {
                       <SortableTh label="Stop %" col="stopDistancePct" sort={sort} onSort={toggleSort} />
                       <SortableTh label="R Result" col="rResult" tip="תוצאת ה-R הסופית של העסקה" sort={sort} onSort={toggleSort} />
                       <th className="text-right pb-2.5 font-medium">תוצאה</th>
-                      <th className="text-right pb-2.5 font-medium">צ'ארט</th>
+                      <th className="text-right pb-2.5 font-medium">גרף</th>
                       <th className="text-right pb-2.5 font-medium">פעולות</th>
                     </tr>
                   </thead>
@@ -555,7 +564,7 @@ export default function BacktestTracker() {
       {tab === 'analytics' && (
         backtests.length === 0 ? (
           <EmptyState icon={FlaskConical} title="אין נתונים לאנליטיקה" description="הוסף עסקאות בקטסט כדי לראות אנליטיקה מתקדמת"
-            actionLabel="עבור לרשומות" onAction={() => setTab('records')} />
+            actionLabel="עבור לעסקאות" onAction={() => setTab('records')} />
         ) : (
           <div className="space-y-4">
             <BacktestAnalytics backtests={backtests} period={period} />
@@ -744,7 +753,7 @@ export default function BacktestTracker() {
                   ))}
                 </div>
               </FormPart>
-              {!fromSimulator(form) && <TradePriceFields form={form} onChange={update} inputClass={inputClass} labelClass={labelClass} />}
+              {asksPrices && <TradePriceFields form={form} onChange={updatePrices} inputClass={inputClass} labelClass={labelClass} />}
               <div className="grid grid-cols-3 gap-2">
                 <div>
                   <label className={labelClass}>R Result</label>
@@ -763,11 +772,11 @@ export default function BacktestTracker() {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className={labelClass}>לינק צ'ארט כניסה</label>
+                  <label className={labelClass}>גרף כניסה</label>
                   <input type="url" value={form.entryChartUrl} onChange={(e) => update('entryChartUrl', e.target.value)} className={inputClass} placeholder="tradingview.com/x" />
                 </div>
                 <div>
-                  <label className={labelClass}>לינק צ'ארט ניהול</label>
+                  <label className={labelClass}>גרף ניהול</label>
                   <input type="url" value={form.managementChartUrl} onChange={(e) => update('managementChartUrl', e.target.value)} className={inputClass} placeholder="tradingview.com/x" />
                 </div>
               </div>
@@ -814,7 +823,7 @@ export default function BacktestTracker() {
         </form>
       </Modal>
 
-      <BacktestSettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <BacktestSettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} advanced={advanced} />
 
       <ConfirmDialog isOpen={!!deleteTarget} onClose={() => setDeleteTarget(null)} onConfirm={handleDelete} title="מחיקת עסקה" message="למחוק את העסקה? לא ניתן לבטל פעולה זו." />
 

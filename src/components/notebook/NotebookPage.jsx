@@ -40,9 +40,9 @@ import { onRefresh } from '../../utils/pageRefresh';
 
 const MotionDiv = m.div;
 
-const PURPOSE = 'כאן כותבים הערה חופשית ליום מסחר, לשבוע, לרעיון או ללקח. זה לא הערת עסקה ולא יומן הבוקר או הערב.';
+const PURPOSE = 'כאן כותבים הערה חופשית ליום מסחר, לשבוע, לרעיון או ללקח. זו לא הערת עסקה ולא יומן הבוקר או הערב.';
 const SAVING_OFF = 'השמירה לחשבון עדיין לא מופעלת.';
-const FREE_ENTRIES = `במסלול החינמי אפשר ${upTo(FREE_LIMITS.notebookEntries, 'רשומה אחת', 'רשומות')}.`;
+const FREE_ENTRIES = `במסלול החינמי אפשר ${upTo(FREE_LIMITS.notebookEntries, 'הערה אחת', 'הערות')}.`;
 
 const fieldClass = 'w-full min-h-11 bg-bg-tertiary border border-border-primary rounded-lg px-3 py-2 text-sm text-text-primary outline-none focus:border-accent-primary transition-colors';
 const labelClass = 'block text-xs font-medium text-text-secondary mb-1';
@@ -193,7 +193,7 @@ export default function NotebookPage({
   const save = async (event) => {
     event.preventDefault();
     if (!editing && !limit.canAdd) {
-      setFormError(`${FREE_ENTRIES} שדרג ל-Premium לרשומות בלי הגבלה.`);
+      setFormError(`${FREE_ENTRIES} שדרג ל-Premium להערות בלי הגבלה.`);
       return;
     }
     const day = draft.date ? notebookLocalDay(draft.date) : '';
@@ -208,23 +208,23 @@ export default function NotebookPage({
       ...(demo || editing?.demo ? { demo: true } : {}),
     });
     if (!result.ok) {
-      setFormError(result.message || 'הרשומה לא נשמרה.');
+      setFormError(result.message || 'ההערה לא נשמרה.');
       return;
     }
     await refresh();
     setFormOpen(false);
-    toast.success(editing ? 'הרשומה עודכנה' : 'הרשומה נוספה');
+    toast.success(editing ? 'ההערה עודכנה' : 'ההערה נוספה');
   };
 
   const remove = async (id) => {
     const result = await store.remove(id);
     if (!result.ok) {
-      toast.error(result.message || 'הרשומה לא נמחקה.');
+      toast.error(result.message || 'ההערה לא נמחקה.');
       return;
     }
     setConfirmId(null);
     await refresh();
-    toast.success('הרשומה נמחקה');
+    toast.success('ההערה נמחקה');
   };
 
   const choices = notebookJournalOptions(journals, { demo, current: draft.journalName });
@@ -247,8 +247,8 @@ export default function NotebookPage({
         meta={free ? (
           <p className="text-xs text-text-muted">
             {limit.count > limit.cap
-              ? `כל ${limit.count} הרשומות שלך נשמרות. רשומות חדשות וסינון לפי תגית ב-Premium.`
-              : `${FREE_ENTRIES} רשומות בלי הגבלה וסינון לפי תגית ב-Premium.`}
+              ? `כל ${limit.count} ההערות שלך נשמרות. הערות חדשות וסינון לפי תגית ב-Premium.`
+              : `${FREE_ENTRIES} הערות בלי הגבלה וסינון לפי תגית ב-Premium.`}
           </p>
         ) : null}
         actions={(
@@ -264,7 +264,7 @@ export default function NotebookPage({
               </Link>
             )}
             <button type="button" onClick={openNew} disabled={(!store.enabled && !demo) || !limit.canAdd} data-testid="notebook-add" className={`${headerPrimaryBtn} flex-1 sm:flex-none`}>
-              <Plus className="w-4 h-4" /> רשומה חדשה
+              <Plus className="w-4 h-4" /> הערה חדשה
             </button>
           </div>
         )}
@@ -278,7 +278,7 @@ export default function NotebookPage({
 
       {demo && (
         <p data-testid="notebook-demo-flag" role="status" className="mb-4 rounded-xl border border-breakeven/30 bg-breakeven/10 px-3.5 py-3 text-sm text-text-primary leading-relaxed">
-          מצב דמו. אלה רשומות לדוגמה על המסך בלבד. הן לא נשמרות בחשבון.
+          מצב דמו. אלה הערות לדוגמה על המסך בלבד. הן לא נשמרות בחשבון.
         </p>
       )}
 
@@ -291,7 +291,7 @@ export default function NotebookPage({
           description={storageOff
             ? `${PURPOSE} ${SAVING_OFF} אפשר לראות דוגמה מסומנת על המסך.`
             : PURPOSE}
-          actionLabel={storageOff ? 'מצב דמו' : 'רשומה חדשה'}
+          actionLabel={storageOff ? 'מצב דמו' : 'הערה חדשה'}
           onAction={storageOff ? enterDemo : openNew}
         />
       ) : (
@@ -343,7 +343,7 @@ export default function NotebookPage({
           </Card>
 
           {groups.length === 0 ? (
-            <p className="text-sm text-text-muted">אין רשומות שמתאימות לחיפוש.</p>
+            <p className="text-sm text-text-muted">אין הערות שמתאימות לחיפוש.</p>
           ) : groups.map((group) => (
             <section key={group.month} data-testid={`notebook-month-${group.month}`} aria-label={group.label} className="space-y-2">
               <h2 className="text-sm md:text-base font-bold text-text-primary">{group.label}</h2>
@@ -394,7 +394,7 @@ export default function NotebookPage({
       <Modal
         isOpen={formOpen}
         onClose={() => setFormOpen(false)}
-        title={editing ? 'עריכת רשומה' : 'רשומה חדשה'}
+        title={editing ? 'עריכת הערה' : 'הערה חדשה'}
         footer={(
           <div className="flex items-center gap-2">
             <button type="submit" form="notebook-entry-form" className={headerPrimaryBtn}>שמירה</button>

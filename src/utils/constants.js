@@ -368,8 +368,8 @@ export const PREMIUM_FEATURES = [
   { icon: 'BookOpen', title: 'יומני מסחר', free: upTo(FREE_LIMITS.journals, 'יומן אחד'), premium: 'ללא הגבלה' },
   { icon: 'Wallet', title: "ארנקים על הבלוקצ'יין", free: upTo(FREE_LIMITS.wallets, 'ארנק אחד'), premium: 'ללא הגבלה' },
   { icon: 'Link2', title: 'חיבורי בורסה', free: upTo(FREE_LIMITS.exchanges, 'חיבור אחד'), premium: 'ללא הגבלה' },
-  { icon: 'Briefcase', title: 'הכנסות והוצאות', free: upTo(FREE_LIMITS.businessEntries, 'רשומה אחת'), premium: 'ללא הגבלה' },
-  { icon: 'NotebookPen', title: 'מחברת', free: upTo(FREE_LIMITS.notebookEntries, 'רשומה אחת'), premium: 'ללא הגבלה' },
+  { icon: 'Briefcase', title: 'הכנסות והוצאות', free: upTo(FREE_LIMITS.businessEntries, 'תנועה אחת'), premium: 'ללא הגבלה' },
+  { icon: 'NotebookPen', title: 'מחברת', free: upTo(FREE_LIMITS.notebookEntries, 'הערה אחת'), premium: 'ללא הגבלה' },
   // Premium-gated page that was missing from the table entirely, so the one
   // feature nobody else has was also the one nobody was told about.
   { icon: 'Trophy', title: 'Polymarket: מכ"ם כסף חכם', free: '—', premium: 'כלול' },

@@ -81,6 +81,13 @@ describe('scheduled notifications in the profile', () => {
     expect(byLabel('סיכום שבועי: באיזה יום')).toBeNull();
   });
 
+  it('has no switch for trades: the exchange announces them itself', async () => {
+    await open();
+    expect(el.textContent).not.toContain('התראות עסקאות');
+    expect([...el.querySelectorAll('[aria-label]')].map((b) => b.getAttribute('aria-label')).filter((l) => !l.includes(':')))
+      .toEqual(['תזכורת מילוי יומן', 'סיכום יומי', 'סיכום שבועי', 'אירועים כלכליים (שעה לפני)', 'תנועת מחיר חריגה עם סיבה']);
+  });
+
   it('leaves the row out when the server is from before the weekly summary', async () => {
     const older = { ...STORED };
     delete older.weekly;

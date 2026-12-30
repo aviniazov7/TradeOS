@@ -5,10 +5,10 @@ import { formatCurrency } from '../../utils/formatters';
 import { chartTick, dayKeyLabel, zeroTicks } from '../../utils/chartTicks';
 import { profitFactorText } from '../../utils/homeStats';
 import { whatIfTrust } from '../../utils/whatIf';
+import { inTrades } from '../../utils/hebrewCount';
 
 const card = 'bg-bg-secondary border border-border-primary rounded-2xl p-4 sm:p-5 min-w-0';
 const money = (v) => (v > 0 ? 'text-profit' : v < 0 ? 'text-loss' : 'text-text-primary');
-const countTrades = (n) => (n === 1 ? 'עסקה אחת' : `${n} עסקאות`);
 const LIST_STEP = 25;
 
 const TRUST = {
@@ -36,7 +36,7 @@ export function WhatIfHeadline({ result, onClear, className = '' }) {
       style={{ background: 'var(--modal-header-solid)' }} data-testid="what-if-headline" aria-live="polite">
       {!active ? (
         <p className="text-sm leading-relaxed text-text-secondary">
-          בחר כלל, ותראה כאן כמה כסף הוא היה מוסיף או מוריד ב-{countTrades(actual.trades)} שכבר סגרת.
+          בחר כלל, ותראה כאן כמה כסף הוא היה מוסיף או מוריד {inTrades(actual.trades)} שכבר סגרת.
         </p>
       ) : (
         <>

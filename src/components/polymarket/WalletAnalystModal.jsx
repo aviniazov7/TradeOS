@@ -8,6 +8,7 @@ import { renderBulletHtml } from '../../utils/renderBulletHtml';
 import { generateCoachReport } from '../../services/aiCoachService';
 import { fmtUsd, shortWallet } from '../../utils/polymarketScore';
 import { dailyAiQuotaMessage, isDailyAiQuotaExhausted } from '../../utils/aiQuotaGate';
+import { positionsText } from '../../utils/hebrewCount';
 
 const SECTION_META = {
   'חוזקות': { Icon: TrendingUp, color: 'text-profit', bg: 'bg-profit/10', border: 'border-profit/30' },
@@ -112,7 +113,7 @@ export default function WalletAnalystModal({ isOpen, onClose, row, positions, sp
         {!report && !loading && (
           <div className="text-center py-4">
             <p className="text-sm text-text-secondary leading-relaxed mb-4 max-w-md mx-auto">
-              ה-AI יקרא את התיק הציבורי של הארנק, {positions.length} פוזיציות בשווי {fmtUsd(positions.reduce((s, p) => s + (p.currentValue || 0), 0))},
+              ה-AI יקרא את התיק הציבורי של הארנק, {positionsText(positions.length)} בשווי {fmtUsd(positions.reduce((s, p) => s + (p.currentValue || 0), 0))},
               ויחזיר ניתוח: איפה הוא חזק, איפה הסיכון, ומה שווה מעקב.
             </p>
             {quotaOut ? (

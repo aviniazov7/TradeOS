@@ -91,6 +91,12 @@ export function normalizeSignedToken(run) {
   return `${sign}${dollar}${digits}${unitText}`;
 }
 
+/** The sign of a number the way it is shown: -0.001 with two digits is 0.00, so it has none. */
+export const shownSign = (value, digits = 2) => (Number(Math.abs(value).toFixed(digits)) === 0 ? 0 : Math.sign(value));
+
+/** A plain ratio: "1.25" / "-0.40", and never "-0.00". */
+export const formatRatioText = (value, digits = 2) => `${shownSign(value, digits) < 0 ? '-' : ''}${Math.abs(value).toFixed(digits)}`;
+
 /**
  * P&L as signed currency: "+$1,234.56" / "-$11.24". Zero is "+$0.00".
  * `decimals` is for tight tiles (a share card); chat tables use 2.
@@ -100,7 +106,7 @@ export function formatPnlText(value, { decimals = 2 } = {}) {
   const n = Number(value);
   if (!Number.isFinite(n)) return null;
   const d = Math.min(8, Math.max(0, decimals | 0));
-  const sign = n < 0 ? '-' : '+';
+  const sign = shownSign(n, d) < 0 ? '-' : '+';
   const body = Math.abs(n).toLocaleString('en-US', {
     minimumFractionDigits: d,
     maximumFractionDigits: d,
@@ -114,8 +120,7 @@ export function formatRText(value, digits = 2) {
   const n = Number(value);
   if (!Number.isFinite(n)) return null;
   const d = Math.min(6, Math.max(0, digits | 0));
-  const sign = n > 0 ? '+' : n < 0 ? '-' : '';
-  return `${sign}${Math.abs(n).toFixed(d)}R`;
+  return `${shownSign(n, d) > 0 ? '+' : ''}${formatRatioText(n, d)}R`;
 }
 
 /**

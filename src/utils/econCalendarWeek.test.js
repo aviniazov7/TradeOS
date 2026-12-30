@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import dates from '../data/econDates.json';
+import news from '../data/econNews.json';
 import { CALENDAR_COUNTRIES } from './econCalendarFilters';
 import { hebrewEventTitle } from './econCalendarTerms';
 import { calendarWeek, isThisWeek, officialEvents } from './econCalendarWeek';
@@ -58,9 +59,9 @@ describe('officialEvents', () => {
     expect(events.map((e) => [e.date, e.title])).toEqual([
       ['2026-12-23T13:30Z', 'Core PCE Price Index'],
       ['2026-12-23T13:30Z', 'Final GDP'],
+      ['2026-12-23T13:30Z', 'Unemployment Claims'],
       ['2026-12-23T13:30Z', 'Durable Goods Orders'],
       ['2026-12-23T15:00Z', 'New Home Sales'],
-      ['2026-12-24T13:30Z', 'Unemployment Claims'],
     ]);
     expect(events[0]).toEqual({ title: 'Core PCE Price Index', country: 'USD', impact: 'High', date: '2026-12-23T13:30Z' });
   });
@@ -69,9 +70,39 @@ describe('officialEvents', () => {
     const year = officialEvents(Date.parse('2027-01-01T00:00Z'), Date.parse('2028-01-01T00:00Z'));
     const newYork = (title) => year.filter((e) => e.title === title).map((e) => new Date(e.date)
       .toLocaleTimeString('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit' }));
-    expect(newYork('Federal Funds Rate')).toEqual(Array(8).fill('14:00'));
+    expect(newYork('Federal Funds Rate')).toEqual(Array(7).fill('14:00'));
     expect(newYork('Non-Farm Employment Change')).toEqual(Array(12).fill('08:30'));
     expect(newYork('CPI')).toEqual(Array(12).fill('08:30'));
+  });
+
+  const daysOf = (title, timeZone) => dates.events.find((e) => e.title === title).at.filter((d) => d > '2027')
+    .map((d) => new Date(d).toLocaleString('sv', { timeZone, dateStyle: 'short', timeStyle: 'short' }));
+
+  it('follows the calendar of 2027 that the Fed changed in November 2026', () => {
+    // 26-27/10 is a meeting without a decision, and there is none in December.
+    expect(daysOf('Federal Funds Rate', 'America/New_York').slice(-2)).toEqual(['2027-09-15 14:00', '2027-11-17 14:00']);
+    expect(daysOf('FOMC Meeting Minutes', 'America/New_York').at(-1)).toBe('2027-12-08 14:00');
+  });
+
+  it('has the jobless claims of every week of 2027, on Wednesday when Thursday is a holiday', () => {
+    const days = daysOf('Unemployment Claims', 'America/New_York');
+    expect(days).toHaveLength(52);
+    expect(days.every((d) => d.endsWith('08:30'))).toBe(true);
+    expect(days.filter((d) => new Date(d).getDay() !== 4)).toEqual(['2027-11-10 08:30', '2027-11-24 08:30']);
+  });
+
+  it('has the eight rate decisions of New Zealand at 14:00 there', () => {
+    expect(daysOf('Official Cash Rate', 'Pacific/Auckland')).toEqual(
+      ['02-10', '03-17', '05-05', '06-16', '08-04', '09-15', '10-27', '12-08'].map((d) => `2027-${d} 14:00`),
+    );
+  });
+
+  it('agrees with the dates the simulator has for the same releases', () => {
+    const same = { fomc: 'Federal Funds Rate', minutes: 'FOMC Meeting Minutes', claims: 'Unemployment Claims', rbnz: 'Official Cash Rate', nfp: 'Non-Farm Employment Change', cpi: 'CPI' };
+    for (const [kind, title] of Object.entries(same)) {
+      const at = dates.events.find((e) => e.title === title).at;
+      expect(news.events[kind].map(([d]) => d).filter((d) => d > dates.from), title).toEqual(at);
+    }
   });
 
   it('has a Hebrew name, a listed currency and rising dates for every series', () => {

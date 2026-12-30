@@ -9,6 +9,7 @@ import { formatDateShort } from '../../utils/formatters';
 import { prefetchCoinImages } from '../../services/coinImageCache';
 import useCoinImage from '../../hooks/useCoinImage';
 import { pageVariants, pageTransition } from '../../utils/animations';
+import { tradesText } from '../../utils/hebrewCount';
 
 // Perps we track. Liquidations are rare events; trades are heavy on BTC/ETH
 // but everything under the minimum notional is dropped at ingest.
@@ -373,7 +374,7 @@ export default function WhalesPage({ embedded = false }) {
                       style={positive ? { left: '50%', width: `${w}%` } : { right: '50%', width: `${w}%` }} />
                   </div>
                   <span className={`num-mono text-sm font-bold w-20 text-right ${positive ? 'text-profit' : 'text-loss'}`}>{positive ? '+' : ''}{fmtUsd(r.net)}</span>
-                  <span className="text-xs text-text-secondary w-16 text-right hidden sm:inline">{r.count} עסקאות</span>
+                  <span className="text-xs text-text-secondary w-16 text-right hidden sm:inline">{tradesText(r.count)}</span>
                 </div>
               );
             })}

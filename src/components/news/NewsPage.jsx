@@ -31,6 +31,7 @@ import PageHeader from '../shared/PageHeader';
 import CalendarAlertToggle from './CalendarAlertToggle';
 import CalendarNotice from './CalendarNotice';
 import { onRefresh } from '../../utils/pageRefresh';
+import { countText } from '../../utils/hebrewCount';
 
 // Feed text arrives with HTML entities (S&amp;P, Bitcoin&#8217;s) and in either
 // language. plaintext bidi orders each line by its own first strong character,
@@ -873,7 +874,7 @@ function AiBrief({ asset }) {
       {stories.length > 3 && (
         <button onClick={() => setShowAll((v) => !v)}
           className="w-full py-2.5 text-xs font-semibold text-accent-hover hover:bg-bg-tertiary/50 border-t border-border-primary transition-colors cursor-pointer">
-          {showAll ? 'הצג פחות' : `עוד ${stories.length - 3} נושאים`}
+          {showAll ? 'הצג פחות' : `עוד ${countText(stories.length - 3, 'נושא אחד', 'נושאים')}`}
         </button>
       )}
     </section>
@@ -1191,7 +1192,7 @@ function NewsFeed({ asset, onAssetChange }) {
                 {/* Day header */}
                 <div className="flex items-center gap-3 mb-3 mt-2">
                   <h3 className="text-sm font-bold text-text-primary">{group.label}</h3>
-                  <span className="text-[11px] text-text-muted">{group.items.length} כתבות</span>
+                  <span className="text-[11px] text-text-muted">{countText(group.items.length, 'כתבה אחת', 'כתבות')}</span>
                   <div className="flex-1 h-px bg-border-primary" />
                 </div>
                 <div className="space-y-2.5">

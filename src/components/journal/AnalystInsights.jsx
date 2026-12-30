@@ -3,14 +3,16 @@ import { ShieldAlert, Wallet, ClipboardList, Brain, HelpCircle, TrendingUp, Chev
 import { formatCurrency } from '../../utils/formatters';
 import { useAuth } from '../../contexts/AuthContext';
 import { useJournalContext } from '../../contexts/JournalContext';
-import { useLinkedExchangeBalance } from '../../hooks/useLinkedExchangeBalance';
+import { useLinkedJournalsBalance } from '../../hooks/useLinkedExchangeBalance';
 import { getUserCollectionDocs, getUserSetting } from '../../services/firestoreService';
 import { MORNING_ROUTINE_SETTING, normalizeRoutineDoc } from '../../utils/morningRoutine';
+import { accountSize } from '../../utils/journalBooks';
 import { superviseRisk } from '../../utils/riskSupervisor';
 import { auditPlan } from '../../utils/planAudit';
 import { buildPsychologyStats } from '../../utils/coachPsychology';
 import { pickActivePlan } from '../../utils/pickActivePlan';
 import RiskSupervisor from './RiskSupervisor';
+import { countText } from '../../utils/hebrewCount';
 
 const fmt$ = (v, gain) => formatCurrency(gain ? Math.abs(v) : -Math.abs(v));
 const PREVIEW = 3;
@@ -72,8 +74,10 @@ function Section({ icon, title, sub, children }) {
  * The deterministic half of the analysis: the open book against the plan, and
  * the patterns that already cost money. Computed entirely in code — it needs no
  * AI call, no quota, and it is correct the moment the modal opens.
+ *
+ * `journals` are the ones the trades are from. By default it is the open journal.
  */
-export default function AnalystInsights({ trades }) {
+export default function AnalystInsights({ trades, journals: asked }) {
   const { user } = useAuth();
   const { activeJournal } = useJournalContext();
   // undefined = still loading. Keeping it in one piece of state means the effect
@@ -120,9 +124,11 @@ export default function AnalystInsights({ trades }) {
   // asking the user to type a number by hand was both redundant and less
   // accurate: someone who started at $1,000 and grew to $5,000 would have had a
   // 3% cap enforced at $30 instead of $150.
-  const liveBalance = useLinkedExchangeBalance(activeJournal?.exchange);
-  const accountBalance = liveBalance != null ? liveBalance : (Number(activeJournal?.initialBalance) || 0);
-  const balanceIsLive = liveBalance != null;
+  const own = useMemo(() => asked || (activeJournal ? [activeJournal] : []), [asked, activeJournal]);
+  const balances = useLinkedJournalsBalance(own);
+  const { amount: accountBalance, live: balanceIsLive, exchanges, missing } = useMemo(
+    () => accountSize(own, trades, balances), [own, trades, balances],
+  );
 
   const risk = useMemo(() => superviseRisk(trades, plan, { accountBalance }), [trades, plan, accountBalance]);
   const audit = useMemo(() => (plan ? auditPlan(plan, trades, { accountBalance }) : null), [plan, trades, accountBalance]);
@@ -158,12 +164,12 @@ export default function AnalystInsights({ trades }) {
     if (!accountBalance) {
       rows.push({
         rule: 'יתרת החשבון',
-        reason: 'חבר את היומן לבורסה, או הזן יתרה התחלתית בהגדרות היומן, בלי אחד מהם אי אפשר לתרגם אחוזי סיכון לדולרים',
+        reason: `${own.length > 1 && missing.length ? `אין יתרה ב: ${missing.join(', ')}. ` : ''}חבר את היומן לבורסה, או הזן יתרה התחלתית בהגדרות היומן, בלי אחד מהם אי אפשר לתרגם אחוזי סיכון לדולרים`,
       });
     }
     if (!psych) rows.push({ rule: 'יומן בוקר בימי מסחר', reason: 'בלי הצלבה של יומן ועסקאות אי אפשר למדוד את השפעת מצב הראש' });
     return rows;
-  }, [loading, loadError, audit, plan, accountBalance, psych]);
+  }, [loading, loadError, audit, plan, accountBalance, own, missing, psych]);
 
   if (loading) return <div className="h-36 rounded-2xl bg-bg-tertiary animate-pulse" />;
 
@@ -174,7 +180,7 @@ export default function AnalystInsights({ trades }) {
       <Section
         icon={ShieldAlert}
         title="מפקח הסיכון"
-        sub={balanceIsLive ? 'עכשיו · מול היתרה החיה בבורסה' : 'מצב הפוזיציות הפתוחות עכשיו'}
+        sub={balanceIsLive ? `עכשיו · מול ${exchanges > 1 ? 'היתרות החיות בבורסות' : 'היתרה החיה בבורסה'}` : 'מצב הפוזיציות הפתוחות עכשיו'}
       >
         {loadError
           ? <p className="text-[13px] text-text-secondary bg-bg-tertiary border border-border-primary rounded-2xl p-4">{loadError} רענן כדי לנסות שוב. עד אז אין כאן תשובה, לא &quot;הכול תקין&quot;.</p>
@@ -190,7 +196,7 @@ export default function AnalystInsights({ trades }) {
               className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-accent-hover hover:text-accent-primary cursor-pointer"
             >
               <ChevronDown className={`w-3.5 h-3.5 transition-transform ${expanded ? 'rotate-180' : ''}`} />
-              {expanded ? 'הצג פחות' : `עוד ${costs.length - PREVIEW} ממצאים`}
+              {expanded ? 'הצג פחות' : `עוד ${countText(costs.length - PREVIEW, 'ממצא אחד', 'ממצאים')}`}
             </button>
           )}
         </Section>

@@ -28,6 +28,7 @@ import AnalystInsights from './AnalystInsights';
 import { formatCurrency, formatCurrencyShort } from '../../utils/formatters';
 import { GUIDANCE_FEATURE_NAME } from '../../utils/guidanceName';
 import { FREE_LIMITS } from '../../utils/constants';
+import { countText, tradesText } from '../../utils/hebrewCount';
 
 // Quick prompts the user can click to seed the report.
 const FREE_PROMPTS = [
@@ -203,8 +204,8 @@ function WinLossBar({ wins, losses }) {
         <div className="h-full bg-loss" style={{ width: `${100 - winPct}%` }} />
       </div>
       <div className="flex items-center justify-between mt-2 text-[11px]">
-        <span className="text-profit">● {wins} רווחים ({winPct.toFixed(0)}%)</span>
-        <span className="text-loss">● {losses} הפסדים ({(100 - winPct).toFixed(0)}%)</span>
+        <span className="text-profit">● {countText(wins, 'רווח אחד', 'רווחים')} ({winPct.toFixed(0)}%)</span>
+        <span className="text-loss">● {countText(losses, 'הפסד אחד', 'הפסדים')} ({(100 - winPct).toFixed(0)}%)</span>
       </div>
     </div>
   );
@@ -253,7 +254,7 @@ function DeltaRows({ title, rows, Icon, sub }) {
           <div key={r.label} className="flex items-center justify-between gap-2 text-xs">
             <span className="text-text-secondary min-w-0 truncate">
               {r.label}
-              <span className="text-text-muted"> · {r.trades} עסקאות</span>
+              <span className="text-text-muted"> · {tradesText(r.trades)}</span>
               {r.thin && (
                 <span className="mr-1.5 text-[9px] px-1 py-0.5 rounded bg-bg-tertiary text-text-muted align-middle">
                   מדגם קטן
@@ -318,12 +319,12 @@ function PsychologyPanel({ psych }) {
             <div className="rounded-lg bg-bg-tertiary p-3">
               <div className="text-[11px] text-text-muted mb-1">עמדת בתוכנית</div>
               <div className={`text-base font-bold ${d.followedPlan.avgPnl >= 0 ? 'text-profit' : 'text-loss'}`} dir="ltr">{fmt$(d.followedPlan.avgPnl)}</div>
-              <div className="text-[10px] text-text-muted mt-0.5">{d.followedPlan.trades} עסקאות · {d.followedPlan.winRate}%</div>
+              <div className="text-[10px] text-text-muted mt-0.5">{tradesText(d.followedPlan.trades)} · {d.followedPlan.winRate}%</div>
             </div>
             <div className="rounded-lg bg-bg-tertiary p-3">
               <div className="text-[11px] text-text-muted mb-1">סטית מהתוכנית</div>
               <div className={`text-base font-bold ${d.brokePlan.avgPnl >= 0 ? 'text-profit' : 'text-loss'}`} dir="ltr">{fmt$(d.brokePlan.avgPnl)}</div>
-              <div className="text-[10px] text-text-muted mt-0.5">{d.brokePlan.trades} עסקאות · {d.brokePlan.winRate}%</div>
+              <div className="text-[10px] text-text-muted mt-0.5">{tradesText(d.brokePlan.trades)} · {d.brokePlan.winRate}%</div>
             </div>
           </div>
         </div>
@@ -352,7 +353,7 @@ function PlanAuditPanel({ audit }) {
           <StatCard
             label="בתוך התוכנית"
             value={fmt$Compact(c.onPlan.avgPnl)}
-            sub={`${c.onPlan.trades} עסקאות · ${c.onPlan.winRate}% · מול כללי התוכנית`}
+            sub={`${tradesText(c.onPlan.trades)} · ${c.onPlan.winRate}% · מול כללי התוכנית`}
             tone={c.onPlan.avgPnl >= 0 ? 'profit' : 'loss'}
             Icon={TrendingUp}
           />
@@ -361,7 +362,7 @@ function PlanAuditPanel({ audit }) {
           <StatCard
             label="חריגה מהתוכנית"
             value={fmt$Compact(c.offPlan.avgPnl)}
-            sub={`${c.offPlan.trades} עסקאות · ${c.offPlan.winRate}% · מול כללי התוכנית`}
+            sub={`${tradesText(c.offPlan.trades)} · ${c.offPlan.winRate}% · מול כללי התוכנית`}
             tone={c.offPlan.avgPnl >= 0 ? 'profit' : 'loss'}
             Icon={TrendingDown}
           />

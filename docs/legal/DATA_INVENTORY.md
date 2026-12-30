@@ -52,7 +52,7 @@
 
 | Service | What for | What it gets | Notes |
 |---|---|---|---|
-| **Firebase / Google Cloud** (Auth, Firestore, Hosting) | Sign-in, database, hosting | All account and trading data | The Firestore location is **not in the code**: look in the Console. Functions run in `europe-west1` |
+| **Firebase / Google Cloud** (Auth, Firestore, Hosting) | Sign-in, database, hosting | All account and trading data | The Firestore location is **not in the code**: look in the Console. There are no Cloud Functions |
 | **Google sign-in** (Google Identity) | Sign-in | Email, name and picture of the Google account | |
 | **Cloudflare** (Workers + KV) | Middle server, queue of notifications, encrypted keys | Everything that goes through the Worker | Logs (observability) are **on**; how long they are kept was not checked |
 | **Groq** | AI | See section 3 | |

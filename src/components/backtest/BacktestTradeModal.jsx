@@ -11,7 +11,7 @@ import { shortR } from '../../utils/replayDraft';
 import { safeHttpUrl } from '../../utils/urls';
 import { formatRText } from '../../utils/signedNumbers';
 import { readTradeNews } from '../../utils/econNews';
-import { PRICE_FIELDS, readPrices } from '../../utils/backtestPrices';
+import { PRICE_FIELDS, measuredExits, readPrices } from '../../utils/backtestPrices';
 
 // A TradingView snapshot short-link (tradingview.com/x/SLUG) exposes its image
 // at s3.tradingview.com/snapshots/<first-char-lowercase>/SLUG.png — derive it so
@@ -46,7 +46,7 @@ function ChartPreview({ url, label, accent, maxImgHeight }) {
         </a>
       ) : (
         <a href={safe} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1.5 h-24 rounded-xl border border-dashed border-border-primary text-sm text-text-muted hover:text-accent-primary hover:border-accent-primary/40 transition-colors">
-          <ExternalLink className="w-4 h-4" /> צפה בצ׳ארט
+          <ExternalLink className="w-4 h-4" /> צפה בגרף
         </a>
       )}
     </div>
@@ -68,11 +68,27 @@ const ENTRY_KIND = { market: 'במחיר השוק', stop: 'פריצה', limit: '
 const Price = ({ value }) => (Number.isFinite(value) ? <span dir="ltr">{value.toLocaleString('en-US', { maximumFractionDigits: 8 })}</span> : '-');
 const RText = ({ value }) => (Number.isFinite(value) ? <span dir="ltr" className={`num-ltr ${value > 0 ? 'text-profit' : value < 0 ? 'text-loss' : ''}`}>{shortR(value)}</span> : '-');
 
+/** A trade that was closed in parts: how much, why (the simulator knows), where, and the R of each. */
+function ExitList({ exits }) {
+  if (exits.length < 2) return null;
+  return (
+    <ul className="rounded-lg bg-bg-tertiary/50 divide-y divide-border-primary text-xs" aria-label="יציאות">
+      {exits.map((x, i) => (
+        <li key={i} className="flex items-center gap-2 px-2.5 py-2">
+          <span dir="ltr" className="font-bold text-text-primary min-w-10 text-right">{x.percent}%</span>
+          <span className="text-text-muted">{EXIT_REASONS[x.reason] || `יציאה ${i + 1}`}</span>
+          <span className="ms-auto text-text-secondary"><Price value={x.price} /></span>
+          <span className="font-bold w-14 text-left"><RText value={x.r} /></span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 // What only a replay knows about a trade: its prices, how long it was held, and
 // how far it went for and against, during it and after it was closed.
 function ReplayCells({ trade }) {
   const hours = (Date.parse(trade.exitDate) - Date.parse(trade.date)) / 3600000;
-  const exits = trade.exits || [];
   return (
     <>
       <div className="grid grid-cols-3 gap-2" data-testid="backtest-replay-cells">
@@ -86,18 +102,7 @@ function ReplayCells({ trade }) {
         <Cell label="הכי רחוק נגדך" value={<RText value={Number.isFinite(trade.maeR) ? -trade.maeR : null} />} />
         <Cell label="אם היית מחזיק" value={<RText value={trade.potentialR} />} />
       </div>
-      {exits.length > 1 && (
-        <ul className="rounded-lg bg-bg-tertiary/50 divide-y divide-border-primary text-xs" aria-label="יציאות">
-          {exits.map((x, i) => (
-            <li key={i} className="flex items-center gap-2 px-2.5 py-2">
-              <span dir="ltr" className="font-bold text-text-primary w-10 text-right">{x.percent}%</span>
-              <span className="text-text-muted">{EXIT_REASONS[x.reason]}</span>
-              <span className="ms-auto text-text-secondary"><Price value={x.price} /></span>
-              <span className="font-bold w-14 text-left"><RText value={x.r} /></span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ExitList exits={trade.exits || []} />
     </>
   );
 }
@@ -105,15 +110,19 @@ function ReplayCells({ trade }) {
 // The numbers of a trade that was typed in by hand. Only what was filled in.
 function HandCells({ trade }) {
   const prices = readPrices(trade);
+  const exits = measuredExits(trade);
   const cells = [
-    ...PRICE_FIELDS.filter(({ key }) => prices[key]).map(({ key, label }) => ({ label, value: <Price value={prices[key]} /> })),
+    ...PRICE_FIELDS.filter(({ key }) => prices[key]).map(({ key, label }) => ({ label: key === 'exitPrice' && exits.length ? 'יציאה ממוצעת' : label, value: <Price value={prices[key]} /> })),
     { label: 'Stop %', value: trade.stopDistancePct ? `${trade.stopDistancePct.toFixed(2)}%` : null },
     { label: 'Max R', value: trade.maxR ? trade.maxR.toFixed(1) : null },
   ];
   return (
-    <div className={`grid gap-2 ${cells.length > 2 && cells.length !== 4 ? 'grid-cols-3' : 'grid-cols-2'}`} data-testid="backtest-hand-cells">
-      {cells.map((c) => <Cell key={c.label} {...c} />)}
-    </div>
+    <>
+      <div className={`grid gap-2 ${cells.length > 2 && cells.length !== 4 ? 'grid-cols-3' : 'grid-cols-2'}`} data-testid="backtest-hand-cells">
+        {cells.map((c) => <Cell key={c.label} {...c} />)}
+      </div>
+      <ExitList exits={exits} />
+    </>
   );
 }
 
@@ -128,8 +137,8 @@ export default function BacktestTradeModal({ trade, isOpen, onClose, onEdit, onD
   const rr = bt.rResult;
 
   const charts = [
-    { url: bt.entryChartUrl, label: 'צ׳ארט כניסה', accent: 'text-accent-primary' },
-    { url: bt.managementChartUrl, label: 'צ׳ארט ניהול', accent: 'text-purple-400' },
+    { url: bt.entryChartUrl, label: 'גרף כניסה', accent: 'text-accent-primary' },
+    { url: bt.managementChartUrl, label: 'גרף ניהול', accent: 'text-purple-400' },
   ].filter((c) => safeHttpUrl(c.url));
   const fromReplay = bt.source === 'replay';
   const hasDate = Number.isFinite(Date.parse(bt.date));

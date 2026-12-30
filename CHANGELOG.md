@@ -6,14 +6,28 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ### Added
 
+- #922 The button for a second exit in a backtest trade says what it does: "+ עוד יציאה", the same button before and after the trade has parts. After a press the next price is ready to be typed. On a tablet the four prices are in two rows, so the button has room. The links to a chart are called "גרף" in the table, the form and the window of a trade, as in the rest of the site.
+- #921 A backtest journal is regular or advanced, chosen in its settings or when it is made. A regular one asks for the basics: the result in R, the stop in percent, links and notes. An advanced one also asks for the entry, the stop, the target and the exits. A trade can be closed in parts, each with its percent and price. The last part takes what is left, the R of each part is shown, and the R of the whole trade is worked out by their size. The parts are in the window of the trade and in the exported files. A journal that already has trades with prices starts as advanced, and a trade with prices shows them in every journal. The form no longer comments on a stop that was only rounded, such as 0.09% for 0.091%, and the time of a trade is not cut on a tablet.
+- #920 TradeAI has its own choice of journal: one journal, or all of them together. It starts at all of them, remembers the last choice, and does not change the journal page. Every answer about the trades says which journals it is from, and the risk check measures against the money of those journals. Until now the chat read only the journal that was open in the journal page.
 - #900 #901 #902 A backtest trade typed in by hand can have its entry, stop, target and exit. The stop distance and the R are measured from them, and a number that was already typed stays. Its window shows the time of the entry, whole names, and the news next to the charts. The form is short, in two full halves, the trade and how it went, and draws the trade as a line from the stop to the target. The market context (regime, setup type, direction bias) is out of this form: what was saved stays, and the statistics of a backtest are split by the trigger in its place.
 
 ### Changed
 
+- #926 A clear word for what you add on a page, in place of "רשומה": "הערה" in the notebook, "תנועה" in income and expenses, "עסקאות" in the backtest. The morning and evening journals say it in plain words.
+- #925 The admin page has no "התראות" tab and no bell. The list was filled by Cloud Functions, which need a paid plan and were never deployed, so nothing reached it. Who signed up, who stopped coming and whose Premium is about to end are on the overview. The `functions/` folder is gone, with the packages #889 and #924 updated.
+- #923 No more notifications when a trade opens, hits its target or hits its stop on a connected exchange. The exchange sends its own at once, and these came minutes later. Their switch in the settings is gone too: it never turned them off. The daily summary of an exchange stays, and the exchange is now asked once a day instead of every 10 minutes.
 - #906 #907 The trade form of the journal is shorter. The market regime, the setup type and the direction bias are out of it. What was saved on a trade stays, and the statistics offer a split by them only when some trades have them.
 
 ### Fixed
 
+- #925 The admin overview says one in words: "לקוח Premium אחד לא נכנס", "אחד פעיל היום". It read "1 לקוחות". On a tablet the tabs of the admin page have a row of their own, so the line under the title is not cut into four.
+- #919 The daily summary on the phone says "עסקה אחת" when one trade closed, also in the summary of each exchange. It read "1 עסקאות".
+- #918 On a phone, the window that imports a CSV file shows the whole name of each column. Two fields shared a row and left room for one letter.
+- #918 A number that rounds to zero is "0.00" and not "-0.00", and it is not red in the risk card: Sharpe, Sortino, R and amounts.
+- #918 One is said in words all over the site: "עסקה אחת", "ממצא אחד", "יום אחד". It read "1 עסקאות". The counts come from one place in the code.
+- #917 The official dates of 2027 are right again. The Fed changed its calendar in November 2026: no decision in October or December, and the last one is on 17/11/2027. The jobless claims have a date for every week of 2027 and New Zealand has all its eight rate decisions. The economic calendar uses these dates when the weekly list is missing, and the simulator marks them on its charts.
+- #915 In the Hebrew sentences of the trader's journey page and of the mood findings in the AI analyst, the sign of an amount stays in front of it: "+0.14R", "-$20.00". It moved to the other end of the number.
+- #914 In the Polymarket pages a loss reads "-$9.0K". On the Hebrew page the minus was at the other end. The small pictures of the wallets in the smart money list stay beside the price and overlap evenly, and so do those of the users in the admin's message window.
 - #910 The admin page shows a user with the picture of the profile: the uploaded one first, then the one of the account. It showed the picture that was saved at the signup, and that copy never changed. It is now updated when the user opens the site with another picture.
 - #905 On a phone, the windows of dates and hours open as wide as their content and stay on the screen. The list of hours in the backtest form was a wide empty box that started outside it. The calendar is in Hebrew in every form, and the arrows of the month are not over the text.
 - #911 When an admin deletes a user, the page says so only after Firestore confirmed it. A deletion that stopped in the middle was reported as done; now the user stays in the list and the admin can press again. When only the sign-in account stayed, the message says that.
@@ -25,6 +39,7 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ### Changed
 
+- #916 The hand-over note says what is live, what waits for a release, what is still open and what stops when nobody works on the site for a while. The README says that all the documents are in English.
 - #891 The Premium page, the profile, the welcome email and the questions on the first page promise only what is different from the free plan. Trade alerts and advanced analytics were listed, and everybody has them.
 - #890 Premium has 50 AI questions a day. It was 200. The day is the day in Israel, the same count the page shows, and starts again at midnight. News headlines that a page translates by itself do not use up the questions of Premium any more. The welcome email says the real number, where it promised no limit.
 - #881 The economic calendar gets this week's list from a GitHub Action every three hours. The source limits each address and refused most requests of the Worker, so for days the page had only the big releases. The Worker asks the source itself only when the saved list is five hours old. In the admin panel the line of the background job says that its sign of life is written once an hour.

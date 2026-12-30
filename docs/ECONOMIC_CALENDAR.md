@@ -59,11 +59,16 @@ again in *Actions → Economic calendar*.
 
 ## The official dates
 
-`src/data/econDates.json` has 22 series and 189 dates from 20/12/2026 to
+`src/data/econDates.json` has 22 series and 245 dates from 20/12/2026 to
 31/12/2027, in UTC: US releases, and the rate decisions of eight central
-banks. The Reserve Bank of New Zealand's end in March 2027, and US unemployment
-claims in December 2026. **Extend the file before the end of 2027.** After its
-last date the page shows an error when the source is down.
+banks. **Extend the file before the end of 2027.** After its last date the page
+shows an error when the source is down. The simulator has the same dates in
+`src/data/econNews.json`, so change both files together.
+
+A calendar can change after it was announced. In November 2026 the
+[Fed changed 2027](https://www.federalreserve.gov/newsevents/pressreleases/monetary20261112a.htm):
+the meeting of 26-27 October has no decision, the last decision is on
+17 November, and there is no meeting in December.
 
 `econCalendarWeek.test.js` checks the format, the order, the New York hours and
 that every title has a Hebrew name in `src/utils/econCalendarTerms.js`.
@@ -71,7 +76,10 @@ that every title has a Hebrew name in `src/utils/econCalendarTerms.js`.
 Sources:
 
 - US release dates: [XOOMAR](https://huggingface.co/datasets/XOOMAR/us-economic-release-calendar), public domain.
-- Fed meetings: [pushbuildteam](https://huggingface.co/datasets/pushbuildteam/fomc-meeting-calendar), CC0.
+- Fed meetings: [the Fed's calendar](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm). XOOMAR has them too.
+- US unemployment claims: every Thursday at 8:30 in New York, and on Wednesday when Thursday is a federal holiday
+  ([Department of Labor](https://oui.doleta.gov/unemploy/claims_arch.asp)). In 2027 that is 10 and 24 November.
+- New Zealand: [the Reserve Bank's dates](https://www.rbnz.govt.nz/news-and-events/how-we-release-information/ocr-decision-dates-and-financial-stability-report-dates-to-feb-2028), at 14:00 there.
 - The other central banks, PCE and GDP: the banks' own calendars,
   [TradingLookup](https://tradinglookup.com/economic-calendar/) and
   [Forexuro](https://forexuro.com), CC BY 4.0.

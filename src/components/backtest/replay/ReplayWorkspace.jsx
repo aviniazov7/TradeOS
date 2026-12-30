@@ -36,6 +36,7 @@ import { useReplayTrades } from './useReplayTrades';
 import { useSimulatorCoach } from './useSimulatorCoach';
 import { useSimulatorNews } from './useSimulatorNews';
 import { useStableCallbacks } from './useStableCallbacks';
+import { countText } from '../../../utils/hebrewCount';
 
 const NONE = [];
 const TABS = [
@@ -328,7 +329,7 @@ export default function ReplayWorkspace({ replay, runId, start, prefs, setPrefs,
       {guide && <ReplayGuide many={panes.length > 1} wide={wide} news={news.ready} onTab={openTab} onClose={() => { setPanel(guide); setGuide(null); }} />}
       <ConfirmDialog
         isOpen={clearing} onClose={() => setClearing(false)} onConfirm={pen.clear}
-        title="למחוק את כל הציורים?" message={`${pen.drawings.length} ציורים יימחקו מהסימולציה הזו.`}
+        title="למחוק את כל הציורים?" message={`${countText(pen.drawings.length, 'ציור אחד יימחק', 'ציורים יימחקו')} מהסימולציה הזו.`}
       />
     </>
   );

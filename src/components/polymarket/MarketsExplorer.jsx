@@ -5,6 +5,7 @@ import { Search, AlertCircle, RefreshCw, Zap, Droplets, CalendarClock, Sparkles 
 import { usePolymarkets } from '../../hooks/usePolymarkets';
 import { fmtUsd } from '../../utils/polymarketScore';
 import { staggerContainer, staggerItem } from '../../utils/animations';
+import { daysText } from '../../utils/hebrewCount';
 
 const SORTS = [
   { key: 'volume', label: 'מחזור 24ש׳', icon: Zap, val: (m) => m.volume24hr },
@@ -54,7 +55,7 @@ function MarketRow({ m, onOpen }) {
         <div className="flex items-center gap-2 mt-1 text-[10px] text-text-muted num-mono">
           <span>נפח {fmtUsd(m.volume24hr)}</span>
           <span>· נזילות {fmtUsd(m.liquidity)}</span>
-          {dl != null && <span>· {dl <= 0 ? 'נסגר היום' : `${dl} ימים`}</span>}
+          {dl != null && <span>· {dl <= 0 ? 'נסגר היום' : daysText(dl)}</span>}
         </div>
       </div>
 

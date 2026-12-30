@@ -10,6 +10,7 @@ import { useMentalStats } from '../../hooks/useMentalStats';
 import { useMorningRoutine } from '../../hooks/useMorningRoutine';
 import MentalStatsSkeleton from './MentalStatsSkeleton';
 import { formatCurrency } from '../../utils/formatters';
+import { tradesText } from '../../utils/hebrewCount';
 
 export default function MentalStats() {
   const navigate = useNavigate();
@@ -276,14 +277,14 @@ function ChecklistTable({ data }) {
                   <p className={`text-sm font-bold ${item.with.winRate >= 50 ? 'text-profit' : 'text-loss'}`}>
                     {item.with.trades > 0 ? `${item.with.winRate}%` : '-'}
                   </p>
-                  <p className="text-[10px] text-text-muted">{item.with.trades} עסקאות</p>
+                  <p className="text-[10px] text-text-muted">{tradesText(item.with.trades)}</p>
                 </div>
                 <div className="text-center">
                   <p className="text-[10px] text-text-muted mb-0.5">כשלא מסומן ❌</p>
                   <p className={`text-sm font-bold ${item.without.winRate >= 50 ? 'text-profit' : 'text-loss'}`}>
                     {item.without.trades > 0 ? `${item.without.winRate}%` : '-'}
                   </p>
-                  <p className="text-[10px] text-text-muted">{item.without.trades} עסקאות</p>
+                  <p className="text-[10px] text-text-muted">{tradesText(item.without.trades)}</p>
                 </div>
               </div>
             </div>
@@ -324,7 +325,7 @@ function PlanStats({ data }) {
       <div className="bg-profit/10 rounded-lg p-4 text-center">
         <p className="text-sm font-medium text-text-primary mb-2">✅ כשעקבתי אחרי התוכנית</p>
         <p className="text-2xl font-bold text-profit mb-1">{data.followed.winRate}%</p>
-        <p className="text-xs text-text-muted">הצלחה | {data.followed.trades} עסקאות</p>
+        <p className="text-xs text-text-muted">הצלחה | {tradesText(data.followed.trades)}</p>
         <p className={`text-sm font-semibold mt-1 ${data.followed.totalPnl >= 0 ? 'text-profit' : 'text-loss'}`}>
           {formatCurrency(data.followed.totalPnl)}
         </p>
@@ -332,7 +333,7 @@ function PlanStats({ data }) {
       <div className="bg-loss/10 rounded-lg p-4 text-center">
         <p className="text-sm font-medium text-text-primary mb-2">❌ כשלא עקבתי</p>
         <p className="text-2xl font-bold text-loss mb-1">{data.notFollowed.winRate}%</p>
-        <p className="text-xs text-text-muted">הצלחה | {data.notFollowed.trades} עסקאות</p>
+        <p className="text-xs text-text-muted">הצלחה | {tradesText(data.notFollowed.trades)}</p>
         <p className={`text-sm font-semibold mt-1 ${data.notFollowed.totalPnl >= 0 ? 'text-profit' : 'text-loss'}`}>
           {formatCurrency(data.notFollowed.totalPnl)}
         </p>

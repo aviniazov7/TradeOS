@@ -4,6 +4,7 @@ import FitText from '../shared/FitText';
 import { formatCurrency, formatCurrencyShort, LRM } from '../../utils/formatters';
 import { summarizeSeries } from '../../utils/portfolioPerformance';
 import { pickDateLabels, spaceLabels } from '../../utils/equityAxisLabels';
+import { countText } from '../../utils/hebrewCount';
 
 const PERIODS = [
   { id: 'week', label: 'השבוע', days: 7 },
@@ -229,8 +230,8 @@ export default function PortfolioHero({ balance, declaredStart = 0, series, trad
       </div>
       <div className="hero__note">
         {s.def.id === 'all' ? 'מתחילת הדרך' : s.def.label}
-        {journalCount > 0 ? ` · ${journalCount} יומנים` : ''}
-        {` · ${s.count} עסקאות סגורות`}
+        {journalCount > 0 ? ` · ${countText(journalCount, 'יומן אחד', 'יומנים')}` : ''}
+        {` · ${countText(s.count, 'עסקה סגורה אחת', 'עסקאות סגורות')}`}
       </div>
 
       <div className="hero__stats">

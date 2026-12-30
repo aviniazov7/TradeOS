@@ -54,7 +54,7 @@ const MotionDiv = m.div;
 const PAGE_TITLE = 'הכנסות והוצאות';
 const EMPTY_EXPLANATION = 'כאן עוקבים אחרי ההכנסות וההוצאות של אתגרי פרופ: דמי אתגר, איפוסים, מנויים, תשלומים ומשיכות. זה פנקס המזומן של העסק, בנפרד מרווח המסחר ביומן.';
 const SAVING_OFF = 'השמירה לחשבון עדיין לא מופעלת.';
-const FREE_ENTRIES = `במסלול החינמי אפשר ${upTo(FREE_LIMITS.businessEntries, 'רשומה אחת', 'רשומות')}.`;
+const FREE_ENTRIES = `במסלול החינמי אפשר ${upTo(FREE_LIMITS.businessEntries, 'תנועה אחת', 'תנועות')}.`;
 
 const fieldClass = 'w-full min-h-11 bg-bg-tertiary border border-border-primary rounded-lg px-3 py-2 text-sm text-text-primary outline-none focus:border-accent-primary transition-colors';
 const labelClass = 'block text-xs font-medium text-text-secondary mb-1';
@@ -269,7 +269,7 @@ export default function BusinessLedgerPage({
   const save = async (event) => {
     event.preventDefault();
     if (!editing && !limit.canAdd) {
-      setFormError(`${FREE_ENTRIES} שדרג ל-Premium לרשומות בלי הגבלה.`);
+      setFormError(`${FREE_ENTRIES} שדרג ל-Premium לתנועות בלי הגבלה.`);
       return;
     }
     const result = await store.save({
@@ -279,23 +279,23 @@ export default function BusinessLedgerPage({
       ...(demo || editing?.demo ? { demo: true } : {}),
     });
     if (!result.ok) {
-      setFormError(result.message || 'הרשומה לא נשמרה.');
+      setFormError(result.message || 'התנועה לא נשמרה.');
       return;
     }
     await refresh();
     setFormOpen(false);
-    toast.success(editing ? 'הרשומה עודכנה' : 'הרשומה נוספה');
+    toast.success(editing ? 'התנועה עודכנה' : 'התנועה נוספה');
   };
 
   const remove = async (id) => {
     const result = await store.remove(id);
     if (!result.ok) {
-      toast.error(result.message || 'הרשומה לא נמחקה.');
+      toast.error(result.message || 'התנועה לא נמחקה.');
       return;
     }
     setConfirmId(null);
     await refresh();
-    toast.success('הרשומה נמחקה');
+    toast.success('התנועה נמחקה');
   };
 
   const copyReport = async () => {
@@ -327,8 +327,8 @@ export default function BusinessLedgerPage({
         meta={free ? (
           <p className="text-xs text-text-muted">
             {limit.count > limit.cap
-              ? `כל ${limit.count} הרשומות שלך נשמרות. רשומות חדשות, הגרף והדוח ב-Premium.`
-              : `${FREE_ENTRIES} רשומות בלי הגבלה, הגרף והדוח ב-Premium.`}
+              ? `כל ${limit.count} התנועות שלך נשמרות. תנועות חדשות, הגרף והדוח ב-Premium.`
+              : `${FREE_ENTRIES} תנועות בלי הגבלה, הגרף והדוח ב-Premium.`}
           </p>
         ) : null}
         actions={(
@@ -339,7 +339,7 @@ export default function BusinessLedgerPage({
               </Link>
             )}
             <button type="button" onClick={openNew} disabled={!limit.canAdd} data-testid="business-add" className={`${headerPrimaryBtn} flex-1 sm:flex-none`}>
-              <Plus className="w-4 h-4" /> רשומה חדשה
+              <Plus className="w-4 h-4" /> תנועה חדשה
             </button>
           </div>
         )}
@@ -353,7 +353,7 @@ export default function BusinessLedgerPage({
 
       {demo && (
         <p data-testid="business-demo-flag" role="status" className="mb-3 rounded-xl border border-breakeven/30 bg-breakeven/10 px-3 py-2 text-[13px] text-text-primary leading-snug">
-          מצב דמו. אלה רשומות לדוגמה על המסך בלבד. הן לא נשמרות בחשבון.
+          מצב דמו. אלה תנועות לדוגמה על המסך בלבד. הן לא נשמרות בחשבון.
         </p>
       )}
 
@@ -362,11 +362,11 @@ export default function BusinessLedgerPage({
       ) : entries.length === 0 ? (
         <EmptyState
           icon={Landmark}
-          title="אין רשומות עדיין"
+          title="אין תנועות עדיין"
           description={storageOff
             ? `${EMPTY_EXPLANATION} ${SAVING_OFF} אפשר לראות דוגמה מסומנת על המסך.`
             : EMPTY_EXPLANATION}
-          actionLabel={storageOff ? 'צפה בדוגמה' : 'רשומה חדשה'}
+          actionLabel={storageOff ? 'צפה בדוגמה' : 'תנועה חדשה'}
           onAction={storageOff ? enterDemo : openNew}
         />
       ) : (
@@ -419,10 +419,10 @@ export default function BusinessLedgerPage({
             )}
           </section>
 
-          <section aria-label="רשומות החודש" className="overflow-hidden rounded-2xl border border-border-primary bg-bg-secondary">
+          <section aria-label="תנועות החודש" className="overflow-hidden rounded-2xl border border-border-primary bg-bg-secondary">
             <style>{LEDGER_ROW_CSS}</style>
             <div className="flex items-center justify-between gap-2 border-b border-border-primary px-3 py-2">
-              <h2 className="text-[13px] font-semibold text-text-primary">רשומות</h2>
+              <h2 className="text-[13px] font-semibold text-text-primary">תנועות</h2>
               <span className="num-mono text-[11px] text-text-muted">{visible.length}</span>
             </div>
             {visible.length === 0 ? (
@@ -532,7 +532,7 @@ export default function BusinessLedgerPage({
       <Modal
         isOpen={formOpen}
         onClose={() => setFormOpen(false)}
-        title={editing ? 'עריכת רשומה' : 'רשומה חדשה'}
+        title={editing ? 'עריכת תנועה' : 'תנועה חדשה'}
         footer={(
           <div className="flex items-center gap-2">
             <button type="submit" form="business-entry-form" className={headerPrimaryBtn}>שמירה</button>

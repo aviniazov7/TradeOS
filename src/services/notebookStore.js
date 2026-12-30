@@ -72,7 +72,7 @@ export function createMemoryNotebookStore(seed = []) {
     },
     async remove(id) {
       const next = rows.filter((row) => row.id !== id);
-      if (next.length === rows.length) return { ok: false, code: 'missing', message: 'הרשומה לא נמצאה.' };
+      if (next.length === rows.length) return { ok: false, code: 'missing', message: 'ההערה לא נמצאה.' };
       rows = next;
       return { ok: true };
     },
@@ -162,7 +162,7 @@ function bindFirestore(io) {
     async save(raw) {
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return validateNotebookEntry(raw);
       if (raw.demo === true) {
-        return { ok: false, code: 'demo', message: 'רשומת דמו לא נשמרת בחשבון.' };
+        return { ok: false, code: 'demo', message: 'הערת דמו לא נשמרת בחשבון.' };
       }
       const id = cleanId(raw.id) || newId();
       const result = validateNotebookEntry({ ...raw, id });
@@ -179,13 +179,13 @@ function bindFirestore(io) {
     },
     async remove(id) {
       const clean = cleanId(id);
-      if (!clean) return { ok: false, code: 'missing', message: 'הרשומה לא נמצאה.' };
+      if (!clean) return { ok: false, code: 'missing', message: 'ההערה לא נמצאה.' };
       const uid = await io.uid();
       if (!uid) return failed('אין חשבון מחובר.');
       try {
         await io.remove(uid, clean);
       } catch {
-        return failed('הרשומה לא נמחקה.');
+        return failed('ההערה לא נמחקה.');
       }
       return { ok: true };
     },

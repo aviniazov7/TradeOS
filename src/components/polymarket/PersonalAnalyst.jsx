@@ -11,6 +11,7 @@ import { generateCoachReport } from '../../services/aiCoachService';
 import { fetchActivity } from '../../services/polymarketService';
 import { runStrategy, describeStrategy } from '../../utils/polymarketStrategy';
 import { shortWallet } from '../../utils/polymarketScore';
+import { countText } from '../../utils/hebrewCount';
 
 const STEPS = ['סורק את הארנקים שבמעקב', 'בודק מהלכים אחרונים', 'מריץ את האסטרטגיות שלך', 'מגבש תדרוך אישי'];
 const MAX_WALLETS_SCANNED = 6;   // cap the fan-out; the newest tracked wallets
@@ -150,7 +151,7 @@ export default function PersonalAnalyst({ smartCountByMarket = {}, smartLoading 
           ) : (
             <>
               <p className="text-sm text-text-secondary max-w-md mx-auto leading-relaxed mb-4 px-6">
-                ה-AI יקרא {watched.length} ארנקים במעקב, {strategies.length} אסטרטגיות ו-{totalMatches} התאמות פתוחות, ויכתוב לך מה חשוב עכשיו.
+                ה-AI יקרא {countText(watched.length, 'ארנק אחד', 'ארנקים')} במעקב, {countText(strategies.length, 'אסטרטגיה אחת', 'אסטרטגיות')} {totalMatches === 1 ? 'והתאמה פתוחה אחת' : `ו-${totalMatches} התאמות פתוחות`}, ויכתוב לך מה חשוב עכשיו.
               </p>
               {quotaMessage ? (
                 <p className="text-sm font-semibold text-loss px-6">{quotaMessage}</p>
@@ -184,7 +185,7 @@ export default function PersonalAnalyst({ smartCountByMarket = {}, smartLoading 
             <div key={s.id} className="flex items-center gap-2 px-3 py-2 rounded-xl bg-bg-secondary border border-border-primary">
               <Target className="w-3.5 h-3.5 text-accent-primary shrink-0" />
               <span className="text-xs font-bold text-text-primary truncate flex-1">{s.name}</span>
-              <span className="text-[11px] num-mono text-text-muted shrink-0">{matches.length} התאמות</span>
+              <span className="text-[11px] num-mono text-text-muted shrink-0">{countText(matches.length, 'התאמה אחת', 'התאמות')}</span>
               {matches[0] && <span className="text-[11px] num-mono text-accent-primary shrink-0">· מוביל {matches[0].fit}</span>}
             </div>
           ))}

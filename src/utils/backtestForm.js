@@ -1,5 +1,5 @@
 import { resolveTypedSymbol } from './pairCatalog';
-import { readPrices } from './backtestPrices';
+import { readExits, readPrices } from './backtestPrices';
 
 const FALLBACK_PAIR = 'BTCUSDT';
 const FALLBACK_TIMEFRAME = '4H';
@@ -69,6 +69,7 @@ export function backtestTradeSnapshot(form) {
     session: form?.session || '',
     date: form?.date || '',
     ...readPrices(form),
+    exits: readExits(form),
     maxR: form?.maxR ?? '',
     stopDistancePct: form?.stopDistancePct ?? '',
     rResult: form?.rResult ?? '',
@@ -90,6 +91,7 @@ export function backtestSettingsSnapshot(form, draft = '') {
   return JSON.stringify({
     name: form?.name || '',
     description: form?.description || '',
+    advanced: Boolean(form?.advanced),
     entryRules: form?.entryRules || '',
     exitRules: form?.exitRules || '',
     riskManagement: form?.riskManagement || '',

@@ -7,6 +7,7 @@ import { useSmartConsensus } from '../../hooks/useSmartConsensus';
 import { fmtUsd, shortWallet } from '../../utils/polymarketScore';
 import { downloadCsv, stampedName } from '../../utils/csv';
 import { staggerContainer, staggerItem } from '../../utils/animations';
+import { countText } from '../../utils/hebrewCount';
 
 const SORTS = [
   { key: 'value', label: 'לפי כסף', val: (c) => c.valueUsd },
@@ -30,11 +31,11 @@ function ConsensusRow({ c, rank, onOpen }) {
         <div className="flex items-center gap-2 mt-1 flex-wrap">
           <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-accent-primary/10 text-accent-primary">{c.outcome}</span>
           <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-text-secondary num-mono">
-            <Users className="w-2.5 h-2.5" />{c.holders} ארנקים
+            <Users className="w-2.5 h-2.5" />{countText(c.holders, 'ארנק אחד', 'ארנקים')}
           </span>
           {c.curPrice > 0 && <span className="text-[10px] text-text-muted num-mono">{Math.round(c.curPrice * 100)}¢</span>}
           {/* who exactly — the faces behind the consensus */}
-          <span className="flex -space-x-1.5 rtl:space-x-reverse">
+          <span className="flex -space-x-1.5">
             {c.wallets.slice(0, 4).map((w) => (
               w.profileImage
                 ? <img key={w.wallet} src={w.profileImage} alt="" title={w.name || shortWallet(w.wallet)} className="w-4 h-4 rounded-full object-cover ring-1 ring-bg-secondary" loading="lazy" />

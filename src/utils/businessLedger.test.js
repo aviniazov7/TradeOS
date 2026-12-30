@@ -24,7 +24,7 @@ const visible = (text) => text.replaceAll('\u200E', '');
 
 describe('validateBusinessEntry', () => {
   it('rejects a row that is not an object', () => {
-    expect(validateBusinessEntry(null)).toEqual({ ok: false, code: 'invalid', message: 'רשומה לא תקינה.' });
+    expect(validateBusinessEntry(null)).toEqual({ ok: false, code: 'invalid', message: 'תנועה לא תקינה.' });
     expect(validateBusinessEntry(['income']).code).toBe('invalid');
   });
 

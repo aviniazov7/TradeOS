@@ -47,6 +47,8 @@ import {
   customFormState, customPayload, customSaveProblem, tradeHasCustom,
 } from '../../utils/customTradeFields';
 import { useCustomTradeFieldEditor } from './CustomTradeFieldsEditor';
+import { countText } from '../../utils/hebrewCount';
+import { shownSign } from '../../utils/signedNumbers';
 
 const defaultForm = {
   assetClass: 'crypto',
@@ -164,7 +166,7 @@ const readoutClass = 'h-10 w-full min-w-0 rounded-xl border border-dashed border
 
 const fmtNum = (v, max = 8) => (Number.isFinite(v) ? (+v.toPrecision(10)).toLocaleString('en-US', { maximumFractionDigits: max }) : '—');
 const fmtUsd = (v, max = 2) => (Number.isFinite(v) ? `$${v.toLocaleString('en-US', { minimumFractionDigits: Math.min(2, max), maximumFractionDigits: max })}` : '—');
-const fmtR = (r) => (r == null || !Number.isFinite(r) ? '—' : `${r < 0 ? '−' : ''}${Math.abs(r).toFixed(2)}R`);
+const fmtR = (r) => (r == null || !Number.isFinite(r) ? '—' : `${shownSign(r) < 0 ? '−' : ''}${Math.abs(r).toFixed(2)}R`);
 
 /** A numbered ticket section: caption on a hairline, optionally collapsible. */
 function Section({ n, title, aside, collapsible = false, open = true, onToggle, children }) {
@@ -1697,9 +1699,9 @@ function TradeForm({
   const doneCount = checklistRows.filter((r) => r.done).length;
   const adherenceTone = adherencePct >= 80 ? 'text-accent-primary bg-accent-primary/10' : adherencePct >= 50 ? 'text-text-secondary bg-bg-tertiary' : 'text-breakeven bg-breakeven/10';
   const journalSummary = [
-    form.tags?.length ? `${form.tags.length} תגיות` : null,
-    form.mistakes?.length ? `${form.mistakes.length} טעויות` : null,
-    filledChartLinks ? `${filledChartLinks} קישורי גרף` : null,
+    form.tags?.length ? countText(form.tags.length, 'תגית אחת', 'תגיות') : null,
+    form.mistakes?.length ? countText(form.mistakes.length, 'טעות אחת', 'טעויות') : null,
+    filledChartLinks ? countText(filledChartLinks, 'קישור אחד לגרף', 'קישורי גרף') : null,
     (form.entryReason?.trim() || form.notes?.trim()) ? 'הערות' : null,
   ].filter(Boolean).join(' · ');
   const riskLabel = !isFutures && typedRisk > 0 ? 'סכום בסיכון' : 'סיכון עד הסטופ';

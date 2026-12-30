@@ -172,7 +172,7 @@ function ServiceDetails({ service, ...p }) {
   if (service.id === 'cron') {
     return (
       <p className="text-sm text-text-secondary leading-relaxed">
-        שולח התראות על עסקאות שנסגרו, סיכום יומי ודוחות שבועיים. הדופק נרשם פעם בשעה
+        שולח את התזכורות, הסיכומים וההתראות לטלפון. הדופק נרשם פעם בשעה
         {health.cronLast && <> · אחרון: <span className="num-mono text-text-primary">{new Date(health.cronLast).toLocaleString('he-IL')}</span></>}
       </p>
     );

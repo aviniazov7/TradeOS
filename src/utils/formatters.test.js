@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatCurrency, formatCurrencyShort, formatPercent, formatRR, formatSignedR, formatCompactUsd, LRM, LRI, PDI } from './formatters';
+import { formatCurrency, formatCurrencyShort, formatDuration, formatPercent, formatRR, formatSignedR, formatCompactUsd, LRM, LRI, PDI } from './formatters';
 
 // Signed numbers are wrapped in LTR isolates (LRI…PDI) and still carry a
 // leading LEFT-TO-RIGHT MARK, so Hebrew cannot move the sign or the "$".
@@ -23,6 +23,15 @@ describe('signed number formatters', () => {
   it('formatPercent keeps the sign in front', () => {
     expect(formatPercent(-5.72)).toBe(iso(`${LRM}-5.72%`));
     expect(formatPercent(3.851, 1)).toBe(iso(`${LRM}+3.9%`));
+  });
+  it('gives no minus to an amount that is shown as zero', () => {
+    expect(formatCurrency(-0.004)).toBe(iso(`${LRM}+$0.00`));
+    expect(formatPercent(-0.004)).toBe(iso(`${LRM}+0.00%`));
+    expect(formatSignedR(-0.004)).toBe(iso(`${LRM}0.00R`));
+  });
+  it('formatDuration says one in words', () => {
+    expect([1 / 60, 0.5, 1, 1.5, 24, 60].map(formatDuration))
+      .toEqual(['דקה אחת', '30 דקות', 'שעה אחת', '1.5 שעות', 'יום אחד', '2.5 ימים']);
   });
   it('formatCompactUsd isolates a market-cap figure and dashes an empty one', () => {
     expect(formatCompactUsd(2.93e12)).toBe(iso('$2.93T'));

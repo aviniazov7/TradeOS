@@ -24,6 +24,7 @@ import {
 import { downloadCsv } from '../../utils/csv';
 import { pageVariants, pageTransition } from '../../utils/animations';
 import { formatIls, formatUsd, formatRate, formatDay, pnlTone, DIRECTION_LABELS } from './taxFormat';
+import { tradesText } from '../../utils/hebrewCount';
 
 const MotionDiv = m.div;
 const NO_RATES = {};
@@ -159,7 +160,7 @@ function AssetSplit({ byAsset, totals }) {
                   />
                 </div>
                 <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-text-muted">
-                  <span>{a.count} עסקאות · {share}%</span>
+                  <span>{tradesText(a.count)} · {share}%</span>
                   <span>רווחים <IlsCell value={a.gains} /></span>
                   <span>הפסדים <IlsCell value={a.losses} /></span>
                 </div>
@@ -179,7 +180,7 @@ function TradesTable({ rows }) {
     <Card className="p-4 md:p-5 min-w-0">
       <div className="flex items-center justify-between gap-2 mb-3">
         <h2 className="text-sm font-semibold text-text-primary">פירוט עסקאות</h2>
-        <span className="text-xs text-text-muted">{rows.length} עסקאות</span>
+        <span className="text-xs text-text-muted">{tradesText(rows.length)}</span>
       </div>
       <div className="overflow-x-auto -mx-1 px-1">
         <table className="w-full text-xs sm:text-sm tabular-nums">
@@ -385,7 +386,7 @@ export default function TaxReportPage() {
               הדוח כולל רק עסקאות שנסגרו במהלך השנה. בחר שנה אחרת או יומנים נוספים.
             </p>
             {report.partial.count > 0 && (
-              <p className="text-xs text-text-muted mt-1">{report.partial.count} עסקאות פתוחות עם סגירה חלקית אינן נכללות עד שייסגרו.</p>
+              <p className="text-xs text-text-muted mt-1">{report.partial.count === 1 ? 'עסקה פתוחה אחת עם סגירה חלקית אינה נכללת עד שתיסגר.' : `${report.partial.count} עסקאות פתוחות עם סגירה חלקית אינן נכללות עד שייסגרו.`}</p>
             )}
           </Card>
         ) : fx.status === 'loading' && usdRows ? (
@@ -440,7 +441,7 @@ export default function TaxReportPage() {
               <div className="space-y-2">
                 {report.missingRate.length > 0 && ratesReady && (
                   <Notice tone="error" icon={TriangleAlert}>
-                    {report.missingRate.length} עסקאות ללא שער המרה ולכן לא נכללו בסיכום:{' '}
+                    {report.missingRate.length === 1 ? 'עסקה אחת ללא שער המרה ולכן לא נכללה' : `${tradesText(report.missingRate.length)} ללא שער המרה ולכן לא נכללו`} בסיכום:{' '}
                     {report.missingRate.slice(0, 6).map((r) => `${r.symbol} (${formatDay(r.day)})`).join(', ')}
                     {report.missingRate.length > 6 ? '…' : ''}
                   </Notice>
@@ -453,7 +454,7 @@ export default function TaxReportPage() {
                 )}
                 {report.partial.count > 0 && (
                   <Notice tone="info">
-                    {report.partial.count} עסקאות פתוחות עם סגירה חלקית לא נכללו, לסגירות חלקיות אין תאריך, ולכן הן ייכללו בשנה שבה העסקה תיסגר.
+                    {report.partial.count === 1 ? 'עסקה פתוחה אחת עם סגירה חלקית לא נכללה. לסגירה חלקית אין תאריך, ולכן היא תיכלל' : `${report.partial.count} עסקאות פתוחות עם סגירה חלקית לא נכללו. לסגירות חלקיות אין תאריך, ולכן הן ייכללו`} בשנה שבה העסקה תיסגר.
                   </Notice>
                 )}
               </div>

@@ -22,6 +22,8 @@ import { formatCurrency, formatPercent, formatDuration } from '../../utils/forma
 import { profitFactorText } from '../../utils/homeStats';
 import { TAG_LABELS } from '../../utils/constants';
 import { staggerContainer, staggerItem } from '../../utils/animations';
+import { tradesText } from '../../utils/hebrewCount';
+import { formatRatioText } from '../../utils/signedNumbers';
 
 // recharts is ~414 kB — the chart cards load on demand inside this (already
 // lazy) tab.
@@ -158,13 +160,13 @@ export default function JournalAnalyticsTab({
             <Tile
               label={balanceIsLive ? `יתרה נוכחית · ${activeJournal.exchange}` : 'יתרה נוכחית'}
               value={formatCurrency(displayedCurrentBalance).replace('+', '')}
-              hint={balanceIsLive ? 'מסונכרן עם הבורסה' : (saneBalance(activeJournal?.initialBalance) != null ? (accountReturnPct == null ? '—' : `${formatPercent(accountReturnPct)} מההתחלה`) : `${stats.totalTrades} עסקאות`)}
+              hint={balanceIsLive ? 'מסונכרן עם הבורסה' : (saneBalance(activeJournal?.initialBalance) != null ? (accountReturnPct == null ? '—' : `${formatPercent(accountReturnPct)} מההתחלה`) : tradesText(stats.totalTrades))}
               hintTone={balanceIsLive ? 'text-accent-primary' : (accountReturnPct == null ? 'text-text-muted' : (accountReturnPct >= 0 ? 'text-profit' : 'text-loss'))}
             />
             {/* Realized legs of still-open partial positions are shown beside
                 the closed-trade total, not inside it (see partialRealizedPnl). */}
             <Tile label="רווח נקי" value={formatCurrency(stats.totalPnL)} tone={pnlColor(stats.totalPnL)}
-              hint={stats.partialRealizedPnL ? `${stats.totalTrades} עסקאות · ${formatCurrency(stats.partialRealizedPnL)} ממומש בפוזיציות חלקיות` : `${stats.totalTrades} עסקאות`} />
+              hint={stats.partialRealizedPnL ? `${tradesText(stats.totalTrades)} · ${formatCurrency(stats.partialRealizedPnL)} ממומש בפוזיציות חלקיות` : tradesText(stats.totalTrades)} />
             <Tile label="אחוז הצלחה" value={`${stats.winRate.toFixed(1)}%`} hint={`${stats.winCount}W ${stats.lossCount}L`} />
             <Tile label="מקדם רווח" value={profitFactorText(stats.profitFactor, stats.winCount, stats.lossCount)}
               tone={(stats.winCount + stats.lossCount) === 0 ? 'text-text-muted' : stats.profitFactor >= 1.5 ? 'text-profit' : stats.profitFactor < 1 ? 'text-loss' : ''}
@@ -247,7 +249,7 @@ export default function JournalAnalyticsTab({
                     <span className="block mt-2 h-1.5 rounded-full bg-bg-tertiary overflow-hidden">
                       <span className="block h-full rounded-full bg-accent-primary transition-all duration-700" style={{ width: `${Math.max(0, Math.min(100, d.rate || 0))}%` }} />
                     </span>
-                    <span className="block mt-1.5 text-xs text-text-muted">{d.count} עסקאות · {d.wins}W · {(d.rate || 0).toFixed(1)}% הצלחה</span>
+                    <span className="block mt-1.5 text-xs text-text-muted">{tradesText(d.count)} · {d.wins}W · {(d.rate || 0).toFixed(1)}% הצלחה</span>
                   </button>
                 ))}
               </div>
@@ -259,11 +261,11 @@ export default function JournalAnalyticsTab({
             <h3 id="more-metrics-title" className="text-sm font-semibold text-text-primary mb-1">מדדים נוספים</h3>
             <div className="grid grid-cols-1 md:grid-cols-3 md:gap-x-8">
               <MetricList title="תשואה וסיכון" items={[
-                { label: 'תשואה/תנודתיות', value: stats.sharpeRatio.toFixed(2) },
+                { label: 'תשואה/תנודתיות', value: formatRatioText(stats.sharpeRatio) },
                 // Calmar needs real capital — without a starting balance it is null.
-                { label: 'תשואה/ירידה מקסימלית', value: stats.calmarRatio == null ? '—' : stats.calmarRatio.toFixed(2) },
-                { label: 'תשואה/הפסדים', value: stats.sortinoRatio === Infinity ? '∞' : stats.sortinoRatio.toFixed(2) },
-                { label: 'התאוששות', value: stats.recoveryFactor.toFixed(2), color: stats.recoveryFactor >= 1 ? 'text-profit' : 'text-loss' },
+                { label: 'תשואה/ירידה מקסימלית', value: stats.calmarRatio == null ? '—' : formatRatioText(stats.calmarRatio) },
+                { label: 'תשואה/הפסדים', value: stats.sortinoRatio === Infinity ? '∞' : formatRatioText(stats.sortinoRatio) },
+                { label: 'התאוששות', value: formatRatioText(stats.recoveryFactor), color: stats.recoveryFactor >= 1 ? 'text-profit' : 'text-loss' },
                 { label: 'סיכון/סיכוי נטו', value: `1:${stats.avgRR.toFixed(2)}` },
                 { label: 'עמלות וסוואפ', value: formatCurrency(-stats.totalFees), color: stats.totalFees < 0 ? 'text-profit' : 'text-loss' },
               ]} />

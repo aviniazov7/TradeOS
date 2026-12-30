@@ -54,7 +54,7 @@ function assertSafeDom(root) {
 
 describe('validateNotebookEntry', () => {
   it('rejects a row that is not an object, and an entry with no title', () => {
-    expect(validateNotebookEntry(null)).toEqual({ ok: false, code: 'invalid', message: 'רשומה לא תקינה.' });
+    expect(validateNotebookEntry(null)).toEqual({ ok: false, code: 'invalid', message: 'הערה לא תקינה.' });
     expect(validateNotebookEntry(['שיעור']).code).toBe('invalid');
     expect(validateNotebookEntry(entry({ title: '   ' })).code).toBe('title');
     expect(validateNotebookEntry(entry({ title: 12 })).code).toBe('title');

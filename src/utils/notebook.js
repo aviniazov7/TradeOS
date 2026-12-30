@@ -28,7 +28,7 @@ const MONTH_LABELS = [
 ];
 
 const MESSAGES = {
-  invalid: 'רשומה לא תקינה.',
+  invalid: 'הערה לא תקינה.',
   id: 'מזהה לא תקין.',
   title: 'כותרת חסרה או ארוכה מדי.',
   body: 'הטקסט ארוך מדי.',
