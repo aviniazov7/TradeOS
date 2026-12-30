@@ -124,7 +124,9 @@ describe('הכנסות והוצאות', () => {
     expect(document.querySelector('h1').textContent).toBe('הכנסות והוצאות');
     expect(document.title).toBe('הכנסות והוצאות · TradeOS');
     expect(text()).not.toContain('ניהול עסק');
-    expect(text()).toContain('אין רשומות עדיין');
+    expect(text()).toContain('אין תנועות עדיין');
+    expect(document.querySelector('[data-testid="business-add"]').textContent).toContain('תנועה חדשה');
+    expect(text()).not.toContain('רשומ');
     expect(text()).toContain('דמי אתגר, איפוסים, מנויים, תשלומים ומשיכות');
     expect(text()).not.toContain('השמירה לחשבון עדיין לא מופעלת');
     expect(document.querySelector('[data-testid="business-storage-note"]')).toBeNull();
@@ -151,7 +153,7 @@ describe('הכנסות והוצאות', () => {
     expect(document.querySelector('[data-testid="business-premium-lock"]')).toBeNull();
     expect(document.querySelector('[data-testid="business-report"]')).toBeTruthy();
     expect(document.querySelector('[data-testid="business-chart"]')).toBeTruthy();
-    expect(text()).toContain('במסלול החינמי אפשר רשומה אחת.');
+    expect(text()).toContain('במסלול החינמי אפשר תנועה אחת.');
     // The examples are not the user's, so they do not use up the one entry.
     expect(document.querySelector('[data-testid="business-add"]').disabled).toBe(false);
     await view.cleanup();
@@ -170,7 +172,7 @@ describe('הכנסות והוצאות', () => {
     await view.cleanup();
   });
 
-  it.each([[1, 'במסלול החינמי אפשר רשומה אחת.'], [3, 'כל 3 הרשומות שלך נשמרות.']])('takes no more on the free plan with %i entries, and hides none of them', async (count, note) => {
+  it.each([[1, 'במסלול החינמי אפשר תנועה אחת.'], [3, 'כל 3 התנועות שלך נשמרות.']])('takes no more on the free plan with %i entries, and hides none of them', async (count, note) => {
     const rows = Array.from({ length: count }, (_, index) => ({
       id: `row-${index}`,
       kind: 'expense',

@@ -70,7 +70,7 @@ export function createMemoryBusinessLedgerStore(seed = []) {
     },
     async remove(id) {
       const next = rows.filter((row) => row.id !== id);
-      if (next.length === rows.length) return { ok: false, code: 'missing', message: 'הרשומה לא נמצאה.' };
+      if (next.length === rows.length) return { ok: false, code: 'missing', message: 'התנועה לא נמצאה.' };
       rows = next;
       return { ok: true };
     },
@@ -157,7 +157,7 @@ function bindFirestore(io) {
     },
     async save(raw) {
       if (raw?.demo === true) {
-        return { ok: false, code: 'demo', message: 'רשומת דמו לא נשמרת בחשבון.' };
+        return { ok: false, code: 'demo', message: 'תנועת דמו לא נשמרת בחשבון.' };
       }
       const result = validateBusinessEntry(raw);
       if (!result.ok) return result;
@@ -174,13 +174,13 @@ function bindFirestore(io) {
     },
     async remove(id) {
       const clean = cleanId(id);
-      if (!clean) return { ok: false, code: 'missing', message: 'הרשומה לא נמצאה.' };
+      if (!clean) return { ok: false, code: 'missing', message: 'התנועה לא נמצאה.' };
       const uid = await io.uid();
       if (!uid) return failed('אין חשבון מחובר.');
       try {
         await io.remove(uid, clean);
       } catch {
-        return failed('הרשומה לא נמחקה.');
+        return failed('התנועה לא נמחקה.');
       }
       return { ok: true };
     },

@@ -158,6 +158,9 @@ describe('מחברת', () => {
     expect(buttonNamed('מצב דמו')).toBeFalsy();
     expect(document.querySelector('[data-testid="notebook-add"]').disabled).toBe(false);
     expect(enter).not.toHaveBeenCalled();
+    // What is written here is a note, and every button says so.
+    expect(document.querySelector('[data-testid="notebook-add"]').textContent).toContain('הערה חדשה');
+    expect(text()).not.toContain('רשומ');
     await view.cleanup();
   });
 
@@ -177,7 +180,7 @@ describe('מחברת', () => {
     expect(lesson.querySelector('strong').textContent).toBe('לא רדפתי');
     expect(document.querySelector('[data-testid="notebook-tag-lock"]')).toBeTruthy();
     expect(document.querySelector('[data-testid="notebook-tag-filter"]')).toBeNull();
-    expect(text()).toContain('במסלול החינמי אפשר רשומה אחת.');
+    expect(text()).toContain('במסלול החינמי אפשר הערה אחת.');
     // The examples are not the user's, so they do not use up the one entry.
     expect(document.querySelector('[data-testid="notebook-add"]').disabled).toBe(false);
 
@@ -264,7 +267,7 @@ describe('מחברת', () => {
     await view.cleanup();
   });
 
-  it.each([[1, 'במסלול החינמי אפשר רשומה אחת.'], [3, 'כל 3 הרשומות שלך נשמרות.']])('takes no more on the free plan with %i entries, and hides none of them', async (count, note) => {
+  it.each([[1, 'במסלול החינמי אפשר הערה אחת.'], [3, 'כל 3 ההערות שלך נשמרות.']])('takes no more on the free plan with %i entries, and hides none of them', async (count, note) => {
     const rows = Array.from({ length: count }, (_, index) => ({
       id: `row-${index}`,
       title: `הערה ${index}`,

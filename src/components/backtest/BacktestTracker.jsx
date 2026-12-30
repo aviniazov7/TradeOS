@@ -564,7 +564,7 @@ export default function BacktestTracker() {
       {tab === 'analytics' && (
         backtests.length === 0 ? (
           <EmptyState icon={FlaskConical} title="אין נתונים לאנליטיקה" description="הוסף עסקאות בקטסט כדי לראות אנליטיקה מתקדמת"
-            actionLabel="עבור לרשומות" onAction={() => setTab('records')} />
+            actionLabel="עבור לעסקאות" onAction={() => setTab('records')} />
         ) : (
           <div className="space-y-4">
             <BacktestAnalytics backtests={backtests} period={period} />
