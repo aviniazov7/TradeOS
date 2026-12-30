@@ -139,9 +139,8 @@ export function Milestones({ assessment }) {
                     <span className={g.done ? 'text-text-secondary' : ''}>{g.label}</span>
                   </span>
                   <span className="shrink-0 text-xs text-text-muted whitespace-nowrap">
-                    <span className={`num-mono font-semibold ${g.done ? 'text-profit' : 'text-text-primary'}`}>{formatGateValue(g)}</span>
-                    <span className="mx-1">/</span>
-                    <span className="num-mono">{formatGateTarget(g)}</span>
+                    <span className={`font-semibold ${g.kind === 'bool' || g.current == null ? '' : 'num-mono '}${g.done ? 'text-profit' : 'text-text-primary'}`}>{formatGateValue(g)}</span>
+                    {g.kind !== 'bool' && <span> · יעד {formatGateTarget(g)}</span>}
                   </span>
                 </div>
                 <Bar value={g.progress} color={g.done ? 'var(--color-profit)' : 'var(--color-accent-primary)'} className="h-1.5 mt-1.5 ms-6" />

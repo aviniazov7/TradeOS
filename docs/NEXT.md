@@ -11,7 +11,7 @@
 ## Where things stand
 
 - **Live:** version 2.6.1 at [tradeoslive.web.app](https://tradeoslive.web.app). The last release is #927 (30/12/2026). The top row of the table in [`docs/RELEASES.md`](RELEASES.md) is always the last release.
-- **On `dev`, waiting for the next release:** documents only.
+- **On `dev`, waiting for the next release:** #929, the goals on the development map in words, and documents. Nothing in it is urgent.
 - To see what waits at any moment: `git fetch origin && git log --oneline origin/main..origin/dev`.
 
 ## Shipped since November

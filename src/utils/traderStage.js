@@ -595,7 +595,7 @@ export function assessTrader({ trades = [], plans = [], morningEntries = [], eve
     .map((d) => `${d.label} (${d.score}): ${d.evidence[0]}`);
 
   const blockers = [
-    ...nextGates.filter((x) => !x.done).map((x) => `${x.label}: ${formatGateValue(x)} מתוך ${formatGateTarget(x)}`),
+    ...nextGates.filter((x) => !x.done).map(formatGateGap),
     ...scored.filter((d) => d.score < 40).sort((a, b) => a.score - b.score).map((d) => `${d.label} נמוך (${d.score}): ${d.evidence[0]}`),
   ];
 
@@ -628,9 +628,16 @@ export function formatGateValue(g) {
   return `${g.current}${g.unit || ''}`;
 }
 
+// A word and not "≤": in Hebrew text the sign turns around and reads "at least".
 export function formatGateTarget(g) {
   if (g.kind === 'bool') return 'נדרש';
-  return `${g.lower ? '≤ ' : ''}${g.target}${g.unit || ''}`;
+  return `${g.lower ? 'עד ' : ''}${g.target}${g.unit || ''}`;
+}
+
+/** What is still missing for one goal, in a sentence. */
+export function formatGateGap(g) {
+  if (g.kind === 'bool') return `${g.label}: ${formatGateValue(g)}`;
+  return `${g.label}: ${formatGateValue(g)}, היעד ${formatGateTarget(g)}`;
 }
 
 // The compact, model-facing summary: scores, evidence sentences, the stage and
