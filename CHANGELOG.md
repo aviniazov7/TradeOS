@@ -20,6 +20,7 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ### Fixed
 
+- #929 The goals on the development map say what there is and then the goal: "13% · יעד עד 10%". The two numbers changed places from row to row, and "≤ 10%" turned around in Hebrew and read "at least 10%". The same sign is a word in the card of a prop challenge.
 - #925 The admin overview says one in words: "לקוח Premium אחד לא נכנס", "אחד פעיל היום". It read "1 לקוחות". On a tablet the tabs of the admin page have a row of their own, so the line under the title is not cut into four.
 - #919 The daily summary on the phone says "עסקה אחת" when one trade closed, also in the summary of each exchange. It read "1 עסקאות".
 - #918 On a phone, the window that imports a CSV file shows the whole name of each column. Two fields shared a row and left room for one letter.

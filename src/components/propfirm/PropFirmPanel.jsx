@@ -244,7 +244,7 @@ export default function PropFirmPanel({ propFirm, trades, onEdit }) {
           }`}>
             <Scale className="w-3.5 h-3.5" />
             {consistency.ok == null
-              ? `עקביות ≤${consistency.limitPct}% · אין רווח עדיין`
+              ? `עקביות עד ${consistency.limitPct}% · אין רווח עדיין`
               : <>יום שיא <span className="num-mono" dir="ltr">{Math.round(consistency.sharePct)}%</span> מהרווח (מקס׳ {consistency.limitPct}%)</>}
           </span>
         )}

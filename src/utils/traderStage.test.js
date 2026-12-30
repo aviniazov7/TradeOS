@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  assessTrader, buildAiSummary, STAGES, MIN_CLOSED_TRADES, formatGateValue, formatGateTarget, stageGates,
+  assessTrader, buildAiSummary, STAGES, MIN_CLOSED_TRADES, formatGateValue, formatGateTarget, formatGateGap, stageGates,
 } from './traderStage';
 import { localDayKey } from './calculations';
 import { isolateLtr } from './formatters';
@@ -383,7 +383,13 @@ describe('gate formatting', () => {
     expect(formatGateTarget({ kind: 'bool', target: 1 })).toBe('נדרש');
     expect(formatGateValue({ current: 72, unit: '%' })).toBe('72%');
     expect(formatGateValue({ current: null })).toBe('לא נמדד');
-    expect(formatGateTarget({ target: 10, unit: '%', lower: true })).toBe('≤ 10%');
+    expect(formatGateTarget({ target: 10, unit: '%', lower: true })).toBe('עד 10%');
+  });
+
+  it('says what is missing for a goal in one sentence', () => {
+    expect(formatGateGap({ label: 'עסקאות סגורות', current: 32, target: 50 })).toBe('עסקאות סגורות: 32, היעד 50');
+    expect(formatGateGap({ label: 'הפסדים שחרגו', current: 13, target: 10, unit: '%', lower: true })).toBe('הפסדים שחרגו: 13%, היעד עד 10%');
+    expect(formatGateGap({ label: 'תוכנית מסחר פעילה', kind: 'bool', current: 0, target: 1 })).toBe('תוכנית מסחר פעילה: חסר');
   });
 
   it('counts a lower-is-better gate as done at or below the target', () => {
