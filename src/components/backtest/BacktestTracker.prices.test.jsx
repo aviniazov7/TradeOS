@@ -126,6 +126,18 @@ describe('the prices of a backtest trade', () => {
     expect(line().getAttribute('aria-label')).toBe('סיכון 1R, יעד 5R, יציאה -1R');
   });
 
+  it('come with the links to a chart, called the same in the table, the trade and the form', async () => {
+    state.trades = [trade({ entryChartUrl: 'https://www.tradingview.com/x/AbCdEf12/', managementChartUrl: 'https://www.tradingview.com/x/AbCdEf13/' })];
+    root = createRoot(document.body.appendChild(document.createElement('div')));
+    await act(async () => { root.render(<BacktestTracker />); });
+    expect([...document.querySelectorAll('thead th')].map((th) => th.textContent)).toContain('גרף');
+    await press(document.querySelector('tbody tr'));
+    for (const name of ['גרף כניסה', 'גרף ניהול']) expect(document.body.textContent).toContain(name);
+    await press(button('עריכה'));
+    for (const name of ['גרף כניסה', 'גרף ניהול']) expect(numbered(name)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/צ.ארט/);
+  });
+
   it('leave the form in two halves: the trade, then how it went', async () => {
     await edit();
     const [entry, outcome] = document.querySelector('form').firstElementChild.children;
@@ -144,8 +156,10 @@ describe('the prices of a backtest trade', () => {
     await type(field('stopLoss'), '4404');
     await type(field('exitPrice'), '4376');
     expect(numbers().r).toBe('6');
-    await press(button('כמה יציאות'));
+    await press(button('עוד יציאה'));
     expect(field('exitPrice')).toBeNull();
+    // The one that was typed stays, and the next is ready to be typed.
+    expect(document.activeElement).toBe(field('exit-price-1'));
     expect(field('exit-percent-0').value).toBe('50');
     expect(field('exit-price-0').value).toBe('4376');
     // The size of the last one is not typed: it is what is left.

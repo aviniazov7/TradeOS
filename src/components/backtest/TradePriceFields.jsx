@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Plus, X } from 'lucide-react';
 import { MAX_EXITS, PRICE_FIELDS, addExit, measuredExits, priceScale, pricesProblem, readPrices, removeExit } from '../../utils/backtestPrices';
 
@@ -29,26 +30,33 @@ function TradeLine({ form }) {
   );
 }
 
-const LINK = 'inline-flex items-center gap-0.5 text-[11px] font-medium text-accent-primary hover:underline cursor-pointer';
 const PRICE_INPUT = { type: 'number', step: 'any', min: '0', inputMode: 'decimal', dir: 'ltr' };
+
+/** The same button beside one exit and above several: it adds one more. */
+function AddExit({ onAdd }) {
+  return (
+    <button type="button" onClick={onAdd} title="סגרת את העסקה בחלקים? לכל חלק יש אחוז ומחיר משלו."
+      className="relative -my-px ms-auto inline-flex h-4.5 after:absolute after:-inset-1.5 shrink-0 cursor-pointer items-center gap-0.5 whitespace-nowrap rounded-md bg-accent-primary/15 px-1.5 text-[11px] font-semibold text-accent-primary transition-colors hover:bg-accent-primary/25">
+      <Plus aria-hidden className="h-3 w-3" />עוד יציאה
+    </button>
+  );
+}
 
 /**
  * The exits of a trade that was closed in parts: how much, at what price, and the
  * R of each. The last one takes what is left, so the parts are always the whole.
  */
-function Exits({ form, onChange }) {
+function Exits({ form, onChange, onAdd }) {
   const exits = measuredExits(form);
   const average = readPrices(form).exitPrice;
   const set = (index, key, value) => onChange({ exits: form.exits.map((x, i) => (i === index ? { ...x, [key]: value } : x)) });
   const bare = 'h-full min-w-0 bg-transparent text-sm text-text-primary outline-none';
   return (
-    <div data-testid="trade-exits" role="group" aria-label="יציאות" className="@container mt-1.5">
+    <div data-testid="trade-exits" role="group" aria-label="יציאות" className="mt-1.5">
       <div className="mb-1 flex items-center gap-2 text-xs text-text-muted">
         <span>יציאות</span>
         {average !== null && <span className="text-[11px]">ממוצע <span dir="ltr" className="font-semibold text-text-secondary">{average}</span></span>}
-        {exits.length < MAX_EXITS && (
-          <button type="button" onClick={() => onChange({ exits: addExit(form) })} className={`ms-auto ${LINK}`}><Plus aria-hidden className="h-3 w-3" />עוד יציאה</button>
-        )}
+        {exits.length < MAX_EXITS && <AddExit onAdd={onAdd} />}
       </div>
       <div className="grid grid-cols-1 overflow-hidden rounded-lg border border-border-primary bg-bg-tertiary transition-colors focus-within:border-accent-primary @md:grid-cols-2">
         {exits.map(({ percent, r }, i) => (
@@ -79,22 +87,31 @@ export default function TradePriceFields({ form, onChange, inputClass, labelClas
   const problem = pricesProblem(form);
   const split = form.exits.length > 0;
   const fields = split ? PRICE_FIELDS.filter(({ key }) => key !== 'exitPrice') : PRICE_FIELDS;
+  const box = useRef(null);
+  const added = useRef(false);
+  const add = () => { added.current = true; onChange({ exits: addExit(form) }); };
+  // The button may be gone after a press: go on to the first exit that has no price.
+  useEffect(() => {
+    if (!added.current) return;
+    added.current = false;
+    [...box.current.querySelectorAll('[id^="bt-exit-price-"]')].find((x) => !x.value)?.focus();
+  }, [form.exits.length]);
   return (
-    <fieldset data-testid="trade-prices" className="min-w-0">
+    <fieldset ref={box} data-testid="trade-prices" className="@container min-w-0">
       <legend className="sr-only">מחירים, לא חובה. ה-R והסטופ מחושבים מהם.</legend>
-      <div className={`grid gap-2 ${split ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-4'}`}>
+      <div className={`grid gap-2 ${split ? 'grid-cols-3' : 'grid-cols-2 @md:grid-cols-4'}`}>
         {fields.map(({ key, label }) => (
           <div key={key} className="min-w-0">
-            <div className="flex items-baseline justify-between">
+            <div className="flex items-start justify-between">
               <label htmlFor={`bt-${key}`} className={labelClass}>{label}</label>
-              {key === 'exitPrice' && <button type="button" onClick={() => onChange({ exits: addExit(form) })} title="העסקה נסגרה בכמה חלקים" className={LINK}>כמה יציאות</button>}
+              {key === 'exitPrice' && <AddExit onAdd={add} />}
             </div>
             <input {...PRICE_INPUT} id={`bt-${key}`} value={form[key]} onChange={(e) => onChange({ [key]: e.target.value })}
               aria-describedby={problem ? 'bt-prices-problem' : undefined} className={inputClass} />
           </div>
         ))}
       </div>
-      {split && <Exits form={form} onChange={onChange} />}
+      {split && <Exits form={form} onChange={onChange} onAdd={add} />}
       <TradeLine form={form} />
       {problem && <p id="bt-prices-problem" role="status" className="mt-1 text-[11px] text-yellow-400">{problem}</p>}
     </fieldset>

@@ -46,7 +46,7 @@ function ChartPreview({ url, label, accent, maxImgHeight }) {
         </a>
       ) : (
         <a href={safe} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1.5 h-24 rounded-xl border border-dashed border-border-primary text-sm text-text-muted hover:text-accent-primary hover:border-accent-primary/40 transition-colors">
-          <ExternalLink className="w-4 h-4" /> צפה בצ׳ארט
+          <ExternalLink className="w-4 h-4" /> צפה בגרף
         </a>
       )}
     </div>
@@ -137,8 +137,8 @@ export default function BacktestTradeModal({ trade, isOpen, onClose, onEdit, onD
   const rr = bt.rResult;
 
   const charts = [
-    { url: bt.entryChartUrl, label: 'צ׳ארט כניסה', accent: 'text-accent-primary' },
-    { url: bt.managementChartUrl, label: 'צ׳ארט ניהול', accent: 'text-purple-400' },
+    { url: bt.entryChartUrl, label: 'גרף כניסה', accent: 'text-accent-primary' },
+    { url: bt.managementChartUrl, label: 'גרף ניהול', accent: 'text-purple-400' },
   ].filter((c) => safeHttpUrl(c.url));
   const fromReplay = bt.source === 'replay';
   const hasDate = Number.isFinite(Date.parse(bt.date));
