@@ -10,8 +10,8 @@
 
 ## Where things stand
 
-- **Live:** version 2.6.1 at [tradeoslive.web.app](https://tradeoslive.web.app). The last release is #912 (28/12/2026). The top row of the table in [`docs/RELEASES.md`](RELEASES.md) is always the last release.
-- **On `dev`, waiting for the next release:** #914 and #915, the sign of an amount stays in front of it in Hebrew text, #917, dates of 2027 in the economic calendar, #918, small display fixes (the import window on a phone, "-0.00", one trade in Hebrew), #919, the same wording in the daily notification, #920, a choice of journal in TradeAI, #921 and #922, regular and advanced backtest journals with several exits in one trade, #923, no more notifications on every trade of an exchange, #925, an admin page without the list of notifications that never worked, #926, a clear word for a note, and documents. Nothing in it is urgent.
+- **Live:** version 2.6.1 at [tradeoslive.web.app](https://tradeoslive.web.app). The last release is #927 (30/12/2026). The top row of the table in [`docs/RELEASES.md`](RELEASES.md) is always the last release.
+- **On `dev`, waiting for the next release:** documents only.
 - To see what waits at any moment: `git fetch origin && git log --oneline origin/main..origin/dev`.
 
 ## Shipped since November
