@@ -4,15 +4,12 @@ import toast from 'react-hot-toast';
 import { Panel, softBtn } from './AdminUi';
 import { formatDate, relativeActive, toDate } from './adminUtils';
 import {
-  filterInbox, inboxCreatedMs, INBOX_TYPE_LABELS, mergeInbox, unreadByKind,
+  filterInbox, inboxCreatedMs, inboxItems, INBOX_TYPE_LABELS, unreadByKind,
 } from '../../utils/adminInbox';
 import {
   markAllAdminInboxRead,
-  markOperationalNoticesRead,
   subscribeAdminInboxItems,
-  subscribeOperationalNotices,
   updateAdminInboxState,
-  updateAdminNoticeState,
 } from '../../services/adminInboxService';
 import LoadingSpinner from '../shared/LoadingSpinner';
 
@@ -50,37 +47,21 @@ export default function AdminInbox({ onOpenUser }) {
   const [kind, setKind] = useState('feedback');
   const [archiveView, setArchiveView] = useState(false);
   const [inboxDocs, setInboxDocs] = useState([]);
-  const [notices, setNotices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [inboxError, setInboxError] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    let pending = 2;
-    const done = () => {
-      pending -= 1;
-      if (pending <= 0) setLoading(false);
-    };
-    const unsubInbox = subscribeAdminInboxItems((rows) => {
-      setInboxDocs(rows);
-      setInboxError(null);
-      done();
-    }, (err) => {
-      setInboxError(err);
-      done();
-    });
-    const unsubNotices = subscribeOperationalNotices((rows) => {
-      setNotices(rows);
-      done();
-    }, () => done());
-    return () => {
-      unsubInbox();
-      unsubNotices();
-    };
-  }, []);
+  useEffect(() => subscribeAdminInboxItems((rows) => {
+    setInboxDocs(rows);
+    setInboxError(null);
+    setLoading(false);
+  }, (err) => {
+    setInboxError(err);
+    setLoading(false);
+  }), []);
 
-  const items = useMemo(() => mergeInbox(inboxDocs, notices), [inboxDocs, notices]);
+  const items = useMemo(() => inboxItems(inboxDocs), [inboxDocs]);
   const visible = useMemo(
     () => filterInbox(items, { kind, archived: archiveView }),
     [items, kind, archiveView],
@@ -100,19 +81,13 @@ export default function AdminInbox({ onOpenUser }) {
     : (inboxError ? 'טעינת התיבה נכשלה. נסה שוב.' : null);
 
   const patch = async (item, flags) => {
-    const apply = (rows) => rows.map((row) => (row.id === item.ref.id ? { ...row, ...flags } : row));
-    if (item.ref.store === 'adminInbox') setInboxDocs((prev) => apply(prev));
-    else setNotices((prev) => apply(prev));
+    const apply = (values) => setInboxDocs((prev) => prev.map((row) => (row.id === item.docId ? { ...row, ...values } : row)));
+    apply(flags);
     try {
-      if (item.ref.store === 'adminInbox') await updateAdminInboxState(item.ref.id, flags);
-      else await updateAdminNoticeState(item.ref.id, flags);
+      await updateAdminInboxState(item.docId, flags);
     } catch {
       toast.error('העדכון נכשל');
-      if (item.ref.store === 'adminInbox') {
-        setInboxDocs((prev) => prev.map((row) => (row.id === item.ref.id ? { ...row, read: item.read, archived: item.archived } : row)));
-      } else {
-        setNotices((prev) => prev.map((row) => (row.id === item.ref.id ? { ...row, read: item.read, archived: item.archived } : row)));
-      }
+      apply({ read: item.read, archived: item.archived });
     }
   };
 
@@ -125,12 +100,10 @@ export default function AdminInbox({ onOpenUser }) {
     const unread = visible.filter((item) => !item.read);
     if (!unread.length || busy || archiveView) return;
     setBusy(true);
-    const ids = new Set(unread.map((item) => item.ref.id));
-    setInboxDocs((prev) => prev.map((row) => (ids.has(row.id) && row.kind === kind ? { ...row, read: true } : row)));
-    setNotices((prev) => prev.map((row) => (ids.has(row.id) ? { ...row, read: true } : row)));
+    const ids = new Set(unread.map((item) => item.docId));
+    setInboxDocs((prev) => prev.map((row) => (ids.has(row.id) ? { ...row, read: true } : row)));
     try {
       await markAllAdminInboxRead(kind);
-      if (kind === 'system') await markOperationalNoticesRead();
       toast.success('הכל סומן כנקרא');
     } catch {
       toast.error('סימון הכל נכשל');
@@ -218,7 +191,7 @@ export default function AdminInbox({ onOpenUser }) {
                           </span>
                           <span className="flex items-center gap-1.5 mt-0.5 min-w-0">
                             <span className="text-[10px] font-bold rounded-full px-1.5 py-px bg-bg-tertiary text-text-muted border border-border-primary shrink-0">
-                              {INBOX_TYPE_LABELS[item.subtype] || INBOX_TYPE_LABELS[item.type] || 'הודעה'}
+                              {INBOX_TYPE_LABELS[item.type] || 'הודעה'}
                             </span>
                             <span className={`truncate text-xs ${item.read ? 'text-text-muted' : 'font-semibold text-text-secondary'}`}>{item.preview}</span>
                           </span>
@@ -257,7 +230,7 @@ export default function AdminInbox({ onOpenUser }) {
                     <p className="text-[11px] text-text-muted mt-1">{whenLabel(selected.createdAt)}</p>
                   </div>
                   <span className="text-[10px] font-bold rounded-full px-2 py-0.5 bg-bg-tertiary text-text-secondary border border-border-primary shrink-0">
-                    {INBOX_TYPE_LABELS[selected.subtype] || INBOX_TYPE_LABELS[selected.type] || 'הודעה'}
+                    {INBOX_TYPE_LABELS[selected.type] || 'הודעה'}
                   </span>
                 </div>
 

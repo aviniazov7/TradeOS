@@ -18,8 +18,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install Admin SDK (functions/)
-        run: npm ci --prefix functions
+      - name: Install Admin SDK (scripts/admin-sdk/)
+        run: npm ci --prefix scripts/admin-sdk
       - name: Write Firebase service account
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

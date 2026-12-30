@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  filterInbox, inboxDocToItem, mergeInbox, noticeToInboxItem, unreadByKind, unreadInboxCount,
+  filterInbox, inboxDocToItem, inboxItems, unreadByKind, unreadInboxCount,
 } from './adminInbox';
 
 const feedback = {
@@ -31,46 +31,17 @@ const churn = {
 };
 
 describe('admin inbox view model', () => {
-  it('merges mailbox rows with signup and premium notices, newest first', () => {
-    const items = mergeInbox([feedback, churn], [
-      {
-        id: 's1',
-        type: 'signup',
-        title: 'משתמש חדש',
-        body: 'מיכל נרשמה',
-        userId: 'michal',
-        userName: 'מיכל',
-        read: false,
-        createdAt: '2026-10-30T12:00:00Z',
-      },
-      {
-        id: 'c1',
-        type: 'churn_risk',
-        title: 'לא בתיבה',
-        body: 'התראת הנטישה של הפונקציה נשארת בלשונית ההתראות',
-        userName: 'רון',
-        read: false,
-        createdAt: '2026-10-30T13:00:00Z',
-      },
-      {
-        id: 'p1',
-        type: 'premium_upgrade',
-        title: 'שדרוג',
-        body: 'רון שדרג',
-        userName: 'רון',
-        read: false,
-        createdAt: '2026-10-28T09:00:00Z',
-      },
-    ]);
-    expect(items.map((item) => item.id)).toEqual(['notif:s1', 'inbox:m1', 'inbox:m2', 'notif:p1']);
-    expect(items.find((item) => item.id === 'notif:s1')).toMatchObject({ kind: 'system', type: 'signup', read: false });
-    expect(items.find((item) => item.id === 'notif:p1').type).toBe('payment');
-    expect(noticeToInboxItem({ id: 'x', type: 'inactive_user', body: 'שקט' })).toBeNull();
+  it('lists the messages newest first, and skips a row without an id', () => {
+    const items = inboxItems([churn, null, {}, feedback]);
+    expect(items.map((item) => item.id)).toEqual(['inbox:m1', 'inbox:m2']);
+    expect(items[0]).toMatchObject({ docId: 'm1', kind: 'feedback', type: 'feedback', read: false });
+    expect(items[1]).toMatchObject({ docId: 'm2', kind: 'system', type: 'churn', read: true });
+    expect(inboxItems(undefined)).toEqual([]);
   });
 
   it('filters by tab and archive, and counts only open unread', () => {
     const archived = inboxDocToItem({ ...feedback, id: 'old', archived: true, read: false, createdAt: '2026-10-01T00:00:00Z' });
-    const items = mergeInbox([feedback, churn], []).concat(archived);
+    const items = inboxItems([feedback, churn]).concat(archived);
     expect(filterInbox(items, { kind: 'feedback', archived: false }).map((i) => i.id)).toEqual(['inbox:m1']);
     expect(filterInbox(items, { kind: 'feedback', archived: true }).map((i) => i.id)).toEqual(['inbox:old']);
     expect(filterInbox(items, { kind: 'system', archived: false }).map((i) => i.id)).toEqual(['inbox:m2']);

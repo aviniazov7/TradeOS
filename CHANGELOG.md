@@ -13,12 +13,13 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ### Changed
 
-- #924 The functions behind the admin's notifications ask for Node 24. Google closed Node 20 for them on 30/10/2026, so they could not be deployed any more. Their packages are up to date and `npm audit` there has no notice left. At most two instances of each function run at once, and none is kept running while nothing happens. The site does not use this folder.
+- #925 The admin page has no "התראות" tab and no bell. The list was filled by Cloud Functions, which need a paid plan and were never deployed, so nothing reached it. Who signed up, who stopped coming and whose Premium is about to end are on the overview. The `functions/` folder is gone, with the packages #889 and #924 updated.
 - #923 No more notifications when a trade opens, hits its target or hits its stop on a connected exchange. The exchange sends its own at once, and these came minutes later. Their switch in the settings is gone too: it never turned them off. The daily summary of an exchange stays, and the exchange is now asked once a day instead of every 10 minutes.
 - #906 #907 The trade form of the journal is shorter. The market regime, the setup type and the direction bias are out of it. What was saved on a trade stays, and the statistics offer a split by them only when some trades have them.
 
 ### Fixed
 
+- #925 The admin overview says one in words: "לקוח Premium אחד לא נכנס", "אחד פעיל היום". It read "1 לקוחות". On a tablet the tabs of the admin page have a row of their own, so the line under the title is not cut into four.
 - #919 The daily summary on the phone says "עסקה אחת" when one trade closed, also in the summary of each exchange. It read "1 עסקאות".
 - #918 On a phone, the window that imports a CSV file shows the whole name of each column. Two fields shared a row and left room for one letter.
 - #918 A number that rounds to zero is "0.00" and not "-0.00", and it is not red in the risk card: Sharpe, Sortino, R and amounts.
