@@ -97,8 +97,9 @@ changes. Firebase Storage is not used.
     Its Cache API entries are in a cache of its own: Worker code uses
     `edgeCache` (`worker/edgeCache.js`), never `caches.default`.
   - `tradeos-alerts` — the CRON runner (`worker/wrangler.toml`, cron every minute:
-    main jobs on minute 0 of each 10-minute block, exchange-alert shards on
-    minutes 1-9, see `worker/cronShards.js`; same ALERTS_KV). Deployed by the CI step "Deploy Worker (alerts cron)",
+    main jobs on minute 0 of each 10-minute block, weekly summaries on minutes
+    1-9, and at 22:00 the daily summaries of the connected exchanges in shards,
+    see `worker/cronShards.js`; same ALERTS_KV). Deployed by the CI step "Deploy Worker (alerts cron)",
     which first removes `.wrangler/deploy/config.json` to escape the redirect.
     Cron-path changes are DEAD until this worker is deployed too.
   Only a push to `main` deploys `trade-os` and `tradeos-alerts`. A push to `dev`

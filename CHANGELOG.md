@@ -13,6 +13,7 @@ Entries are grouped by `APP_VERSION`. Releases are tagged `vX.Y.Z` on `main`. Fr
 
 ### Changed
 
+- #923 No more notifications when a trade opens, hits its target or hits its stop on a connected exchange. The exchange sends its own at once, and these came minutes later. Their switch in the settings is gone too: it never turned them off. The daily summary of an exchange stays, and the exchange is now asked once a day instead of every 10 minutes.
 - #906 #907 The trade form of the journal is shorter. The market regime, the setup type and the direction bias are out of it. What was saved on a trade stays, and the statistics offer a split by them only when some trades have them.
 
 ### Fixed
