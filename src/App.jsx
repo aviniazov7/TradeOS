@@ -77,13 +77,6 @@ const BusinessLedgerPage = lazy(loadBusinessLedger);
 const NotebookPage = lazy(loadNotebook);
 const WeeklySummaryPage = lazy(loadWeeklySummary);
 
-// Sample notifications page for local dev and a hosting preview built with
-// VITE_ADMIN_NOTIF_PREVIEW=1. Production builds tree-shake the route.
-const adminNotifPreview = import.meta.env.DEV || import.meta.env.VITE_ADMIN_NOTIF_PREVIEW === '1';
-const AdminNotificationsPreview = adminNotifPreview
-  ? lazy(() => import('./components/admin/AdminNotificationsPreview'))
-  : null;
-
 // Plan-builder click-through. Local dev, or a preview build with
 // VITE_PLAN_BUILDER_DEMO=1. Production leaves the route out of the bundle.
 const planBuilderDemoBuild = import.meta.env.DEV || import.meta.env.VITE_PLAN_BUILDER_DEMO === '1';
@@ -147,13 +140,6 @@ function MainApp() {
               {/* Accessibility statement — public (reachable without login, as
                   required for an Israeli-standard accessibility statement). */}
               <Route path="/accessibility" element={<AccessibilityStatement />} />
-              {AdminNotificationsPreview && (
-                <Route path="/admin-notifications-preview" element={(
-                  <Suspense fallback={<LoadingSpinner />}>
-                    <AdminNotificationsPreview />
-                  </Suspense>
-                )} />
-              )}
               <Route element={<ProtectedRoute><AuthedProviders /></ProtectedRoute>}>
               <Route element={<Layout />}>
                 <Route index element={<Dashboard />} />

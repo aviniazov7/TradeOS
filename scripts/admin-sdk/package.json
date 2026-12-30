@@ -1,0 +1,8 @@
+{
+  "name": "admin-sdk",
+  "private": true,
+  "description": "The Firebase Admin SDK, only for scripts/scan-plaintext-exchange-keys.mjs. The site does not use it.",
+  "dependencies": {
+    "firebase-admin": "^14.7.0"
+  }
+}

@@ -11,7 +11,7 @@
 ## Where things stand
 
 - **Live:** version 2.6.1 at [tradeoslive.web.app](https://tradeoslive.web.app). The last release is #912 (28/12/2026). The top row of the table in [`docs/RELEASES.md`](RELEASES.md) is always the last release.
-- **On `dev`, waiting for the next release:** #914 and #915, the sign of an amount stays in front of it in Hebrew text, #917, dates of 2027 in the economic calendar, #918, small display fixes (the import window on a phone, "-0.00", one trade in Hebrew), #919, the same wording in the daily notification, #920, a choice of journal in TradeAI, #921 and #922, regular and advanced backtest journals with several exits in one trade, #923, no more notifications on every trade of an exchange, #924, Node 24 for the functions of the admin's notifications, and documents. Nothing in it is urgent.
+- **On `dev`, waiting for the next release:** #914 and #915, the sign of an amount stays in front of it in Hebrew text, #917, dates of 2027 in the economic calendar, #918, small display fixes (the import window on a phone, "-0.00", one trade in Hebrew), #919, the same wording in the daily notification, #920, a choice of journal in TradeAI, #921 and #922, regular and advanced backtest journals with several exits in one trade, #923, no more notifications on every trade of an exchange, #925, an admin page without the list of notifications that never worked, and documents. Nothing in it is urgent.
 - To see what waits at any moment: `git fetch origin && git log --oneline origin/main..origin/dev`.
 
 ## Shipped since November
@@ -32,7 +32,6 @@ The whole list is in [`CHANGELOG.md`](../CHANGELOG.md). The big ones:
 | **Terms of use and privacy policy** | A legal text from a lawyer. Then `/terms`, `/privacy` and a link in the sign-up form. Until then these two addresses only open the app. The input is ready: [`docs/legal/DATA_INVENTORY.md`](legal/DATA_INVENTORY.md), with the open questions in section 9 | Owner |
 | **Online payments** | Waits until there is a registered business. The plan is crypto payments first and cards (Grow) after them. Check the prices and the terms of a provider before choosing it. The one place to connect it: `src/services/paymentService.js` (`PAYMENTS_ENABLED = false`). Until then Premium is given by an admin or with a coupon | Owner |
 | **Default Hosting site** | The live site works on `tradeoslive`. If it was not done yet, turn off the default one: `firebase hosting:disable --project tradeos-91a58 --site tradeos-91a58`. Do not remove `tradeos-91a58.firebaseapp.com` from the authorized domains | Owner |
-| **Functions of the admin's notifications** | They are deployed by hand and only on the paid-by-use plan of Firebase (Blaze). Look at the name of the plan in the Firebase console first. On Spark they do not run, and a deploy would ask for a card: do not. On Blaze: `firebase deploy --only functions --project tradeos-91a58`, and when it asks how many days to keep container images, answer 1, so old images do not pile up past the free storage | Owner |
 | **Cloudflare: a second admin** | Add a second admin to the app's Cloudflare account (*Manage account → Members*), so one lost login does not lock the site. Do not write a personal address in the repository | Owner |
 | **Firestore location** | Firebase console → Firestore → Settings. Needed for the legal document | Owner |
 | **Open positions against an exchange** | Compare the journal tab "פוזיציות פתוחות" with the exchange itself, positions and orders. Read-only | Owner |
@@ -43,6 +42,7 @@ The whole list is in [`CHANGELOG.md`](../CHANGELOG.md). The big ones:
 **Decided, do not start again without the owner:**
 
 - TradingView's charting library ([the old plan](specs/tradingview-charting-library.md)): its terms do not allow it behind a payment. The simulator and the trade chart use KLineChart.
+- The Firebase project is on the free plan (Spark), and the owner does not want to pay. Cloud Functions need a card, so they are out of the repository (#925). Work on a server goes to the Cloudflare Workers.
 - The automatic connection to MetaTrader 5 was built and taken out (#867). Importing a report file of MT4 or MT5 stays.
 
 Ideas that nobody promised are in [`FEATURES.md`](../FEATURES.md).

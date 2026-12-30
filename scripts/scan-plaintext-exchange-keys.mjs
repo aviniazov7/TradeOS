@@ -4,12 +4,12 @@
 //
 // Run from GitHub → Actions → "Scan plaintext exchange keys" → Run workflow
 // (uses the project's service account). Locally: needs `npm ci --prefix
-// functions` and GOOGLE_APPLICATION_CREDENTIALS pointing at a service account.
+// scripts/admin-sdk` and GOOGLE_APPLICATION_CREDENTIALS pointing at a service account.
 import { createRequire } from 'node:module';
 import { appendFileSync } from 'node:fs';
 import { plaintextExchanges, summarize } from './exchangeKeyScan.mjs';
 
-const require = createRequire(new URL('../functions/', import.meta.url));
+const require = createRequire(new URL('./admin-sdk/', import.meta.url));
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
 

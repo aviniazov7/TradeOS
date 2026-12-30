@@ -1,22 +1,13 @@
-// View model for the admin mailbox. No Firebase. The Worker writes
-// adminInbox docs; Cloud Functions still write signup / premium events into
-// adminNotifications. Both show up in one list.
-
-export const OPERATIONAL_NOTICE_TYPES = ['signup', 'premium_upgrade', 'premium_cancel'];
-
-const OPERATIONAL = new Set(OPERATIONAL_NOTICE_TYPES);
+// View model for the admin mailbox. No Firebase. The Worker writes the messages.
 
 export const INBOX_TYPE_LABELS = {
   feedback: 'משוב',
   churn: 'נטישה',
   digest: 'דוח שבועי',
   coupon: 'קופון',
-  signup: 'הרשמה',
   payment: 'תשלום',
   error: 'שגיאה',
   system: 'מערכת',
-  premium_upgrade: 'שדרוג',
-  premium_cancel: 'ביטול מנוי',
 };
 
 export function inboxPreview(body, max = 140) {
@@ -47,7 +38,7 @@ export function inboxDocToItem(doc) {
   const body = String(doc.body || '');
   return {
     id: `inbox:${doc.id}`,
-    ref: { store: 'adminInbox', id: doc.id },
+    docId: doc.id,
     kind,
     type: doc.type || (kind === 'system' ? 'system' : 'feedback'),
     title: doc.title || INBOX_TYPE_LABELS[doc.type] || 'הודעה',
@@ -62,40 +53,10 @@ export function inboxDocToItem(doc) {
   };
 }
 
-export function noticeToInboxItem(note) {
-  if (!note?.id || !OPERATIONAL.has(note.type)) return null;
-  const type = note.type === 'signup' ? 'signup' : 'payment';
-  const body = String(note.body || '');
-  return {
-    id: `notif:${note.id}`,
-    ref: { store: 'adminNotifications', id: note.id },
-    kind: 'system',
-    type,
-    subtype: note.type,
-    title: note.title || INBOX_TYPE_LABELS[note.type] || 'הודעת מערכת',
-    body,
-    preview: inboxPreview(body || note.title),
-    userId: note.userId || null,
-    userName: note.userName || null,
-    userEmail: note.userEmail || null,
-    read: note.read === true,
-    archived: note.archived === true,
-    createdAt: note.createdAt ?? null,
-  };
-}
-
-export function mergeInbox(inboxDocs, notices) {
-  const items = [];
-  for (const doc of inboxDocs || []) {
-    const item = inboxDocToItem(doc);
-    if (item) items.push(item);
-  }
-  for (const note of notices || []) {
-    const item = noticeToInboxItem(note);
-    if (item) items.push(item);
-  }
-  items.sort((a, b) => inboxCreatedMs(b.createdAt) - inboxCreatedMs(a.createdAt));
-  return items;
+/** The messages for the list, newest first. */
+export function inboxItems(docs) {
+  return (docs || []).map(inboxDocToItem).filter(Boolean)
+    .sort((a, b) => inboxCreatedMs(b.createdAt) - inboxCreatedMs(a.createdAt));
 }
 
 export function filterInbox(items, { kind, archived = false } = {}) {

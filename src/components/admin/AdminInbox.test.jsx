@@ -5,9 +5,7 @@ import { createRoot } from 'react-dom/client';
 import AdminInbox from './AdminInbox';
 
 const updateInbox = vi.fn(async () => {});
-const updateNotice = vi.fn(async () => {});
 const markInbox = vi.fn(async () => 1);
-const markNotices = vi.fn(async () => 1);
 
 vi.mock('../../services/adminInboxService', () => ({
   subscribeAdminInboxItems: (onItems) => {
@@ -41,26 +39,8 @@ vi.mock('../../services/adminInboxService', () => ({
     ]);
     return () => {};
   },
-  subscribeOperationalNotices: (onItems) => {
-    onItems([
-      {
-        id: 's1',
-        type: 'signup',
-        title: 'משתמש חדש',
-        body: 'מיכל נרשמה',
-        userId: 'michal',
-        userName: 'מיכל',
-        userEmail: 'michal@example.com',
-        read: false,
-        createdAt: '2026-10-30T12:00:00Z',
-      },
-    ]);
-    return () => {};
-  },
   updateAdminInboxState: (...args) => updateInbox(...args),
-  updateAdminNoticeState: (...args) => updateNotice(...args),
   markAllAdminInboxRead: (...args) => markInbox(...args),
-  markOperationalNoticesRead: (...args) => markNotices(...args),
 }));
 
 vi.mock('react-hot-toast', () => {
@@ -106,13 +86,12 @@ describe('AdminInbox', () => {
     expect(feedback[0].textContent).toContain('הגרף נתקע');
     expect(feedback[0].querySelector('[data-testid="admin-inbox-unread-dot"]')).toBeTruthy();
     expect(feedback[0].querySelector('.font-bold')).toBeTruthy();
-    expect(view.el.textContent).not.toContain('מיכל');
+    expect(view.el.textContent).not.toContain('הדוח השבועי');
 
     const system = view.el.querySelector('[data-testid="admin-inbox-tab-system"]');
     await act(async () => { system.click(); });
     const systemRows = rows(view.el);
-    expect(systemRows.map((row) => row.dataset.type).sort()).toEqual(['digest', 'signup']);
-    expect(view.el.textContent).toContain('מיכל');
+    expect(systemRows.map((row) => row.dataset.type)).toEqual(['digest']);
     expect(view.el.textContent).toContain('הדוח השבועי');
     await view.cleanup();
   });
@@ -148,13 +127,12 @@ describe('AdminInbox', () => {
 
   it('marks every visible system message read', async () => {
     markInbox.mockClear();
-    markNotices.mockClear();
     const view = mount();
     await view.render();
     await act(async () => { view.el.querySelector('[data-testid="admin-inbox-tab-system"]').click(); });
     await act(async () => { view.el.querySelector('[data-testid="admin-inbox-mark-all"]').click(); });
     expect(markInbox).toHaveBeenCalledWith('system');
-    expect(markNotices).toHaveBeenCalledOnce();
+    expect(rows(view.el).every((row) => row.dataset.read === '1')).toBe(true);
     await view.cleanup();
   });
 });
