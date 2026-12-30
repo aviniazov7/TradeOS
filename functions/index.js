@@ -1,3 +1,4 @@
+const { setGlobalOptions } = require("firebase-functions/v2");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { onDocumentCreated, onDocumentUpdated, onDocumentWritten } = require("firebase-functions/v2/firestore");
 const { initializeApp } = require("firebase-admin/app");
@@ -7,6 +8,10 @@ const {
   handleUserNotificationEvent,
   stampLastTradeAt,
 } = require("./adminNotificationRunner");
+
+// Nothing runs while nobody writes (no minInstances), and a burst of writes
+// waits for these two instances instead of starting more that are billed.
+setGlobalOptions({ maxInstances: 2 });
 
 initializeApp();
 const db = getFirestore();

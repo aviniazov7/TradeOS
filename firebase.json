@@ -64,7 +64,7 @@
   },
   "functions": {
     "source": "functions",
-    "runtime": "nodejs20"
+    "runtime": "nodejs24"
   },
   "emulators": {
     "auth": { "port": 9099 },
